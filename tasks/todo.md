@@ -1,0 +1,265 @@
+# Task List: gh-menubar
+
+計画・主要コントラクト・発火ルールの詳細は `tasks/plan.md` を正とする。全タスク共通:
+
+- TDDで進める(テスト → 失敗確認 → 実装 → 全テスト通過)。App層タスク(9〜12)はテストの代わりに手動確認
+- 完了時に指定メッセージでコミットし、本ファイルのチェックを更新する
+
+## Phase 1: Core基盤
+
+### Task 1: Coreパッケージscaffoldとドメインモデル
+
+**Description:** `.gitignore` とSwift Package `Core` を作り、全コンポーネントが使うドメインモデル(`PullRequest` / `Issue` / `NotificationItem` / `Snapshot`)を定義する。以降のテストで使い回す `TestData` ヘルパー(全引数デフォルト値付きのファクトリ)もテスト側に作る。
+
+**Acceptance criteria:**
+- [ ] plan.mdのシグネチャ通りのモデルが `public` なmemberwise init付きで定義され、rawValueがGraphQL列挙値と一致する
+- [ ] `PullRequest.isCIFailing` が failure/error でtrue、success/pending でfalse
+- [ ] `.gitignore` が `.DS_Store` / `.build/` / `build/` / `DerivedData/` / `GHMenubar.xcodeproj/` を含む
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス(swift-tools-version 6.3、platforms `.macOS(.v14)`)
+
+**Dependencies:** None
+
+**Files likely touched:** `.gitignore`, `Core/Package.swift`, `Core/Sources/Core/Models.swift`, `Core/Tests/CoreTests/ModelsTests.swift`
+
+**Estimated scope:** S(4ファイル・新規)
+
+- [ ] 完了 → コミット: `feat: scaffold Core package with domain models`
+
+### Task 2: TokenProvider(gh auth token)
+
+**Description:** プロセス実行を `CommandRunning` プロトコルで抽象化し、`gh auth token` の出力をtrimしてメモリキャッシュする `TokenProvider` actorを作る。ghの未インストール・未ログインをそれぞれ判別可能なエラーにする。
+
+**Acceptance criteria:**
+- [ ] トークンをtrimして返し、2回目はキャッシュ(runner呼び出し1回)。`forceRefresh: true` で再実行
+- [ ] `executableNotFound`(exit 127)→ `.ghNotInstalled`、非0終了・空出力 → `.notLoggedIn(stderr)`
+- [ ] `ProcessCommandRunner` は `/usr/bin/env` 経由で起動し、`waitUntilExit` の前にパイプを読み切る(大出力デッドロック回避)
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス(FakeRunnerモックで4ケース以上)
+
+**Dependencies:** Task 1
+
+**Files likely touched:** `Core/Sources/Core/Auth/CommandRunner.swift`, `Core/Sources/Core/Auth/TokenProvider.swift`, `Core/Tests/CoreTests/TokenProviderTests.swift`
+
+**Estimated scope:** S(3ファイル)
+
+- [ ] 完了 → コミット: `feat: add TokenProvider backed by gh CLI`
+
+### Task 3: GitHubClient — GraphQLでPR/issue取得
+
+**Description:** エンドポイント注入可能な `GitHubClient` を作り、plan.mdのGraphQLクエリ(エイリアスで3検索を1本化)で `viewerLogin()` と `fetchItems()` を実装する。部分エラーはセクション単位のnilで表現し、HTTPステータス処理は共通関数に切り出す(Task 4でも使う)。
+
+**Acceptance criteria:**
+- [ ] `fetchItems` が3セクションをデコードする(CIState/ReviewDecisionのマッピング、`statusCheckRollup` null → `.none` を含む)
+- [ ] GraphQL部分エラー(`myPRs: null` + errors)→ `myPRs == nil`・他セクション非nil。`data: null` + errors → `.graphQL(messages)`
+- [ ] 401 → `.unauthorized`、403 + `X-RateLimit-Reset` → `.rateLimited(resetAt:)`
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス(`URLProtocol` スタブでHTTP層をモック)
+
+**Dependencies:** Task 1(モデル)
+
+**Files likely touched:** `Core/Sources/Core/GitHubClient/GitHubClient.swift`, `Core/Tests/CoreTests/GitHubClientTests.swift`
+
+**Estimated scope:** M(2ファイルだがデコードとエラー処理が厚い)
+
+- [ ] 完了 → コミット: `feat: add GitHubClient with GraphQL PR/issue fetching`
+
+### Task 4: GitHubClient — RESTで通知取得(条件付きリクエスト)
+
+**Description:** `GET /notifications` を `If-Modified-Since` 条件付きリクエストで叩く `fetchNotifications` を `GitHubClient` のextensionとして実装する。304と200を `NotificationsResult` で区別し、`Last-Modified` / `X-Poll-Interval` ヘッダを呼び出し側に返す。通知のAPI URLからブラウザ用webURLを導出する。
+
+**Acceptance criteria:**
+- [ ] 200: デコードした items と `lastModified` / `pollInterval` が返る。webURLが PullRequest → `/pull/N`、Issue → `/issues/N`、`subject.url` null・未知type → リポジトリトップになる
+- [ ] 304: 引数の `ifModifiedSince` がヘッダとして送信され `.notModified(pollInterval:)` が返る。引数nilなら `If-Modified-Since` を送らない
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス
+
+**Dependencies:** Task 3(共通ステータス処理)
+
+**Files likely touched:** `Core/Sources/Core/GitHubClient/Notifications.swift`, `Core/Tests/CoreTests/NotificationsTests.swift`
+
+**Estimated scope:** S(2ファイル)
+
+- [ ] 完了 → コミット: `feat: add REST notifications fetching with conditional requests`
+
+## Checkpoint 1: データ取得基盤
+
+- [ ] `cd Core && swift test` 全件パス
+- [ ] (任意)実トークンでplan.mdのGraphQLクエリを投げ、スキーマ想定を実データ確認
+
+## Phase 2: 監視ロジック
+
+### Task 5: SnapshotDiff — 差分イベント検出
+
+**Description:** 新旧スナップショットから通知対象イベントを検出する純粋関数を作る。アプリの核なのでテーブル駆動テスト(`(name, old, new, expected)` の配列)で最も厚くテストする。発火ルールはplan.mdの「差分イベントの発火ルール」を正とする。
+
+**Acceptance criteria:**
+- [ ] 初回(old nil)は空。新レビュー依頼・新着通知はid差分で発火し、既存では発火しない
+- [ ] CI: success→failure ○ / pending→failure ○ / failure→success は `ciRecovered` / pending→success ✕
+- [ ] レビュー: →approved ○ / →changesRequested ○ / 変化なし ✕。oldにない新規PRはCI/レビューイベントを発火しない
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス(テーブル駆動で全ルールを網羅)
+
+**Dependencies:** Task 1
+
+**Files likely touched:** `Core/Sources/Core/Polling/SnapshotDiff.swift`, `Core/Tests/CoreTests/SnapshotDiffTests.swift`
+
+**Estimated scope:** S(2ファイル)
+
+- [ ] 完了 → コミット: `feat: add snapshot diff event detection`
+
+### Task 6: PollingService — tick実行とエラー処理
+
+**Description:** `GitHubFetching` プロトコル(モック差し替え点)を定義し、1tick分のオーケストレーション(fetch → 304/部分エラー補完 → 差分検出 → スナップショット更新)とエラー処理(401リトライ / レート制限延期 / ネットワーク断)を actor に実装する。時刻は `now` クロージャで注入する。
+
+**Acceptance criteria:**
+- [ ] 正常系: 初回tickはイベントなし、2回目で差分イベント。`ifModifiedSince` に前回の `Last-Modified` を渡し、304なら前回通知を保持して再通知しない。nilセクションは前回値で補完
+- [ ] 401 → `refreshToken()` + 1回リトライ(成功なら `.updated`、再失敗で `.failed(.auth)`)。ネットワークエラー → `.failed(.network)` でスナップショット保持、復帰後は失敗前との差分でイベントが出る
+- [ ] レート制限: reset前のtickはAPIを呼ばず即 `.failed(.rateLimited)`、`now` を進めると再開。`effectiveInterval` は max(ユーザー設定, X-Poll-Interval)
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス(MockClientで呼び出し回数・受信ヘッダを検証)
+
+**Dependencies:** Task 3, 4, 5
+
+**Files likely touched:** `Core/Sources/Core/Polling/PollingService.swift`, `Core/Tests/CoreTests/PollingServiceTests.swift`
+
+**Estimated scope:** M(2ファイルだが状態機械が厚い)
+
+- [ ] 完了 → コミット: `feat: add PollingService with error handling and rate-limit deferral`
+
+### Task 7: Notifier — イベント→通知内容の変換
+
+**Description:** イベント列を `NotificationPrefs`(4トグル)でフィルタし、タイトル・本文・URLを持つ `NotificationContent` に変換する純粋関数を作る。本文はPR系 `"o/r#12 <title>"`、通知 `"o/r <title>"`。
+
+**Acceptance criteria:**
+- [ ] 各イベント種別のタイトル・body・url(PRの `url` / 通知の `webURL`)のマッピングが正しい
+- [ ] prefsがfalseの種別は出力されない(`ciFailure` は ciFailed/ciRecovered、`reviewDecision` は approved/changesRequested の両方を制御)
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス
+
+**Dependencies:** Task 5(Event型)
+
+**Files likely touched:** `Core/Sources/Core/Notifier.swift`, `Core/Tests/CoreTests/NotifierTests.swift`
+
+**Estimated scope:** XS〜S(2ファイル)
+
+- [ ] 完了 → コミット: `feat: add Notifier event-to-content mapping with prefs`
+
+### Task 8: AppState — @Observableなアプリ状態
+
+**Description:** UI層が表示する唯一の状態 `AppState`(`@Observable @MainActor`)を作る。snapshot / lastUpdated / status に加え、バッジ件数(レビュー依頼数+未読通知数)とCI失敗フラグを導出する。
+
+**Acceptance criteria:**
+- [ ] 空snapshotで badgeCount 0 / hasCIFailure false
+- [ ] レビュー依頼2 + 通知1 + CI失敗PR1 のsnapshotで badgeCount 3 / hasCIFailure true
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス(`@MainActor` テストクラス)
+
+**Dependencies:** Task 1
+
+**Files likely touched:** `Core/Sources/Core/AppState.swift`, `Core/Tests/CoreTests/AppStateTests.swift`
+
+**Estimated scope:** XS(2ファイル)
+
+- [ ] 完了 → コミット: `feat: add observable AppState`
+
+## Checkpoint 2: Core完成(App層へのゲート)
+
+- [ ] `cd Core && swift test` 全件パス
+- [ ] SPEC.mdのエラー処理要件(ネットワーク/認証/レート制限/部分エラー)に対応するテストが存在する
+- [ ] **Xcode本体がインストール済みで `xcodebuild -version` が通る**(未了ならここで停止して人間に確認)
+- [ ] 人間レビュー
+
+## Phase 3: App層(要Xcode。テストなし・手動確認)
+
+### Task 9: アプリターゲットscaffold(XcodeGen + MenuBarExtra)
+
+**Description:** `project.yml`(XcodeGen定義: LSUIElement、ad-hoc署名、SWIFT_VERSION 6.0、Coreパッケージ依存)と最小の `@main` App(`MenuBarExtra` + `.menuBarExtraStyle(.window)` に固定テキスト)を作り、ビルド・起動できる状態にする。
+
+**Acceptance criteria:**
+- [ ] `xcodegen generate` → `xcodebuild` が成功する
+- [ ] 起動するとメニューバーにアイコンが出てクリックでポップオーバーが開き、Dockにアイコンが出ない
+
+**Verification:**
+- [ ] 手動確認: `open build/Build/Products/Debug/GHMenubar.app`
+
+**Dependencies:** Checkpoint 2(Xcodeインストール)
+
+**Files likely touched:** `project.yml`, `App/GHMenubarApp.swift`, `App/Info.plist`(XcodeGen生成設定)
+
+**Estimated scope:** S(2〜3ファイル)
+
+- [ ] 完了 → コミット: `feat: scaffold menu bar app target with XcodeGen`
+
+### Task 10: AppController — 起動とポーリングループの結線
+
+**Description:** Coreの部品を結線する `@MainActor` な `AppController` を作る。起動時に token取得 → `viewerLogin()` 疎通確認 → ポーリングループ(tick → AppState反映 → `effectiveInterval` でsleep)。UserDefaultsキー(`pollInterval` / エンドポイント2種)を `DefaultsKey` enumに集約する。通知はこの時点ではprint出力でよい。メニューバーアイコンを `MenuBarLabel`(バッジ件数、CI失敗で警告アイコン)に差し替える。
+
+**Acceptance criteria:**
+- [ ] 起動後、実データがポーリングされ `AppState.lastUpdated` が更新され続ける
+- [ ] `.failed(.auth)` でループを抜けて `.authError`(再ログイン手順)を表示。token取得失敗時も同様
+- [ ] `.failed` でも前回snapshotは表示に残る(statusのみ変化)
+
+**Verification:**
+- [ ] 手動確認: 起動して1分待ちポーリングを確認。`gh auth logout` 状態で起動するとauthError表示(確認後 `gh auth login` で戻す)
+
+**Dependencies:** Task 2〜9
+
+**Files likely touched:** `App/AppController.swift`, `App/MenuBarLabel.swift`, `App/GHMenubarApp.swift`
+
+**Estimated scope:** M(3ファイル)
+
+- [ ] 完了 → コミット: `feat: wire polling loop into app via AppController`
+
+### Task 11: PopoverView — 4セクションUI
+
+**Description:** ポップオーバー本体(幅360・高さ最大480程度のScrollView)。ヘッダに「最終更新: N分前」+ status非okのときの警告文。4セクション(レビュー依頼 / 自分のPR / issue / 通知)、PR行にはCI・レビュー状態アイコン、isDraftは薄く。行クリックでブラウザを開く。フッタに「設定...」(`SettingsLink`)と「終了」。
+
+**Acceptance criteria:**
+- [ ] 実アカウントで4セクションが表示され、空セクションは「なし」を薄く表示
+- [ ] 行クリックで該当ページがブラウザで開く(通知行は `webURL ?? リポジトリURL`)
+- [ ] ネットワーク断で警告表示に変わり、復帰で自動的に戻る
+
+**Verification:**
+- [ ] 手動確認: 上記3点 + PR行のCI/レビューアイコン表示
+
+**Dependencies:** Task 10
+
+**Files likely touched:** `App/PopoverView.swift`, `App/GHMenubarApp.swift`
+
+**Estimated scope:** M(2ファイルだがUI密度が高い)
+
+- [ ] 完了 → コミット: `feat: add popover UI with four sections`
+
+### Task 12: macOS通知と設定画面
+
+**Description:** `UNUserNotificationCenter` ラッパー(許可要求、通知クリックでURLを開くdelegate)を作り、AppControllerのprintを差し替える。`NotificationPrefs` は毎tick UserDefaultsから構築(設定変更を即反映)。設定画面(`Form` + `@AppStorage`): ポーリング間隔Picker / 通知トグル4種 / エンドポイントTextField(次回起動で反映と注記)/ ログイン時自動起動(`SMAppService`)。
+
+**Acceptance criteria:**
+- [ ] 初回起動で通知許可ダイアログが出る。差分イベント(テストリポジトリでレビュー依頼を付ける等)で通知が届き、クリックで該当ページが開く
+- [ ] 設定で通知OFFにしたイベント種別は通知されない
+- [ ] 自動起動ONで `SMAppService.mainApp.status` がenabledになる
+
+**Verification:**
+- [ ] 手動確認: 上記3点
+
+**Dependencies:** Task 10(Task 11と並行可)
+
+**Files likely touched:** `App/UserNotificationPresenter.swift`, `App/SettingsView.swift`, `App/AppController.swift`, `App/GHMenubarApp.swift`
+
+**Estimated scope:** M(4ファイル)
+
+- [ ] 完了 → コミット: `feat: add macOS notifications and settings window`
+
+## Checkpoint 3: 完成
+
+- [ ] SPEC.mdのSuccess Criteriaを全て手動確認
+- [ ] 人間レビュー
