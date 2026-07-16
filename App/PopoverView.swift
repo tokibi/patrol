@@ -52,7 +52,7 @@ struct PopoverView: View {
             Divider()
             footer
         }
-        .frame(width: 920)
+        .frame(width: 1024)
         // MenuBarExtraのデフォルトは壁紙が透けるマテリアル。不透明にして読みやすさを優先する
         .background(Color(nsColor: .windowBackgroundColor))
     }
@@ -316,7 +316,7 @@ struct PopoverView: View {
                 notificationRow(item)
             }
         }
-        .frame(width: 340)
+        .frame(maxWidth: .infinity)
     }
 
     /// 通知行: クリックでコメント全文の展開をトグル、GitHubへはリンクアイコン(↗)から。
