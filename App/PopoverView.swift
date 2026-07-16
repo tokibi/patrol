@@ -196,7 +196,6 @@ struct PopoverView: View {
                 }
                 .padding(6)
             }
-            .scrollIndicators(.never)
             Divider()
             SidebarNavRow(
                 title: "設定",
@@ -262,7 +261,6 @@ struct PopoverView: View {
             .padding(.horizontal, 6)
             .padding(.bottom, 12)
         }
-        .scrollIndicators(.never)
         .frame(maxWidth: .infinity)
     }
 
@@ -524,7 +522,6 @@ struct PopoverView: View {
                 .padding(.horizontal, 6)
                 .padding(.bottom, 12)
             }
-            .scrollIndicators(.never)
         }
     }
 
