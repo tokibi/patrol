@@ -11,6 +11,7 @@ final class AppController {
         static let restBaseURL = "restBaseURL"                      // String
         static let notifyNewNotification = "notifyNewNotification"  // Bool、デフォルトtrue
         static let collapsedSections = "collapsedSections"          // [String](折りたたみ中のセクションid)
+        static let notificationsPaneVisible = "notificationsPaneVisible"  // Bool、デフォルトtrue
         // セクションごとの通知トグルは SectionConfig(sections.v1)に移行済み
     }
 

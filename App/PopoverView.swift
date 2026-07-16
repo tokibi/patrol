@@ -22,6 +22,8 @@ struct PopoverView: View {
     )
     @State private var dropTargetID: String?
     @State private var expandedNotificationIDs: Set<String> = []
+    @State private var notificationsPaneVisible: Bool =
+        UserDefaults.standard.object(forKey: AppController.DefaultsKey.notificationsPaneVisible) as? Bool ?? true
 
     var body: some View {
         ZStack {
@@ -37,8 +39,12 @@ struct PopoverView: View {
                         settingsPane
                     } else {
                         workColumn
+                        if notificationsPaneVisible {
+                            Divider()
+                            notificationColumn
+                        }
                         Divider()
-                        notificationColumn
+                        notificationRail
                     }
                 }
                 // MenuBarExtra(.window)ではScrollViewの理想高さが0になるため固定高さが必要
@@ -387,6 +393,28 @@ struct PopoverView: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// 右端のアイコンレール: 通知ペインの開閉トグル(ベル+件数)。
+    private var notificationRail: some View {
+        VStack(spacing: 0) {
+            NotificationRailToggle(
+                isOn: notificationsPaneVisible,
+                count: state.unreadNotificationCount
+            ) {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    notificationsPaneVisible.toggle()
+                }
+                UserDefaults.standard.set(
+                    notificationsPaneVisible,
+                    forKey: AppController.DefaultsKey.notificationsPaneVisible
+                )
+            }
+            Spacer()
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 4)
+        .frame(width: 36)
     }
 
     /// 通知行: クリックでコメント全文の展開をトグル、GitHubへはリンクアイコン(↗)から。
@@ -850,6 +878,41 @@ private struct LinkIconButton: View {
         )
         .onHover { isHovering = $0 }
         .help("GitHubで開く")
+    }
+}
+
+/// 通知レールのトグルボタン(ベル+未読件数)。開いているときは背景が付く。
+private struct NotificationRailToggle: View {
+    let isOn: Bool
+    let count: Int
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: "bell")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                Text("\(count)")
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+            }
+            .frame(width: 28)
+            .padding(.vertical, 6)
+            .contentShape(RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+        .background(
+            isOn
+                ? Color.primary.opacity(0.09)
+                : (isHovering ? Color.primary.opacity(0.06) : Color.clear),
+            in: RoundedRectangle(cornerRadius: 6)
+        )
+        .onHover { isHovering = $0 }
+        .help(isOn ? "通知を隠す" : "通知を表示")
     }
 }
 
