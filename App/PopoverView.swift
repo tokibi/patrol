@@ -6,7 +6,9 @@ import Core
 /// - 行はタイトル(13/medium/primary) + メタ行(11/secondary)の2段。階層はウェイトと不透明度で作る
 /// - 列ヘッダはスクロール外の固定ゾーン。件数と警告をここに集約する
 struct PopoverView: View {
-    let state: AppState
+    let controller: AppController
+
+    private var state: AppState { controller.state }
 
     enum Screen: Equatable {
         case main
@@ -66,6 +68,8 @@ struct PopoverView: View {
             editingSectionID = nil
         }
         state.configs = SectionConfigStore().load()
+        // クエリ変更・新規セクションのアイテムを次のtickを待たずに取得する
+        controller.refreshNow()
     }
 
     private func editorDialog(_ sectionID: UUID) -> some View {

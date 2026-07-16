@@ -19,11 +19,17 @@ final class AppController {
     private let notificationPresenter = UserNotificationPresenter()
     private let tokenProvider = TokenProvider()
     private var pollingTask: Task<Void, Never>?
+    private var sleepTask: Task<Void, Never>?
 
     func start() {
         notificationPresenter.requestAuthorization()
         pollingTask?.cancel()
         pollingTask = Task { await run() }
+    }
+
+    /// 待機中のsleepを中断して次のtickを即座に実行する(セクション定義の変更を即反映)
+    func refreshNow() {
+        sleepTask?.cancel()
     }
 
     // MARK: - Private
@@ -67,7 +73,10 @@ final class AppController {
                 return
             }
             let interval = await service.effectiveInterval(userInterval: userPollInterval())
-            try? await Task.sleep(for: .seconds(interval))
+            // refreshNow()で中断できるよう、sleepを独立したTaskにする
+            let sleep = Task { _ = try? await Task.sleep(for: .seconds(interval)) }
+            sleepTask = sleep
+            await sleep.value
         }
     }
 

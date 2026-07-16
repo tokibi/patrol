@@ -15,7 +15,7 @@ struct GHMenubarApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            PopoverView(state: controller.state)
+            PopoverView(controller: controller)
         } label: {
             MenuBarLabel(state: controller.state)
         }
