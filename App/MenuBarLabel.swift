@@ -31,6 +31,8 @@ struct MenuBarLabel: View {
         }
         .font(.system(size: 12, weight: .medium))
         .foregroundStyle(.black)
+        // 幅の提案に負けてTextが「…」に省略されないよう理想サイズで描画させる
+        .fixedSize()
         .frame(height: 16)
     }
 
