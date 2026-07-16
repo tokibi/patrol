@@ -264,3 +264,49 @@
 - [x] メニューバー常駐・バッジ表示・ポップオーバー4セクション表示をユーザー確認済み(2026-07-16)
 - [ ] 残りのSuccess Criteria手動確認(任意): 通知の実受信(テストリポジトリでレビュー依頼)、通知トグルOFFの動作、自動起動、`gh auth logout` 時の再ログイン案内表示
 - [ ] 人間レビュー
+
+## Phase 4: ポップオーバー一覧性改善(2026-07-16追加)
+
+### Task 13: AppState — セクション別件数への置き換え
+
+**Description:** メニューバーをセクション別のアイコン+数値表示にするため、`AppState.badgeCount`(レビュー依頼+通知の合算)を廃止し、`reviewRequestedCount` / `unreadNotificationCount` に置き換える。`hasCIFailure` は据え置き。
+
+**Acceptance criteria:**
+- [ ] `reviewRequestedCount` / `unreadNotificationCount` がsnapshotから導出される(snapshot nilなら0)
+- [ ] `badgeCount` が削除され、参照箇所が残っていない
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス
+
+**Dependencies:** Task 8
+
+**Files likely touched:** `Core/Sources/Core/AppState.swift`, `Core/Tests/CoreTests/AppStateTests.swift`
+
+**Estimated scope:** XS(2ファイル)
+
+- [ ] 完了 → コミット: `feat: replace badge count with per-section counts in AppState`
+
+### Task 14: 3列ポップオーバーとメニューバーのセクション別表示
+
+**Description:** PopoverViewを3列マルチカラム(PR列=レビュー依頼+自分のPR / issue列 / 通知列、各列独立スクロール、幅760・高さ520程度)に作り変える。各セクションヘッダに件数+警告を表示。MenuBarLabelをセクション別のアイコン+数値(レビュー依頼 / 通知、0件は数値非表示、CI失敗で警告アイコン)にする。
+
+**Acceptance criteria:**
+- [ ] ポップオーバーが3列で表示され、スクロールなしで全セクションの件数・状態が見える
+- [ ] 各列が独立してスクロールし、行クリックでブラウザが開く(既存動作の維持)
+- [ ] メニューバーにレビュー依頼数・通知数がアイコン+数値で出る(0件は数値非表示)。CI失敗時に警告アイコン
+
+**Verification:**
+- [ ] ビルド成功・起動・目視確認
+
+**Dependencies:** Task 13
+
+**Files likely touched:** `App/PopoverView.swift`, `App/MenuBarLabel.swift`
+
+**Estimated scope:** S(2ファイル)
+
+- [ ] 完了 → コミット: `feat: redesign popover with three-column layout and per-section menu bar counts`
+
+## Checkpoint 4: 一覧性改善
+
+- [ ] `cd Core && swift test` 全件パス
+- [ ] 3列表示・メニューバー表示のユーザー確認

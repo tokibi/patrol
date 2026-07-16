@@ -125,10 +125,12 @@ public enum AppStatus: Equatable, Sendable {
 @Observable @MainActor public final class AppState {
     public var snapshot: Snapshot?
     public var lastUpdated: Date?
-    public var status: AppStatus  // 初期値 .settingUp
-    public var badgeCount: Int    // レビュー依頼数 + 未読通知数
-    public var hasCIFailure: Bool // myPRs に isCIFailing がいるか
+    public var status: AppStatus            // 初期値 .settingUp
+    public var reviewRequestedCount: Int    // レビュー依頼数(メニューバー表示用)
+    public var unreadNotificationCount: Int // 未読通知数(メニューバー表示用)
+    public var hasCIFailure: Bool           // myPRs に isCIFailing がいるか
 }
+// 注: 当初あった badgeCount(合算)は2026-07-16のマルチカラム化でセクション別件数に置き換え
 ```
 
 ## データフロー
@@ -228,6 +230,19 @@ fragment prFields on PullRequest {
 
 - [ ] SPEC.mdのSuccess Criteriaを全て手動確認
 - [ ] 人間レビュー
+
+### Phase 4: ポップオーバー一覧性改善(2026-07-16追加)
+
+SPEC.mdの「一覧性」「メニューバー表示」要件に対応する。
+
+- [ ] Task 13: AppState — セクション別件数への置き換え(badgeCount廃止)
+- [ ] Task 14: 3列ポップオーバーとメニューバーのセクション別表示
+
+### Checkpoint 4: 一覧性改善
+
+- [ ] `cd Core && swift test` 全件パス
+- [ ] ポップオーバーが3列表示され、スクロールなしで全セクションの件数・状態が見える(ユーザー確認)
+- [ ] メニューバーにレビュー依頼数・通知数・CI警告が表示される(ユーザー確認)
 
 ## Risks and Mitigations
 
