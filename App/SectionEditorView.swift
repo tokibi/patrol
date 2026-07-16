@@ -2,43 +2,15 @@ import Core
 import SwiftUI
 
 /// セクション一覧(並び替え・追加・削除)。変更は即UserDefaultsに保存され、次のtickから反映される。
+/// 編集はダイアログ(親がハンドリング)で行う。
 struct SectionsSettingsView: View {
+    let onEditSection: (UUID) -> Void
+
     @State private var sections: [SectionConfig] = []
-    @State private var editingIndex: Int?
 
     private let store = SectionConfigStore()
 
     var body: some View {
-        Group {
-            if let index = editingIndex, sections.indices.contains(index) {
-                editorScreen(index: index)
-            } else {
-                listScreen
-            }
-        }
-        .onAppear { sections = store.load() }
-        .onChange(of: sections) { _, newValue in store.save(newValue) }
-    }
-
-    private func editorScreen(index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                editingIndex = nil
-            } label: {
-                Label("セクション一覧に戻る", systemImage: "chevron.left")
-                    .font(.system(size: 11))
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            SectionEditorView(section: $sections[index]) {
-                editingIndex = nil
-            }
-        }
-    }
-
-    private var listScreen: some View {
         VStack(alignment: .leading, spacing: 8) {
             List {
                 ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
@@ -62,7 +34,7 @@ struct SectionsSettingsView: View {
                                 .help("メニューバーの件数に含む")
                         }
                         Button("編集") {
-                            editingIndex = index
+                            onEditSection(section.id)
                         }
                         .controlSize(.small)
                     }
@@ -89,18 +61,17 @@ struct SectionsSettingsView: View {
 
             HStack {
                 Button {
-                    sections.append(
-                        SectionConfig(
-                            id: UUID(),
-                            name: "新しいセクション",
-                            query: SectionQueryForm().buildQuery(),
-                            notifyOnNewMatch: true,
-                            notifyOnCIChange: false,
-                            notifyOnReviewDecision: false,
-                            includeInBadge: false
-                        )
+                    let new = SectionConfig(
+                        id: UUID(),
+                        name: "新しいセクション",
+                        query: SectionQueryForm().buildQuery(),
+                        notifyOnNewMatch: true,
+                        notifyOnCIChange: false,
+                        notifyOnReviewDecision: false,
+                        includeInBadge: false
                     )
-                    editingIndex = sections.count - 1
+                    sections.append(new)
+                    onEditSection(new.id)
                 } label: {
                     Label("追加", systemImage: "plus")
                 }
@@ -114,6 +85,8 @@ struct SectionsSettingsView: View {
             .padding(.horizontal, 4)
         }
         .padding(12)
+        .onAppear { sections = store.load() }
+        .onChange(of: sections) { _, newValue in store.save(newValue) }
     }
 }
 

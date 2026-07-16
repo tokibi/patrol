@@ -4,13 +4,17 @@ import SwiftUI
 
 /// ポップオーバー内に埋め込む設定画面(サイズは親が決める)。
 struct SettingsView: View {
+    /// エディタダイアログを閉じるたびに変わり、セクション一覧を再読込させる
+    let refreshToken: Int
+    /// セクション編集ダイアログを開く(PopoverViewがハンドリング)
+    let onEditSection: (UUID) -> Void
+
     private enum Tab: Hashable {
         case general
         case sections
     }
 
-    // タブ内容の構造が変わる(セクション編集のインライン切り替え)とTabView内部の
-    // 選択状態がリセットされるため、明示的なselectionで保持する
+    // TabView内部の選択状態はビュー再構築でリセットされうるため、明示的なselectionで保持する
     @State private var selectedTab: Tab = .general
 
     var body: some View {
@@ -18,7 +22,8 @@ struct SettingsView: View {
             GeneralSettingsView()
                 .tabItem { Label("一般", systemImage: "gearshape") }
                 .tag(Tab.general)
-            SectionsSettingsView()
+            SectionsSettingsView(onEditSection: onEditSection)
+                .id(refreshToken)
                 .tabItem { Label("セクション", systemImage: "list.bullet.rectangle") }
                 .tag(Tab.sections)
         }

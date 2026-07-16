@@ -11,10 +11,12 @@ struct PopoverView: View {
     enum Screen: Equatable {
         case main
         case settings
-        case editor(UUID)
     }
 
     @State private var screen: Screen = .main
+    @State private var editingSectionID: UUID?
+    /// エディタを閉じるたびに増やし、設定画面のセクション一覧を再読込させる
+    @State private var editorRefreshToken = 0
     @State private var collapsedSectionIDs: Set<String> = Set(
         UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSections) ?? []
     )
@@ -22,39 +24,86 @@ struct PopoverView: View {
     @State private var expandedNotificationIDs: Set<String> = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            switch screen {
-            case .settings:
-                subScreenHeader("設定")
-                Divider()
-                SettingsView()
-                    // MenuBarExtra(.window)ではScrollViewの理想高さが0になるため固定高さが必要
+        ZStack {
+            VStack(alignment: .leading, spacing: 0) {
+                switch screen {
+                case .settings:
+                    subScreenHeader("設定")
+                    Divider()
+                    SettingsView(refreshToken: editorRefreshToken, onEditSection: openEditor)
+                        // MenuBarExtra(.window)ではScrollViewの理想高さが0になるため固定高さが必要
+                        .frame(height: 560)
+                case .main:
+                    if let banner = statusBanner {
+                        banner
+                        Divider()
+                    }
+                    HStack(alignment: .top, spacing: 0) {
+                        sidebar
+                        Divider()
+                        workColumn
+                        Divider()
+                        notificationColumn
+                    }
                     .frame(height: 560)
-            case let .editor(sectionID):
-                subScreenHeader("セクション設定")
+                }
                 Divider()
-                InlineSectionEditor(sectionID: sectionID) { closeSubScreen() }
-                    .frame(height: 560)
-            case .main:
-                if let banner = statusBanner {
-                    banner
-                    Divider()
-                }
-                HStack(alignment: .top, spacing: 0) {
-                    sidebar
-                    Divider()
-                    workColumn
-                    Divider()
-                    notificationColumn
-                }
-                .frame(height: 560)
+                footer
             }
-            Divider()
-            footer
+            if let sectionID = editingSectionID {
+                editorDialog(sectionID)
+            }
         }
         .frame(width: 1024)
         // MenuBarExtraのデフォルトは壁紙が透けるマテリアル。不透明にして読みやすさを優先する
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    // MARK: - Section editor dialog(同一ウィンドウ内のモーダル。シートはポップオーバーを閉じてしまう)
+
+    private func openEditor(_ id: UUID) {
+        withAnimation(.easeOut(duration: 0.15)) {
+            editingSectionID = id
+        }
+    }
+
+    private func closeEditor() {
+        withAnimation(.easeOut(duration: 0.15)) {
+            editingSectionID = nil
+        }
+        editorRefreshToken += 1
+        state.configs = SectionConfigStore().load()
+    }
+
+    private func editorDialog(_ sectionID: UUID) -> some View {
+        ZStack {
+            Color.black.opacity(0.25)
+                .contentShape(Rectangle())
+                .onTapGesture { closeEditor() }
+            VStack(spacing: 0) {
+                HStack {
+                    Text("セクション設定")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    FooterIconButton(symbol: "xmark", help: "閉じる") {
+                        closeEditor()
+                    }
+                    .keyboardShortcut(.cancelAction)
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 10)
+                .padding(.vertical, 8)
+                Divider()
+                InlineSectionEditor(sectionID: sectionID, onDone: closeEditor)
+                    .frame(height: 480)
+            }
+            .frame(width: 480)
+            .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator, lineWidth: 1))
+            .shadow(color: .black.opacity(0.25), radius: 24, y: 8)
+        }
+        .transition(.opacity.combined(with: .scale(scale: 0.97)))
     }
 
     private func subScreenHeader(_ title: String) -> some View {
@@ -106,7 +155,7 @@ struct PopoverView: View {
                         SidebarRow(
                             config: config,
                             count: sectionItems(config.id).count,
-                            onEdit: { screen = .editor(config.id) },
+                            onEdit: { openEditor(config.id) },
                             onToggleVisibility: { toggleVisibility(config.id) }
                         )
                         .dropDestination(for: String.self) { draggedIDs, _ in
@@ -162,7 +211,7 @@ struct PopoverView: View {
         sections.append(new)
         SectionConfigStore().save(sections)
         state.configs = sections
-        screen = .editor(new.id)
+        openEditor(new.id)
     }
 
     // MARK: - Columns
