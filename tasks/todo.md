@@ -475,3 +475,20 @@
 
 - [ ] `cd Core && swift test` 全件パス(Coreは無変更のため既存49テストの回帰確認のみ)
 - [ ] SPEC.md Success Criteriaのショートカット項目をユーザー確認(登録→他アプリ使用中に開閉/解除→無反応/未設定→従来同一)
+
+## Phase 8: ペイン幅のリサイズ(2026-07-16追加)
+
+### Task 27: ドラッグでのペイン幅・全体幅リサイズ
+
+**Description:** サイドバー幅(200固定)・通知列幅(可変等分)をUserDefaults永続化の `@State` に変え、ペイン境界のDividerに±4pxの不可視ドラッグハンドル(ホバーで左右リサイズカーソル)を重ねる。ウィンドウ左右端にも幅6pxの不可視ハンドルを置き、全体幅を変える(MenuBarExtraウィンドウはコンテンツサイズに追従)。アイテム一覧は残り幅を取る。どの操作でもアイテム一覧が最小幅を割らないよう動的にクランプする。
+
+**Acceptance criteria:**
+- [ ] サイドバー/一覧境界・一覧/通知境界・ウィンドウ左右端のドラッグでそれぞれ幅が変わり、再起動後も維持される
+- [ ] どの操作でもアイテム一覧が最小幅を割らない。通知ペイン非表示時・設定画面でも壊れない
+
+**Verification:**
+- [ ] 手動確認: 上記2点 + 境界ホバーでカーソルがリサイズ形状に変わる
+
+**Dependencies:** None / **Files:** `App/PopoverView.swift`, `App/AppController.swift`(DefaultsKey追加) / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: make popover panes and window width resizable by dragging`

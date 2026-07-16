@@ -27,6 +27,15 @@ struct PopoverView: View {
     @State private var expandedNotificationIDs: Set<String> = []
     @State private var notificationsPaneVisible: Bool =
         UserDefaults.standard.object(forKey: AppController.DefaultsKey.notificationsPaneVisible) as? Bool ?? true
+    @State private var popoverWidth: CGFloat = Self.storedWidth(
+        forKey: AppController.DefaultsKey.popoverWidth, default: 1024
+    )
+    @State private var sidebarWidth: CGFloat = Self.storedWidth(
+        forKey: AppController.DefaultsKey.sidebarWidth, default: 200
+    )
+    @State private var notificationColumnWidth: CGFloat = Self.storedWidth(
+        forKey: AppController.DefaultsKey.notificationColumnWidth, default: 390
+    )
 
     var body: some View {
         ZStack {
@@ -37,13 +46,23 @@ struct PopoverView: View {
                 }
                 HStack(alignment: .top, spacing: 0) {
                     sidebar
-                    Divider()
+                    ResizableDivider(
+                        sign: +1,
+                        value: { sidebarWidth },
+                        onResize: { sidebarWidth = clampedSidebarWidth($0) },
+                        onCommit: commitPaneWidths
+                    )
                     if screen == .settings {
                         settingsPane
                     } else {
                         workColumn
                         if notificationsPaneVisible {
-                            Divider()
+                            ResizableDivider(
+                                sign: -1,
+                                value: { notificationColumnWidth },
+                                onResize: { notificationColumnWidth = clampedNotificationColumnWidth($0) },
+                                onCommit: commitPaneWidths
+                            )
                             notificationColumn
                         }
                         Divider()
@@ -63,7 +82,27 @@ struct PopoverView: View {
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
         }
-        .frame(width: 1024)
+        .frame(width: popoverWidth)
+        // ウィンドウ左右端の不可視ハンドルで全体幅をリサイズする(MenuBarExtraのウィンドウは
+        // コンテンツサイズに追従するため、ルートの幅を変えればウィンドウごと変わる)
+        .overlay(alignment: .leading) {
+            WidthDragHandle(
+                sign: -1,
+                value: { popoverWidth },
+                onResize: { popoverWidth = clampedPopoverWidth($0) },
+                onCommit: commitPaneWidths
+            )
+            .frame(width: 6)
+        }
+        .overlay(alignment: .trailing) {
+            WidthDragHandle(
+                sign: +1,
+                value: { popoverWidth },
+                onResize: { popoverWidth = clampedPopoverWidth($0) },
+                onCommit: commitPaneWidths
+            )
+            .frame(width: 6)
+        }
         // MenuBarExtraのデフォルトは壁紙が透けるマテリアル。不透明にして読みやすさを優先する
         .background(Color(nsColor: .windowBackgroundColor))
         // UI文言は日本語ハードコードなので、相対時刻などのロケール依存文字列も日本語に固定する
@@ -211,7 +250,48 @@ struct PopoverView: View {
             }
             .padding(6)
         }
-        .frame(width: 200)
+        .frame(width: sidebarWidth)
+    }
+
+    // MARK: - Pane resizing
+
+    private static let minWorkColumnWidth: CGFloat = 300
+    private static let railWidth: CGFloat = 40
+
+    private static func storedWidth(forKey key: String, default defaultValue: CGFloat) -> CGFloat {
+        let value = UserDefaults.standard.double(forKey: key)
+        return value > 0 ? value : defaultValue
+    }
+
+    /// ドラッグ確定時にまとめて保存する(ドラッグ中の毎フレーム書き込みを避ける)
+    private func commitPaneWidths() {
+        let defaults = UserDefaults.standard
+        defaults.set(Double(popoverWidth), forKey: AppController.DefaultsKey.popoverWidth)
+        defaults.set(Double(sidebarWidth), forKey: AppController.DefaultsKey.sidebarWidth)
+        defaults.set(Double(notificationColumnWidth), forKey: AppController.DefaultsKey.notificationColumnWidth)
+    }
+
+    /// アイテム一覧(残り幅)が最小幅を割らないよう、他ペインの現在幅から上限を導く。
+    /// Divider3本(サイドバー右・通知左・レール左)は各1px
+    private func clampedSidebarWidth(_ proposed: CGFloat) -> CGFloat {
+        let available = popoverWidth - Self.minWorkColumnWidth - Self.railWidth - 2
+            - (notificationsPaneVisible ? notificationColumnWidth + 1 : 0)
+        return clamp(proposed, min: 160, max: min(400, available))
+    }
+
+    private func clampedNotificationColumnWidth(_ proposed: CGFloat) -> CGFloat {
+        let available = popoverWidth - sidebarWidth - Self.minWorkColumnWidth - Self.railWidth - 3
+        return clamp(proposed, min: 260, max: min(700, available))
+    }
+
+    private func clampedPopoverWidth(_ proposed: CGFloat) -> CGFloat {
+        let lower = sidebarWidth + Self.minWorkColumnWidth + Self.railWidth + 2
+            + (notificationsPaneVisible ? notificationColumnWidth + 1 : 0)
+        return clamp(proposed, min: lower, max: 1680)
+    }
+
+    private func clamp(_ value: CGFloat, min lower: CGFloat, max upper: CGFloat) -> CGFloat {
+        Swift.min(Swift.max(value, lower), Swift.max(lower, upper))
     }
 
     private func sectionItems(_ id: UUID) -> [WorkItem] {
@@ -449,7 +529,7 @@ struct PopoverView: View {
                 notificationRow(item)
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(width: notificationColumnWidth)
     }
 
     /// 通知APIはページングしていない(1ページ=最大50件)ため、50件は「50以上」を意味する
@@ -1190,6 +1270,59 @@ struct InlineSectionEditor: View {
         }
         .onAppear { sections = SectionConfigStore().load() }
         .onChange(of: sections) { _, newValue in SectionConfigStore().save(newValue) }
+    }
+}
+
+/// ドラッグで幅をリサイズする不可視ハンドル。ホバーで左右リサイズカーソルに変わる。
+/// ドラッグ開始時点の値を保持し、開始値+累積移動量で更新する(累積誤差を防ぐ)。
+private struct WidthDragHandle: View {
+    /// ハンドルを右へドラッグしたとき値が増えるなら+1、減るなら-1
+    let sign: CGFloat
+    let value: () -> CGFloat
+    let onResize: (CGFloat) -> Void
+    let onCommit: () -> Void
+
+    @State private var baseValue: CGFloat?
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                if hovering {
+                    NSCursor.resizeLeftRight.push()
+                } else {
+                    NSCursor.pop()
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 1)
+                    .onChanged { drag in
+                        let base = baseValue ?? value()
+                        baseValue = base
+                        onResize(base + sign * drag.translation.width)
+                    }
+                    .onEnded { _ in
+                        baseValue = nil
+                        onCommit()
+                    }
+            )
+    }
+}
+
+/// リサイズ可能なペイン境界。見た目は標準Dividerの1pxのまま、
+/// ±4pxの不可視ハンドルをオーバーレイで重ねる(レイアウト幅は増やさない)。
+private struct ResizableDivider: View {
+    let sign: CGFloat
+    let value: () -> CGFloat
+    let onResize: (CGFloat) -> Void
+    let onCommit: () -> Void
+
+    var body: some View {
+        Divider()
+            .overlay {
+                WidthDragHandle(sign: sign, value: value, onResize: onResize, onCommit: onCommit)
+                    .frame(width: 9)
+            }
     }
 }
 

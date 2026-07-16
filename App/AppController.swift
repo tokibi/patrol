@@ -19,6 +19,9 @@ final class AppController {
         static let notifyNewNotification = "notifyNewNotification"  // Bool、デフォルトtrue
         static let collapsedSections = "collapsedSections"          // [String](折りたたみ中のセクションid)
         static let notificationsPaneVisible = "notificationsPaneVisible"  // Bool、デフォルトtrue
+        static let popoverWidth = "popoverWidth"                    // Double、デフォルト1024
+        static let sidebarWidth = "sidebarWidth"                    // Double、デフォルト200
+        static let notificationColumnWidth = "notificationColumnWidth"  // Double、デフォルト390
         // セクションごとの通知トグルは SectionConfig(sections.v1)に移行済み
     }
 
