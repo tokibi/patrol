@@ -309,4 +309,131 @@
 ## Checkpoint 4: 一覧性改善
 
 - [x] `cd Core && swift test` 全件パス(35テスト)
-- [x] 3列表示・メニューバー表示・設定ウィンドウ前面化のユーザー確認(2026-07-16)
+- [x] 3列表示・メニューバー表示・設定ウィンドウ前面化のユーザー確認(2026-07-16。その後2列+ゆとりレイアウトに改善)
+
+## Phase 5: カスタムセクション(2026-07-16追加)
+
+コントラクトの詳細は `tasks/plan.md` の「Phase 5 主要コントラクト」を正とする。
+
+### Task 15: SectionConfig / WorkItem / SectionConfigStore
+
+**Description:** セクション定義(`SectionConfig`: 名前+クエリ+通知3トグル+バッジトグル)、PR/issue混在を表す `WorkItem`、UserDefaults永続化の `SectionConfigStore`(未保存ならプリセット3種)を作る。
+
+**Acceptance criteria:**
+- [ ] `SectionConfig` がCodableでencode→decodeラウンドトリップする
+- [ ] `SectionConfigStore.load()` が未保存時にプリセット3種(レビュー依頼/自分のPR/アサインissue)を返し、`save()` 後は保存値を返す
+- [ ] `WorkItem` のid・`pullRequest` アクセサが正しい
+
+**Verification:** `cd Core && swift test`
+
+**Dependencies:** None / **Files:** `Core/Sources/Core/Models.swift`, `Core/Sources/Core/Sections.swift`, `Core/Tests/CoreTests/SectionsTests.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: add section config model, work item, and persistent store`
+
+### Task 16: GitHubClient — 動的セクションクエリ
+
+**Description:** `fetchItems`/`ItemsResult` を `fetchSections(_ configs:) -> [SectionFetchResult]` に置き換える。エイリアス `s0..sN` + GraphQL variablesで1クエリに束ね、`__typename` でPR/issueを判別。GraphQL部分エラーはセクション単位の `errorMessage` に対応付ける。
+
+**Acceptance criteria:**
+- [ ] 2セクション(PRクエリ/issueクエリ)が1リクエストでデコードされ、送信ボディのvariablesに各クエリ文字列が入る
+- [ ] 部分エラー: `s1: null` + errors(path: s1)→ 該当セクションのみ `items == nil` + `errorMessage`
+- [ ] 401/403系のステータス処理は従来通り(既存checkStatusを共用)
+
+**Verification:** `cd Core && swift test`
+
+**Dependencies:** Task 15 / **Files:** `Core/Sources/Core/GitHubClient/GitHubClient.swift`, `Core/Tests/CoreTests/GitHubClientTests.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: fetch user-defined sections via dynamic GraphQL query`
+
+### Task 17: Snapshot/SnapshotDiff の一般化
+
+**Description:** `Snapshot` を `sections: [SectionSnapshot]` + `notifications` に再定義し、`Event` にセクション情報を内包させる。差分はセクションidで対応付け、oldに存在しないセクションはイベントを出さない(新規セクション/定義変更直後の抑制がここで自然に効く)。
+
+**Acceptance criteria:**
+- [ ] newMatch: セクション内に新idが現れたら発火(PR/issueとも)。既存では発火しない
+- [ ] CI/レビュー変化: 同一セクション同一idのPRで従来ルール通り発火
+- [ ] oldに存在しないセクションid・初回(old nil)はイベントなし
+
+**Verification:** `cd Core && swift test`(テーブル駆動を移植・拡張)
+
+**Dependencies:** Task 15 / **Files:** `Core/Sources/Core/Polling/SnapshotDiff.swift`, `Core/Sources/Core/Models.swift`, `Core/Tests/CoreTests/SnapshotDiffTests.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: generalize snapshot diff to user-defined sections`
+
+### Task 18: PollingService — 動的セクションと定義変更抑制
+
+**Description:** `tick(configs:)` に変更。セクションの前回値補完・差分をidで対応付け、**クエリが変わったセクションは前回値補完と差分の対象から外す**(=そのtickは通知されない)。エラー処理・304・レート制限の挙動は維持。
+
+**Acceptance criteria:**
+- [ ] 2tick目で newMatch が出る / 304で通知保持 / 部分エラーは前回値補完(すべてセクション版で)
+- [ ] クエリを変更したセクションは変更直後のtickでイベントを出さず、次のtickから差分が出る
+- [ ] 401リトライ / レート制限延期 / ネットワークエラーの挙動が維持されている
+
+**Verification:** `cd Core && swift test`
+
+**Dependencies:** Task 16, 17 / **Files:** `Core/Sources/Core/Polling/PollingService.swift`, `Core/Tests/CoreTests/PollingServiceTests.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: poll user-defined sections with definition-change suppression`
+
+### Task 19: Notifier / AppState の一般化
+
+**Description:** `NotificationPrefs` を廃止し、イベントに内包された `SectionConfig` のトグルでフィルタする `Notifier.contents(for:newNotificationEnabled:)` に変更。`AppState` は `configs` を持ち、badgeCount=バッジONセクションの合計、hasCIFailure=CI通知ONセクション内の失敗PR、に再定義。
+
+**Acceptance criteria:**
+- [ ] newMatch/CI系/レビュー系がそれぞれのセクショントグルでフィルタされる。newMatchのtitleは「\(セクション名)に追加」
+- [ ] badgeCountがincludeInBadgeのセクションだけ合算される。hasCIFailureがnotifyOnCIChangeのセクションだけ見る
+
+**Verification:** `cd Core && swift test`
+
+**Dependencies:** Task 17 / **Files:** `Core/Sources/Core/Notifier.swift`, `Core/Sources/Core/AppState.swift`, 対応テスト2本 / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: drive notifications and badge from per-section settings`
+
+### Task 20: SectionQueryForm — フォーム⇄クエリ変換
+
+**Description:** フォームUI(種別/対象/ラベル含む・除く/リポジトリ)の背後のモデル。`buildQuery()` でクエリ文字列を生成し、`init?(parsing:)` で表現可能なクエリを解析(不能ならnil→詳細モード)。
+
+**Acceptance criteria:**
+- [ ] 代表的な組み合わせのbuildQueryが正しい(例: PR+レビュー依頼+label:need_review → `is:open is:pr review-requested:@me label:need_review`)
+- [ ] parsing: buildQueryの出力をラウンドトリップできる。未知の修飾子や引用符付きはnil
+
+**Verification:** `cd Core && swift test`
+
+**Dependencies:** None / **Files:** `Core/Sources/Core/SectionQueryForm.swift`, `Core/Tests/CoreTests/SectionQueryFormTests.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: add form model that builds and parses section queries`
+
+### Task 21: App — 動的セクションの表示
+
+**Description:** AppControllerが毎tick `SectionConfigStore` からconfigsを読み `tick(configs:)` に渡し、`AppState.configs` を更新。PopoverViewは左列をセクション設定順の動的ゾーン(先頭が可変、以降は件数に応じた高さ)で描画し、セクションエラーはゾーン内に表示。MenuBarLabelはbadgeCount+通知数に変更。
+
+**Acceptance criteria:**
+- [ ] プリセット3セクションで従来と同等の表示・通知が動く
+- [ ] メニューバーがバッジONセクション合計+通知数になる
+
+**Verification:** ビルド成功・起動・ポーリング確認(print)
+
+**Dependencies:** Task 15〜19 / **Files:** `App/AppController.swift`, `App/PopoverView.swift`, `App/MenuBarLabel.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: render user-defined sections in popover and menu bar`
+
+### Task 22: App — 設定画面のセクションエディタ
+
+**Description:** 設定画面をタブ化(一般/セクション)し、セクション一覧(並び替え・追加・削除・最大10)と編集UI(名前、フォームモード⇄詳細モード、通知3トグル、バッジトグル)を作る。保存は `SectionConfigStore` 経由、反映は次tick。
+
+**Acceptance criteria:**
+- [ ] セクションの追加・編集・削除・並び替えができ、次のtickからポップオーバーに反映される
+- [ ] フォームで組めない既存クエリは詳細モードで開く。フォーム⇄詳細の切り替えができる
+- [ ] `label:need_review` のセクションが作れる(実地はCheckpoint 5)
+
+**Verification:** ビルド成功・起動・操作確認
+
+**Dependencies:** Task 20, 21 / **Files:** `App/SettingsView.swift`, `App/SectionEditorView.swift`(新規) / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: add section editor to settings`
+
+## Checkpoint 5: カスタムセクション完成
+
+- [ ] `cd Core && swift test` 全件パス
+- [ ] プリセット3セクションが従来同等に動く(ユーザー確認)
+- [ ] `label:need_review` セクションを実際に作り、ラベル付与で通知が来る(ユーザー確認)

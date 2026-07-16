@@ -240,9 +240,122 @@ SPEC.mdの「一覧性」「メニューバー表示」要件に対応する。
 
 ### Checkpoint 4: 一覧性改善
 
+- [x] `cd Core && swift test` 全件パス
+- [x] 2列レイアウト・メニューバー表示のユーザー確認(2026-07-16。3列は途中で2列に変更)
+
+### Phase 5: カスタムセクション(2026-07-16追加)
+
+SPEC.mdの「カスタムセクション」要件に対応する。固定3セクションをユーザー定義セクション(名前+検索クエリ+通知3トグル+バッジトグル、最大10個)に置き換える。
+
+- [ ] Task 15: SectionConfig / WorkItem / SectionConfigStore(Core)
+- [ ] Task 16: GitHubClient — 動的セクションクエリ(Core)
+- [ ] Task 17: Snapshot/SnapshotDiff の一般化(Core)
+- [ ] Task 18: PollingService — 動的セクションと定義変更抑制(Core)
+- [ ] Task 19: Notifier / AppState の一般化(Core)
+- [ ] Task 20: SectionQueryForm — フォーム⇄クエリ変換(Core)
+- [ ] Task 21: App — 動的セクションの表示(AppController / PopoverView / MenuBarLabel)
+- [ ] Task 22: App — 設定画面のセクションエディタ
+
+### Checkpoint 5: カスタムセクション完成
+
 - [ ] `cd Core && swift test` 全件パス
-- [ ] ポップオーバーが3列表示され、スクロールなしで全セクションの件数・状態が見える(ユーザー確認)
-- [ ] メニューバーにレビュー依頼数・通知数・CI警告が表示される(ユーザー確認)
+- [ ] プリセット3セクションが従来同等に動く(ユーザー確認)
+- [ ] `label:need_review` セクションを実際に作り、想定通り動く(ユーザー確認)
+
+## Phase 5 主要コントラクト
+
+```swift
+// Models.swift 追加
+public enum WorkItem: Equatable, Identifiable, Sendable {
+    case pullRequest(PullRequest)
+    case issue(Issue)
+    public var id: String            // 中身のid
+    public var pullRequest: PullRequest?  // PR側のとき非nil
+}
+
+// Sections.swift(新規)
+public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
+    public var id: UUID
+    public var name: String
+    public var query: String                 // GitHub検索クエリ(保存形式はこれに統一)
+    public var notifyOnNewMatch: Bool        // 新しくマッチしたら通知
+    public var notifyOnCIChange: Bool        // CI失敗・回復で通知
+    public var notifyOnReviewDecision: Bool  // 承認・要修正で通知
+    public var includeInBadge: Bool          // メニューバー件数に含める
+}
+@MainActor public final class SectionConfigStore {
+    public init(defaults: UserDefaults = .standard)
+    public func load() -> [SectionConfig]    // 未保存ならプリセット3種
+    public func save(_ sections: [SectionConfig])
+    public static var presets: [SectionConfig]
+}
+public static let maxSections = 10
+
+// SectionQueryForm.swift(新規): フォームUIの背後のモデル。クエリ文字列を生成/可能なら解析
+public struct SectionQueryForm: Equatable, Sendable {
+    public enum Kind: String, CaseIterable, Sendable { case pullRequest, issue }
+    public enum Involvement: String, CaseIterable, Sendable {
+        case reviewRequested, authored, assigned, mentioned
+    }
+    public var kind: Kind
+    public var involvement: Involvement
+    public var includeLabels: [String]
+    public var excludeLabels: [String]
+    public var repo: String                  // 空 = 指定なし。"owner/name" or "org:name"
+    public func buildQuery() -> String       // 常に is:open を含む
+    public init?(parsing query: String)      // 表現できないクエリはnil(→詳細モード)
+}
+
+// Snapshot 再定義
+public struct SectionSnapshot: Equatable, Identifiable, Sendable {
+    public let id: UUID                      // SectionConfig.id
+    public var items: [WorkItem]
+    public var errorMessage: String?         // クエリ不正等(このセクションのみエラー表示)
+}
+public struct Snapshot: Equatable, Sendable {
+    public var sections: [SectionSnapshot]   // configs順
+    public var notifications: [NotificationItem]
+}
+
+// GitHubClient
+public struct SectionFetchResult: Equatable, Sendable {
+    public let items: [WorkItem]?            // nil = 取得失敗(呼び出し側が前回値で補完)
+    public let errorMessage: String?
+}
+public func fetchSections(_ configs: [SectionConfig]) async throws -> [SectionFetchResult]
+// エイリアス s0..sN + GraphQL variables($q0: String!...)で1クエリに束ねる。
+// nodes に __typename を含め PullRequest/Issue を判別。旧 fetchItems/ItemsResult は削除
+
+// Event 再定義(SectionConfigを内包し、Notifierのフィルタを自明にする)
+public enum Event: Equatable, Sendable {
+    case newMatch(section: SectionConfig, item: WorkItem)
+    case ciFailed(section: SectionConfig, pr: PullRequest)
+    case ciRecovered(section: SectionConfig, pr: PullRequest)
+    case reviewApproved(section: SectionConfig, pr: PullRequest)
+    case changesRequested(section: SectionConfig, pr: PullRequest)
+    case newNotification(NotificationItem)
+}
+public enum SnapshotDiff {
+    // セクションはidで対応付け。oldに存在しないセクション(新規/定義変更後)はイベントなし
+    public static func events(old: Snapshot?, new: Snapshot, configs: [SectionConfig]) -> [Event]
+}
+
+// PollingService
+public func tick(configs: [SectionConfig]) async -> TickOutcome
+// 内部: prevQueries: [UUID: String] を保持。クエリが変わったセクションは
+// (1)前回値補完の対象外 (2)差分計算時にoldから除外(=そのtickは通知抑制)
+
+// Notifier(NotificationPrefsは廃止)
+public static func contents(for events: [Event], newNotificationEnabled: Bool) -> [NotificationContent]
+// newMatch→section.notifyOnNewMatch / ci系→notifyOnCIChange / レビュー系→notifyOnReviewDecision
+// newMatchの文言: title「\(section.name)に追加」body「o/r#12 タイトル」
+
+// AppState
+public var configs: [SectionConfig]          // AppControllerが毎tick更新
+public var badgeCount: Int                   // includeInBadge ONのセクションのitems合計
+public var hasCIFailure: Bool                // notifyOnCIChange ONのセクション内に失敗PR
+public var unreadNotificationCount: Int      // 維持。reviewRequestedCountは廃止
+```
 
 ## Risks and Mitigations
 
