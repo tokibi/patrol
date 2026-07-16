@@ -176,81 +176,12 @@ final class GitHubClientTests: XCTestCase {
         XCTAssertEqual(capturedAuth, "Bearer gho_secret")
     }
 
-    func testFetchItemsDecodesAllSections() async throws {
-        let body = #"""
-        {"data": {
-          "reviewRequested": {"nodes": [{
-            "id": "PR_rr1", "title": "Review me", "url": "https://github.com/o/r/pull/12",
-            "number": 12, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
-            "repository": {"nameWithOwner": "o/r"},
-            "reviewDecision": "REVIEW_REQUIRED",
-            "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "FAILURE"}}}]}
-          }]},
-          "myPRs": {"nodes": [{
-            "id": "PR_my1", "title": "My draft", "url": "https://github.com/o/r/pull/13",
-            "number": 13, "updatedAt": "2026-07-02T12:00:00Z", "isDraft": true,
-            "repository": {"nameWithOwner": "o/r"},
-            "reviewDecision": null,
-            "commits": {"nodes": [{"commit": {"statusCheckRollup": null}}]}
-          }]},
-          "assignedIssues": {"nodes": [
-            {},
-            {
-              "id": "I_1", "title": "Broken", "url": "https://github.com/o/r/issues/34",
-              "number": 34, "updatedAt": "2026-07-03T12:00:00Z",
-              "repository": {"nameWithOwner": "o/r"}
-            }
-          ]}
-        }}
-        """#
-        StubURLProtocol.handler = { _ in (makeHTTPResponse(status: 200), Data(body.utf8)) }
-
-        let items = try await makeClient().fetchItems()
-
-        let rr = try XCTUnwrap(items.reviewRequested)
-        XCTAssertEqual(rr.count, 1)
-        XCTAssertEqual(rr[0].id, "PR_rr1")
-        XCTAssertEqual(rr[0].ciState, .failure)
-        XCTAssertEqual(rr[0].reviewDecision, .reviewRequired)
-        XCTAssertEqual(rr[0].repository, "o/r")
-        XCTAssertEqual(rr[0].number, 12)
-
-        let my = try XCTUnwrap(items.myPRs)
-        XCTAssertEqual(my.count, 1)
-        XCTAssertTrue(my[0].isDraft)
-        XCTAssertEqual(my[0].ciState, .none)
-        XCTAssertEqual(my[0].reviewDecision, .none)
-
-        let issues = try XCTUnwrap(items.assignedIssues)
-        XCTAssertEqual(issues.count, 1, "空ノード({})は除外される")
-        XCTAssertEqual(issues[0].id, "I_1")
-        XCTAssertEqual(issues[0].number, 34)
-    }
-
-    func testFetchItemsKeepsOtherSectionsOnPartialError() async throws {
-        let body = #"""
-        {"data": {
-          "reviewRequested": {"nodes": []},
-          "myPRs": null,
-          "assignedIssues": {"nodes": []}
-        },
-        "errors": [{"message": "timeout on myPRs"}]}
-        """#
-        StubURLProtocol.handler = { _ in (makeHTTPResponse(status: 200), Data(body.utf8)) }
-
-        let items = try await makeClient().fetchItems()
-
-        XCTAssertNil(items.myPRs)
-        XCTAssertNotNil(items.reviewRequested)
-        XCTAssertNotNil(items.assignedIssues)
-    }
-
-    func testFetchItemsThrowsGraphQLErrorWhenDataIsNull() async {
+    func testFetchSectionsThrowsGraphQLErrorWhenDataIsNull() async {
         let body = #"{"data": null, "errors": [{"message": "boom"}]}"#
         StubURLProtocol.handler = { _ in (makeHTTPResponse(status: 200), Data(body.utf8)) }
 
         do {
-            _ = try await makeClient().fetchItems()
+            _ = try await makeClient().fetchSections([TestData.section()])
             XCTFail("expected GitHubClientError")
         } catch let error as GitHubClientError {
             XCTAssertEqual(error, .graphQL(["boom"]))
@@ -263,7 +194,7 @@ final class GitHubClientTests: XCTestCase {
         StubURLProtocol.handler = { _ in (makeHTTPResponse(status: 401), Data()) }
 
         do {
-            _ = try await makeClient().fetchItems()
+            _ = try await makeClient().fetchSections([TestData.section()])
             XCTFail("expected GitHubClientError")
         } catch let error as GitHubClientError {
             XCTAssertEqual(error, .unauthorized)
@@ -278,7 +209,7 @@ final class GitHubClientTests: XCTestCase {
         }
 
         do {
-            _ = try await makeClient().fetchItems()
+            _ = try await makeClient().fetchSections([TestData.section()])
             XCTFail("expected GitHubClientError")
         } catch let error as GitHubClientError {
             XCTAssertEqual(error, .rateLimited(resetAt: Date(timeIntervalSince1970: 1_780_000_000)))

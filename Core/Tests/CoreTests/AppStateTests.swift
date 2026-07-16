@@ -4,38 +4,57 @@ import Core
 
 @MainActor
 final class AppStateTests: XCTestCase {
+    private let badged = TestData.section(
+        id: UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!,
+        name: "バッジ対象", notifyCI: true, badge: true
+    )
+    private let unbadged = TestData.section(
+        id: UUID(uuidString: "00000000-0000-0000-0000-00000000000B")!,
+        name: "バッジ対象外", notifyCI: false, badge: false
+    )
+
     func testInitialStateIsSettingUpWithZeroCounts() {
         let state = AppState()
 
         XCTAssertEqual(state.status, .settingUp)
         XCTAssertNil(state.snapshot)
-        XCTAssertNil(state.lastUpdated)
-        XCTAssertEqual(state.reviewRequestedCount, 0)
+        XCTAssertEqual(state.badgeCount, 0)
         XCTAssertEqual(state.unreadNotificationCount, 0)
         XCTAssertFalse(state.hasCIFailure)
     }
 
-    func testPerSectionCountsAndCIFailureDeriveFromSnapshot() {
+    func testBadgeCountSumsOnlyBadgedSections() {
         let state = AppState()
-
+        state.configs = [badged, unbadged]
         state.snapshot = TestData.snapshot(
-            reviewRequested: [TestData.pr(id: "R1"), TestData.pr(id: "R2")],
-            myPRs: [TestData.pr(id: "M", ci: .failure)],
-            notifications: [TestData.notification(id: "N1")]
+            sections: [
+                TestData.sectionSnapshot(id: badged.id, items: [
+                    .pullRequest(TestData.pr(id: "A")),
+                    .issue(TestData.issue(id: "B")),
+                ]),
+                TestData.sectionSnapshot(id: unbadged.id, items: [
+                    .pullRequest(TestData.pr(id: "C")),
+                ]),
+            ],
+            notifications: [TestData.notification(id: "N")]
         )
 
-        XCTAssertEqual(state.reviewRequestedCount, 2)
+        XCTAssertEqual(state.badgeCount, 2, "includeInBadgeのセクションだけ合算")
         XCTAssertEqual(state.unreadNotificationCount, 1)
-        XCTAssertTrue(state.hasCIFailure)
     }
 
-    func testNoCIFailureWhenMyPRsAreHealthy() {
+    func testHasCIFailureLooksOnlyAtCINotifyingSections() {
         let state = AppState()
+        state.configs = [badged, unbadged]
 
-        state.snapshot = TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .success)])
+        state.snapshot = TestData.snapshot(sections: [
+            TestData.sectionSnapshot(id: unbadged.id, items: [.pullRequest(TestData.pr(id: "C", ci: .failure))]),
+        ])
+        XCTAssertFalse(state.hasCIFailure, "CI通知OFFのセクションの失敗は警告しない")
 
-        XCTAssertEqual(state.reviewRequestedCount, 0, "自分のPRとissueは件数に数えない")
-        XCTAssertEqual(state.unreadNotificationCount, 0)
-        XCTAssertFalse(state.hasCIFailure)
+        state.snapshot = TestData.snapshot(sections: [
+            TestData.sectionSnapshot(id: badged.id, items: [.pullRequest(TestData.pr(id: "A", ci: .failure))]),
+        ])
+        XCTAssertTrue(state.hasCIFailure)
     }
 }

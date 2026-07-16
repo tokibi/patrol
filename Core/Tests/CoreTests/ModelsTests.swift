@@ -80,17 +80,18 @@ enum TestData {
     }
 
     static func snapshot(
-        reviewRequested: [PullRequest] = [],
-        myPRs: [PullRequest] = [],
-        issues: [Issue] = [],
+        sections: [SectionSnapshot] = [],
         notifications: [NotificationItem] = []
     ) -> Snapshot {
-        Snapshot(
-            reviewRequested: reviewRequested,
-            myPRs: myPRs,
-            assignedIssues: issues,
-            notifications: notifications
-        )
+        Snapshot(sections: sections, notifications: notifications)
+    }
+
+    static func sectionSnapshot(
+        id: UUID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+        items: [WorkItem] = [],
+        errorMessage: String? = nil
+    ) -> SectionSnapshot {
+        SectionSnapshot(id: id, items: items, errorMessage: errorMessage)
     }
 }
 

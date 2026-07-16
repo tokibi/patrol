@@ -129,22 +129,28 @@ public enum WorkItem: Equatable, Identifiable, Sendable {
     }
 }
 
-/// 1回のポーリングで取得した監視対象4種の完全な状態。差分検出の入力になる。
+/// あるtickでの1セクションの状態。idは `SectionConfig.id` に対応する。
+public struct SectionSnapshot: Equatable, Identifiable, Sendable {
+    public let id: UUID
+    public var items: [WorkItem]
+    /// クエリ不正等、このセクションだけの取得エラー(他セクションは動作継続)
+    public var errorMessage: String?
+
+    public init(id: UUID, items: [WorkItem], errorMessage: String? = nil) {
+        self.id = id
+        self.items = items
+        self.errorMessage = errorMessage
+    }
+}
+
+/// 1回のポーリングで取得した監視対象の完全な状態。差分検出の入力になる。
 public struct Snapshot: Equatable, Sendable {
-    public var reviewRequested: [PullRequest]
-    public var myPRs: [PullRequest]
-    public var assignedIssues: [Issue]
+    /// セクション定義(configs)の順に並ぶ
+    public var sections: [SectionSnapshot]
     public var notifications: [NotificationItem]
 
-    public init(
-        reviewRequested: [PullRequest] = [],
-        myPRs: [PullRequest] = [],
-        assignedIssues: [Issue] = [],
-        notifications: [NotificationItem] = []
-    ) {
-        self.reviewRequested = reviewRequested
-        self.myPRs = myPRs
-        self.assignedIssues = assignedIssues
+    public init(sections: [SectionSnapshot] = [], notifications: [NotificationItem] = []) {
+        self.sections = sections
         self.notifications = notifications
     }
 }

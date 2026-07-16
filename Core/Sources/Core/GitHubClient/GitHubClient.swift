@@ -23,23 +23,6 @@ public enum GitHubClientError: Error, Equatable {
     case graphQL([String])
 }
 
-public struct ItemsResult: Equatable, Sendable {
-    /// nil = そのセクションの取得失敗(GraphQL部分エラー)。呼び出し側が前回値で補完する。
-    public let reviewRequested: [PullRequest]?
-    public let myPRs: [PullRequest]?
-    public let assignedIssues: [Issue]?
-
-    public init(
-        reviewRequested: [PullRequest]?,
-        myPRs: [PullRequest]?,
-        assignedIssues: [Issue]?
-    ) {
-        self.reviewRequested = reviewRequested
-        self.myPRs = myPRs
-        self.assignedIssues = assignedIssues
-    }
-}
-
 public struct SectionFetchResult: Equatable, Sendable {
     /// nil = このセクションの取得失敗(呼び出し側が前回値で補完する)
     public let items: [WorkItem]?
@@ -75,19 +58,6 @@ public struct GitHubClient: Sendable {
             throw GitHubClientError.graphQL(envelope.errorMessages)
         }
         return viewer.login
-    }
-
-    public func fetchItems() async throws -> ItemsResult {
-        let data = try await postGraphQL(query: Self.itemsQuery)
-        let envelope = try Self.decoder.decode(GraphQLEnvelope<ItemsData>.self, from: data)
-        guard let items = envelope.data else {
-            throw GitHubClientError.graphQL(envelope.errorMessages)
-        }
-        return ItemsResult(
-            reviewRequested: items.reviewRequested.map { $0.pullRequests },
-            myPRs: items.myPRs.map { $0.pullRequests },
-            assignedIssues: items.assignedIssues.map { $0.issues }
-        )
     }
 
     /// ユーザー定義セクションをエイリアス s0..sN + variables で1クエリに束ねて取得する。
@@ -182,30 +152,6 @@ public struct GitHubClient: Sendable {
         return data
     }
 
-    static let itemsQuery = """
-    query {
-      reviewRequested: search(query: "is:open is:pr review-requested:@me", type: ISSUE, first: 30) {
-        nodes { ...prFields }
-      }
-      myPRs: search(query: "is:open is:pr author:@me", type: ISSUE, first: 30) {
-        nodes { ...prFields }
-      }
-      assignedIssues: search(query: "is:open is:issue assignee:@me", type: ISSUE, first: 30) {
-        nodes {
-          ... on Issue {
-            id title url number updatedAt
-            repository { nameWithOwner }
-          }
-        }
-      }
-    }
-    fragment prFields on PullRequest {
-      id title url number updatedAt isDraft
-      repository { nameWithOwner }
-      reviewDecision
-      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
-    }
-    """
 }
 
 // MARK: - GraphQL response decoding
@@ -247,19 +193,10 @@ private struct ViewerData: Decodable {
     }
 }
 
-private struct ItemsData: Decodable {
-    let reviewRequested: SearchResult?
-    let myPRs: SearchResult?
-    let assignedIssues: SearchResult?
-}
-
 /// PRとissueのフィールドを全てoptionalで持つ共用ノード。
 /// インラインフラグメント不一致の `{}` は必須フィールド欠落として除外する。
 private struct SearchResult: Decodable {
     let nodes: [Node]?
-
-    var pullRequests: [PullRequest] { (nodes ?? []).compactMap { $0.pullRequest } }
-    var issues: [Issue] { (nodes ?? []).compactMap { $0.issue } }
 
     /// __typename でPR/issueを判別する(Discussion等の未対応タイプは除外)
     var workItems: [WorkItem] {

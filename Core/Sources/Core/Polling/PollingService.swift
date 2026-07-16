@@ -3,7 +3,7 @@ import Foundation
 /// GitHubClientのモック差し替え点。
 public protocol GitHubFetching: Sendable {
     func viewerLogin() async throws -> String
-    func fetchItems() async throws -> ItemsResult
+    func fetchSections(_ configs: [SectionConfig]) async throws -> [SectionFetchResult]
     func fetchNotifications(ifModifiedSince: String?) async throws -> NotificationsResult
 }
 
@@ -28,6 +28,8 @@ public actor PollingService {
     private let now: @Sendable () -> Date
 
     private var previousSnapshot: Snapshot?
+    /// セクションごとの「最後に取得へ成功したクエリ」。クエリ変更・取得失敗の判定に使う。
+    private var lastFetchedQueries: [UUID: String] = [:]
     private var lastModified: String?
     private var serverPollInterval: Int?
     private var deferUntil: Date?
@@ -42,15 +44,15 @@ public actor PollingService {
         self.now = now
     }
 
-    public func tick() async -> TickOutcome {
+    public func tick(configs: [SectionConfig]) async -> TickOutcome {
         if let deferUntil, now() < deferUntil {
             return .failed(.rateLimited(until: deferUntil))
         }
         deferUntil = nil
 
         do {
-            let (items, notifications) = try await fetchWithAuthRetry()
-            let (snapshot, events) = apply(items: items, notifications: notifications)
+            let (results, notifications) = try await fetchWithAuthRetry(configs)
+            let (snapshot, events) = apply(configs: configs, results: results, notifications: notifications)
             return .updated(snapshot, events)
         } catch GitHubClientError.unauthorized {
             return .failed(.auth)
@@ -69,22 +71,26 @@ public actor PollingService {
 
     // MARK: - Private
 
-    private func fetchWithAuthRetry() async throws -> (ItemsResult, NotificationsResult) {
+    private func fetchWithAuthRetry(_ configs: [SectionConfig]) async throws -> ([SectionFetchResult], NotificationsResult) {
         do {
-            return try await fetchBoth()
+            return try await fetchBoth(configs)
         } catch GitHubClientError.unauthorized {
             try await refreshToken()
-            return try await fetchBoth()
+            return try await fetchBoth(configs)
         }
     }
 
-    private func fetchBoth() async throws -> (ItemsResult, NotificationsResult) {
-        let items = try await client.fetchItems()
+    private func fetchBoth(_ configs: [SectionConfig]) async throws -> ([SectionFetchResult], NotificationsResult) {
+        let sections = try await client.fetchSections(configs)
         let notifications = try await client.fetchNotifications(ifModifiedSince: lastModified)
-        return (items, notifications)
+        return (sections, notifications)
     }
 
-    private func apply(items: ItemsResult, notifications: NotificationsResult) -> (Snapshot, [Event]) {
+    private func apply(
+        configs: [SectionConfig],
+        results: [SectionFetchResult],
+        notifications: NotificationsResult
+    ) -> (Snapshot, [Event]) {
         let notificationItems: [NotificationItem]
         switch notifications {
         case let .notModified(pollInterval):
@@ -96,15 +102,44 @@ public actor PollingService {
             serverPollInterval = pollInterval ?? serverPollInterval
         }
 
-        // nilセクション(GraphQL部分エラー)は前回値で補完する
-        let snapshot = Snapshot(
-            reviewRequested: items.reviewRequested ?? previousSnapshot?.reviewRequested ?? [],
-            myPRs: items.myPRs ?? previousSnapshot?.myPRs ?? [],
-            assignedIssues: items.assignedIssues ?? previousSnapshot?.assignedIssues ?? [],
-            notifications: notificationItems
+        let previousSections = Dictionary(
+            (previousSnapshot?.sections ?? []).map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
         )
+        // 「既知」判定はこのtick開始時点の値で行う(ループ内の更新に影響されないようコピー)
+        let knownQueries = lastFetchedQueries
 
-        let events = SnapshotDiff.events(old: previousSnapshot, new: snapshot)
+        var sections: [SectionSnapshot] = []
+        for (config, result) in zip(configs, results) {
+            // 前tickまでに同じクエリで取得成功しているセクションだけが「既知」
+            let isKnown = knownQueries[config.id] == config.query
+            let items: [WorkItem]
+            if let fetched = result.items {
+                items = fetched
+                lastFetchedQueries[config.id] = config.query
+            } else if isKnown, let previous = previousSections[config.id] {
+                // 取得失敗は前回値で補完(クエリが変わっていない場合のみ)
+                items = previous.items
+            } else {
+                items = []
+            }
+            sections.append(SectionSnapshot(id: config.id, items: items, errorMessage: result.errorMessage))
+        }
+
+        let snapshot = Snapshot(sections: sections, notifications: notificationItems)
+
+        // クエリが変わったセクション(取得失敗中の新クエリ含む)は差分の対象から外す
+        // → 「新しくマッチした」の基準は変更後に初めて成功した取得結果になる
+        var effectiveOld = previousSnapshot
+        if effectiveOld != nil {
+            let configByID = Dictionary(configs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            effectiveOld!.sections.removeAll { section in
+                guard let config = configByID[section.id] else { return true }
+                return knownQueries[section.id] != config.query
+            }
+        }
+
+        let events = SnapshotDiff.events(old: effectiveOld, new: snapshot, configs: configs)
         previousSnapshot = snapshot
         return (snapshot, events)
     }

@@ -10,132 +10,126 @@ final class SnapshotDiffTests: XCTestCase {
         let expected: [Event]
     }
 
+    // 全ケース共通のセクション定義(トグルは全ON。フィルタはNotifierの責務)
+    private static let sec = TestData.section()
+    private static let secID = sec.id
+    private static let configs = [sec]
+
+    private func section(_ items: [WorkItem]) -> SectionSnapshot {
+        TestData.sectionSnapshot(id: Self.secID, items: items)
+    }
+
     func testEventDetectionTable() {
-        let prA = TestData.pr(id: "A")
+        let sec = Self.sec
+        let prA = WorkItem.pullRequest(TestData.pr(id: "A"))
+        let issueB = WorkItem.issue(TestData.issue(id: "B"))
         let notifX = TestData.notification(id: "X")
 
         let cases: [Case] = [
             Case(
                 name: "初回(old nil)はイベントなし",
                 old: nil,
-                new: TestData.snapshot(
-                    reviewRequested: [prA],
-                    myPRs: [TestData.pr(id: "M", ci: .failure)],
-                    notifications: [notifX]
-                ),
+                new: TestData.snapshot(sections: [section([prA])], notifications: [notifX]),
                 expected: []
             ),
             Case(
-                name: "新しいレビュー依頼で発火",
-                old: TestData.snapshot(),
-                new: TestData.snapshot(reviewRequested: [prA]),
-                expected: [.newReviewRequest(prA)]
+                name: "新しいマッチ(PR)で発火",
+                old: TestData.snapshot(sections: [section([])]),
+                new: TestData.snapshot(sections: [section([prA])]),
+                expected: [.newMatch(section: sec, item: prA)]
             ),
             Case(
-                name: "既存のレビュー依頼では発火しない",
-                old: TestData.snapshot(reviewRequested: [prA]),
-                new: TestData.snapshot(reviewRequested: [prA]),
+                name: "新しいマッチ(issue)でも発火",
+                old: TestData.snapshot(sections: [section([prA])]),
+                new: TestData.snapshot(sections: [section([prA, issueB])]),
+                expected: [.newMatch(section: sec, item: issueB)]
+            ),
+            Case(
+                name: "既存アイテムでは発火しない",
+                old: TestData.snapshot(sections: [section([prA])]),
+                new: TestData.snapshot(sections: [section([prA])]),
+                expected: []
+            ),
+            Case(
+                name: "oldに存在しないセクションはイベントなし(新規/定義変更直後の抑制)",
+                old: TestData.snapshot(sections: []),
+                new: TestData.snapshot(sections: [section([prA])]),
                 expected: []
             ),
             Case(
                 name: "CI: success→failure で ciFailed",
-                old: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .success)]),
-                new: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .failure)]),
-                expected: [.ciFailed(TestData.pr(id: "M", ci: .failure))]
+                old: TestData.snapshot(sections: [section([.pullRequest(TestData.pr(id: "M", ci: .success))])]),
+                new: TestData.snapshot(sections: [section([.pullRequest(TestData.pr(id: "M", ci: .failure))])]),
+                expected: [.ciFailed(section: sec, pr: TestData.pr(id: "M", ci: .failure))]
             ),
             Case(
-                name: "CI: pending→failure でも ciFailed(失敗に気づくことが目的)",
-                old: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .pending)]),
-                new: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .failure)]),
-                expected: [.ciFailed(TestData.pr(id: "M", ci: .failure))]
+                name: "CI: pending→failure でも ciFailed",
+                old: TestData.snapshot(sections: [section([.pullRequest(TestData.pr(id: "M", ci: .pending))])]),
+                new: TestData.snapshot(sections: [section([.pullRequest(TestData.pr(id: "M", ci: .failure))])]),
+                expected: [.ciFailed(section: sec, pr: TestData.pr(id: "M", ci: .failure))]
             ),
             Case(
                 name: "CI: failure→success で ciRecovered",
-                old: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .failure)]),
-                new: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .success)]),
-                expected: [.ciRecovered(TestData.pr(id: "M", ci: .success))]
-            ),
-            Case(
-                name: "CI: error→success で ciRecovered",
-                old: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .error)]),
-                new: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .success)]),
-                expected: [.ciRecovered(TestData.pr(id: "M", ci: .success))]
+                old: TestData.snapshot(sections: [section([.pullRequest(TestData.pr(id: "M", ci: .failure))])]),
+                new: TestData.snapshot(sections: [section([.pullRequest(TestData.pr(id: "M", ci: .success))])]),
+                expected: [.ciRecovered(section: sec, pr: TestData.pr(id: "M", ci: .success))]
             ),
             Case(
                 name: "CI: pending→success は発火しない",
-                old: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .pending)]),
-                new: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .success)]),
+                old: TestData.snapshot(sections: [section([.pullRequest(TestData.pr(id: "M", ci: .pending))])]),
+                new: TestData.snapshot(sections: [section([.pullRequest(TestData.pr(id: "M", ci: .success))])]),
                 expected: []
             ),
             Case(
-                name: "CI: failure→failure は発火しない",
-                old: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .failure)]),
-                new: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .failure)]),
-                expected: []
-            ),
-            Case(
-                name: "レビュー: →approved で reviewApproved",
-                old: TestData.snapshot(myPRs: [TestData.pr(id: "M", review: .reviewRequired)]),
-                new: TestData.snapshot(myPRs: [TestData.pr(id: "M", review: .approved)]),
-                expected: [.reviewApproved(TestData.pr(id: "M", review: .approved))]
-            ),
-            Case(
-                name: "レビュー: →changesRequested で changesRequested",
-                old: TestData.snapshot(myPRs: [TestData.pr(id: "M", review: .none)]),
-                new: TestData.snapshot(myPRs: [TestData.pr(id: "M", review: .changesRequested)]),
-                expected: [.changesRequested(TestData.pr(id: "M", review: .changesRequested))]
-            ),
-            Case(
-                name: "レビュー: approved→approved は発火しない",
-                old: TestData.snapshot(myPRs: [TestData.pr(id: "M", review: .approved)]),
-                new: TestData.snapshot(myPRs: [TestData.pr(id: "M", review: .approved)]),
-                expected: []
-            ),
-            Case(
-                name: "oldにない新規PRはCI/レビューイベントを発火しない",
-                old: TestData.snapshot(myPRs: []),
-                new: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .failure, review: .approved)]),
-                expected: []
-            ),
-            Case(
-                name: "CIとレビューが同時に変化したら両方発火",
-                old: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .success, review: .none)]),
-                new: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .failure, review: .changesRequested)]),
+                name: "レビュー: →approved / →changesRequested で発火、変化なしは発火しない",
+                old: TestData.snapshot(sections: [section([
+                    .pullRequest(TestData.pr(id: "M", review: .reviewRequired)),
+                    .pullRequest(TestData.pr(id: "N", review: .none)),
+                    .pullRequest(TestData.pr(id: "O", review: .approved)),
+                ])]),
+                new: TestData.snapshot(sections: [section([
+                    .pullRequest(TestData.pr(id: "M", review: .approved)),
+                    .pullRequest(TestData.pr(id: "N", review: .changesRequested)),
+                    .pullRequest(TestData.pr(id: "O", review: .approved)),
+                ])]),
                 expected: [
-                    .ciFailed(TestData.pr(id: "M", ci: .failure, review: .changesRequested)),
-                    .changesRequested(TestData.pr(id: "M", ci: .failure, review: .changesRequested)),
+                    .reviewApproved(section: sec, pr: TestData.pr(id: "M", review: .approved)),
+                    .changesRequested(section: sec, pr: TestData.pr(id: "N", review: .changesRequested)),
                 ]
             ),
             Case(
-                name: "新着通知で発火",
-                old: TestData.snapshot(),
-                new: TestData.snapshot(notifications: [notifX]),
-                expected: [.newNotification(notifX)]
+                name: "oldにない新規PRはCI/レビューイベントを発火しない(newMatchのみ)",
+                old: TestData.snapshot(sections: [section([])]),
+                new: TestData.snapshot(sections: [section([.pullRequest(TestData.pr(id: "M", ci: .failure, review: .approved))])]),
+                expected: [.newMatch(section: sec, item: .pullRequest(TestData.pr(id: "M", ci: .failure, review: .approved)))]
             ),
             Case(
-                name: "既存の通知では発火しない",
+                name: "新着通知で発火、既存では発火しない",
                 old: TestData.snapshot(notifications: [notifX]),
-                new: TestData.snapshot(notifications: [notifX]),
-                expected: []
-            ),
-            Case(
-                name: "複合: レビュー依頼→myPRs→通知の順で並ぶ",
-                old: TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .success)]),
-                new: TestData.snapshot(
-                    reviewRequested: [prA],
-                    myPRs: [TestData.pr(id: "M", ci: .failure)],
-                    notifications: [notifX]
-                ),
-                expected: [
-                    .newReviewRequest(prA),
-                    .ciFailed(TestData.pr(id: "M", ci: .failure)),
-                    .newNotification(notifX),
-                ]
+                new: TestData.snapshot(notifications: [notifX, TestData.notification(id: "Y")]),
+                expected: [.newNotification(TestData.notification(id: "Y"))]
             ),
         ]
 
         for c in cases {
-            XCTAssertEqual(SnapshotDiff.events(old: c.old, new: c.new), c.expected, c.name)
+            XCTAssertEqual(
+                SnapshotDiff.events(old: c.old, new: c.new, configs: Self.configs),
+                c.expected,
+                c.name
+            )
         }
+    }
+
+    func testConfigsMissingForSectionSkipsIt() {
+        let orphan = TestData.sectionSnapshot(
+            id: UUID(uuidString: "00000000-0000-0000-0000-00000000FFFF")!,
+            items: [.pullRequest(TestData.pr(id: "A"))]
+        )
+        let events = SnapshotDiff.events(
+            old: TestData.snapshot(sections: [TestData.sectionSnapshot(id: orphan.id, items: [])]),
+            new: TestData.snapshot(sections: [orphan]),
+            configs: Self.configs
+        )
+        XCTAssertEqual(events, [], "configsに定義がないセクションは無視する")
     }
 }

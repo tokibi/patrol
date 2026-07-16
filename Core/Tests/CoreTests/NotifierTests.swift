@@ -3,67 +3,68 @@ import XCTest
 import Core
 
 final class NotifierTests: XCTestCase {
+    private let sec = TestData.section(name: "レビュー待ち")
+
     func testMapsEventsToNotificationContents() {
         let pr = TestData.pr(id: "A", title: "Fix bug", repository: "o/r", number: 12)
+        let issue = TestData.issue(id: "B", title: "Broken", repository: "o/r", number: 34)
         let notif = TestData.notification(id: "X", title: "You were mentioned", repository: "o/r")
         let events: [Event] = [
-            .newReviewRequest(pr),
-            .ciFailed(pr),
+            .newMatch(section: sec, item: .pullRequest(pr)),
+            .newMatch(section: sec, item: .issue(issue)),
+            .ciFailed(section: sec, pr: pr),
             .newNotification(notif),
         ]
 
-        let contents = Notifier.contents(for: events, prefs: NotificationPrefs())
+        let contents = Notifier.contents(for: events, newNotificationEnabled: true)
 
-        XCTAssertEqual(contents.count, 3)
-        XCTAssertEqual(contents[0].title, "レビュー依頼")
+        XCTAssertEqual(contents.count, 4)
+        XCTAssertEqual(contents[0].title, "レビュー待ちに追加")
         XCTAssertEqual(contents[0].body, "o/r#12 Fix bug")
         XCTAssertEqual(contents[0].url, pr.url)
-        XCTAssertEqual(contents[1].title, "CI失敗")
-        XCTAssertEqual(contents[1].body, "o/r#12 Fix bug")
-        XCTAssertEqual(contents[2].title, "新着通知")
-        XCTAssertEqual(contents[2].body, "o/r You were mentioned")
-        XCTAssertEqual(contents[2].url, notif.webURL)
+        XCTAssertEqual(contents[1].body, "o/r#34 Broken")
+        XCTAssertEqual(contents[1].url, issue.url)
+        XCTAssertEqual(contents[2].title, "CI失敗")
+        XCTAssertEqual(contents[3].title, "新着通知")
+        XCTAssertEqual(contents[3].body, "o/r You were mentioned")
+        XCTAssertEqual(contents[3].url, notif.webURL)
     }
 
     func testMapsRemainingEventKinds() {
-        let pr = TestData.pr(id: "A", title: "Fix bug", repository: "o/r", number: 12)
+        let pr = TestData.pr(id: "A")
         let events: [Event] = [
-            .ciRecovered(pr),
-            .reviewApproved(pr),
-            .changesRequested(pr),
+            .ciRecovered(section: sec, pr: pr),
+            .reviewApproved(section: sec, pr: pr),
+            .changesRequested(section: sec, pr: pr),
         ]
 
-        let contents = Notifier.contents(for: events, prefs: NotificationPrefs())
+        let contents = Notifier.contents(for: events, newNotificationEnabled: true)
 
         XCTAssertEqual(contents.map(\.title), ["CI回復", "承認されました", "修正リクエスト"])
     }
 
-    func testPrefsFilterOutDisabledEventKinds() {
+    func testSectionTogglesFilterEachEventKind() {
         let pr = TestData.pr(id: "A")
+        let muted = TestData.section(notifyNew: false, notifyCI: false, notifyReview: false)
         let events: [Event] = [
-            .newReviewRequest(pr),
-            .ciFailed(pr),
-            .ciRecovered(pr),
-            .reviewApproved(pr),
-            .changesRequested(pr),
+            .newMatch(section: muted, item: .pullRequest(pr)),
+            .ciFailed(section: muted, pr: pr),
+            .ciRecovered(section: muted, pr: pr),
+            .reviewApproved(section: muted, pr: pr),
+            .changesRequested(section: muted, pr: pr),
+            .newMatch(section: sec, item: .pullRequest(pr)),
         ]
-        var prefs = NotificationPrefs()
-        prefs.ciFailure = false
-        prefs.reviewDecision = false
 
-        let contents = Notifier.contents(for: events, prefs: prefs)
+        let contents = Notifier.contents(for: events, newNotificationEnabled: true)
 
-        XCTAssertEqual(contents.map(\.title), ["レビュー依頼"],
-                       "ciFailureはciFailed/ciRecoveredを、reviewDecisionはapproved/changesRequestedを両方制御する")
+        XCTAssertEqual(contents.map(\.title), ["レビュー待ちに追加"],
+                       "OFFのセクションのイベントは全て落ちる")
     }
 
     func testNewNotificationCanBeDisabled() {
-        var prefs = NotificationPrefs()
-        prefs.newNotification = false
-
         let contents = Notifier.contents(
             for: [.newNotification(TestData.notification())],
-            prefs: prefs
+            newNotificationEnabled: false
         )
 
         XCTAssertTrue(contents.isEmpty)
