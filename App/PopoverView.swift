@@ -436,7 +436,11 @@ struct PopoverView: View {
             }
         } content: {
             HStack(alignment: .top, spacing: 10) {
-                glyph(Self.reasonSymbol(item.reason), style: AnyShapeStyle(.secondary), size: 15)
+                glyph(
+                    Self.reasonSymbol(item.reason),
+                    style: AnyShapeStyle(.secondary),
+                    size: Self.glyphPointSize(forSymbol: Self.reasonSymbol(item.reason))
+                )
                 VStack(alignment: .leading, spacing: 3) {
                     titleText(item.title)
                     if let excerpt = item.commentExcerpt, !excerpt.isEmpty {
@@ -647,6 +651,17 @@ struct PopoverView: View {
         case "state_change": "arrow.triangle.branch"
         case "subscribed": "bell"
         default: "bell"
+        }
+    }
+
+    /// 実描画サイズが14±1ptになるようシンボルごとに指定ptを補正する。
+    /// (円形シンボルは指定ptちょうどに描かれるが、その他は12〜19とばらつくため。実測に基づく)
+    static func glyphPointSize(forSymbol symbol: String) -> CGFloat {
+        switch symbol {
+        case "at", "gearshape", "person.badge.plus": 13
+        case "eye", "bubble.left": 12.5
+        case "person", "arrow.triangle.branch": 15
+        default: 13.5  // bell等
         }
     }
 
