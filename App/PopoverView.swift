@@ -15,8 +15,6 @@ struct PopoverView: View {
 
     @State private var screen: Screen = .main
     @State private var editingSectionID: UUID?
-    /// エディタを閉じるたびに増やし、設定画面のセクション一覧を再読込させる
-    @State private var editorRefreshToken = 0
     @State private var collapsedSectionIDs: Set<String> = Set(
         UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSections) ?? []
     )
@@ -26,27 +24,23 @@ struct PopoverView: View {
     var body: some View {
         ZStack {
             VStack(alignment: .leading, spacing: 0) {
-                switch screen {
-                case .settings:
-                    subScreenHeader("設定")
+                if screen == .main, let banner = statusBanner {
+                    banner
                     Divider()
-                    SettingsView(refreshToken: editorRefreshToken, onEditSection: openEditor)
-                        // MenuBarExtra(.window)ではScrollViewの理想高さが0になるため固定高さが必要
-                        .frame(height: 560)
-                case .main:
-                    if let banner = statusBanner {
-                        banner
-                        Divider()
-                    }
-                    HStack(alignment: .top, spacing: 0) {
-                        sidebar
-                        Divider()
+                }
+                HStack(alignment: .top, spacing: 0) {
+                    sidebar
+                    Divider()
+                    if screen == .settings {
+                        settingsPane
+                    } else {
                         workColumn
                         Divider()
                         notificationColumn
                     }
-                    .frame(height: 560)
                 }
+                // MenuBarExtra(.window)ではScrollViewの理想高さが0になるため固定高さが必要
+                .frame(height: 560)
                 Divider()
                 footer
             }
@@ -71,7 +65,6 @@ struct PopoverView: View {
         withAnimation(.easeOut(duration: 0.15)) {
             editingSectionID = nil
         }
-        editorRefreshToken += 1
         state.configs = SectionConfigStore().load()
     }
 
@@ -106,21 +99,24 @@ struct PopoverView: View {
         .transition(.opacity.combined(with: .scale(scale: 0.97)))
     }
 
-    private func subScreenHeader(_ title: String) -> some View {
-        HStack {
-            Text(title)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Spacer()
+    /// 右ペイン全体に表示する設定(一般設定のみ。セクション管理はサイドバーに一本化)
+    private var settingsPane: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                Text("設定")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 14)
+            .padding(.bottom, 8)
+            GeneralSettingsView()
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-    }
-
-    private func closeSubScreen() {
-        // セクション定義の変更を表示に即反映する
-        state.configs = SectionConfigStore().load()
-        screen = .main
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Sidebar
@@ -180,6 +176,15 @@ struct PopoverView: View {
                 }
                 .padding(6)
             }
+            Divider()
+            SidebarNavRow(
+                title: "設定",
+                symbol: "gearshape",
+                isSelected: screen == .settings
+            ) {
+                screen = screen == .settings ? .main : .settings
+            }
+            .padding(6)
         }
         .frame(width: 180)
     }
@@ -624,16 +629,6 @@ struct PopoverView: View {
 
     private var footer: some View {
         HStack {
-            FooterIconButton(
-                symbol: screen == .main ? "gearshape" : "chevron.left",
-                help: screen == .main ? "設定" : "戻る"
-            ) {
-                if screen == .main {
-                    screen = .settings
-                } else {
-                    closeSubScreen()
-                }
-            }
             Spacer()
             footerStatus
             Spacer()
@@ -847,6 +842,42 @@ private struct FooterIconButton: View {
     }
 }
 
+/// サイドバー下部のナビ行(設定)。選択中は背景が付く。
+private struct SidebarNavRow: View {
+    let title: String
+    let symbol: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 16)
+                Text(title)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.primary)
+                Spacer()
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .contentShape(RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+        .background(
+            isSelected
+                ? Color.primary.opacity(0.09)
+                : (isHovering ? Color.primary.opacity(0.06) : Color.clear),
+            in: RoundedRectangle(cornerRadius: 6)
+        )
+        .onHover { isHovering = $0 }
+    }
+}
+
 /// サイドバーのセクション行。ホバーで編集(⚙)と表示切り替え(👁)を出す。
 private struct SidebarRow: View {
     let config: SectionConfig
@@ -915,7 +946,14 @@ struct InlineSectionEditor: View {
     var body: some View {
         Group {
             if let index = sections.firstIndex(where: { $0.id == sectionID }) {
-                SectionEditorView(section: $sections[index], onDone: onDone)
+                SectionEditorView(
+                    section: $sections[index],
+                    onDone: onDone,
+                    onDelete: {
+                        sections.removeAll { $0.id == sectionID }
+                        onDone()
+                    }
+                )
             } else {
                 Text("セクションが見つかりません")
                     .foregroundStyle(.secondary)

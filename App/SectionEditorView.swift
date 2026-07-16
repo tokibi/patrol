@@ -1,95 +1,6 @@
 import Core
 import SwiftUI
 
-/// セクション一覧(並び替え・追加・削除)。変更は即UserDefaultsに保存され、次のtickから反映される。
-/// 編集はダイアログ(親がハンドリング)で行う。
-struct SectionsSettingsView: View {
-    let onEditSection: (UUID) -> Void
-
-    @State private var sections: [SectionConfig] = []
-
-    private let store = SectionConfigStore()
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            List {
-                ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
-                    HStack(spacing: 8) {
-                        Image(systemName: section.symbolName)
-                            .foregroundStyle(.secondary)
-                            .frame(width: 20)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(section.name)
-                                .font(.system(size: 13, weight: .medium))
-                            Text(section.query)
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                        }
-                        Spacer()
-                        if section.includeInBadge {
-                            Image(systemName: "number.square")
-                                .foregroundStyle(.secondary)
-                                .help("メニューバーの件数に含む")
-                        }
-                        Button("編集") {
-                            onEditSection(section.id)
-                        }
-                        .controlSize(.small)
-                    }
-                    .padding(.vertical, 2)
-                    .contextMenu {
-                        Button("上へ移動") {
-                            sections.move(fromOffsets: IndexSet(integer: index), toOffset: index - 1)
-                        }
-                        .disabled(index == 0)
-                        Button("下へ移動") {
-                            sections.move(fromOffsets: IndexSet(integer: index), toOffset: index + 2)
-                        }
-                        .disabled(index == sections.count - 1)
-                        Divider()
-                        Button("削除", role: .destructive) {
-                            sections.remove(at: index)
-                        }
-                    }
-                }
-                .onMove { sections.move(fromOffsets: $0, toOffset: $1) }
-                .onDelete { sections.remove(atOffsets: $0) }
-            }
-            .frame(minHeight: 220)
-
-            HStack {
-                Button {
-                    let new = SectionConfig(
-                        id: UUID(),
-                        name: "新しいセクション",
-                        query: SectionQueryForm().buildQuery(),
-                        notifyOnNewMatch: true,
-                        notifyOnCIChange: false,
-                        notifyOnReviewDecision: false,
-                        includeInBadge: false
-                    )
-                    sections.append(new)
-                    onEditSection(new.id)
-                } label: {
-                    Label("追加", systemImage: "plus")
-                }
-                .disabled(sections.count >= SectionConfig.maxSections)
-
-                Spacer()
-                Text("変更は次回のポーリングから反映されます")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 4)
-        }
-        .padding(12)
-        .onAppear { sections = store.load() }
-        .onChange(of: sections) { _, newValue in store.save(newValue) }
-    }
-}
-
 /// 1セクションの編集。条件はフォーム/詳細(クエリ直書き)の2モード。
 /// シートではなくインラインで表示する(MenuBarExtraのウィンドウ内でシートを閉じると
 /// ポップオーバーごと閉じてしまうため)。
@@ -97,7 +8,10 @@ struct SectionEditorView: View {
     @Binding var section: SectionConfig
     /// 完了時に呼ばれる(親が一覧へ戻す)
     var onDone: () -> Void
+    /// 削除時に呼ばれる(nilなら削除ボタンを出さない)
+    var onDelete: (() -> Void)?
 
+    @State private var confirmingDelete = false
     @State private var useForm = true
     @State private var form = SectionQueryForm()
     @State private var includeLabelsText = ""
@@ -182,6 +96,17 @@ struct SectionEditorView: View {
             .formStyle(.grouped)
 
             HStack {
+                if let onDelete {
+                    // 誤操作防止の2段階確認(confirmationDialogはMenuBarExtraウィンドウで不安定)
+                    Button(confirmingDelete ? "本当に削除する" : "削除...", role: .destructive) {
+                        if confirmingDelete {
+                            onDelete()
+                        } else {
+                            confirmingDelete = true
+                        }
+                    }
+                    .foregroundStyle(.red)
+                }
                 Spacer()
                 Button("完了") { onDone() }
                     .keyboardShortcut(.defaultAction)
