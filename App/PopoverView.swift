@@ -8,23 +8,115 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    prSection(title: "レビュー依頼", prs: state.snapshot?.reviewRequested ?? [])
-                    prSection(title: "自分のPR", prs: state.snapshot?.myPRs ?? [])
-                    issueSection(title: "アサインissue", issues: state.snapshot?.assignedIssues ?? [])
-                    notificationSection(title: "通知", items: state.snapshot?.notifications ?? [])
-                }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .top, spacing: 0) {
+                prColumn
+                Divider()
+                issueColumn
+                Divider()
+                notificationColumn
             }
-            // MenuBarExtra(.window)はコンテンツの理想サイズでウィンドウを決めるが、
-            // ScrollViewの理想高さは0になるため、maxHeightではなく固定高さが必要
-            .frame(height: 480)
+            // MenuBarExtra(.window)ではScrollViewの理想高さが0になるため固定高さが必要
+            .frame(height: 440)
             Divider()
             footer
         }
-        .frame(width: 360)
+        .frame(width: 760)
+    }
+
+    // MARK: - Columns
+
+    private var prColumn: some View {
+        column {
+            Section {
+                prRows(state.snapshot?.reviewRequested ?? [])
+            } header: {
+                sectionHeader("レビュー依頼", count: state.snapshot?.reviewRequested.count)
+            }
+            Section {
+                prRows(state.snapshot?.myPRs ?? [])
+            } header: {
+                sectionHeader(
+                    "自分のPR",
+                    count: state.snapshot?.myPRs.count,
+                    showWarning: state.hasCIFailure
+                )
+            }
+        }
+    }
+
+    private var issueColumn: some View {
+        column {
+            Section {
+                let issues = state.snapshot?.assignedIssues ?? []
+                if issues.isEmpty {
+                    emptyRow
+                } else {
+                    ForEach(issues) { issue in
+                        row(url: issue.url) {
+                            Text("\(issue.repository)#\(issue.number) \(issue.title)")
+                                .lineLimit(2)
+                        }
+                    }
+                }
+            } header: {
+                sectionHeader("アサインissue", count: state.snapshot?.assignedIssues.count)
+            }
+        }
+    }
+
+    private var notificationColumn: some View {
+        column {
+            Section {
+                let items = state.snapshot?.notifications ?? []
+                if items.isEmpty {
+                    emptyRow
+                } else {
+                    ForEach(items) { item in
+                        row(url: item.webURL) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(item.title)
+                                    .lineLimit(2)
+                                Text("\(item.repository) · \(item.reason)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            } header: {
+                sectionHeader("通知", count: state.snapshot?.notifications.count)
+            }
+        }
+    }
+
+    private func column(@ViewBuilder content: () -> some View) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 6, pinnedViews: [.sectionHeaders]) {
+                content()
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func prRows(_ prs: [PullRequest]) -> some View {
+        if prs.isEmpty {
+            emptyRow
+        } else {
+            ForEach(prs) { pr in
+                row(url: pr.url) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        ciIcon(pr.ciState)
+                        reviewIcon(pr.reviewDecision)
+                        Text("\(pr.repository)#\(pr.number) \(pr.title)")
+                            .lineLimit(2)
+                            .foregroundStyle(pr.isDraft ? .secondary : .primary)
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Header / Footer
@@ -89,70 +181,26 @@ struct PopoverView: View {
         .padding(.vertical, 8)
     }
 
-    // MARK: - Sections
-
-    @ViewBuilder
-    private func prSection(title: String, prs: [PullRequest]) -> some View {
-        sectionHeader(title)
-        if prs.isEmpty {
-            emptyRow
-        } else {
-            ForEach(prs) { pr in
-                row(url: pr.url) {
-                    HStack(spacing: 4) {
-                        ciIcon(pr.ciState)
-                        reviewIcon(pr.reviewDecision)
-                        Text("\(pr.repository)#\(pr.number) \(pr.title)")
-                            .lineLimit(1)
-                            .foregroundStyle(pr.isDraft ? .secondary : .primary)
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func issueSection(title: String, issues: [Issue]) -> some View {
-        sectionHeader(title)
-        if issues.isEmpty {
-            emptyRow
-        } else {
-            ForEach(issues) { issue in
-                row(url: issue.url) {
-                    Text("\(issue.repository)#\(issue.number) \(issue.title)")
-                        .lineLimit(1)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func notificationSection(title: String, items: [NotificationItem]) -> some View {
-        sectionHeader(title)
-        if items.isEmpty {
-            emptyRow
-        } else {
-            ForEach(items) { item in
-                row(url: item.webURL) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(item.title)
-                            .lineLimit(1)
-                        Text("\(item.repository) · \(item.reason)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-    }
-
     // MARK: - Building blocks
 
-    private func sectionHeader(_ title: String) -> some View {
-        Text(title)
-            .font(.caption)
-            .fontWeight(.semibold)
-            .foregroundStyle(.secondary)
+    private func sectionHeader(_ title: String, count: Int?, showWarning: Bool = false) -> some View {
+        HStack(spacing: 4) {
+            Text(title)
+                .fontWeight(.semibold)
+            if let count {
+                Text("(\(count))")
+            }
+            if showWarning {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+            }
+            Spacer()
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.vertical, 4)
+        // sticky header時に下の行が透けないようにする
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var emptyRow: some View {

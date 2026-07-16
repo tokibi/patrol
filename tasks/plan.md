@@ -236,7 +236,7 @@ fragment prFields on PullRequest {
 SPEC.mdの「一覧性」「メニューバー表示」要件に対応する。
 
 - [x] Task 13: AppState — セクション別件数への置き換え(badgeCount廃止)
-- [ ] Task 14: 3列ポップオーバーとメニューバーのセクション別表示
+- [x] Task 14: 3列ポップオーバーとメニューバーのセクション別表示
 
 ### Checkpoint 4: 一覧性改善
 

@@ -290,13 +290,13 @@
 
 **Description:** PopoverViewを3列マルチカラム(PR列=レビュー依頼+自分のPR / issue列 / 通知列、各列独立スクロール、幅760・高さ520程度)に作り変える。各セクションヘッダに件数+警告を表示。MenuBarLabelをセクション別のアイコン+数値(レビュー依頼 / 通知、0件は数値非表示、CI失敗で警告アイコン)にする。
 
-**Acceptance criteria:**
+**Acceptance criteria:**(実装済み。目視はユーザー確認)
 - [ ] ポップオーバーが3列で表示され、スクロールなしで全セクションの件数・状態が見える
 - [ ] 各列が独立してスクロールし、行クリックでブラウザが開く(既存動作の維持)
 - [ ] メニューバーにレビュー依頼数・通知数がアイコン+数値で出る(0件は数値非表示)。CI失敗時に警告アイコン
 
 **Verification:**
-- [ ] ビルド成功・起動・目視確認
+- [x] ビルド成功・起動・常駐確認。目視確認はユーザーへ
 
 **Dependencies:** Task 13
 
@@ -304,7 +304,7 @@
 
 **Estimated scope:** S(2ファイル)
 
-- [ ] 完了 → コミット: `feat: redesign popover with three-column layout and per-section menu bar counts`
+- [x] 完了 → コミット: `feat: redesign popover with three-column layout and per-section menu bar counts`
 
 ## Checkpoint 4: 一覧性改善
 
