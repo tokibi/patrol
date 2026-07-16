@@ -388,7 +388,12 @@ struct PopoverView: View {
     }
 
     private var notificationColumn: some View {
-        zone(title: "通知", symbolName: "bell", count: state.snapshot?.notifications.count) {
+        zone(
+            title: "通知",
+            symbolName: "bell",
+            count: state.snapshot?.notifications.count,
+            onMarkAllRead: { controller.markAllNotificationsRead() }
+        ) {
             rows(of: state.snapshot?.notifications ?? []) { item in
                 notificationRow(item)
             }
@@ -448,9 +453,14 @@ struct PopoverView: View {
                     ])
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                RowIconButton(symbol: "checkmark", help: "既読にする") {
+                    controller.markNotificationRead(item.id)
+                }
                 // コメントがある通知はアンカー付きURL(該当コメント位置)を優先する
                 if let url = item.commentWebURL ?? item.webURL {
-                    LinkIconButton(url: url)
+                    RowIconButton(symbol: "arrow.up.right", help: "GitHubで開く") {
+                        NSWorkspace.shared.open(url)
+                    }
                 }
             }
         }
@@ -464,6 +474,7 @@ struct PopoverView: View {
         count: Int?,
         showWarning: Bool = false,
         errorMessage: String? = nil,
+        onMarkAllRead: (() -> Void)? = nil,
         @ViewBuilder content: () -> some View
     ) -> some View {
         VStack(spacing: 0) {
@@ -489,6 +500,9 @@ struct PopoverView: View {
                             .foregroundStyle(.red)
                     }
                     Spacer()
+                    if let onMarkAllRead {
+                        RowIconButton(symbol: "checkmark.circle", help: "すべて既読にする", action: onMarkAllRead)
+                    }
                 }
                 if let errorMessage {
                     Text("クエリエラー: \(errorMessage)")
@@ -856,17 +870,17 @@ private struct HoverRow<Content: View>: View {
     }
 }
 
-/// GitHubで開くリンクアイコン(↗)。
-private struct LinkIconButton: View {
-    let url: URL
+/// 行内の小さな操作アイコン(既読✓・GitHubで開く↗など)。
+private struct RowIconButton: View {
+    let symbol: String
+    let help: String
+    let action: () -> Void
 
     @State private var isHovering = false
 
     var body: some View {
-        Button {
-            NSWorkspace.shared.open(url)
-        } label: {
-            Image(systemName: "arrow.up.right")
+        Button(action: action) {
+            Image(systemName: symbol)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(isHovering ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
                 .frame(width: 22, height: 22)
@@ -878,7 +892,7 @@ private struct LinkIconButton: View {
             in: RoundedRectangle(cornerRadius: 5)
         )
         .onHover { isHovering = $0 }
-        .help("GitHubで開く")
+        .help(help)
     }
 }
 
@@ -892,18 +906,24 @@ private struct NotificationRailToggle: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 3) {
-                Image(systemName: "bell")
-                    .font(.system(size: 14))
-                    .foregroundStyle(.secondary)
-                Text("\(count)")
-                    .font(.system(size: 12, weight: .medium))
-                    .monospacedDigit()
-                    .foregroundStyle(.tertiary)
-            }
-            .frame(width: 30)
-            .padding(.vertical, 6)
-            .contentShape(RoundedRectangle(cornerRadius: 6))
+            Image(systemName: "bell")
+                .font(.system(size: 17))
+                .foregroundStyle(.secondary)
+                // 未読件数はアイコン右上に重なるバッジで示す(0件は非表示)
+                .overlay(alignment: .topTrailing) {
+                    if count > 0 {
+                        Text(count > 99 ? "99+" : "\(count)")
+                            .font(.system(size: 9, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1.5)
+                            .background(Capsule().fill(.red))
+                            .offset(x: 9, y: -7)
+                    }
+                }
+                .frame(width: 30, height: 30)
+                .contentShape(RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(.plain)
         .background(

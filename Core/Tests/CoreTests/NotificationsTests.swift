@@ -90,6 +90,36 @@ final class NotificationsTests: XCTestCase {
         XCTAssertEqual(excerpt.htmlURL, URL(string: "https://github.com/o/r/pull/12#issuecomment-999"))
     }
 
+    func testMarkNotificationReadSendsPatchToThread() async throws {
+        nonisolated(unsafe) var capturedMethod: String?
+        nonisolated(unsafe) var capturedPath: String?
+        StubURLProtocol.handler = { request in
+            capturedMethod = request.httpMethod
+            capturedPath = request.url?.path
+            return (makeHTTPResponse(status: 205), Data())
+        }
+
+        try await makeClient().markNotificationRead(threadID: "123")
+
+        XCTAssertEqual(capturedMethod, "PATCH")
+        XCTAssertEqual(capturedPath, "/notifications/threads/123")
+    }
+
+    func testMarkAllNotificationsReadSendsPut() async throws {
+        nonisolated(unsafe) var capturedMethod: String?
+        nonisolated(unsafe) var capturedPath: String?
+        StubURLProtocol.handler = { request in
+            capturedMethod = request.httpMethod
+            capturedPath = request.url?.path
+            return (makeHTTPResponse(status: 202), Data())
+        }
+
+        try await makeClient().markAllNotificationsRead()
+
+        XCTAssertEqual(capturedMethod, "PUT")
+        XCTAssertEqual(capturedPath, "/notifications")
+    }
+
     func testNotModifiedSendsIfModifiedSinceHeader() async throws {
         nonisolated(unsafe) var capturedIfModifiedSince: String?
         StubURLProtocol.handler = { request in

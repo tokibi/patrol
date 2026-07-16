@@ -73,6 +73,14 @@ public actor PollingService {
         max(userInterval, TimeInterval(serverPollInterval ?? 0))
     }
 
+    /// 既読化した通知をローカル状態から取り除く。
+    /// 条件付きリクエストもリセットし、次のtickで必ずサーバの最新状態を取り直す
+    /// (304の前回値補完で既読分が復活しないようにするため)。
+    public func markNotificationsRead(_ ids: Set<String>) {
+        previousSnapshot?.notifications.removeAll { ids.contains($0.id) }
+        lastModified = nil
+    }
+
     // MARK: - Private
 
     private func fetchWithAuthRetry(_ configs: [SectionConfig]) async throws -> ([SectionFetchResult], NotificationsResult) {

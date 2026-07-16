@@ -330,6 +330,30 @@ final class PollingServiceTests: XCTestCase {
         XCTAssertEqual(fetchCount, 1, "失敗したURLはリトライしない")
     }
 
+    func testMarkNotificationsReadRemovesLocallyAndForcesFullRefetch() async {
+        let n1 = TestData.notification(id: "N1")
+        let n2 = TestData.notification(id: "N2")
+        let client = MockClient()
+        await client.enqueueSections(.success(fetched([])))
+        await client.enqueueNotifications(.success(.updated(items: [n1, n2], lastModified: "LM1", pollInterval: nil)))
+        await client.enqueueSections(.success(fetched([])))
+        await client.enqueueNotifications(.success(.notModified(pollInterval: nil)))
+        let service = PollingService(client: client)
+
+        _ = await service.tick(configs: configs)
+        await service.markNotificationsRead(["N1"])
+        let second = await service.tick(configs: configs)
+
+        guard case let .updated(snapshot, events) = second else {
+            XCTFail("expected .updated")
+            return
+        }
+        XCTAssertEqual(snapshot.notifications, [n2], "既読分は304の前回値補完でも復活しない")
+        XCTAssertEqual(events, [])
+        let received = await client.receivedIfModifiedSince
+        XCTAssertEqual(received, [nil, nil], "既読化後はIf-Modified-Sinceをリセットしてサーバ状態と同期する")
+    }
+
     func testEffectiveIntervalRespectsServerPollInterval() async {
         let client = MockClient()
         await client.enqueueSections(.success(fetched([])))

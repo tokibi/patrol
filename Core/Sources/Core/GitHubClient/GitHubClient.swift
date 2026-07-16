@@ -119,11 +119,12 @@ public struct GitHubClient: Sendable {
         return decoder
     }()
 
-    /// 200/304は通し、それ以外は `GitHubClientError` に変換する。
+    /// 2xx/304は通し、それ以外は `GitHubClientError` に変換する
+    /// (既読化APIは205/202を返すため2xx全般を成功とみなす)。
     static func checkStatus(_ response: URLResponse) throws {
         guard let http = response as? HTTPURLResponse else { return }
         switch http.statusCode {
-        case 200, 304:
+        case 200..<300, 304:
             return
         case 401:
             throw GitHubClientError.unauthorized

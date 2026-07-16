@@ -23,6 +23,8 @@ final class AppController {
     private var pollingTask: Task<Void, Never>?
     private var sleepTask: Task<Void, Never>?
     private var rightClickMonitor: Any?
+    private var client: GitHubClient?
+    private var service: PollingService?
 
     func start() {
         notificationPresenter.requestAuthorization()
@@ -66,6 +68,35 @@ final class AppController {
         sleepTask?.cancel()
     }
 
+    /// 通知1件を既読にする。成功したらローカルからも即時除去する。
+    func markNotificationRead(_ id: String) {
+        guard let client, let service else { return }
+        Task {
+            do {
+                try await client.markNotificationRead(threadID: id)
+                await service.markNotificationsRead([id])
+                state.snapshot?.notifications.removeAll { $0.id == id }
+            } catch {
+                print("mark read failed: \(error)")
+            }
+        }
+    }
+
+    /// 全通知を既読にする。
+    func markAllNotificationsRead() {
+        guard let client, let service,
+              let items = state.snapshot?.notifications, !items.isEmpty else { return }
+        Task {
+            do {
+                try await client.markAllNotificationsRead()
+                await service.markNotificationsRead(Set(items.map(\.id)))
+                state.snapshot?.notifications = []
+            } catch {
+                print("mark all read failed: \(error)")
+            }
+        }
+    }
+
     // MARK: - Private
 
     private func run() async {
@@ -81,6 +112,7 @@ final class AppController {
             session: URLSession(configuration: .ephemeral),
             token: { [tokenProvider] in try await tokenProvider.token() }
         )
+        self.client = client
 
         // 疎通確認。認証エラーだけはここで止め、その他はポーリング側のリトライに任せる。
         do {
@@ -96,6 +128,7 @@ final class AppController {
             client: client,
             refreshToken: { [tokenProvider] in _ = try await tokenProvider.token(forceRefresh: true) }
         )
+        self.service = service
 
         while !Task.isCancelled {
             // 毎tick読み直すことでセクション定義の変更を次のtickから反映する
