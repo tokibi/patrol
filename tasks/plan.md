@@ -96,7 +96,7 @@ public protocol GitHubFetching: Sendable {  // GitHubClient が適合。テス�
     func fetchNotifications(ifModifiedSince: String?) async throws -> NotificationsResult
 }
 public enum TickError: Error, Equatable { case network; case auth; case rateLimited(until: Date?) }
-public enum TickOutcome: Equatable { case updated(Snapshot, [Event]); case failed(TickError) }
+public enum TickOutcome: Equatable, Sendable { case updated(Snapshot, [Event]); case failed(TickError) }
 public actor PollingService {
     public init(client: any GitHubFetching,
                 refreshToken: @escaping @Sendable () async throws -> Void = {},
@@ -207,7 +207,7 @@ fragment prFields on PullRequest {
 ### Phase 2: 監視ロジック(アプリの核)
 
 - [x] Task 5: SnapshotDiff — 差分イベント検出
-- [ ] Task 6: PollingService — tick実行とエラー処理
+- [x] Task 6: PollingService — tick実行とエラー処理
 - [ ] Task 7: Notifier — イベント→通知内容の変換
 - [ ] Task 8: AppState — @Observableなアプリ状態
 

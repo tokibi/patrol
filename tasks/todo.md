@@ -118,12 +118,12 @@
 **Description:** `GitHubFetching` プロトコル(モック差し替え点)を定義し、1tick分のオーケストレーション(fetch → 304/部分エラー補完 → 差分検出 → スナップショット更新)とエラー処理(401リトライ / レート制限延期 / ネットワーク断)を actor に実装する。時刻は `now` クロージャで注入する。
 
 **Acceptance criteria:**
-- [ ] 正常系: 初回tickはイベントなし、2回目で差分イベント。`ifModifiedSince` に前回の `Last-Modified` を渡し、304なら前回通知を保持して再通知しない。nilセクションは前回値で補完
-- [ ] 401 → `refreshToken()` + 1回リトライ(成功なら `.updated`、再失敗で `.failed(.auth)`)。ネットワークエラー → `.failed(.network)` でスナップショット保持、復帰後は失敗前との差分でイベントが出る
-- [ ] レート制限: reset前のtickはAPIを呼ばず即 `.failed(.rateLimited)`、`now` を進めると再開。`effectiveInterval` は max(ユーザー設定, X-Poll-Interval)
+- [x] 正常系: 初回tickはイベントなし、2回目で差分イベント。`ifModifiedSince` に前回の `Last-Modified` を渡し、304なら前回通知を保持して再通知しない。nilセクションは前回値で補完
+- [x] 401 → `refreshToken()` + 1回リトライ(成功なら `.updated`、再失敗で `.failed(.auth)`)。ネットワークエラー → `.failed(.network)` でスナップショット保持、復帰後は失敗前との差分でイベントが出る
+- [x] レート制限: reset前のtickはAPIを呼ばず即 `.failed(.rateLimited)`、`now` を進めると再開。`effectiveInterval` は max(ユーザー設定, X-Poll-Interval)
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス(MockClientで呼び出し回数・受信ヘッダを検証)
+- [x] `cd Core && swift test` がパス(MockClientで呼び出し回数・受信ヘッダを検証、8ケース)
 
 **Dependencies:** Task 3, 4, 5
 
@@ -131,7 +131,7 @@
 
 **Estimated scope:** M(2ファイルだが状態機械が厚い)
 
-- [ ] 完了 → コミット: `feat: add PollingService with error handling and rate-limit deferral`
+- [x] 完了 → コミット: `feat: add PollingService with error handling and rate-limit deferral`
 
 ### Task 7: Notifier — イベント→通知内容の変換
 
