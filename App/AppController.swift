@@ -1,6 +1,13 @@
 import AppKit
 import Core
 import Foundation
+import KeyboardShortcuts
+
+extension KeyboardShortcuts.Name {
+    /// ポップオーバーのトグル。デフォルトなし(設定の録画欄で登録して初めて有効)。
+    /// キーの保存はKeyboardShortcutsがUserDefaultsで管理する
+    static let togglePopover = Self("togglePopover")
+}
 
 /// Coreの部品を結線し、起動処理とポーリングループを回す。
 @MainActor

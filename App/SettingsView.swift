@@ -1,4 +1,5 @@
 import Core
+import KeyboardShortcuts
 import ServiceManagement
 import SwiftUI
 
@@ -28,6 +29,7 @@ struct GeneralSettingsView: View {
                         updateLaunchAtLogin(enabled)
                     }
                 Toggle("新着通知(GitHub Notifications)を通知", isOn: $notifyNewNotification)
+                KeyboardShortcuts.Recorder("ポップオーバーの表示/非表示", name: .togglePopover)
             }
             Section {
                 TextField("GraphQL URL", text: $graphQLURL)

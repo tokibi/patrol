@@ -6,6 +6,9 @@ options:
 packages:
   Core:
     path: Core
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    from: 2.0.0
 targets:
   GHMenubar:
     type: application
@@ -13,6 +16,7 @@ targets:
     sources: [App]
     dependencies:
       - package: Core
+      - package: KeyboardShortcuts
     info:
       path: App/Info.plist
       properties:
