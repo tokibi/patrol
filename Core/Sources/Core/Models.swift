@@ -1,5 +1,17 @@
 import Foundation
 
+/// PR/issueに付いたラベル。
+public struct LabelTag: Equatable, Sendable {
+    public let name: String
+    /// GitHubのラベル色(#なしの6桁hex)
+    public let colorHex: String
+
+    public init(name: String, colorHex: String) {
+        self.name = name
+        self.colorHex = colorHex
+    }
+}
+
 public struct PullRequest: Equatable, Identifiable, Sendable {
     /// GraphQLの `StatusState` に対応。rawValueはデコードに使う。
     public enum CIState: String, Sendable {
@@ -52,6 +64,7 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
     public let reviewDecision: ReviewDecision
     /// レビュー済み(再依頼中を除く)が先、依頼中が後
     public let reviewers: [Reviewer]
+    public let labels: [LabelTag]
 
     public var isCIFailing: Bool {
         ciState == .failure || ciState == .error
@@ -67,7 +80,8 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
         isDraft: Bool,
         ciState: CIState,
         reviewDecision: ReviewDecision,
-        reviewers: [Reviewer] = []
+        reviewers: [Reviewer] = [],
+        labels: [LabelTag] = []
     ) {
         self.id = id
         self.title = title
@@ -79,6 +93,7 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
         self.ciState = ciState
         self.reviewDecision = reviewDecision
         self.reviewers = reviewers
+        self.labels = labels
     }
 }
 
@@ -90,6 +105,7 @@ public struct Issue: Equatable, Identifiable, Sendable {
     public let repository: String
     public let number: Int
     public let updatedAt: Date
+    public let labels: [LabelTag]
 
     public init(
         id: String,
@@ -97,7 +113,8 @@ public struct Issue: Equatable, Identifiable, Sendable {
         url: URL,
         repository: String,
         number: Int,
-        updatedAt: Date
+        updatedAt: Date,
+        labels: [LabelTag] = []
     ) {
         self.id = id
         self.title = title
@@ -105,6 +122,7 @@ public struct Issue: Equatable, Identifiable, Sendable {
         self.repository = repository
         self.number = number
         self.updatedAt = updatedAt
+        self.labels = labels
     }
 }
 

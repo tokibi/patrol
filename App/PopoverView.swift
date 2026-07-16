@@ -367,6 +367,9 @@ struct PopoverView: View {
                             meta("\(issue.repository)#\(issue.number)"),
                             relativeTime(issue.updatedAt),
                         ])
+                        if !issue.labels.isEmpty {
+                            LabelChips(labels: issue.labels)
+                        }
                     }
                 }
             }
@@ -507,6 +510,9 @@ struct PopoverView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     titleText(pr.title, dimmed: pr.isDraft)
                     metaLine(prMeta(pr))
+                    if !pr.labels.isEmpty {
+                        LabelChips(labels: pr.labels)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if !pr.reviewers.isEmpty {
@@ -707,6 +713,54 @@ private struct CommentExcerptView: View {
             return Text(string)
         }
         return Text(attributed)
+    }
+}
+
+/// PR/issue行の3行目に出すラベルチップ。色はドットで示し、チップ自体は静かに保つ。
+private struct LabelChips: View {
+    let labels: [LabelTag]
+
+    private static let maxChips = 4
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(labels.prefix(Self.maxChips), id: \.name) { label in
+                HStack(spacing: 3) {
+                    Circle()
+                        .fill(Color(labelHex: label.colorHex))
+                        .frame(width: 6, height: 6)
+                    Text(label.name)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(Color.primary.opacity(0.05), in: Capsule())
+            }
+            if labels.count > Self.maxChips {
+                Text("+\(labels.count - Self.maxChips)")
+                    .font(.system(size: 10, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+}
+
+private extension Color {
+    /// GitHubのラベル色("d73a4a" 形式の6桁hex)から生成する
+    init(labelHex: String) {
+        var value: UInt64 = 0
+        guard labelHex.count == 6, Scanner(string: labelHex).scanHexInt64(&value) else {
+            self = .gray
+            return
+        }
+        self.init(
+            red: Double((value >> 16) & 0xFF) / 255,
+            green: Double((value >> 8) & 0xFF) / 255,
+            blue: Double(value & 0xFF) / 255
+        )
     }
 }
 

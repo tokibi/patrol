@@ -77,6 +77,7 @@ public struct GitHubClient: Sendable {
         fragment prFields on PullRequest {
           id title url number updatedAt isDraft
           repository { nameWithOwner }
+          labels(first: 10) { nodes { name color } }
           reviewDecision
           reviewRequests(first: 10) { nodes { requestedReviewer {
             ... on User { login avatarUrl }
@@ -88,6 +89,7 @@ public struct GitHubClient: Sendable {
         fragment issueFields on Issue {
           id title url number updatedAt
           repository { nameWithOwner }
+          labels(first: 10) { nodes { name color } }
         }
         """
         let variables = Dictionary(uniqueKeysWithValues: configs.enumerated().map { ("q\($0.offset)", $0.element.query) })
@@ -224,6 +226,7 @@ private struct SearchResult: Decodable {
         let isDraft: Bool?
         let repository: Repository?
         let reviewDecision: String?
+        let labels: Labels?
         let reviewRequests: ReviewRequests?
         let latestOpinionatedReviews: Reviews?
         let commits: Commits?
@@ -231,10 +234,15 @@ private struct SearchResult: Decodable {
         private enum CodingKeys: String, CodingKey {
             case typename = "__typename"
             case id, title, url, number, updatedAt, isDraft, repository, reviewDecision
-            case reviewRequests, latestOpinionatedReviews, commits
+            case labels, reviewRequests, latestOpinionatedReviews, commits
         }
 
         struct Repository: Decodable { let nameWithOwner: String }
+        struct Labels: Decodable { let nodes: [LabelNode]? }
+        struct LabelNode: Decodable {
+            let name: String?
+            let color: String?
+        }
         struct Commits: Decodable { let nodes: [CommitNode]? }
         struct CommitNode: Decodable { let commit: Commit? }
         struct Commit: Decodable { let statusCheckRollup: Rollup? }
@@ -254,6 +262,13 @@ private struct SearchResult: Decodable {
         struct Author: Decodable {
             let login: String?
             let avatarUrl: URL?
+        }
+
+        var labelTags: [LabelTag] {
+            (labels?.nodes ?? []).compactMap { node in
+                guard let name = node.name, let color = node.color else { return nil }
+                return LabelTag(name: name, colorHex: color)
+            }
         }
 
         /// レビュー済み(再依頼中を除く)→ 依頼中 の順に統合する。
@@ -293,7 +308,8 @@ private struct SearchResult: Decodable {
                 isDraft: isDraft ?? false,
                 ciState: rollupState.flatMap(PullRequest.CIState.init(rawValue:)) ?? .none,
                 reviewDecision: reviewDecision.flatMap(PullRequest.ReviewDecision.init(rawValue:)) ?? .none,
-                reviewers: mergedReviewers
+                reviewers: mergedReviewers,
+                labels: labelTags
             )
         }
 
@@ -306,7 +322,8 @@ private struct SearchResult: Decodable {
                 url: url,
                 repository: repository.nameWithOwner,
                 number: number,
-                updatedAt: updatedAt
+                updatedAt: updatedAt,
+                labels: labelTags
             )
         }
     }

@@ -89,6 +89,10 @@ final class FetchSectionsTests: XCTestCase {
             "number": 12, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
             "repository": {"nameWithOwner": "o/r"},
             "reviewDecision": null,
+            "labels": {"nodes": [
+              {"name": "need_review", "color": "d73a4a"},
+              {"name": "backend", "color": "0e8a16"}
+            ]},
             "reviewRequests": {"nodes": [
               {"requestedReviewer": {"login": "carol", "avatarUrl": "https://avatars.example.com/carol"}},
               {"requestedReviewer": {"login": "bob", "avatarUrl": "https://avatars.example.com/bob"}}
@@ -103,6 +107,7 @@ final class FetchSectionsTests: XCTestCase {
             "__typename": "Issue",
             "id": "I_1", "title": "Broken", "url": "https://github.com/o/r/issues/34",
             "number": 34, "updatedAt": "2026-07-03T12:00:00Z",
+            "labels": {"nodes": [{"name": "bug", "color": "d73a4a"}]},
             "repository": {"nameWithOwner": "o/r"}
           }]}
         }}
@@ -128,9 +133,21 @@ final class FetchSectionsTests: XCTestCase {
                 PullRequest.Reviewer(login: "bob", avatarURL: URL(string: "https://avatars.example.com/bob"), state: .requested),
             ]
         )
+        XCTAssertEqual(
+            results[0].items?.first?.pullRequest?.labels,
+            [
+                LabelTag(name: "need_review", colorHex: "d73a4a"),
+                LabelTag(name: "backend", colorHex: "0e8a16"),
+            ]
+        )
         XCTAssertEqual(results[1].items?.count, 1)
         XCTAssertEqual(results[1].items?.first?.id, "I_1")
         XCTAssertNil(results[1].items?.first?.pullRequest)
+        guard case let .issue(issue)? = results[1].items?.first else {
+            XCTFail("expected issue")
+            return
+        }
+        XCTAssertEqual(issue.labels, [LabelTag(name: "bug", colorHex: "d73a4a")])
 
         let sent = try JSONSerialization.jsonObject(with: capturedBody) as? [String: Any]
         let variables = sent?["variables"] as? [String: String]
