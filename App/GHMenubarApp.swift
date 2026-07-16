@@ -15,28 +15,10 @@ struct GHMenubarApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            // Task 11でPopoverViewに差し替える暫定表示
-            VStack(alignment: .leading, spacing: 8) {
-                Text(statusLine)
-                if let lastUpdated = controller.state.lastUpdated {
-                    Text("最終更新: \(lastUpdated.formatted(date: .omitted, time: .standard))")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding()
+            PopoverView(state: controller.state)
         } label: {
             MenuBarLabel(state: controller.state)
         }
         .menuBarExtraStyle(.window)
-    }
-
-    private var statusLine: String {
-        switch controller.state.status {
-        case .settingUp: "起動中..."
-        case .ok: "監視中"
-        case .networkError: "ネットワークエラー"
-        case .authError(let message): message
-        case .rateLimited: "レート制限中"
-        }
     }
 }
