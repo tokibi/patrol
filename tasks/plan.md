@@ -258,7 +258,7 @@ SPEC.mdの「カスタムセクション」要件に対応する。固定3セク
 
 ### Phase 6: セクションアイコンとメニューバーの個別表示(2026-07-16追加)
 
-- [ ] Task 23: SectionConfig.symbolName + AppState.badgeSegments(Core)
+- [x] Task 23: SectionConfig.symbolName + AppState.badgeSegments(Core)
   - `SectionConfig` に `symbolName: String`(デフォルト "tray.full")。旧保存データ(キーなし)はデコード時にデフォルト補完
   - プリセットに個別アイコン(eye / paperplane / smallcircle.filled.circle)
   - `AppState.badgeCount` を `badgeSegments: [BadgeSegment]`(symbolName+count、includeInBadgeのセクションを設定順)に置き換え

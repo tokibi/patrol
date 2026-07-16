@@ -46,11 +46,32 @@ final class SectionConfigStoreTests: XCTestCase {
     }
 
     func testConfigCodableRoundTrip() throws {
-        let section = TestData.section(notifyCI: false, badge: false)
+        var section = TestData.section(notifyCI: false, badge: false)
+        section.symbolName = "flag"
 
         let data = try JSONEncoder().encode(section)
         let decoded = try JSONDecoder().decode(SectionConfig.self, from: data)
 
         XCTAssertEqual(decoded, section)
+    }
+
+    func testDecodingLegacyJSONWithoutSymbolNameUsesDefault() throws {
+        // Phase 5時点の保存データにはsymbolNameがない
+        let legacy = #"""
+        {"id": "00000000-0000-0000-0000-000000000001", "name": "旧セクション",
+         "query": "is:open is:pr author:@me",
+         "notifyOnNewMatch": true, "notifyOnCIChange": false,
+         "notifyOnReviewDecision": false, "includeInBadge": true}
+        """#
+
+        let decoded = try JSONDecoder().decode(SectionConfig.self, from: Data(legacy.utf8))
+
+        XCTAssertEqual(decoded.symbolName, "tray.full")
+        XCTAssertEqual(decoded.name, "旧セクション")
+    }
+
+    func testPresetsHaveDistinctSymbols() {
+        let symbols = SectionConfigStore.presets.map(\.symbolName)
+        XCTAssertEqual(symbols.count, Set(symbols).count, "プリセットのアイコンは重複しない")
     }
 }

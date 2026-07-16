@@ -18,13 +18,27 @@ public final class AppState {
     /// 現在のセクション定義。AppControllerが毎tick更新する(表示・バッジ計算に使う)
     public var configs: [SectionConfig] = []
 
-    /// メニューバーのバッジ件数 = 「バッジに含める」がONのセクションのアイテム合計
-    public var badgeCount: Int {
-        guard let snapshot else { return 0 }
-        let badgedIDs = Set(configs.filter(\.includeInBadge).map(\.id))
-        return snapshot.sections
-            .filter { badgedIDs.contains($0.id) }
-            .reduce(0) { $0 + $1.items.count }
+    /// メニューバーに並べるセグメント(アイコン+件数)
+    public struct BadgeSegment: Equatable, Sendable {
+        public let symbolName: String
+        public let count: Int
+
+        public init(symbolName: String, count: Int) {
+            self.symbolName = symbolName
+            self.count = count
+        }
+    }
+
+    /// 「バッジに含める」がONのセクションを設定順に、それぞれの件数で並べる
+    public var badgeSegments: [BadgeSegment] {
+        guard let snapshot else { return [] }
+        let countByID = Dictionary(
+            snapshot.sections.map { ($0.id, $0.items.count) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return configs
+            .filter(\.includeInBadge)
+            .map { BadgeSegment(symbolName: $0.symbolName, count: countByID[$0.id] ?? 0) }
     }
 
     /// CI通知がONのセクション内にCI失敗PRがあるか(アイコンの警告表示に使う)

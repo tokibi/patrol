@@ -18,17 +18,19 @@ final class AppStateTests: XCTestCase {
 
         XCTAssertEqual(state.status, .settingUp)
         XCTAssertNil(state.snapshot)
-        XCTAssertEqual(state.badgeCount, 0)
+        XCTAssertEqual(state.badgeSegments, [])
         XCTAssertEqual(state.unreadNotificationCount, 0)
         XCTAssertFalse(state.hasCIFailure)
     }
 
-    func testBadgeCountSumsOnlyBadgedSections() {
+    func testBadgeSegmentsListBadgedSectionsInConfigOrder() {
         let state = AppState()
-        state.configs = [badged, unbadged]
+        var eye = badged
+        eye.symbolName = "eye"
+        state.configs = [eye, unbadged]
         state.snapshot = TestData.snapshot(
             sections: [
-                TestData.sectionSnapshot(id: badged.id, items: [
+                TestData.sectionSnapshot(id: eye.id, items: [
                     .pullRequest(TestData.pr(id: "A")),
                     .issue(TestData.issue(id: "B")),
                 ]),
@@ -39,7 +41,11 @@ final class AppStateTests: XCTestCase {
             notifications: [TestData.notification(id: "N")]
         )
 
-        XCTAssertEqual(state.badgeCount, 2, "includeInBadgeのセクションだけ合算")
+        XCTAssertEqual(
+            state.badgeSegments,
+            [AppState.BadgeSegment(symbolName: "eye", count: 2)],
+            "includeInBadgeのセクションだけがそれぞれの件数で並ぶ"
+        )
         XCTAssertEqual(state.unreadNotificationCount, 1)
     }
 
