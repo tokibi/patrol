@@ -4,6 +4,8 @@ import Core
 struct PopoverView: View {
     let state: AppState
 
+    @Environment(\.openSettings) private var openSettings
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
@@ -169,8 +171,10 @@ struct PopoverView: View {
 
     private var footer: some View {
         HStack {
-            SettingsLink {
-                Text("設定...")
+            Button("設定...") {
+                openSettings()
+                // LSUIElementアプリは非アクティブのままだと設定ウィンドウが背面に開くため明示的に前面化する
+                NSApp.activate(ignoringOtherApps: true)
             }
             Spacer()
             Button("終了") {
