@@ -40,6 +40,17 @@ public struct ItemsResult: Equatable, Sendable {
     }
 }
 
+public struct SectionFetchResult: Equatable, Sendable {
+    /// nil = このセクションの取得失敗(呼び出し側が前回値で補完する)
+    public let items: [WorkItem]?
+    public let errorMessage: String?
+
+    public init(items: [WorkItem]?, errorMessage: String?) {
+        self.items = items
+        self.errorMessage = errorMessage
+    }
+}
+
 public struct GitHubClient: Sendable {
     let endpoint: GitHubEndpoint
     let session: URLSession
@@ -79,6 +90,50 @@ public struct GitHubClient: Sendable {
         )
     }
 
+    /// ユーザー定義セクションをエイリアス s0..sN + variables で1クエリに束ねて取得する。
+    /// GraphQL部分エラーは path のエイリアス名で該当セクションに対応付ける。
+    public func fetchSections(_ configs: [SectionConfig]) async throws -> [SectionFetchResult] {
+        guard !configs.isEmpty else { return [] }
+
+        let indices = 0..<configs.count
+        let varDefs = indices.map { "$q\($0): String!" }.joined(separator: ", ")
+        let fields = indices.map { i in
+            "  s\(i): search(query: $q\(i), type: ISSUE, first: 30) { nodes { __typename ...prFields ...issueFields } }"
+        }.joined(separator: "\n")
+        let query = """
+        query(\(varDefs)) {
+        \(fields)
+        }
+        fragment prFields on PullRequest {
+          id title url number updatedAt isDraft
+          repository { nameWithOwner }
+          reviewDecision
+          commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+        }
+        fragment issueFields on Issue {
+          id title url number updatedAt
+          repository { nameWithOwner }
+        }
+        """
+        let variables = Dictionary(uniqueKeysWithValues: configs.enumerated().map { ("q\($0.offset)", $0.element.query) })
+
+        let data = try await postGraphQL(query: query, variables: variables)
+        let envelope = try Self.decoder.decode(GraphQLEnvelope<[String: SearchResult?]>.self, from: data)
+        guard let sections = envelope.data else {
+            throw GitHubClientError.graphQL(envelope.errorMessages)
+        }
+
+        return indices.map { i in
+            let alias = "s\(i)"
+            if let result = sections[alias], let result {
+                return SectionFetchResult(items: result.workItems, errorMessage: nil)
+            }
+            let message = envelope.errors?.first { $0.path?.first == alias }?.message
+                ?? envelope.errorMessages.first
+            return SectionFetchResult(items: nil, errorMessage: message)
+        }
+    }
+
     // MARK: - Shared plumbing(Notifications.swiftからも使う)
 
     static let decoder: JSONDecoder = {
@@ -113,11 +168,15 @@ public struct GitHubClient: Sendable {
 
     // MARK: - GraphQL
 
-    private func postGraphQL(query: String) async throws -> Data {
+    private func postGraphQL(query: String, variables: [String: String]? = nil) async throws -> Data {
+        struct Body: Encodable {
+            let query: String
+            let variables: [String: String]?
+        }
         var request = try await authorizedRequest(url: endpoint.graphQLURL)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(["query": query])
+        request.httpBody = try JSONEncoder().encode(Body(query: query, variables: variables))
         let (data, response) = try await session.data(for: request)
         try Self.checkStatus(response)
         return data
@@ -159,6 +218,25 @@ struct GraphQLEnvelope<D: Decodable>: Decodable {
 
     struct GraphQLError: Decodable {
         let message: String
+        /// エラー箇所(先頭はクエリのエイリアス名)。文字列以外の要素(配列インデックス等)はnil
+        let path: [String?]?
+
+        private enum CodingKeys: String, CodingKey {
+            case message, path
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            message = try container.decode(String.self, forKey: .message)
+            path = try container.decodeIfPresent([LenientString].self, forKey: .path)?.map(\.value)
+        }
+
+        private struct LenientString: Decodable {
+            let value: String?
+            init(from decoder: any Decoder) throws {
+                value = try? decoder.singleValueContainer().decode(String.self)
+            }
+        }
     }
 }
 
@@ -183,7 +261,19 @@ private struct SearchResult: Decodable {
     var pullRequests: [PullRequest] { (nodes ?? []).compactMap { $0.pullRequest } }
     var issues: [Issue] { (nodes ?? []).compactMap { $0.issue } }
 
+    /// __typename でPR/issueを判別する(Discussion等の未対応タイプは除外)
+    var workItems: [WorkItem] {
+        (nodes ?? []).compactMap { node in
+            switch node.typename {
+            case "PullRequest": node.pullRequest.map(WorkItem.pullRequest)
+            case "Issue": node.issue.map(WorkItem.issue)
+            default: nil
+            }
+        }
+    }
+
     struct Node: Decodable {
+        let typename: String?
         let id: String?
         let title: String?
         let url: URL?
@@ -193,6 +283,11 @@ private struct SearchResult: Decodable {
         let repository: Repository?
         let reviewDecision: String?
         let commits: Commits?
+
+        private enum CodingKeys: String, CodingKey {
+            case typename = "__typename"
+            case id, title, url, number, updatedAt, isDraft, repository, reviewDecision, commits
+        }
 
         struct Repository: Decodable { let nameWithOwner: String }
         struct Commits: Decodable { let nodes: [CommitNode]? }

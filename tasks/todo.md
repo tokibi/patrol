@@ -335,15 +335,15 @@
 **Description:** `fetchItems`/`ItemsResult` を `fetchSections(_ configs:) -> [SectionFetchResult]` に置き換える。エイリアス `s0..sN` + GraphQL variablesで1クエリに束ね、`__typename` でPR/issueを判別。GraphQL部分エラーはセクション単位の `errorMessage` に対応付ける。
 
 **Acceptance criteria:**
-- [ ] 2セクション(PRクエリ/issueクエリ)が1リクエストでデコードされ、送信ボディのvariablesに各クエリ文字列が入る
-- [ ] 部分エラー: `s1: null` + errors(path: s1)→ 該当セクションのみ `items == nil` + `errorMessage`
-- [ ] 401/403系のステータス処理は従来通り(既存checkStatusを共用)
+- [x] 2セクション(PRクエリ/issueクエリ)が1リクエストでデコードされ、送信ボディのvariablesに各クエリ文字列が入る
+- [x] 部分エラー: `s1: null` + errors(path: s1)→ 該当セクションのみ `items == nil` + `errorMessage`
+- [x] 401/403系のステータス処理は従来通り(既存checkStatusを共用)。旧fetchItemsはTask 18の切り替え時に削除(コンパイル可能な状態を保つため追加のみ)
 
 **Verification:** `cd Core && swift test`
 
 **Dependencies:** Task 15 / **Files:** `Core/Sources/Core/GitHubClient/GitHubClient.swift`, `Core/Tests/CoreTests/GitHubClientTests.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: fetch user-defined sections via dynamic GraphQL query`
+- [x] 完了 → コミット: `feat: fetch user-defined sections via dynamic GraphQL query`
 
 ### Task 17: Snapshot/SnapshotDiff の一般化
 

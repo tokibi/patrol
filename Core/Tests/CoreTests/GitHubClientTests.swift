@@ -45,6 +45,117 @@ func makeHTTPResponse(status: Int, headers: [String: String] = [:]) -> HTTPURLRe
     )!
 }
 
+/// URLProtocolではhttpBodyがnilになるため、httpBodyStreamから読み出す
+func requestBody(_ request: URLRequest) -> Data {
+    if let body = request.httpBody { return body }
+    guard let stream = request.httpBodyStream else { return Data() }
+    stream.open()
+    defer { stream.close() }
+    var data = Data()
+    var buffer = [UInt8](repeating: 0, count: 4096)
+    while stream.hasBytesAvailable {
+        let count = stream.read(&buffer, maxLength: buffer.count)
+        guard count > 0 else { break }
+        data.append(buffer, count: count)
+    }
+    return data
+}
+
+final class FetchSectionsTests: XCTestCase {
+    override func tearDown() {
+        StubURLProtocol.handler = nil
+        super.tearDown()
+    }
+
+    private let configs = [
+        TestData.section(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            name: "A",
+            query: "is:open is:pr review-requested:@me label:need_review"
+        ),
+        TestData.section(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
+            name: "B",
+            query: "is:open is:issue assignee:@me"
+        ),
+    ]
+
+    func testDecodesMultipleSectionsFromOneRequest() async throws {
+        let body = #"""
+        {"data": {
+          "s0": {"nodes": [{
+            "__typename": "PullRequest",
+            "id": "PR_1", "title": "Fix bug", "url": "https://github.com/o/r/pull/12",
+            "number": 12, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
+            "repository": {"nameWithOwner": "o/r"},
+            "reviewDecision": null,
+            "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "SUCCESS"}}}]}
+          }]},
+          "s1": {"nodes": [{
+            "__typename": "Issue",
+            "id": "I_1", "title": "Broken", "url": "https://github.com/o/r/issues/34",
+            "number": 34, "updatedAt": "2026-07-03T12:00:00Z",
+            "repository": {"nameWithOwner": "o/r"}
+          }]}
+        }}
+        """#
+        nonisolated(unsafe) var capturedBody = Data()
+        StubURLProtocol.handler = { request in
+            capturedBody = requestBody(request)
+            return (makeHTTPResponse(status: 200), Data(body.utf8))
+        }
+
+        let results = try await makeClient().fetchSections(configs)
+
+        XCTAssertEqual(results.count, 2)
+        XCTAssertEqual(results[0].items?.count, 1)
+        XCTAssertEqual(results[0].items?.first?.id, "PR_1")
+        XCTAssertEqual(results[0].items?.first?.pullRequest?.ciState, .success)
+        XCTAssertEqual(results[1].items?.count, 1)
+        XCTAssertEqual(results[1].items?.first?.id, "I_1")
+        XCTAssertNil(results[1].items?.first?.pullRequest)
+
+        let sent = try JSONSerialization.jsonObject(with: capturedBody) as? [String: Any]
+        let variables = sent?["variables"] as? [String: String]
+        XCTAssertEqual(variables?["q0"], "is:open is:pr review-requested:@me label:need_review")
+        XCTAssertEqual(variables?["q1"], "is:open is:issue assignee:@me")
+        let query = sent?["query"] as? String
+        XCTAssertTrue(query?.contains("$q0: String!") == true)
+        XCTAssertTrue(query?.contains("s1: search(query: $q1") == true)
+    }
+
+    func testMapsPartialErrorToTheFailedSection() async throws {
+        let body = #"""
+        {"data": {
+          "s0": {"nodes": []},
+          "s1": null
+        },
+        "errors": [{"message": "invalid query", "path": ["s1"]}]}
+        """#
+        StubURLProtocol.handler = { _ in (makeHTTPResponse(status: 200), Data(body.utf8)) }
+
+        let results = try await makeClient().fetchSections(configs)
+
+        XCTAssertNotNil(results[0].items)
+        XCTAssertNil(results[0].errorMessage)
+        XCTAssertNil(results[1].items)
+        XCTAssertEqual(results[1].errorMessage, "invalid query")
+    }
+
+    func testEmptyConfigsReturnEmptyWithoutRequest() async throws {
+        nonisolated(unsafe) var requested = false
+        StubURLProtocol.handler = { _ in
+            requested = true
+            return (makeHTTPResponse(status: 200), Data("{}".utf8))
+        }
+
+        let results = try await makeClient().fetchSections([])
+
+        XCTAssertTrue(results.isEmpty)
+        XCTAssertFalse(requested)
+    }
+}
+
 final class GitHubClientTests: XCTestCase {
     override func tearDown() {
         StubURLProtocol.handler = nil
