@@ -203,6 +203,7 @@ struct SectionEditorView: View {
                 }
                 Section {
                     Toggle("メニューバーの件数に含める", isOn: $section.includeInBadge)
+                    Toggle("ポップオーバーの一覧に表示", isOn: $section.isVisible)
                 }
             }
             .formStyle(.grouped)

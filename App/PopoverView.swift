@@ -8,7 +8,13 @@ import Core
 struct PopoverView: View {
     let state: AppState
 
-    @State private var showingSettings = false
+    enum Screen: Equatable {
+        case main
+        case settings
+        case editor(UUID)
+    }
+
+    @State private var screen: Screen = .main
     @State private var collapsedSectionIDs: Set<String> = Set(
         UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSections) ?? []
     )
@@ -16,16 +22,24 @@ struct PopoverView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if showingSettings {
-                settingsHeader
+            switch screen {
+            case .settings:
+                subScreenHeader("設定")
                 Divider()
                 SettingsView()
                     // MenuBarExtra(.window)ではScrollViewの理想高さが0になるため固定高さが必要
                     .frame(height: 560)
-            } else {
+            case let .editor(sectionID):
+                subScreenHeader("セクション設定")
+                Divider()
+                InlineSectionEditor(sectionID: sectionID) { closeSubScreen() }
+                    .frame(height: 560)
+            case .main:
                 topBar
                 Divider()
                 HStack(alignment: .top, spacing: 0) {
+                    sidebar
+                    Divider()
                     workColumn
                     Divider()
                     notificationColumn
@@ -40,15 +54,103 @@ struct PopoverView: View {
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    private var settingsHeader: some View {
+    private func subScreenHeader(_ title: String) -> some View {
         HStack {
-            Text("設定")
+            Text(title)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
             Spacer()
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
+    }
+
+    private func closeSubScreen() {
+        // セクション定義の変更を表示に即反映する
+        state.configs = SectionConfigStore().load()
+        screen = .main
+    }
+
+    // MARK: - Sidebar
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 1) {
+                    ForEach(state.configs) { config in
+                        SidebarRow(
+                            config: config,
+                            count: sectionItems(config.id).count,
+                            onEdit: { screen = .editor(config.id) },
+                            onToggleVisibility: { toggleVisibility(config.id) }
+                        )
+                        .dropDestination(for: String.self) { draggedIDs, _ in
+                            guard let draggedID = draggedIDs.first else { return false }
+                            moveSection(draggedID: draggedID, targetID: config.id)
+                            return true
+                        } isTargeted: { targeted in
+                            if targeted {
+                                dropTargetID = config.id.uuidString
+                            } else if dropTargetID == config.id.uuidString {
+                                dropTargetID = nil
+                            }
+                        }
+                        .overlay(alignment: .top) {
+                            if dropTargetID == config.id.uuidString {
+                                RoundedRectangle(cornerRadius: 1)
+                                    .fill(Color.accentColor)
+                                    .frame(height: 2)
+                            }
+                        }
+                    }
+                }
+                .padding(6)
+            }
+            Divider()
+            Button {
+                addSection()
+            } label: {
+                Label("追加", systemImage: "plus")
+                    .font(.system(size: 11))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .disabled(state.configs.count >= SectionConfig.maxSections)
+        }
+        .frame(width: 180)
+    }
+
+    private func sectionItems(_ id: UUID) -> [WorkItem] {
+        state.snapshot?.sections.first { $0.id == id }?.items ?? []
+    }
+
+    private func toggleVisibility(_ id: UUID) {
+        var sections = SectionConfigStore().load()
+        guard let index = sections.firstIndex(where: { $0.id == id }) else { return }
+        sections[index].isVisible.toggle()
+        SectionConfigStore().save(sections)
+        state.configs = sections
+    }
+
+    private func addSection() {
+        var sections = SectionConfigStore().load()
+        guard sections.count < SectionConfig.maxSections else { return }
+        let new = SectionConfig(
+            id: UUID(),
+            name: "新しいセクション",
+            query: SectionQueryForm().buildQuery(),
+            notifyOnNewMatch: true,
+            notifyOnCIChange: false,
+            notifyOnReviewDecision: false,
+            includeInBadge: false
+        )
+        sections.append(new)
+        SectionConfigStore().save(sections)
+        state.configs = sections
+        screen = .editor(new.id)
     }
 
     // MARK: - Columns
@@ -58,13 +160,14 @@ struct PopoverView: View {
     private var workColumn: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if state.configs.isEmpty {
-                    Text("セクションがありません(設定から追加できます)")
+                let visibleConfigs = state.configs.filter(\.isVisible)
+                if visibleConfigs.isEmpty {
+                    Text("表示中のセクションがありません(サイドバーから追加・表示できます)")
                         .font(.system(size: 12))
                         .foregroundStyle(.tertiary)
                         .padding(12)
                 } else {
-                    ForEach(state.configs) { config in
+                    ForEach(visibleConfigs) { config in
                         sectionGroup(config)
                     }
                 }
@@ -464,12 +567,12 @@ struct PopoverView: View {
 
     private var footer: some View {
         HStack {
-            Button(showingSettings ? "‹ 戻る" : "設定...") {
-                if showingSettings {
-                    // 設定から戻るとき、セクション定義の変更を表示に即反映する
-                    state.configs = SectionConfigStore().load()
+            Button(screen == .main ? "設定..." : "‹ 戻る") {
+                if screen == .main {
+                    screen = .settings
+                } else {
+                    closeSubScreen()
                 }
-                showingSettings.toggle()
             }
             Spacer()
             Button("終了") {
@@ -479,6 +582,86 @@ struct PopoverView: View {
         .controlSize(.small)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+}
+
+/// サイドバーのセクション行。ホバーで編集(⚙)と表示切り替え(👁)を出す。
+private struct SidebarRow: View {
+    let config: SectionConfig
+    let count: Int
+    let onEdit: () -> Void
+    let onToggleVisibility: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: config.symbolName)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .frame(width: 14)
+            Text(config.name)
+                .font(.system(size: 12))
+                .foregroundStyle(config.isVisible ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            if isHovering {
+                Button(action: onEdit) {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("セクション設定")
+                Button(action: onToggleVisibility) {
+                    Image(systemName: config.isVisible ? "eye" : "eye.slash")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help(config.isVisible ? "一覧から隠す" : "一覧に表示する")
+            } else if !config.isVisible {
+                Image(systemName: "eye.slash")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+            } else {
+                Text("\(count)")
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .contentShape(Rectangle())
+        .background(
+            isHovering ? Color.primary.opacity(0.06) : Color.clear,
+            in: RoundedRectangle(cornerRadius: 6)
+        )
+        .onHover { isHovering = $0 }
+        .draggable(config.id.uuidString)
+    }
+}
+
+/// storeを直接編集するインライン版エディタ(サイドバーの⚙から1クリックで開く)。
+struct InlineSectionEditor: View {
+    let sectionID: UUID
+    var onDone: () -> Void
+
+    @State private var sections: [SectionConfig] = []
+
+    var body: some View {
+        Group {
+            if let index = sections.firstIndex(where: { $0.id == sectionID }) {
+                SectionEditorView(section: $sections[index], onDone: onDone)
+            } else {
+                Text("セクションが見つかりません")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .onAppear { sections = SectionConfigStore().load() }
+        .onChange(of: sections) { _, newValue in SectionConfigStore().save(newValue) }
     }
 }
 
