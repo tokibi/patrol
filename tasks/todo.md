@@ -394,14 +394,14 @@
 **Description:** フォームUI(種別/対象/ラベル含む・除く/リポジトリ)の背後のモデル。`buildQuery()` でクエリ文字列を生成し、`init?(parsing:)` で表現可能なクエリを解析(不能ならnil→詳細モード)。
 
 **Acceptance criteria:**
-- [ ] 代表的な組み合わせのbuildQueryが正しい(例: PR+レビュー依頼+label:need_review → `is:open is:pr review-requested:@me label:need_review`)
-- [ ] parsing: buildQueryの出力をラウンドトリップできる。未知の修飾子や引用符付きはnil
+- [x] 代表的な組み合わせのbuildQueryが正しい(例: PR+レビュー依頼+label:need_review → `is:open is:pr review-requested:@me label:need_review`)
+- [x] parsing: buildQueryの出力をラウンドトリップできる。未知の修飾子や引用符付きはnil
 
 **Verification:** `cd Core && swift test`
 
 **Dependencies:** None / **Files:** `Core/Sources/Core/SectionQueryForm.swift`, `Core/Tests/CoreTests/SectionQueryFormTests.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: add form model that builds and parses section queries`
+- [x] 完了 → コミット: `feat: add form model that builds and parses section queries`
 
 ### Task 21: App — 動的セクションの表示
 
