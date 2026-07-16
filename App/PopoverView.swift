@@ -199,8 +199,9 @@ struct PopoverView: View {
         .font(.caption)
         .foregroundStyle(.secondary)
         .padding(.vertical, 4)
-        // sticky header時に下の行が透けないようにする
-        .background(Color(nsColor: .windowBackgroundColor))
+        // sticky header時に下の行が透けないようにする。ポップオーバー背景に馴染むようマテリアルを使う
+        .frame(maxWidth: .infinity)
+        .background(.bar)
     }
 
     private var emptyRow: some View {
