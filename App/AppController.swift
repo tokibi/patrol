@@ -36,8 +36,32 @@ final class AppController {
     func start() {
         notificationPresenter.requestAuthorization()
         installStatusItemMenu()
+        KeyboardShortcuts.onKeyUp(for: .togglePopover) { [weak self] in
+            self?.togglePopover()
+        }
         pollingTask?.cancel()
         pollingTask = Task { await run() }
+    }
+
+    /// グローバルショートカットでポップオーバーをトグルする。
+    /// MenuBarExtraを開く公式APIがないため、自アプリのNSStatusBarWindowから
+    /// ステータスアイテムのボタンを探してperformClickする(右クリックメニューと同系統の回避策)。
+    /// クリック自体がトグルなので開閉どちらもこれ1つで足り、ボタンが見つからなければ何もしない。
+    private func togglePopover() {
+        guard let window = NSApp.windows.first(where: { $0.className.contains("NSStatusBarWindow") }),
+              let button = Self.statusBarButton(in: window.contentView) else { return }
+        // 開く方向ではポップオーバーにキーフォーカスを移す(閉じる方向では効果がないだけで無害)
+        NSApp.activate()
+        button.performClick(nil)
+    }
+
+    private static func statusBarButton(in view: NSView?) -> NSStatusBarButton? {
+        guard let view else { return nil }
+        if let button = view as? NSStatusBarButton { return button }
+        for subview in view.subviews {
+            if let button = statusBarButton(in: subview) { return button }
+        }
+        return nil
     }
 
     /// メニューバーアイコンの右クリックでコンテキストメニュー(終了)を出す。

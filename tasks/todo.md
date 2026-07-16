@@ -445,22 +445,22 @@
 **Description:** `project.yml` の `packages:` に [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts)(from: 2.0.0)を追加してGHMenubarターゲットに依存させる(Coreには追加しない)。`KeyboardShortcuts.Name.togglePopover` を定義し、一般設定に録画欄 `KeyboardShortcuts.Recorder("ポップオーバーの表示/非表示", name: .togglePopover)` を追加する。デフォルトショートカットは設定しない。
 
 **Acceptance criteria:**
-- [ ] `xcodegen generate` → `xcodebuild` が成功する(SPM依存が解決される)
-- [ ] 一般設定に録画欄が表示され、キーを押すと記録・×で解除できる
-- [ ] 初期状態は未設定(空欄)
+- [x] `xcodegen generate` → `xcodebuild` が成功する(SPM依存が解決される)
+- [ ] 一般設定に録画欄が表示され、キーを押すと記録・×で解除できる(実装済み。目視はユーザー確認)
+- [ ] 初期状態は未設定(空欄)(同上)
 
 **Verification:**
 - [ ] 手動確認: 設定を開いて録画欄でキーの登録・解除ができる
 
 **Dependencies:** None / **Files:** `project.yml`, `App/AppController.swift`(Name定義), `App/SettingsView.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: add KeyboardShortcuts recorder to general settings`
+- [x] 完了 → コミット: `feat: add KeyboardShortcuts recorder to general settings`
 
 ### Task 26: ホットキーでポップオーバーをトグル
 
 **Description:** `AppController.start()` で `KeyboardShortcuts.onKeyUp(for: .togglePopover)` を購読し、`togglePopover()` を実装する。自アプリの `NSStatusBarWindow` から `NSStatusBarButton` を探して `performClick` する(クリック自体がトグルなので開閉どちらもこれ1つ)。開く前に `NSApp.activate()` を呼びキーフォーカスを移す。ボタンが見つからない場合は何もしない。
 
-**Acceptance criteria:**
+**Acceptance criteria:**(実装・ビルド済み。動作はユーザー確認)
 - [ ] ショートカット登録後、他アプリがアクティブな状態でキーを押すとポップオーバーが開き、もう一度押すと閉じる
 - [ ] 録画欄で解除するとキーに反応しなくなる。未設定のまま起動しても従来動作(クリック開閉・右クリックメニュー)に影響がない
 
@@ -469,7 +469,7 @@
 
 **Dependencies:** Task 25 / **Files:** `App/AppController.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: toggle popover with a configurable global shortcut`
+- [x] 完了 → コミット: `feat: toggle popover with a configurable global shortcut`
 
 ## Checkpoint 6: グローバルショートカット完成
 
