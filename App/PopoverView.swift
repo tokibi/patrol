@@ -35,8 +35,10 @@ struct PopoverView: View {
                 InlineSectionEditor(sectionID: sectionID) { closeSubScreen() }
                     .frame(height: 560)
             case .main:
-                topBar
-                Divider()
+                if let banner = statusBanner {
+                    banner
+                    Divider()
+                }
                 HStack(alignment: .top, spacing: 0) {
                     sidebar
                     Divider()
@@ -75,6 +77,28 @@ struct PopoverView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("セクション")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    addSection()
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 20, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("セクションを追加")
+                .disabled(state.configs.count >= SectionConfig.maxSections)
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, 8)
+            .padding(.top, 10)
+            .padding(.bottom, 2)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 1) {
                     ForEach(state.configs) { config in
@@ -106,19 +130,6 @@ struct PopoverView: View {
                 }
                 .padding(6)
             }
-            Divider()
-            Button {
-                addSection()
-            } label: {
-                Label("追加", systemImage: "plus")
-                    .font(.system(size: 11))
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .disabled(state.configs.count >= SectionConfig.maxSections)
         }
         .frame(width: 180)
     }
@@ -255,8 +266,10 @@ struct PopoverView: View {
     }
 
     private func toggleCollapsed(_ id: UUID) {
-        if !collapsedSectionIDs.insert(id.uuidString).inserted {
-            collapsedSectionIDs.remove(id.uuidString)
+        withAnimation(.easeOut(duration: 0.15)) {
+            if !collapsedSectionIDs.insert(id.uuidString).inserted {
+                collapsedSectionIDs.remove(id.uuidString)
+            }
         }
         UserDefaults.standard.set(Array(collapsedSectionIDs), forKey: AppController.DefaultsKey.collapsedSections)
     }
@@ -358,7 +371,7 @@ struct PopoverView: View {
                         .lineLimit(2)
                 }
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 14)
             .padding(.top, 14)
             .padding(.bottom, 8)
 
@@ -366,7 +379,7 @@ struct PopoverView: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     content()
                 }
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 6)
                 .padding(.bottom, 12)
             }
         }
@@ -515,54 +528,30 @@ struct PopoverView: View {
         }
     }
 
-    // MARK: - Top bar / Footer
+    // MARK: - Status / Footer
 
-    @ViewBuilder
-    private var topBar: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                if let lastUpdated = state.lastUpdated {
-                    Text("最終更新: \(lastUpdated, format: .relative(presentation: .named))")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("取得中...")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                if case .networkError = state.status {
-                    Image(systemName: "wifi.slash")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            statusWarning
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-    }
-
-    @ViewBuilder
-    private var statusWarning: some View {
-        switch state.status {
+    /// 通常時は出ないバナー。認証エラー・レート制限のときだけ現れる(騒がない)。
+    private var statusBanner: (some View)? {
+        let content: (text: String, color: Color)? = switch state.status {
         case let .authError(message):
-            Text(message)
-                .font(.system(size: 11))
-                .foregroundStyle(.red)
+            (message, .red)
         case let .rateLimited(until):
             if let until {
-                Text("レート制限中(\(until, format: .dateTime.hour().minute())に再開)")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.orange)
+                ("レート制限中(\(until.formatted(date: .omitted, time: .shortened))に再開)", .orange)
             } else {
-                Text("レート制限中")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.orange)
+                ("レート制限中", .orange)
             }
         default:
-            EmptyView()
+            nil
         }
+        guard let content else { return Optional<AnyView>.none }
+        return AnyView(
+            Text(content.text)
+                .font(.system(size: 11))
+                .foregroundStyle(content.color)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+        )
     }
 
     private var footer: some View {
@@ -575,6 +564,8 @@ struct PopoverView: View {
                 }
             }
             Spacer()
+            footerStatus
+            Spacer()
             Button("終了") {
                 NSApplication.shared.terminate(nil)
             }
@@ -582,6 +573,24 @@ struct PopoverView: View {
         .controlSize(.small)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+
+    /// フッタ中央の控えめなステータス(最終更新・オフライン表示)
+    private var footerStatus: some View {
+        HStack(spacing: 4) {
+            if case .networkError = state.status {
+                Image(systemName: "wifi.slash")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+            if let lastUpdated = state.lastUpdated {
+                Text("最終更新: \(lastUpdated, format: .relative(presentation: .named))")
+            } else {
+                Text("取得中...")
+            }
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(.tertiary)
     }
 }
 
@@ -682,12 +691,12 @@ private struct ItemRow<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 9)
-                .contentShape(RoundedRectangle(cornerRadius: 7))
+                .contentShape(RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(.plain)
         .background(
             isHovering ? Color.primary.opacity(0.06) : Color.clear,
-            in: RoundedRectangle(cornerRadius: 7)
+            in: RoundedRectangle(cornerRadius: 6)
         )
         .onHover { isHovering = $0 }
     }
