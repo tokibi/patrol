@@ -13,6 +13,9 @@ struct SectionsSettingsView: View {
             List {
                 ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
                     HStack(spacing: 8) {
+                        Image(systemName: section.symbolName)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 20)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(section.name)
                                 .font(.system(size: 13, weight: .medium))
@@ -97,6 +100,31 @@ struct SectionEditorView: View {
             Form {
                 Section {
                     TextField("名前", text: $section.name)
+                    LabeledContent("アイコン") {
+                        LazyVGrid(
+                            columns: Array(repeating: GridItem(.fixed(30), spacing: 4), count: 8),
+                            alignment: .leading,
+                            spacing: 4
+                        ) {
+                            ForEach(Self.symbolPalette, id: \.self) { symbol in
+                                Button {
+                                    section.symbolName = symbol
+                                } label: {
+                                    Image(systemName: symbol)
+                                        .font(.system(size: 13))
+                                        .frame(width: 28, height: 28)
+                                        .background(
+                                            section.symbolName == symbol
+                                                ? Color.accentColor.opacity(0.25)
+                                                : Color.clear,
+                                            in: RoundedRectangle(cornerRadius: 6)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                                .help(symbol)
+                            }
+                        }
+                    }
                     Picker("条件", selection: $useForm) {
                         Text("フォーム").tag(true)
                         Text("詳細(クエリ)").tag(false)
@@ -151,7 +179,7 @@ struct SectionEditorView: View {
             }
             .padding(12)
         }
-        .frame(width: 480, height: 520)
+        .frame(width: 480, height: 580)
         .onAppear(perform: loadFormFromQuery)
         .onChange(of: form) { _, _ in
             if useForm {
@@ -192,4 +220,12 @@ struct SectionEditorView: View {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
     }
+
+    /// メニューバーでも判別しやすい、塗りの少ないシンプルなSF Symbolに絞ったパレット
+    private static let symbolPalette = [
+        "tray.full", "eye", "paperplane", "smallcircle.filled.circle",
+        "checkmark.circle", "exclamationmark.circle", "flag", "star",
+        "tag", "bookmark", "bolt", "flame",
+        "person.2", "bubble.left", "shippingbox", "hammer",
+    ]
 }

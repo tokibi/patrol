@@ -262,7 +262,7 @@ SPEC.mdの「カスタムセクション」要件に対応する。固定3セク
   - `SectionConfig` に `symbolName: String`(デフォルト "tray.full")。旧保存データ(キーなし)はデコード時にデフォルト補完
   - プリセットに個別アイコン(eye / paperplane / smallcircle.filled.circle)
   - `AppState.badgeCount` を `badgeSegments: [BadgeSegment]`(symbolName+count、includeInBadgeのセクションを設定順)に置き換え
-- [ ] Task 24: App — アイコンピッカーとセクション別メニューバー(App)
+- [x] Task 24: App — アイコンピッカーとセクション別メニューバー(App)
   - エディタにSF Symbolパレット(固定16種程度)のピッカー
   - MenuBarLabel: バッジ対象セクションごとに アイコン+件数 を並べる(+ベル通知数、CI警告)
   - セクション一覧・ポップオーバーのゾーンヘッダにもアイコン表示

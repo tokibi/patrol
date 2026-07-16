@@ -26,8 +26,10 @@ struct MenuBarLabel: View {
             if state.hasCIFailure {
                 Image(systemName: "exclamationmark.triangle.fill")
             }
-            // バッジ対象セクションの合計 + 未読通知数
-            segment(icon: "tray.full", count: state.badgeCount)
+            // バッジ対象セクションをそれぞれのアイコン+件数で並べ、最後に未読通知数
+            ForEach(Array(state.badgeSegments.enumerated()), id: \.offset) { _, badge in
+                segment(icon: badge.symbolName, count: badge.count)
+            }
             segment(icon: "bell", count: state.unreadNotificationCount)
         }
         .font(.system(size: 12, weight: .medium))

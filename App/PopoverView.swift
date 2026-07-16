@@ -58,6 +58,7 @@ struct PopoverView: View {
         let items = sectionSnapshot?.items ?? []
         let zone = zone(
             title: config.name,
+            symbolName: config.symbolName,
             count: items.count,
             showWarning: items.contains { $0.pullRequest?.isCIFailing == true },
             errorMessage: sectionSnapshot?.errorMessage
@@ -101,7 +102,7 @@ struct PopoverView: View {
     }
 
     private var notificationColumn: some View {
-        zone(title: "通知", count: state.snapshot?.notifications.count) {
+        zone(title: "通知", symbolName: "bell", count: state.snapshot?.notifications.count) {
             rows(of: state.snapshot?.notifications ?? []) { item in
                 ItemRow(url: item.webURL) {
                     HStack(alignment: .top, spacing: 10) {
@@ -125,6 +126,7 @@ struct PopoverView: View {
 
     private func zone(
         title: String,
+        symbolName: String? = nil,
         count: Int?,
         showWarning: Bool = false,
         errorMessage: String? = nil,
@@ -133,6 +135,11 @@ struct PopoverView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
+                    if let symbolName {
+                        Image(systemName: symbolName)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                    }
                     Text(title)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
