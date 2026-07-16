@@ -104,6 +104,7 @@ struct SectionEditorView: View {
                 }
             }
             .formStyle(.grouped)
+        .scrollIndicators(.never)
 
             HStack {
                 if let onDelete {

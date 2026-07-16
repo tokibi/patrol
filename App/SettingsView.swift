@@ -41,6 +41,7 @@ struct GeneralSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollIndicators(.never)
     }
 
     private func updateLaunchAtLogin(_ enabled: Bool) {
