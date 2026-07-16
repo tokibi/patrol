@@ -318,7 +318,7 @@ struct PopoverView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             titleText(item.title)
                             if let excerpt = item.commentExcerpt, !excerpt.isEmpty {
-                                commentExcerptText(author: item.commentAuthor, body: excerpt)
+                                CommentExcerptView(author: item.commentAuthor, commentBody: excerpt)
                             }
                             metaLine([
                                 meta(item.repository),
@@ -490,25 +490,6 @@ struct PopoverView: View {
             }
     }
 
-    /// 通知の最新コメント抜粋: 「投稿者  本文(2行まで)」。ホバーで全文をツールチップ表示。
-    private func commentExcerptText(author: String?, body: String) -> some View {
-        let composed: Text
-        let fullText: String
-        if let author, !author.isEmpty {
-            composed = Text("\(author)  ")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
-                + Text(body).font(.system(size: 12)).foregroundStyle(.secondary)
-            fullText = "\(author):\n\(body)"
-        } else {
-            composed = Text(body).font(.system(size: 12)).foregroundStyle(.secondary)
-            fullText = body
-        }
-        return composed
-            .lineLimit(2)
-            .help(fullText)
-    }
-
     private func meta(_ string: String) -> Text {
         Text(string)
             .font(.system(size: 12))
@@ -617,6 +598,53 @@ struct PopoverView: View {
         }
         .font(.system(size: 11))
         .foregroundStyle(.tertiary)
+    }
+}
+
+/// 通知の最新コメント抜粋。通常は2行、ホバーで即時に全文へ行内展開する。
+/// 本文はMarkdownのインライン記法(太字・コード・リンク等)をレンダリングし、改行を保持する。
+private struct CommentExcerptView: View {
+    let author: String?
+    let commentBody: String
+
+    @State private var isExpanded = false
+
+    var body: some View {
+        composedText
+            .lineLimit(isExpanded ? nil : 2)
+            .padding(isExpanded ? 6 : 0)
+            .background(
+                isExpanded ? Color.primary.opacity(0.05) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 5)
+            )
+            .onHover { hovering in
+                withAnimation(.easeOut(duration: 0.12)) {
+                    isExpanded = hovering
+                }
+            }
+    }
+
+    private var composedText: Text {
+        let bodyText = markdownText(commentBody)
+            .font(.system(size: 12))
+            .foregroundStyle(.secondary)
+        guard let author, !author.isEmpty else { return bodyText }
+        return Text("\(author)  ")
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.secondary)
+            + bodyText
+    }
+
+    private func markdownText(_ string: String) -> Text {
+        guard let attributed = try? AttributedString(
+            markdown: string,
+            options: AttributedString.MarkdownParsingOptions(
+                interpretedSyntax: .inlineOnlyPreservingWhitespace
+            )
+        ) else {
+            return Text(string)
+        }
+        return Text(attributed)
     }
 }
 
