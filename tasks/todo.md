@@ -88,8 +88,8 @@
 
 ## Checkpoint 1: データ取得基盤
 
-- [ ] `cd Core && swift test` 全件パス
-- [ ] (任意)実トークンでplan.mdのGraphQLクエリを投げ、スキーマ想定を実データ確認
+- [x] `cd Core && swift test` 全件パス(19テスト)
+- [x] (任意)実トークンでplan.mdのGraphQLクエリを投げ、スキーマ想定を実データ確認(2026-07-16実施: 3セクション・statusCheckRollupの位置・reviewDecision値・REST通知のLast-Modified/X-Poll-Intervalヘッダすべて想定通り)
 
 ## Phase 2: 監視ロジック
 
@@ -98,12 +98,12 @@
 **Description:** 新旧スナップショットから通知対象イベントを検出する純粋関数を作る。アプリの核なのでテーブル駆動テスト(`(name, old, new, expected)` の配列)で最も厚くテストする。発火ルールはplan.mdの「差分イベントの発火ルール」を正とする。
 
 **Acceptance criteria:**
-- [ ] 初回(old nil)は空。新レビュー依頼・新着通知はid差分で発火し、既存では発火しない
-- [ ] CI: success→failure ○ / pending→failure ○ / failure→success は `ciRecovered` / pending→success ✕
-- [ ] レビュー: →approved ○ / →changesRequested ○ / 変化なし ✕。oldにない新規PRはCI/レビューイベントを発火しない
+- [x] 初回(old nil)は空。新レビュー依頼・新着通知はid差分で発火し、既存では発火しない
+- [x] CI: success→failure ○ / pending→failure ○ / failure→success は `ciRecovered` / pending→success ✕
+- [x] レビュー: →approved ○ / →changesRequested ○ / 変化なし ✕。oldにない新規PRはCI/レビューイベントを発火しない
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス(テーブル駆動で全ルールを網羅)
+- [x] `cd Core && swift test` がパス(テーブル駆動17ケース)
 
 **Dependencies:** Task 1
 
@@ -111,7 +111,7 @@
 
 **Estimated scope:** S(2ファイル)
 
-- [ ] 完了 → コミット: `feat: add snapshot diff event detection`
+- [x] 完了 → コミット: `feat: add snapshot diff event detection`
 
 ### Task 6: PollingService — tick実行とエラー処理
 

@@ -206,7 +206,7 @@ fragment prFields on PullRequest {
 
 ### Phase 2: 監視ロジック(アプリの核)
 
-- [ ] Task 5: SnapshotDiff — 差分イベント検出
+- [x] Task 5: SnapshotDiff — 差分イベント検出
 - [ ] Task 6: PollingService — tick実行とエラー処理
 - [ ] Task 7: Notifier — イベント→通知内容の変換
 - [ ] Task 8: AppState — @Observableなアプリ状態
