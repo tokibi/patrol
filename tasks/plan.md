@@ -273,6 +273,39 @@ SPEC.mdの「カスタムセクション」要件に対応する。固定3セク
 - [ ] プリセット3セクションが従来同等に動く(ユーザー確認)
 - [ ] `label:need_review` セクションを実際に作り、想定通り動く(ユーザー確認)
 
+### Phase 7: グローバルショートカット(2026-07-16追加)
+
+SPEC.mdの「グローバルショートカット」要件に対応する。App層のみの変更でCoreは触らない。
+
+- [ ] Task 25: KeyboardShortcuts導入と設定画面の録画欄(App)
+- [ ] Task 26: ホットキーでポップオーバーをトグル(App)
+
+### Checkpoint 6: グローバルショートカット完成
+
+- [ ] `cd Core && swift test` 全件パス(既存テストに影響なし)
+- [ ] ショートカット登録→他アプリ使用中に開閉、解除→無反応、未設定→従来動作(ユーザー確認)
+
+## Phase 7 設計メモ
+
+Coreの公開コントラクトに変更はない。App層の構成:
+
+```swift
+// AppController.swift
+extension KeyboardShortcuts.Name {
+    static let togglePopover = Self("togglePopover")  // 保存はKeyboardShortcutsがUserDefaultsで管理
+}
+// start()内: KeyboardShortcuts.onKeyUp(for: .togglePopover) { [weak self] in self?.togglePopover() }
+
+/// MenuBarExtraを開く公式APIがないため、自アプリのNSStatusBarWindowから
+/// NSStatusBarButtonを探してperformClickする(右クリックメニューと同系統の回避策)。
+/// クリックはトグル動作なので開閉どちらもこれ1つで足りる。見つからなければ何もしない。
+func togglePopover()
+```
+
+- 依存追加: `project.yml` の `packages:` に `KeyboardShortcuts`(https://github.com/sindresorhus/KeyboardShortcuts, from: 2.0.0)を追加し、GHMenubarターゲットのdependenciesに加える(SPEC.md承認済み。Coreには追加しない)
+- 設定UI: `GeneralSettingsView` に `KeyboardShortcuts.Recorder("ポップオーバーの表示/非表示", name: .togglePopover)` を追加。録画・解除・競合検出はパッケージ任せ
+- 開く方向では `NSApp.activate()` を先に呼び、ポップオーバーにキーフォーカスが移るようにする
+
 ## Phase 5 主要コントラクト
 
 ```swift
@@ -377,6 +410,7 @@ public var unreadNotificationCount: Int      // 維持。reviewRequestedCountは
 | Swift 6 strict concurrencyのコンパイルエラー | Low | 設計段階から actor / Sendable / @MainActor 前提。問題が出た箇所はテストで挙動を固定してから直す |
 | レート制限(Search API 30req/分) | Low | GraphQL 1本に束ねて毎分1クエリ。通知は条件付きリクエストで304はカウント外 |
 | MenuBarExtra(.window)の細かい挙動(SettingsLink等) | Low | App層は手動確認タスクで検証。代替(NSStatusItem直叩き)は最後の手段 |
+| NSStatusBarWindowからのボタン探索がmacOSアップデートで壊れる(Phase 7) | Low | 見つからなければ何もしない実装にし、ショートカットが効かなくなるだけでクリック操作は無傷。右クリックメニューで実績のある探索方法を踏襲 |
 
 ## Open Questions
 
