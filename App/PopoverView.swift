@@ -705,20 +705,24 @@ private struct ReviewerAvatar: View {
     private var stateDot: some View {
         switch reviewer.state {
         case .approved:
-            dot(.green)
+            badge("checkmark.circle.fill", color: .green)
         case .changesRequested:
-            dot(.orange)
-        case .requested, .commented:
+            badge("exclamationmark.circle.fill", color: .orange)
+        case .commented:
+            badge("ellipsis.circle.fill", color: .gray)
+        case .requested:
             EmptyView()
         }
     }
 
-    private func dot(_ color: Color) -> some View {
-        Circle()
-            .fill(color)
-            .frame(width: 7, height: 7)
-            .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
-            .offset(x: 1, y: 1)
+    /// 記号入りの状態バッジ(承認=✓ / 要修正=! / コメント=…)。背景色のリングで縁取る。
+    private func badge(_ systemName: String, color: Color) -> some View {
+        Image(systemName: systemName)
+            .font(.system(size: 10, weight: .bold))
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(.white, color)
+            .background(Circle().fill(Color(nsColor: .windowBackgroundColor)).padding(-1.5))
+            .offset(x: 3, y: 3)
     }
 
     private var helpText: String {
