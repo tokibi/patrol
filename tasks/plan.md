@@ -247,7 +247,7 @@ SPEC.mdの「一覧性」「メニューバー表示」要件に対応する。
 
 SPEC.mdの「カスタムセクション」要件に対応する。固定3セクションをユーザー定義セクション(名前+検索クエリ+通知3トグル+バッジトグル、最大10個)に置き換える。
 
-- [ ] Task 15: SectionConfig / WorkItem / SectionConfigStore(Core)
+- [x] Task 15: SectionConfig / WorkItem / SectionConfigStore(Core)
 - [ ] Task 16: GitHubClient — 動的セクションクエリ(Core)
 - [ ] Task 17: Snapshot/SnapshotDiff の一般化(Core)
 - [ ] Task 18: PollingService — 動的セクションと定義変更抑制(Core)

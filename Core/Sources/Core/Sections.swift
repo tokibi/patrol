@@ -1,0 +1,94 @@
+import Foundation
+
+/// ユーザー定義セクション。表示・通知・バッジの単位。
+public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
+    public var id: UUID
+    public var name: String
+    /// GitHub検索クエリ(保存形式はこれに統一。フォームUIはこれを生成する)
+    public var query: String
+    /// 新しくセクションにマッチしたら通知
+    public var notifyOnNewMatch: Bool
+    /// セクション内PRのCI失敗・回復で通知
+    public var notifyOnCIChange: Bool
+    /// セクション内PRの承認・要修正で通知
+    public var notifyOnReviewDecision: Bool
+    /// メニューバーの件数に含める
+    public var includeInBadge: Bool
+
+    public init(
+        id: UUID,
+        name: String,
+        query: String,
+        notifyOnNewMatch: Bool,
+        notifyOnCIChange: Bool,
+        notifyOnReviewDecision: Bool,
+        includeInBadge: Bool
+    ) {
+        self.id = id
+        self.name = name
+        self.query = query
+        self.notifyOnNewMatch = notifyOnNewMatch
+        self.notifyOnCIChange = notifyOnCIChange
+        self.notifyOnReviewDecision = notifyOnReviewDecision
+        self.includeInBadge = includeInBadge
+    }
+
+    /// 全セクションをGraphQL 1クエリにエイリアスで束ねるための上限
+    public static let maxSections = 10
+}
+
+/// セクション定義のUserDefaults永続化。
+@MainActor
+public final class SectionConfigStore {
+    private static let key = "sections.v1"
+    private let defaults: UserDefaults
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    public func load() -> [SectionConfig] {
+        guard let data = defaults.data(forKey: Self.key),
+              let sections = try? JSONDecoder().decode([SectionConfig].self, from: data) else {
+            return Self.presets
+        }
+        return sections
+    }
+
+    public func save(_ sections: [SectionConfig]) {
+        guard let data = try? JSONEncoder().encode(sections) else { return }
+        defaults.set(data, forKey: Self.key)
+    }
+
+    /// 初回起動時のプリセット(従来の固定3セクション相当)。
+    /// idを固定し、呼び出しごとに同一インスタンスを返す(差分検出がid対応のため)。
+    public static let presets: [SectionConfig] = [
+        SectionConfig(
+            id: UUID(uuidString: "9DA9DE28-0000-4000-8000-000000000001")!,
+            name: "レビュー依頼",
+            query: "is:open is:pr review-requested:@me",
+            notifyOnNewMatch: true,
+            notifyOnCIChange: false,
+            notifyOnReviewDecision: false,
+            includeInBadge: true
+        ),
+        SectionConfig(
+            id: UUID(uuidString: "9DA9DE28-0000-4000-8000-000000000002")!,
+            name: "自分のPR",
+            query: "is:open is:pr author:@me",
+            notifyOnNewMatch: false,
+            notifyOnCIChange: true,
+            notifyOnReviewDecision: true,
+            includeInBadge: false
+        ),
+        SectionConfig(
+            id: UUID(uuidString: "9DA9DE28-0000-4000-8000-000000000003")!,
+            name: "アサインissue",
+            query: "is:open is:issue assignee:@me",
+            notifyOnNewMatch: false,
+            notifyOnCIChange: false,
+            notifyOnReviewDecision: false,
+            includeInBadge: false
+        ),
+    ]
+}

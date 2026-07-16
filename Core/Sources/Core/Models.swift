@@ -111,6 +111,24 @@ public struct NotificationItem: Equatable, Identifiable, Sendable {
     }
 }
 
+/// セクションのアイテム。検索クエリはPRとissueのどちらもマッチしうる。
+public enum WorkItem: Equatable, Identifiable, Sendable {
+    case pullRequest(PullRequest)
+    case issue(Issue)
+
+    public var id: String {
+        switch self {
+        case let .pullRequest(pr): pr.id
+        case let .issue(issue): issue.id
+        }
+    }
+
+    public var pullRequest: PullRequest? {
+        if case let .pullRequest(pr) = self { return pr }
+        return nil
+    }
+}
+
 /// 1回のポーリングで取得した監視対象4種の完全な状態。差分検出の入力になる。
 public struct Snapshot: Equatable, Sendable {
     public var reviewRequested: [PullRequest]

@@ -59,6 +59,26 @@ enum TestData {
         )
     }
 
+    static func section(
+        id: UUID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+        name: String = "レビュー待ち",
+        query: String = "is:open is:pr review-requested:@me",
+        notifyNew: Bool = true,
+        notifyCI: Bool = true,
+        notifyReview: Bool = true,
+        badge: Bool = true
+    ) -> SectionConfig {
+        SectionConfig(
+            id: id,
+            name: name,
+            query: query,
+            notifyOnNewMatch: notifyNew,
+            notifyOnCIChange: notifyCI,
+            notifyOnReviewDecision: notifyReview,
+            includeInBadge: badge
+        )
+    }
+
     static func snapshot(
         reviewRequested: [PullRequest] = [],
         myPRs: [PullRequest] = [],

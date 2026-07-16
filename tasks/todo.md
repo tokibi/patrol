@@ -320,15 +320,15 @@
 **Description:** セクション定義(`SectionConfig`: 名前+クエリ+通知3トグル+バッジトグル)、PR/issue混在を表す `WorkItem`、UserDefaults永続化の `SectionConfigStore`(未保存ならプリセット3種)を作る。
 
 **Acceptance criteria:**
-- [ ] `SectionConfig` がCodableでencode→decodeラウンドトリップする
-- [ ] `SectionConfigStore.load()` が未保存時にプリセット3種(レビュー依頼/自分のPR/アサインissue)を返し、`save()` 後は保存値を返す
-- [ ] `WorkItem` のid・`pullRequest` アクセサが正しい
+- [x] `SectionConfig` がCodableでencode→decodeラウンドトリップする
+- [x] `SectionConfigStore.load()` が未保存時にプリセット3種(レビュー依頼/自分のPR/アサインissue)を返し、`save()` 後は保存値を返す
+- [x] `WorkItem` のid・`pullRequest` アクセサが正しい
 
 **Verification:** `cd Core && swift test`
 
 **Dependencies:** None / **Files:** `Core/Sources/Core/Models.swift`, `Core/Sources/Core/Sections.swift`, `Core/Tests/CoreTests/SectionsTests.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: add section config model, work item, and persistent store`
+- [x] 完了 → コミット: `feat: add section config model, work item, and persistent store`
 
 ### Task 16: GitHubClient — 動的セクションクエリ
 
