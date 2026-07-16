@@ -31,46 +31,67 @@ struct PopoverView: View {
 
     // MARK: - Columns
 
-    /// 左列: 自分の作業対象(レビュー依頼 / 自分のPR / アサインissue)を縦に積む。
-    /// レビュー依頼が主役なので可変、他2つは件数に応じた高さに抑える。
+    /// 左列: ユーザー定義セクションを設定順に縦積み。
+    /// 先頭セクションが主役として残り領域を取り、以降は件数に応じた高さに抑える。
     private var workColumn: some View {
         VStack(spacing: 0) {
-            zone(title: "レビュー依頼", count: state.snapshot?.reviewRequested.count) {
-                rows(of: state.snapshot?.reviewRequested ?? []) { pr in
-                    prRow(pr, showReviewState: false)
+            if state.configs.isEmpty {
+                Text("セクションがありません(設定から追加できます)")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.tertiary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ForEach(Array(state.configs.enumerated()), id: \.element.id) { index, config in
+                    if index > 0 {
+                        Divider()
+                    }
+                    sectionZone(config, flexible: index == 0)
                 }
             }
-            Divider()
-            zone(
-                title: "自分のPR",
-                count: state.snapshot?.myPRs.count,
-                showWarning: state.hasCIFailure
-            ) {
-                rows(of: state.snapshot?.myPRs ?? []) { pr in
-                    prRow(pr, showReviewState: true)
-                }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func sectionZone(_ config: SectionConfig, flexible: Bool) -> some View {
+        let sectionSnapshot = state.snapshot?.sections.first { $0.id == config.id }
+        let items = sectionSnapshot?.items ?? []
+        let zone = zone(
+            title: config.name,
+            count: items.count,
+            showWarning: items.contains { $0.pullRequest?.isCIFailing == true },
+            errorMessage: sectionSnapshot?.errorMessage
+        ) {
+            rows(of: items) { item in
+                itemRow(item)
             }
-            .frame(height: adaptiveZoneHeight(count: state.snapshot?.myPRs.count ?? 0, maxRows: 3))
-            Divider()
-            zone(title: "アサインissue", count: state.snapshot?.assignedIssues.count) {
-                rows(of: state.snapshot?.assignedIssues ?? []) { issue in
-                    ItemRow(url: issue.url) {
-                        HStack(alignment: .top, spacing: 10) {
-                            glyph("smallcircle.filled.circle", style: AnyShapeStyle(.tertiary))
-                            VStack(alignment: .leading, spacing: 3) {
-                                titleText(issue.title)
-                                metaLine([
-                                    meta("\(issue.repository)#\(issue.number)"),
-                                    relativeTime(issue.updatedAt),
-                                ])
-                            }
-                        }
+        }
+        if flexible {
+            zone
+        } else {
+            zone.frame(height: adaptiveZoneHeight(count: items.count, maxRows: 4))
+        }
+    }
+
+    @ViewBuilder
+    private func itemRow(_ item: WorkItem) -> some View {
+        switch item {
+        case let .pullRequest(pr):
+            prRow(pr)
+        case let .issue(issue):
+            ItemRow(url: issue.url) {
+                HStack(alignment: .top, spacing: 10) {
+                    glyph("smallcircle.filled.circle", style: AnyShapeStyle(.tertiary))
+                    VStack(alignment: .leading, spacing: 3) {
+                        titleText(issue.title)
+                        metaLine([
+                            meta("\(issue.repository)#\(issue.number)"),
+                            relativeTime(issue.updatedAt),
+                        ])
                     }
                 }
             }
-            .frame(height: adaptiveZoneHeight(count: state.snapshot?.assignedIssues.count ?? 0, maxRows: 4))
         }
-        .frame(maxWidth: .infinity)
     }
 
     /// 件数に応じたゾーン高さ(ヘッダ + 最大maxRows行分)。空でも「なし」1行分は確保する。
@@ -106,25 +127,34 @@ struct PopoverView: View {
         title: String,
         count: Int?,
         showWarning: Bool = false,
+        errorMessage: String? = nil,
         @ViewBuilder content: () -> some View
     ) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                Text(title)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                if let count {
-                    Text("\(count)")
-                        .font(.system(size: 11, weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(.tertiary)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    if let count {
+                        Text("\(count)")
+                            .font(.system(size: 11, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(.tertiary)
+                    }
+                    if showWarning {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.red)
+                    }
+                    Spacer()
                 }
-                if showWarning {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 10))
+                if let errorMessage {
+                    Text("クエリエラー: \(errorMessage)")
+                        .font(.system(size: 11))
                         .foregroundStyle(.red)
+                        .lineLimit(2)
                 }
-                Spacer()
             }
             .padding(.horizontal, 18)
             .padding(.top, 14)
@@ -165,36 +195,34 @@ struct PopoverView: View {
 
     // MARK: - Rows
 
-    private func prRow(_ pr: PullRequest, showReviewState: Bool) -> some View {
+    private func prRow(_ pr: PullRequest) -> some View {
         ItemRow(url: pr.url) {
             HStack(alignment: .top, spacing: 10) {
                 ciGlyph(pr.ciState)
                 VStack(alignment: .leading, spacing: 3) {
                     titleText(pr.title, dimmed: pr.isDraft)
-                    metaLine(prMeta(pr, showReviewState: showReviewState))
+                    metaLine(prMeta(pr))
                 }
             }
         }
     }
 
-    private func prMeta(_ pr: PullRequest, showReviewState: Bool) -> [Text] {
+    private func prMeta(_ pr: PullRequest) -> [Text] {
         var parts: [Text] = [meta("\(pr.repository)#\(pr.number)")]
         if pr.isDraft {
             parts.append(meta("Draft"))
         }
-        if showReviewState {
-            switch pr.reviewDecision {
-            case .changesRequested:
-                parts.append(
-                    Text("要修正")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.orange)
-                )
-            case .approved:
-                parts.append(meta("承認済み"))
-            case .reviewRequired, .none:
-                break
-            }
+        switch pr.reviewDecision {
+        case .changesRequested:
+            parts.append(
+                Text("要修正")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.orange)
+            )
+        case .approved:
+            parts.append(meta("承認済み"))
+        case .reviewRequired, .none:
+            break
         }
         parts.append(relativeTime(pr.updatedAt))
         return parts

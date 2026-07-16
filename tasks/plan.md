@@ -249,11 +249,11 @@ SPEC.mdの「カスタムセクション」要件に対応する。固定3セク
 
 - [x] Task 15: SectionConfig / WorkItem / SectionConfigStore(Core)
 - [x] Task 16: GitHubClient — 動的セクションクエリ(Core)
-- [ ] Task 17: Snapshot/SnapshotDiff の一般化(Core)
-- [ ] Task 18: PollingService — 動的セクションと定義変更抑制(Core)
-- [ ] Task 19: Notifier / AppState の一般化(Core)
+- [x] Task 17: Snapshot/SnapshotDiff の一般化(Core)※17〜19はSnapshot再定義が全体に波及するため1コミットに統合
+- [x] Task 18: PollingService — 動的セクションと定義変更抑制(Core)
+- [x] Task 19: Notifier / AppState の一般化(Core)
 - [ ] Task 20: SectionQueryForm — フォーム⇄クエリ変換(Core)
-- [ ] Task 21: App — 動的セクションの表示(AppController / PopoverView / MenuBarLabel)
+- [x] Task 21: App — 動的セクションの表示(AppController / PopoverView / MenuBarLabel)
 - [ ] Task 22: App — 設定画面のセクションエディタ
 
 ### Checkpoint 5: カスタムセクション完成

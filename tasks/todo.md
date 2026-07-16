@@ -345,49 +345,49 @@
 
 - [x] 完了 → コミット: `feat: fetch user-defined sections via dynamic GraphQL query`
 
-### Task 17: Snapshot/SnapshotDiff の一般化
+### Task 17: Snapshot/SnapshotDiff の一般化(17〜19は1コミットに統合: 62c85ce)
 
 **Description:** `Snapshot` を `sections: [SectionSnapshot]` + `notifications` に再定義し、`Event` にセクション情報を内包させる。差分はセクションidで対応付け、oldに存在しないセクションはイベントを出さない(新規セクション/定義変更直後の抑制がここで自然に効く)。
 
 **Acceptance criteria:**
-- [ ] newMatch: セクション内に新idが現れたら発火(PR/issueとも)。既存では発火しない
-- [ ] CI/レビュー変化: 同一セクション同一idのPRで従来ルール通り発火
-- [ ] oldに存在しないセクションid・初回(old nil)はイベントなし
+- [x] newMatch: セクション内に新idが現れたら発火(PR/issueとも)。既存では発火しない
+- [x] CI/レビュー変化: 同一セクション同一idのPRで従来ルール通り発火
+- [x] oldに存在しないセクションid・初回(old nil)はイベントなし
 
 **Verification:** `cd Core && swift test`(テーブル駆動を移植・拡張)
 
 **Dependencies:** Task 15 / **Files:** `Core/Sources/Core/Polling/SnapshotDiff.swift`, `Core/Sources/Core/Models.swift`, `Core/Tests/CoreTests/SnapshotDiffTests.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: generalize snapshot diff to user-defined sections`
+- [x] 完了 → コミット: `feat: generalize snapshot diff to user-defined sections`
 
 ### Task 18: PollingService — 動的セクションと定義変更抑制
 
 **Description:** `tick(configs:)` に変更。セクションの前回値補完・差分をidで対応付け、**クエリが変わったセクションは前回値補完と差分の対象から外す**(=そのtickは通知されない)。エラー処理・304・レート制限の挙動は維持。
 
 **Acceptance criteria:**
-- [ ] 2tick目で newMatch が出る / 304で通知保持 / 部分エラーは前回値補完(すべてセクション版で)
-- [ ] クエリを変更したセクションは変更直後のtickでイベントを出さず、次のtickから差分が出る
-- [ ] 401リトライ / レート制限延期 / ネットワークエラーの挙動が維持されている
+- [x] 2tick目で newMatch が出る / 304で通知保持 / 部分エラーは前回値補完(すべてセクション版で)
+- [x] クエリを変更したセクションは変更直後のtickでイベントを出さず、次のtickから差分が出る
+- [x] 401リトライ / レート制限延期 / ネットワークエラーの挙動が維持されている
 
 **Verification:** `cd Core && swift test`
 
 **Dependencies:** Task 16, 17 / **Files:** `Core/Sources/Core/Polling/PollingService.swift`, `Core/Tests/CoreTests/PollingServiceTests.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: poll user-defined sections with definition-change suppression`
+- [x] 完了 → コミット: `feat: poll user-defined sections with definition-change suppression`
 
 ### Task 19: Notifier / AppState の一般化
 
 **Description:** `NotificationPrefs` を廃止し、イベントに内包された `SectionConfig` のトグルでフィルタする `Notifier.contents(for:newNotificationEnabled:)` に変更。`AppState` は `configs` を持ち、badgeCount=バッジONセクションの合計、hasCIFailure=CI通知ONセクション内の失敗PR、に再定義。
 
 **Acceptance criteria:**
-- [ ] newMatch/CI系/レビュー系がそれぞれのセクショントグルでフィルタされる。newMatchのtitleは「\(セクション名)に追加」
-- [ ] badgeCountがincludeInBadgeのセクションだけ合算される。hasCIFailureがnotifyOnCIChangeのセクションだけ見る
+- [x] newMatch/CI系/レビュー系がそれぞれのセクショントグルでフィルタされる。newMatchのtitleは「\(セクション名)に追加」
+- [x] badgeCountがincludeInBadgeのセクションだけ合算される。hasCIFailureがnotifyOnCIChangeのセクションだけ見る
 
 **Verification:** `cd Core && swift test`
 
 **Dependencies:** Task 17 / **Files:** `Core/Sources/Core/Notifier.swift`, `Core/Sources/Core/AppState.swift`, 対応テスト2本 / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: drive notifications and badge from per-section settings`
+- [x] 完了 → コミット: `feat: drive notifications and badge from per-section settings`
 
 ### Task 20: SectionQueryForm — フォーム⇄クエリ変換
 
@@ -408,14 +408,14 @@
 **Description:** AppControllerが毎tick `SectionConfigStore` からconfigsを読み `tick(configs:)` に渡し、`AppState.configs` を更新。PopoverViewは左列をセクション設定順の動的ゾーン(先頭が可変、以降は件数に応じた高さ)で描画し、セクションエラーはゾーン内に表示。MenuBarLabelはbadgeCount+通知数に変更。
 
 **Acceptance criteria:**
-- [ ] プリセット3セクションで従来と同等の表示・通知が動く
-- [ ] メニューバーがバッジONセクション合計+通知数になる
+- [x] プリセット3セクションで従来と同等の表示・通知が動く
+- [x] メニューバーがバッジONセクション合計+通知数になる
 
 **Verification:** ビルド成功・起動・ポーリング確認(print)
 
 **Dependencies:** Task 15〜19 / **Files:** `App/AppController.swift`, `App/PopoverView.swift`, `App/MenuBarLabel.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: render user-defined sections in popover and menu bar`
+- [x] 完了 → コミット: `feat: render user-defined sections in popover and menu bar`
 
 ### Task 22: App — 設定画面のセクションエディタ
 

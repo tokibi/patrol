@@ -16,6 +16,7 @@ final class AppController {
 
     let state = AppState()
 
+    private let sectionStore = SectionConfigStore()
     private let notificationPresenter = UserNotificationPresenter()
     private let tokenProvider = TokenProvider()
     private var pollingTask: Task<Void, Never>?
@@ -58,7 +59,10 @@ final class AppController {
         )
 
         while !Task.isCancelled {
-            let outcome = await service.tick()
+            // 毎tick読み直すことでセクション定義の変更を次のtickから反映する
+            let configs = sectionStore.load()
+            state.configs = configs
+            let outcome = await service.tick(configs: configs)
             apply(outcome)
             if case .failed(.auth) = outcome {
                 return
@@ -74,10 +78,11 @@ final class AppController {
             state.snapshot = snapshot
             state.lastUpdated = Date()
             state.status = .ok
-            print("polled: rr=\(snapshot.reviewRequested.count) my=\(snapshot.myPRs.count) "
-                + "issues=\(snapshot.assignedIssues.count) notif=\(snapshot.notifications.count) "
-                + "events=\(events.count)")
-            for content in Notifier.contents(for: events, prefs: notificationPrefs()) {
+            let counts = snapshot.sections.map { "\($0.items.count)" }.joined(separator: "/")
+            print("polled: sections=[\(counts)] notif=\(snapshot.notifications.count) events=\(events.count)")
+            let newNotificationEnabled = UserDefaults.standard
+                .object(forKey: DefaultsKey.notifyNewNotification) as? Bool ?? true
+            for content in Notifier.contents(for: events, newNotificationEnabled: newNotificationEnabled) {
                 print("notification: [\(content.title)] \(content.body)")
                 notificationPresenter.present(content)
             }
@@ -99,19 +104,6 @@ final class AppController {
     private func userPollInterval() -> TimeInterval {
         let value = UserDefaults.standard.double(forKey: DefaultsKey.pollInterval)
         return value > 0 ? value : 60
-    }
-
-    private func notificationPrefs() -> NotificationPrefs {
-        let defaults = UserDefaults.standard
-        func flag(_ key: String) -> Bool {
-            defaults.object(forKey: key) as? Bool ?? true
-        }
-        return NotificationPrefs(
-            reviewRequested: flag(DefaultsKey.notifyReviewRequested),
-            ciFailure: flag(DefaultsKey.notifyCIFailure),
-            reviewDecision: flag(DefaultsKey.notifyReviewDecision),
-            newNotification: flag(DefaultsKey.notifyNewNotification)
-        )
     }
 
     private func endpointFromDefaults() -> GitHubEndpoint {

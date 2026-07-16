@@ -26,7 +26,8 @@ struct MenuBarLabel: View {
             if state.hasCIFailure {
                 Image(systemName: "exclamationmark.triangle.fill")
             }
-            segment(icon: "eye", count: state.reviewRequestedCount)
+            // バッジ対象セクションの合計 + 未読通知数
+            segment(icon: "tray.full", count: state.badgeCount)
             segment(icon: "bell", count: state.unreadNotificationCount)
         }
         .font(.system(size: 12, weight: .medium))
