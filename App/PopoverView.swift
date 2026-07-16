@@ -665,7 +665,8 @@ private struct ReviewerStack: View {
     private static let maxAvatars = 4
 
     var body: some View {
-        HStack(spacing: -5) {
+        // バッジが隣のアバターに隠れないよう、重ねずに並べる
+        HStack(spacing: 3) {
             ForEach(reviewers.prefix(Self.maxAvatars), id: \.login) { reviewer in
                 ReviewerAvatar(reviewer: reviewer)
             }
@@ -674,10 +675,11 @@ private struct ReviewerStack: View {
                     .font(.system(size: 10, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
-                    .padding(.leading, 8)
+                    .padding(.leading, 2)
             }
         }
         .padding(.top, 1)
+        .padding(.trailing, 3)
     }
 }
 
@@ -692,8 +694,6 @@ private struct ReviewerAvatar: View {
         }
         .frame(width: 18, height: 18)
         .clipShape(Circle())
-        // 重ねたときにアバター同士が滲まないよう背景色のリングで縁取る
-        .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
         .opacity(reviewer.state == .requested ? 0.4 : 1)
         .overlay(alignment: .bottomTrailing) {
             stateDot
