@@ -197,7 +197,7 @@ fragment prFields on PullRequest {
 - [x] Task 1: Coreパッケージscaffoldとドメインモデル
 - [x] Task 2: TokenProvider(gh auth token)
 - [x] Task 3: GitHubClient — GraphQLでPR/issue取得
-- [ ] Task 4: GitHubClient — RESTで通知取得(条件付きリクエスト)
+- [x] Task 4: GitHubClient — RESTで通知取得(条件付きリクエスト)
 
 ### Checkpoint 1: データ取得基盤
 

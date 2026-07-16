@@ -72,11 +72,11 @@
 **Description:** `GET /notifications` を `If-Modified-Since` 条件付きリクエストで叩く `fetchNotifications` を `GitHubClient` のextensionとして実装する。304と200を `NotificationsResult` で区別し、`Last-Modified` / `X-Poll-Interval` ヘッダを呼び出し側に返す。通知のAPI URLからブラウザ用webURLを導出する。
 
 **Acceptance criteria:**
-- [ ] 200: デコードした items と `lastModified` / `pollInterval` が返る。webURLが PullRequest → `/pull/N`、Issue → `/issues/N`、`subject.url` null・未知type → リポジトリトップになる
-- [ ] 304: 引数の `ifModifiedSince` がヘッダとして送信され `.notModified(pollInterval:)` が返る。引数nilなら `If-Modified-Since` を送らない
+- [x] 200: デコードした items と `lastModified` / `pollInterval` が返る。webURLが PullRequest → `/pull/N`、Issue → `/issues/N`、`subject.url` null・未知type → リポジトリトップになる
+- [x] 304: 引数の `ifModifiedSince` がヘッダとして送信され `.notModified(pollInterval:)` が返る。引数nilなら `If-Modified-Since` を送らない
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス
+- [x] `cd Core && swift test` がパス
 
 **Dependencies:** Task 3(共通ステータス処理)
 
@@ -84,7 +84,7 @@
 
 **Estimated scope:** S(2ファイル)
 
-- [ ] 完了 → コミット: `feat: add REST notifications fetching with conditional requests`
+- [x] 完了 → コミット: `feat: add REST notifications fetching with conditional requests`
 
 ## Checkpoint 1: データ取得基盤
 

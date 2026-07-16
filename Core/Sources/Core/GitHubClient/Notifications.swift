@@ -1,0 +1,90 @@
+import Foundation
+
+public enum NotificationsResult: Equatable, Sendable {
+    case notModified(pollInterval: Int?)
+    case updated(items: [NotificationItem], lastModified: String?, pollInterval: Int?)
+}
+
+extension GitHubClient {
+    /// `GET /notifications`(未読のみ)。`ifModifiedSince` を渡すと条件付きリクエストになり、
+    /// 変化がなければ304(レート制限を消費しない)。
+    public func fetchNotifications(ifModifiedSince: String?) async throws -> NotificationsResult {
+        var request = try await authorizedRequest(url: endpoint.restBaseURL.appending(path: "notifications"))
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        if let ifModifiedSince {
+            request.setValue(ifModifiedSince, forHTTPHeaderField: "If-Modified-Since")
+        }
+
+        let (data, response) = try await session.data(for: request)
+        try Self.checkStatus(response)
+
+        let http = response as? HTTPURLResponse
+        let pollInterval = http?.value(forHTTPHeaderField: "X-Poll-Interval").flatMap(Int.init)
+
+        if http?.statusCode == 304 {
+            return .notModified(pollInterval: pollInterval)
+        }
+
+        let threads = try Self.restDecoder.decode([NotificationThread].self, from: data)
+        return .updated(
+            items: threads.map(\.item),
+            lastModified: http?.value(forHTTPHeaderField: "Last-Modified"),
+            pollInterval: pollInterval
+        )
+    }
+
+    static let restDecoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
+}
+
+private struct NotificationThread: Decodable {
+    let id: String
+    let reason: String
+    let updatedAt: Date
+    let subject: Subject
+    let repository: Repository
+
+    struct Subject: Decodable {
+        let title: String
+        let url: URL?
+        let type: String
+    }
+
+    struct Repository: Decodable {
+        let fullName: String
+        let htmlUrl: URL
+    }
+
+    var item: NotificationItem {
+        NotificationItem(
+            id: id,
+            title: subject.title,
+            repository: repository.fullName,
+            reason: reason,
+            updatedAt: updatedAt,
+            webURL: webURL
+        )
+    }
+
+    /// subject.url(API URL、例 `.../repos/o/r/pulls/12`)の末尾数値とtypeからブラウザURLを組み立てる。
+    /// 導出できない場合はリポジトリトップにフォールバック。
+    private var webURL: URL? {
+        guard let apiURL = subject.url,
+              Int(apiURL.lastPathComponent) != nil else {
+            return repository.htmlUrl
+        }
+        let number = apiURL.lastPathComponent
+        switch subject.type {
+        case "PullRequest":
+            return repository.htmlUrl.appending(path: "pull/\(number)")
+        case "Issue":
+            return repository.htmlUrl.appending(path: "issues/\(number)")
+        default:
+            return repository.htmlUrl
+        }
+    }
+}
