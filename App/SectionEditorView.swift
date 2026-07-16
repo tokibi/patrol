@@ -9,6 +9,36 @@ struct SectionsSettingsView: View {
     private let store = SectionConfigStore()
 
     var body: some View {
+        Group {
+            if let index = editingIndex, sections.indices.contains(index) {
+                editorScreen(index: index)
+            } else {
+                listScreen
+            }
+        }
+        .onAppear { sections = store.load() }
+        .onChange(of: sections) { _, newValue in store.save(newValue) }
+    }
+
+    private func editorScreen(index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                editingIndex = nil
+            } label: {
+                Label("セクション一覧に戻る", systemImage: "chevron.left")
+                    .font(.system(size: 11))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            SectionEditorView(section: $sections[index]) {
+                editingIndex = nil
+            }
+        }
+    }
+
+    private var listScreen: some View {
         VStack(alignment: .leading, spacing: 8) {
             List {
                 ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
@@ -84,25 +114,16 @@ struct SectionsSettingsView: View {
             .padding(.horizontal, 4)
         }
         .padding(12)
-        .onAppear { sections = store.load() }
-        .onChange(of: sections) { _, newValue in store.save(newValue) }
-        .sheet(
-            isPresented: Binding(
-                get: { editingIndex != nil },
-                set: { if !$0 { editingIndex = nil } }
-            )
-        ) {
-            if let index = editingIndex, sections.indices.contains(index) {
-                SectionEditorView(section: $sections[index])
-            }
-        }
     }
 }
 
 /// 1セクションの編集。条件はフォーム/詳細(クエリ直書き)の2モード。
+/// シートではなくインラインで表示する(MenuBarExtraのウィンドウ内でシートを閉じると
+/// ポップオーバーごと閉じてしまうため)。
 struct SectionEditorView: View {
     @Binding var section: SectionConfig
-    @Environment(\.dismiss) private var dismiss
+    /// 完了時に呼ばれる(親が一覧へ戻す)
+    var onDone: () -> Void
 
     @State private var useForm = true
     @State private var form = SectionQueryForm()
@@ -188,12 +209,11 @@ struct SectionEditorView: View {
 
             HStack {
                 Spacer()
-                Button("完了") { dismiss() }
+                Button("完了") { onDone() }
                     .keyboardShortcut(.defaultAction)
             }
             .padding(12)
         }
-        .frame(width: 480, height: 580)
         .onAppear(perform: loadFormFromQuery)
         .onChange(of: form) { _, _ in
             if useForm {
