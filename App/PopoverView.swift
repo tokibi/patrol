@@ -728,9 +728,9 @@ private struct LabelChips: View {
                 HStack(spacing: 3) {
                     Circle()
                         .fill(Color(labelHex: label.colorHex))
-                        .frame(width: 6, height: 6)
+                        .frame(width: 7, height: 7)
                     Text(label.name)
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -740,7 +740,7 @@ private struct LabelChips: View {
             }
             if labels.count > Self.maxChips {
                 Text("+\(labels.count - Self.maxChips)")
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.tertiary)
             }
@@ -778,7 +778,7 @@ private struct ReviewerStack: View {
             }
             if reviewers.count > Self.maxAvatars {
                 Text("+\(reviewers.count - Self.maxAvatars)")
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .padding(.leading, 8)
