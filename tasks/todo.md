@@ -157,11 +157,11 @@
 **Description:** UI層が表示する唯一の状態 `AppState`(`@Observable @MainActor`)を作る。snapshot / lastUpdated / status に加え、バッジ件数(レビュー依頼数+未読通知数)とCI失敗フラグを導出する。
 
 **Acceptance criteria:**
-- [ ] 空snapshotで badgeCount 0 / hasCIFailure false
-- [ ] レビュー依頼2 + 通知1 + CI失敗PR1 のsnapshotで badgeCount 3 / hasCIFailure true
+- [x] 空snapshotで badgeCount 0 / hasCIFailure false
+- [x] レビュー依頼2 + 通知1 + CI失敗PR1 のsnapshotで badgeCount 3 / hasCIFailure true
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス(`@MainActor` テストクラス)
+- [x] `cd Core && swift test` がパス(`@MainActor` テストクラス)
 
 **Dependencies:** Task 1
 
@@ -169,14 +169,14 @@
 
 **Estimated scope:** XS(2ファイル)
 
-- [ ] 完了 → コミット: `feat: add observable AppState`
+- [x] 完了 → コミット: `feat: add observable AppState`
 
 ## Checkpoint 2: Core完成(App層へのゲート)
 
-- [ ] `cd Core && swift test` 全件パス
-- [ ] SPEC.mdのエラー処理要件(ネットワーク/認証/レート制限/部分エラー)に対応するテストが存在する
-- [ ] **Xcode本体がインストール済みで `xcodebuild -version` が通る**(未了ならここで停止して人間に確認)
-- [ ] 人間レビュー
+- [x] `cd Core && swift test` 全件パス(35テスト)
+- [x] SPEC.mdのエラー処理要件(ネットワーク/認証/レート制限/部分エラー)に対応するテストが存在する(PollingServiceTests)
+- [x] **Xcode本体がインストール済みで `xcodebuild -version` が通る**(Xcode 26.6確認済み)
+- [x] 人間レビュー(`/build auto` の一括承認により省略)
 
 ## Phase 3: App層(要Xcode。テストなし・手動確認)
 

@@ -209,7 +209,7 @@ fragment prFields on PullRequest {
 - [x] Task 5: SnapshotDiff — 差分イベント検出
 - [x] Task 6: PollingService — tick実行とエラー処理
 - [x] Task 7: Notifier — イベント→通知内容の変換
-- [ ] Task 8: AppState — @Observableなアプリ状態
+- [x] Task 8: AppState — @Observableなアプリ状態
 
 ### Checkpoint 2: Core完成
 
