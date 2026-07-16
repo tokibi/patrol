@@ -52,12 +52,12 @@
 **Description:** エンドポイント注入可能な `GitHubClient` を作り、plan.mdのGraphQLクエリ(エイリアスで3検索を1本化)で `viewerLogin()` と `fetchItems()` を実装する。部分エラーはセクション単位のnilで表現し、HTTPステータス処理は共通関数に切り出す(Task 4でも使う)。
 
 **Acceptance criteria:**
-- [ ] `fetchItems` が3セクションをデコードする(CIState/ReviewDecisionのマッピング、`statusCheckRollup` null → `.none` を含む)
-- [ ] GraphQL部分エラー(`myPRs: null` + errors)→ `myPRs == nil`・他セクション非nil。`data: null` + errors → `.graphQL(messages)`
-- [ ] 401 → `.unauthorized`、403 + `X-RateLimit-Reset` → `.rateLimited(resetAt:)`
+- [x] `fetchItems` が3セクションをデコードする(CIState/ReviewDecisionのマッピング、`statusCheckRollup` null → `.none` を含む)
+- [x] GraphQL部分エラー(`myPRs: null` + errors)→ `myPRs == nil`・他セクション非nil。`data: null` + errors → `.graphQL(messages)`
+- [x] 401 → `.unauthorized`、403 + `X-RateLimit-Reset` → `.rateLimited(resetAt:)`
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス(`URLProtocol` スタブでHTTP層をモック)
+- [x] `cd Core && swift test` がパス(`URLProtocol` スタブでHTTP層をモック)
 
 **Dependencies:** Task 1(モデル)
 
@@ -65,7 +65,7 @@
 
 **Estimated scope:** M(2ファイルだがデコードとエラー処理が厚い)
 
-- [ ] 完了 → コミット: `feat: add GitHubClient with GraphQL PR/issue fetching`
+- [x] 完了 → コミット: `feat: add GitHubClient with GraphQL PR/issue fetching`
 
 ### Task 4: GitHubClient — RESTで通知取得(条件付きリクエスト)
 
