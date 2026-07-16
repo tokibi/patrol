@@ -13,6 +13,7 @@ struct PopoverView: View {
     @State private var collapsedSectionIDs: Set<String> = Set(
         UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSections) ?? []
     )
+    @State private var dropTargetID: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -57,56 +58,78 @@ struct PopoverView: View {
         .frame(maxWidth: .infinity)
     }
 
-    @ViewBuilder
     private func sectionGroup(_ config: SectionConfig) -> some View {
         let sectionSnapshot = state.snapshot?.sections.first { $0.id == config.id }
         let items = sectionSnapshot?.items ?? []
         let isCollapsed = collapsedSectionIDs.contains(config.id.uuidString)
 
-        Button {
-            toggleCollapsed(config.id)
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    .rotationEffect(isCollapsed ? .zero : .degrees(90))
-                Image(systemName: config.symbolName)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                Text(config.name)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Text("\(items.count)")
-                    .font(.system(size: 11, weight: .medium))
-                    .monospacedDigit()
-                    .foregroundStyle(.tertiary)
-                if items.contains(where: { $0.pullRequest?.isCIFailing == true }) {
-                    Image(systemName: "exclamationmark.triangle.fill")
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                toggleCollapsed(config.id)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                        .rotationEffect(isCollapsed ? .zero : .degrees(90))
+                    Image(systemName: config.symbolName)
                         .font(.system(size: 10))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(.secondary)
+                    Text(config.name)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    Text("\(items.count)")
+                        .font(.system(size: 11, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(.tertiary)
+                    if items.contains(where: { $0.pullRequest?.isCIFailing == true }) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.red)
+                    }
+                    Spacer()
                 }
-                Spacer()
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 8)
-        .padding(.top, 14)
-        .padding(.bottom, 6)
+            .buttonStyle(.plain)
+            // クリック=折りたたみ、ドラッグ=並び替え
+            .draggable(config.id.uuidString)
+            .padding(.horizontal, 8)
+            .padding(.top, 14)
+            .padding(.bottom, 6)
 
-        if let errorMessage = sectionSnapshot?.errorMessage {
-            Text("クエリエラー: \(errorMessage)")
-                .font(.system(size: 11))
-                .foregroundStyle(.red)
-                .lineLimit(2)
-                .padding(.horizontal, 8)
-                .padding(.bottom, 4)
-        }
+            if let errorMessage = sectionSnapshot?.errorMessage {
+                Text("クエリエラー: \(errorMessage)")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.red)
+                    .lineLimit(2)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 4)
+            }
 
-        if !isCollapsed {
-            rows(of: items) { item in
-                itemRow(item)
+            if !isCollapsed {
+                rows(of: items) { item in
+                    itemRow(item)
+                }
+            }
+        }
+        .dropDestination(for: String.self) { draggedIDs, _ in
+            guard let draggedID = draggedIDs.first else { return false }
+            moveSection(draggedID: draggedID, targetID: config.id)
+            return true
+        } isTargeted: { targeted in
+            if targeted {
+                dropTargetID = config.id.uuidString
+            } else if dropTargetID == config.id.uuidString {
+                dropTargetID = nil
+            }
+        }
+        .overlay(alignment: .top) {
+            if dropTargetID == config.id.uuidString {
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(Color.accentColor)
+                    .frame(height: 2)
+                    .padding(.horizontal, 8)
             }
         }
     }
@@ -116,6 +139,20 @@ struct PopoverView: View {
             collapsedSectionIDs.remove(id.uuidString)
         }
         UserDefaults.standard.set(Array(collapsedSectionIDs), forKey: AppController.DefaultsKey.collapsedSections)
+    }
+
+    /// ドロップ先のセクションの位置へ移動する(下方向へのドラッグは後ろに、上方向は前に入る)。
+    /// 保存先は設定画面と同じstoreなので双方向に同期し、表示は即時反映する。
+    private func moveSection(draggedID: String, targetID: UUID) {
+        guard draggedID != targetID.uuidString else { return }
+        var sections = SectionConfigStore().load()
+        guard let from = sections.firstIndex(where: { $0.id.uuidString == draggedID }),
+              let target = sections.firstIndex(where: { $0.id == targetID }),
+              from != target else { return }
+        let moved = sections.remove(at: from)
+        sections.insert(moved, at: target)
+        SectionConfigStore().save(sections)
+        state.configs = sections
     }
 
     @ViewBuilder
