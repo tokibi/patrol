@@ -43,12 +43,16 @@ struct PopoverView: View {
                 }
                 // MenuBarExtra(.window)ではScrollViewの理想高さが0になるため固定高さが必要
                 .frame(height: 560)
-                Divider()
-                footer
             }
             if let sectionID = editingSectionID {
                 editorDialog(sectionID)
             }
+            // フッタ廃止後も⌘Qで終了できるようにする(見えないボタン)
+            Button("") { NSApplication.shared.terminate(nil) }
+                .keyboardShortcut("q", modifiers: .command)
+                .opacity(0)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
         }
         .frame(width: 1024)
         // MenuBarExtraのデフォルトは壁紙が透けるマテリアル。不透明にして読みやすさを優先する
@@ -616,9 +620,9 @@ struct PopoverView: View {
         }
     }
 
-    // MARK: - Status / Footer
+    // MARK: - Status banner
 
-    /// 通常時は出ないバナー。認証エラー・レート制限のときだけ現れる(騒がない)。
+    /// 通常時は出ないバナー。異常時(認証・レート制限・ネットワーク断)だけ現れる(騒がない)。
     private var statusBanner: (some View)? {
         let content: (text: String, color: Color)? = switch state.status {
         case let .authError(message):
@@ -629,6 +633,8 @@ struct PopoverView: View {
             } else {
                 ("レート制限中", .orange)
             }
+        case .networkError:
+            ("オフライン — 前回の取得結果を表示しています", .secondary)
         default:
             nil
         }
@@ -640,38 +646,6 @@ struct PopoverView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
         )
-    }
-
-    private var footer: some View {
-        HStack {
-            Spacer()
-            footerStatus
-            Spacer()
-            FooterIconButton(symbol: "power", help: "終了 (⌘Q)") {
-                NSApplication.shared.terminate(nil)
-            }
-            .keyboardShortcut("q", modifiers: .command)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-    }
-
-    /// フッタ中央の控えめなステータス(最終更新・オフライン表示)
-    private var footerStatus: some View {
-        HStack(spacing: 4) {
-            if case .networkError = state.status {
-                Image(systemName: "wifi.slash")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-            }
-            if let lastUpdated = state.lastUpdated {
-                Text("最終更新: \(lastUpdated, format: .relative(presentation: .named))")
-            } else {
-                Text("取得中...")
-            }
-        }
-        .font(.system(size: 11))
-        .foregroundStyle(.tertiary)
     }
 }
 

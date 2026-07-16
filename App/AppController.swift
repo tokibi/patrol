@@ -1,5 +1,6 @@
-import Foundation
+import AppKit
 import Core
+import Foundation
 
 /// Coreの部品を結線し、起動処理とポーリングループを回す。
 @MainActor
@@ -20,11 +21,43 @@ final class AppController {
     private let tokenProvider = TokenProvider()
     private var pollingTask: Task<Void, Never>?
     private var sleepTask: Task<Void, Never>?
+    private var rightClickMonitor: Any?
 
     func start() {
         notificationPresenter.requestAuthorization()
+        installStatusItemMenu()
         pollingTask?.cancel()
         pollingTask = Task { await run() }
+    }
+
+    /// メニューバーアイコンの右クリックでコンテキストメニュー(終了)を出す。
+    /// MenuBarExtraは右クリックを公開していないため、自アプリのステータスバーウィンドウへの
+    /// 右クリックイベントをローカルモニタで捕まえる(失敗しても左クリック動作には影響しない)。
+    private func installStatusItemMenu() {
+        rightClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown]) { event in
+            let handled = MainActor.assumeIsolated { () -> Bool in
+                guard let window = event.window,
+                      window.className.contains("NSStatusBarWindow"),
+                      let contentView = window.contentView else {
+                    return false
+                }
+                let menu = NSMenu()
+                let quit = NSMenuItem(
+                    title: "GHMenubarを終了",
+                    action: #selector(NSApplication.terminate(_:)),
+                    keyEquivalent: "q"
+                )
+                quit.target = NSApp
+                menu.addItem(quit)
+                menu.popUp(
+                    positioning: nil,
+                    at: NSPoint(x: 0, y: contentView.bounds.height + 4),
+                    in: contentView
+                )
+                return true
+            }
+            return handled ? nil : event
+        }
     }
 
     /// 待機中のsleepを中断して次のtickを即座に実行する(セクション定義の変更を即反映)
