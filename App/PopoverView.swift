@@ -2,9 +2,10 @@ import SwiftUI
 import Core
 
 /// デザイン方針: 「色は行動が必要なものにだけ灯る」
-/// - 彩色は 失敗CI(赤) / 要修正(橙) / 未読ドット(青) のみ。成功・保留は灰色に沈める
-/// - 行はタイトル(13/medium/primary) + メタ行(11/secondary)の2段。階層はウェイトと不透明度で作る
-/// - 列ヘッダはスクロール外の固定ゾーン。件数と警告をここに集約する
+/// - 彩色は 失敗CI(赤) / 要修正(橙) / 承認(緑リング) のみ。成功・保留は灰色に沈める
+/// - タイプスケール(基準14・比率1.2): コンテンツ主役14/medium(タイトル・サイドバー名)、
+///   副13(抜粋・構造見出しはsemibold)、注釈12(メタ・件数・チップ)
+/// - 階層はウェイトと不透明度で作る。列ヘッダはスクロール外の固定ゾーンに件数と警告を集約する
 struct PopoverView: View {
     let controller: AppController
 
@@ -48,7 +49,7 @@ struct PopoverView: View {
                     }
                 }
                 // MenuBarExtra(.window)ではScrollViewの理想高さが0になるため固定高さが必要
-                .frame(height: 560)
+                .frame(height: 600)
             }
             if let sectionID = editingSectionID {
                 editorDialog(sectionID)
@@ -90,7 +91,7 @@ struct PopoverView: View {
             VStack(spacing: 0) {
                 HStack {
                     Text("セクション設定")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
                     FooterIconButton(symbol: "xmark", help: "閉じる") {
@@ -122,10 +123,10 @@ struct PopoverView: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 Image(systemName: "gearshape")
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                 Text("設定")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
             }
@@ -144,14 +145,14 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("セクション")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button {
                     addSection()
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
@@ -205,7 +206,7 @@ struct PopoverView: View {
             }
             .padding(6)
         }
-        .frame(width: 180)
+        .frame(width: 200)
     }
 
     private func sectionItems(_ id: UUID) -> [WorkItem] {
@@ -274,14 +275,14 @@ struct PopoverView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.tertiary)
                         .rotationEffect(isCollapsed ? .zero : .degrees(90))
                     Image(systemName: config.symbolName)
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                     Text(config.name)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.secondary)
                     Text("\(items.count)")
                         .font(.system(size: 12, weight: .medium))
@@ -289,7 +290,7 @@ struct PopoverView: View {
                         .foregroundStyle(.tertiary)
                     if items.contains(where: { $0.pullRequest?.isCIFailing == true }) {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 11))
+                            .font(.system(size: 12))
                             .foregroundStyle(.red)
                     }
                     Spacer()
@@ -414,7 +415,7 @@ struct PopoverView: View {
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 4)
-        .frame(width: 36)
+        .frame(width: 40)
     }
 
     /// 通知行: クリックでコメント全文の展開をトグル、GitHubへはリンクアイコン(↗)から。
@@ -470,11 +471,11 @@ struct PopoverView: View {
                 HStack(spacing: 6) {
                     if let symbolName {
                         Image(systemName: symbolName)
-                            .font(.system(size: 11))
+                            .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
                     Text(title)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.secondary)
                     if let count {
                         Text("\(count)")
@@ -484,7 +485,7 @@ struct PopoverView: View {
                     }
                     if showWarning {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 11))
+                            .font(.system(size: 12))
                             .foregroundStyle(.red)
                     }
                     Spacer()
@@ -517,7 +518,7 @@ struct PopoverView: View {
     ) -> some View {
         if items.isEmpty {
             Text("なし")
-                .font(.system(size: 12))
+                .font(.system(size: 13))
                 .foregroundStyle(.tertiary)
                 .padding(.horizontal, 10)
                 .padding(.top, 8)
@@ -526,7 +527,7 @@ struct PopoverView: View {
                 if index > 0 {
                     // 行の区切りは余白ではなくインセット付きDividerで示す(テキストの先頭に揃える)
                     Divider()
-                        .padding(.leading, 36)
+                        .padding(.leading, 38)
                 }
                 row(item)
             }
@@ -574,15 +575,15 @@ struct PopoverView: View {
         case .pending, .expected:
             glyph("circle.dotted", style: AnyShapeStyle(.tertiary))
         case .none:
-            Color.clear.frame(width: 16, height: 16)
+            Color.clear.frame(width: 20, height: 20)
         }
     }
 
     private func glyph(_ systemName: String, style: AnyShapeStyle) -> some View {
         Image(systemName: systemName)
-            .font(.system(size: 13))
+            .font(.system(size: 14))
             .foregroundStyle(style)
-            .frame(width: 16)
+            .frame(width: 18)
             .padding(.top, 1)
     }
 
@@ -590,7 +591,7 @@ struct PopoverView: View {
 
     private func titleText(_ title: String, dimmed: Bool = false) -> some View {
         Text(title)
-            .font(.system(size: 13, weight: .medium))
+            .font(.system(size: 14, weight: .medium))
             .foregroundStyle(dimmed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
             .lineLimit(1)
     }
@@ -669,7 +670,7 @@ struct PopoverView: View {
         guard let content else { return Optional<AnyView>.none }
         return AnyView(
             Text(content.text)
-                .font(.system(size: 11))
+                .font(.system(size: 12))
                 .foregroundStyle(content.color)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
@@ -696,11 +697,11 @@ private struct CommentExcerptView: View {
 
     private var composedText: Text {
         let bodyText = markdownText(commentBody)
-            .font(.system(size: 12))
+            .font(.system(size: 13))
             .foregroundStyle(.secondary)
         guard let author, !author.isEmpty else { return bodyText }
         return Text("\(author)  ")
-            .font(.system(size: 12, weight: .medium))
+            .font(.system(size: 13, weight: .medium))
             .foregroundStyle(.secondary)
             + bodyText
     }
@@ -732,7 +733,7 @@ private struct LabelChips: View {
                         .fill(Color(labelHex: label.colorHex))
                         .frame(width: 7, height: 7)
                     Text(label.name)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -742,7 +743,7 @@ private struct LabelChips: View {
             }
             if labels.count > Self.maxChips {
                 Text("+\(labels.count - Self.maxChips)")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.tertiary)
             }
@@ -780,7 +781,7 @@ private struct ReviewerStack: View {
             }
             if reviewers.count > Self.maxAvatars {
                 Text("+\(reviewers.count - Self.maxAvatars)")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .padding(.leading, 8)
@@ -799,7 +800,7 @@ private struct ReviewerAvatar: View {
         } placeholder: {
             Circle().fill(.quaternary)
         }
-        .frame(width: 18, height: 18)
+        .frame(width: 20, height: 20)
         .clipShape(Circle())
         // 重なりの境界: 背景色の縁取りの上に状態リングを重ねる(重ねても弧が見えて状態が分かる)
         .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 3))
@@ -844,7 +845,7 @@ private struct HoverRow<Content: View>: View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10)
-            .padding(.vertical, 9)
+            .padding(.vertical, 10)
             .contentShape(RoundedRectangle(cornerRadius: 6))
             .background(
                 isHovering ? Color.primary.opacity(0.06) : Color.clear,
@@ -866,9 +867,9 @@ private struct LinkIconButton: View {
             NSWorkspace.shared.open(url)
         } label: {
             Image(systemName: "arrow.up.right")
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(isHovering ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
-                .frame(width: 20, height: 20)
+                .frame(width: 22, height: 22)
                 .contentShape(RoundedRectangle(cornerRadius: 5))
         }
         .buttonStyle(.plain)
@@ -893,14 +894,14 @@ private struct NotificationRailToggle: View {
         Button(action: action) {
             VStack(spacing: 3) {
                 Image(systemName: "bell")
-                    .font(.system(size: 13))
+                    .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                 Text("\(count)")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.tertiary)
             }
-            .frame(width: 28)
+            .frame(width: 30)
             .padding(.vertical, 6)
             .contentShape(RoundedRectangle(cornerRadius: 6))
         }
@@ -927,9 +928,9 @@ private struct FooterIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 11))
+                .font(.system(size: 12))
                 .foregroundStyle(isHovering ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
-                .frame(width: 22, height: 22)
+                .frame(width: 24, height: 24)
                 .contentShape(RoundedRectangle(cornerRadius: 5))
         }
         .buttonStyle(.plain)
@@ -957,14 +958,14 @@ private struct SidebarNavRow: View {
                 Image(systemName: symbol)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
-                    .frame(width: 16)
+                    .frame(width: 18)
                 Text(title)
-                    .font(.system(size: 13))
+                    .font(.system(size: 14))
                     .foregroundStyle(.primary)
                 Spacer()
             }
             .padding(.horizontal, 8)
-            .padding(.vertical, 5)
+            .padding(.vertical, 6)
             .contentShape(RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(.plain)
@@ -992,9 +993,9 @@ private struct SidebarRow: View {
             Image(systemName: config.symbolName)
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
-                .frame(width: 16)
+                .frame(width: 18)
             Text(config.name)
-                .font(.system(size: 13))
+                .font(.system(size: 14))
                 .foregroundStyle(config.isVisible ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
                 .lineLimit(1)
             Spacer(minLength: 4)
@@ -1015,7 +1016,7 @@ private struct SidebarRow: View {
                 .help(config.isVisible ? "一覧から隠す" : "一覧に表示する")
             } else if !config.isVisible {
                 Image(systemName: "eye.slash")
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .foregroundStyle(.tertiary)
             } else {
                 Text("\(count)")
@@ -1025,7 +1026,7 @@ private struct SidebarRow: View {
             }
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .padding(.vertical, 6)
         .contentShape(Rectangle())
         .background(
             isHovering ? Color.primary.opacity(0.06) : Color.clear,
@@ -1081,7 +1082,7 @@ private struct ItemRow<Content: View>: View {
             content()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 9)
+                .padding(.vertical, 10)
                 .contentShape(RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(.plain)

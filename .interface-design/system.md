@@ -22,17 +22,20 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 - 「承認済み」はグレーのメタテキスト。要修正だけ橙
 - 通知は種類アイコン(`.secondary`)で示す: mention=`at` / review_requested=`eye` / comment=`bubble.left` / assign=`person.badge.plus` / ci_activity=`gearshape` / state_change=`arrow.triangle.branch` / その他=`bell`。未読は通知列の性質上自明なので色を使わない
 
-## Typography(階層はウェイトと不透明度で作る)
+## Typography(基準14px・比率1.2の3段スケール。階層はウェイトと不透明度で作る)
 
-| 用途 | 指定 |
-|---|---|
-| 行タイトル | 13px / medium / primary(Draftは secondary)、`lineLimit(1)`(行高を揃える) |
-| メタ行 | 12px / regular / secondary、区切り `·` は quaternary、`lineLimit(1)` + `truncationMode(.middle)` |
-| 相対時刻 | 12px / regular / tertiary、`.relative(presentation: .named)` |
-| 列・グループヘッダ | 12px / semibold / secondary + 件数 12px / medium / tertiary / `monospacedDigit()`、アイコン11px |
-| サイドバー行 | 名前13px / primary、アイコン12px(幅16)、件数12px |
-| フッタステータス | 11px / tertiary(意図的に一段小さく沈める) |
-| 行グリフ(CI・通知種別) | 13px、幅16固定。Dividerインセットは36 |
+| 段 | 用途 | 指定 |
+|---|---|---|
+| **主役 14** | 行タイトル | 14px / medium / primary(Draftは secondary)、`lineLimit(1)` |
+| | サイドバーのセクション名・ナビ | 14px / regular(ナビは内容と対等) |
+| **副 13** | コメント抜粋 | 13px / secondary(投稿者は medium) |
+| | 構造見出し(セクション/列/設定/ダイアログ) | 13px / semibold / secondary、アイコン12px、シェブロン11px |
+| | 空表示「なし」 | 13px / tertiary |
+| **注釈 12** | メタ行・相対時刻 | 12px / secondary・tertiary、区切り `·` は quaternary |
+| | 件数・チップ・+N・バナー・小操作アイコン | 12px(件数は `monospacedDigit()`) |
+
+- 行グリフ(CI・通知種別): 14px、幅18固定。Dividerインセットは38
+- レビュワーアバター20px、サイドバー幅200、通知レール幅40、コンテンツ高600
 
 ## Layout & Spacing
 
