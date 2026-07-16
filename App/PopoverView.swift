@@ -436,7 +436,7 @@ struct PopoverView: View {
             }
         } content: {
             HStack(alignment: .top, spacing: 10) {
-                glyph(Self.reasonSymbol(item.reason), style: AnyShapeStyle(.secondary))
+                glyph(Self.reasonSymbol(item.reason), style: AnyShapeStyle(.secondary), size: 16)
                 VStack(alignment: .leading, spacing: 3) {
                     titleText(item.title)
                     if let excerpt = item.commentExcerpt, !excerpt.isEmpty {
@@ -593,9 +593,11 @@ struct PopoverView: View {
         }
     }
 
-    private func glyph(_ systemName: String, style: AnyShapeStyle) -> some View {
+    /// 行頭グリフ。円形シンボル(CI状態)は14ptで枠いっぱいに描かれるが、
+    /// 開いた線画(通知の種類アイコン)は同ポイントだと小さく写るため、光学補正sizeを渡せる。
+    private func glyph(_ systemName: String, style: AnyShapeStyle, size: CGFloat = 14) -> some View {
         Image(systemName: systemName)
-            .font(.system(size: 14))
+            .font(.system(size: size))
             .foregroundStyle(style)
             .frame(width: 18)
             .padding(.top, 1)
