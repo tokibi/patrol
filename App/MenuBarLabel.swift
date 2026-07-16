@@ -3,10 +3,25 @@ import Core
 
 /// メニューバーのセクション別表示: レビュー依頼と通知をアイコン+数値で、
 /// CI失敗があるときは警告アイコンを先頭に出す。0件の数値は表示しない。
+/// MenuBarExtraのlabelは複数のImage/Textを並べると描画されないため、
+/// ImageRendererで1枚のテンプレート画像に焼いて単一Imageとして渡す。
 struct MenuBarLabel: View {
     let state: AppState
 
     var body: some View {
+        Image(nsImage: renderedImage)
+    }
+
+    private var renderedImage: NSImage {
+        let renderer = ImageRenderer(content: labelContent)
+        renderer.scale = 2
+        guard let image = renderer.nsImage else { return NSImage() }
+        // テンプレート画像にしてメニューバーのライト/ダーク・選択状態に追従させる
+        image.isTemplate = true
+        return image
+    }
+
+    private var labelContent: some View {
         HStack(spacing: 6) {
             if state.hasCIFailure {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -14,6 +29,9 @@ struct MenuBarLabel: View {
             segment(icon: "eye", count: state.reviewRequestedCount)
             segment(icon: "bell", count: state.unreadNotificationCount)
         }
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(.black)
+        .frame(height: 16)
     }
 
     private func segment(icon: String, count: Int) -> some View {

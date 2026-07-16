@@ -91,7 +91,7 @@ struct PopoverView: View {
 
     private func column(@ViewBuilder content: () -> some View) -> some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 6, pinnedViews: [.sectionHeaders]) {
+            LazyVStack(alignment: .leading, spacing: 6) {
                 content()
             }
             .padding(.horizontal, 10)
@@ -199,9 +199,6 @@ struct PopoverView: View {
         .font(.caption)
         .foregroundStyle(.secondary)
         .padding(.vertical, 4)
-        // sticky header時に下の行が透けないようにする。ポップオーバー背景に馴染むようマテリアルを使う
-        .frame(maxWidth: .infinity)
-        .background(.bar)
     }
 
     private var emptyRow: some View {
