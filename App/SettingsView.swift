@@ -4,12 +4,23 @@ import SwiftUI
 
 /// ポップオーバー内に埋め込む設定画面(サイズは親が決める)。
 struct SettingsView: View {
+    private enum Tab: Hashable {
+        case general
+        case sections
+    }
+
+    // タブ内容の構造が変わる(セクション編集のインライン切り替え)とTabView内部の
+    // 選択状態がリセットされるため、明示的なselectionで保持する
+    @State private var selectedTab: Tab = .general
+
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             GeneralSettingsView()
                 .tabItem { Label("一般", systemImage: "gearshape") }
+                .tag(Tab.general)
             SectionsSettingsView()
                 .tabItem { Label("セクション", systemImage: "list.bullet.rectangle") }
+                .tag(Tab.sections)
         }
         .padding(12)
     }
