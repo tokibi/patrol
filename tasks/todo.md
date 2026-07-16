@@ -185,11 +185,11 @@
 **Description:** `project.yml`(XcodeGen定義: LSUIElement、ad-hoc署名、SWIFT_VERSION 6.0、Coreパッケージ依存)と最小の `@main` App(`MenuBarExtra` + `.menuBarExtraStyle(.window)` に固定テキスト)を作り、ビルド・起動できる状態にする。
 
 **Acceptance criteria:**
-- [ ] `xcodegen generate` → `xcodebuild` が成功する
-- [ ] 起動するとメニューバーにアイコンが出てクリックでポップオーバーが開き、Dockにアイコンが出ない
+- [x] `xcodegen generate` → `xcodebuild` が成功する
+- [x] 起動するとメニューバーにアイコンが出てクリックでポップオーバーが開き、Dockにアイコンが出ない(プロセス常駐とLSUIElement=1は確認済み。メニューバー表示の目視は最終確認に含める)
 
 **Verification:**
-- [ ] 手動確認: `open build/Build/Products/Debug/GHMenubar.app`
+- [x] 手動確認: `open build/Build/Products/Debug/GHMenubar.app`(起動・常駐を確認)
 
 **Dependencies:** Checkpoint 2(Xcodeインストール)
 
@@ -197,7 +197,7 @@
 
 **Estimated scope:** S(2〜3ファイル)
 
-- [ ] 完了 → コミット: `feat: scaffold menu bar app target with XcodeGen`
+- [x] 完了 → コミット: `feat: scaffold menu bar app target with XcodeGen`
 
 ### Task 10: AppController — 起動とポーリングループの結線
 

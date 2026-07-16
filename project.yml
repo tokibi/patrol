@@ -1,0 +1,24 @@
+name: GHMenubar
+options:
+  bundleIdPrefix: com.tokibi
+  deploymentTarget:
+    macOS: "14.0"
+packages:
+  Core:
+    path: Core
+targets:
+  GHMenubar:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies:
+      - package: Core
+    info:
+      path: App/Info.plist
+      properties:
+        LSUIElement: true          # Dockに出さない
+        CFBundleDisplayName: GHMenubar
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "-"    # ad-hoc署名(自分専用)
+        SWIFT_VERSION: "6.0"       # Swift 6言語モード
