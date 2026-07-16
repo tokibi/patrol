@@ -22,6 +22,8 @@ struct PopoverView: View {
         UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSections) ?? []
     )
     @State private var dropTargetID: String?
+    @State private var jumpTargetID: String?
+    @State private var confirmingMarkAll = false
     @State private var expandedNotificationIDs: Set<String> = []
     @State private var notificationsPaneVisible: Bool =
         UserDefaults.standard.object(forKey: AppController.DefaultsKey.notificationsPaneVisible) as? Bool ?? true
@@ -64,6 +66,8 @@ struct PopoverView: View {
         .frame(width: 1024)
         // MenuBarExtraのデフォルトは壁紙が透けるマテリアル。不透明にして読みやすさを優先する
         .background(Color(nsColor: .windowBackgroundColor))
+        // UI文言は日本語ハードコードなので、相対時刻などのロケール依存文字列も日本語に固定する
+        .environment(\.locale, Locale(identifier: "ja_JP"))
     }
 
     // MARK: - Section editor dialog(同一ウィンドウ内のモーダル。シートはポップオーバーを閉じてしまう)
@@ -171,6 +175,7 @@ struct PopoverView: View {
                         SidebarRow(
                             config: config,
                             count: sectionItems(config.id).count,
+                            onSelect: { jumpToSection(config) },
                             onEdit: { openEditor(config.id) },
                             onToggleVisibility: { toggleVisibility(config.id) }
                         )
@@ -213,6 +218,27 @@ struct PopoverView: View {
         state.snapshot?.sections.first { $0.id == id }?.items ?? []
     }
 
+    /// サイドバー行クリック: 対象セクションを展開して一覧の該当位置へスクロールする。
+    /// 非表示セクションは表示に切り替えてからジャンプする(クリックが空振りしないように)。
+    private func jumpToSection(_ config: SectionConfig) {
+        if screen != .main { screen = .main }
+        if !config.isVisible { toggleVisibility(config.id) }
+        expandSection(config.id)
+        jumpTargetID = config.id.uuidString
+    }
+
+    /// 列ヘッダの警告クリック: セクションを展開してCI失敗中の先頭PRへスクロールする。
+    private func jumpToFirstFailure(_ config: SectionConfig, items: [WorkItem]) {
+        guard let failing = items.first(where: { $0.pullRequest?.isCIFailing == true }) else { return }
+        expandSection(config.id)
+        jumpTargetID = failing.id
+    }
+
+    private func expandSection(_ id: UUID) {
+        guard collapsedSectionIDs.remove(id.uuidString) != nil else { return }
+        UserDefaults.standard.set(Array(collapsedSectionIDs), forKey: AppController.DefaultsKey.collapsedSections)
+    }
+
     private func toggleVisibility(_ id: UUID) {
         var sections = SectionConfigStore().load()
         guard let index = sections.firstIndex(where: { $0.id == id }) else { return }
@@ -244,22 +270,35 @@ struct PopoverView: View {
     /// 左列: 単一のスクロール領域にセクションを設定順にグループ表示。
     /// 見出しクリックで折りたたみでき、状態はUserDefaultsに記憶される。
     private var workColumn: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                let visibleConfigs = state.configs.filter(\.isVisible)
-                if visibleConfigs.isEmpty {
-                    Text("表示中のセクションがありません(サイドバーから追加・表示できます)")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.tertiary)
-                        .padding(12)
-                } else {
-                    ForEach(visibleConfigs) { config in
-                        sectionGroup(config)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    let visibleConfigs = state.configs.filter(\.isVisible)
+                    if visibleConfigs.isEmpty {
+                        Text("表示中のセクションがありません(サイドバーから追加・表示できます)")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.tertiary)
+                            .padding(12)
+                    } else {
+                        ForEach(visibleConfigs) { config in
+                            sectionGroup(config)
+                        }
                     }
                 }
+                .padding(.horizontal, 6)
+                .padding(.bottom, 12)
             }
-            .padding(.horizontal, 6)
-            .padding(.bottom, 12)
+            // initial: 設定画面からのジャンプでは列がこの後に現れるため、出現時にも判定する
+            .onChange(of: jumpTargetID, initial: true) { _, target in
+                guard let target else { return }
+                // 折りたたみ展開・表示切り替えと同フレームだとレイアウト前なので1tick遅らせる
+                Task { @MainActor in
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        proxy.scrollTo(target, anchor: .top)
+                    }
+                    jumpTargetID = nil
+                }
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -270,39 +309,47 @@ struct PopoverView: View {
         let isCollapsed = collapsedSectionIDs.contains(config.id.uuidString)
 
         return VStack(alignment: .leading, spacing: 0) {
-            Button {
-                toggleCollapsed(config.id)
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                        .rotationEffect(isCollapsed ? .zero : .degrees(90))
-                    Image(systemName: config.symbolName)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                    Text(config.name)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    Text("\(items.count)")
-                        .font(.system(size: 12, weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(.tertiary)
-                    if items.contains(where: { $0.pullRequest?.isCIFailing == true }) {
+            HStack(spacing: 6) {
+                // 行グリフと同じ幅18の列に載せて、開閉シェブロンとCIアイコンの中心を縦に揃える
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                    .rotationEffect(isCollapsed ? .zero : .degrees(90))
+                    .frame(width: 18)
+                Image(systemName: config.symbolName)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                Text(config.name)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Text("\(items.count)")
+                    .font(.system(size: 12, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+                if items.contains(where: { $0.pullRequest?.isCIFailing == true }) {
+                    // 警告は表示だけでなく行動への入口にする(色=要行動、を最後まで案内する)
+                    Button {
+                        jumpToFirstFailure(config, items: items)
+                    } label: {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(.system(size: 12))
                             .foregroundStyle(.red)
+                            .contentShape(Rectangle())
                     }
-                    Spacer()
+                    .buttonStyle(.plain)
+                    .help("CI失敗中のPRへ移動")
                 }
-                .contentShape(Rectangle())
+                Spacer()
             }
-            .buttonStyle(.plain)
-            // クリック=折りたたみ、ドラッグ=並び替え
+            .contentShape(Rectangle())
+            // クリック=折りたたみ、ドラッグ=並び替え(内側の警告ボタンが優先される)
+            .onTapGesture { toggleCollapsed(config.id) }
             .draggable(config.id.uuidString)
-            .padding(.horizontal, 8)
+            // 行(padding 10)とインセットを揃える
+            .padding(.horizontal, 10)
             .padding(.top, 14)
             .padding(.bottom, 6)
+            .id(config.id.uuidString)
 
             if let errorMessage = sectionSnapshot?.errorMessage {
                 Text("クエリエラー: \(errorMessage)")
@@ -314,8 +361,10 @@ struct PopoverView: View {
             }
 
             if !isCollapsed {
+                // 0件は見出しの件数表示で十分なので空文言は出さない(空セクションが場所を取らない)
                 rows(of: items) { item in
                     itemRow(item)
+                        .id(item.id)
                 }
             }
         }
@@ -369,7 +418,7 @@ struct PopoverView: View {
         case let .pullRequest(pr):
             prRow(pr)
         case let .issue(issue):
-            ItemRow(url: issue.url) {
+            ItemRow(url: issue.url) { _ in
                 HStack(alignment: .top, spacing: 10) {
                     glyph("smallcircle.filled.circle", style: AnyShapeStyle(.tertiary))
                     VStack(alignment: .leading, spacing: 3) {
@@ -388,17 +437,56 @@ struct PopoverView: View {
     }
 
     private var notificationColumn: some View {
-        zone(
+        let items = state.snapshot?.notifications ?? []
+        return zone(
             title: "通知",
             symbolName: "bell",
-            count: state.snapshot?.notifications.count,
-            onMarkAllRead: { controller.markAllNotificationsRead() }
+            countText: state.snapshot == nil ? nil : Self.cappedCountText(items.count)
         ) {
-            rows(of: state.snapshot?.notifications ?? []) { item in
+            markAllReadAccessory(count: items.count)
+        } content: {
+            rows(of: items, emptyText: "なし") { item in
                 notificationRow(item)
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// 通知APIはページングしていない(1ページ=最大50件)ため、50件は「50以上」を意味する
+    static func cappedCountText(_ count: Int) -> String {
+        count >= 50 ? "50+" : "\(count)"
+    }
+
+    /// 全既読は50件を巻き込む取り消せない操作なので、2段階クリックで確定する。
+    /// 確認状態は4秒で自動キャンセル。
+    @ViewBuilder
+    private func markAllReadAccessory(count: Int) -> some View {
+        if count > 0 {
+            if confirmingMarkAll {
+                Button {
+                    confirmingMarkAll = false
+                    controller.markAllNotificationsRead()
+                } label: {
+                    Text("\(Self.cappedCountText(count))件を既読にする")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.primary.opacity(0.08), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("もう一度クリックで確定")
+                .task {
+                    try? await Task.sleep(for: .seconds(4))
+                    confirmingMarkAll = false
+                }
+            } else {
+                RowIconButton(symbol: "envelope.open", help: "すべて既読にする") {
+                    confirmingMarkAll = true
+                }
+            }
+        }
     }
 
     /// 右端のアイコンレール: 通知ペインの開閉トグル(ベル+件数)。
@@ -434,7 +522,7 @@ struct PopoverView: View {
                     }
                 }
             }
-        } content: {
+        } content: { hovering in
             HStack(alignment: .top, spacing: 10) {
                 glyph(Self.reasonSymbol(item.reason), style: AnyShapeStyle(.secondary))
                 VStack(alignment: .leading, spacing: 3) {
@@ -453,13 +541,27 @@ struct PopoverView: View {
                     ])
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                RowIconButton(symbol: "checkmark", help: "既読にする") {
-                    controller.markNotificationRead(item.id)
-                }
-                // コメントがある通知はアンカー付きURL(該当コメント位置)を優先する
-                if let url = item.commentWebURL ?? item.webURL {
-                    RowIconButton(symbol: "arrow.up.right", help: "GitHubで開く") {
-                        NSWorkspace.shared.open(url)
+            }
+            // 操作はホバー時だけ右上にオーバーレイで見せる(テキストは常に全幅を使える)。
+            // 下敷きは行のhover背景と同じ合成色にして、重なった文字が透けないようにする
+            .overlay(alignment: .topTrailing) {
+                if hovering {
+                    HStack(spacing: 2) {
+                        RowIconButton(symbol: "envelope.open", help: "既読にする") {
+                            controller.markNotificationRead(item.id)
+                        }
+                        // コメントがある通知はアンカー付きURL(該当コメント位置)を優先する
+                        if let url = item.commentWebURL ?? item.webURL {
+                            RowIconButton(symbol: "arrow.up.right", help: "GitHubで開く") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        }
+                    }
+                    .padding(2)
+                    .background {
+                        RoundedRectangle(cornerRadius: 7)
+                            .fill(Color(nsColor: .windowBackgroundColor))
+                            .overlay(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.06)))
                     }
                 }
             }
@@ -471,45 +573,28 @@ struct PopoverView: View {
     private func zone(
         title: String,
         symbolName: String? = nil,
-        count: Int?,
-        showWarning: Bool = false,
-        errorMessage: String? = nil,
-        onMarkAllRead: (() -> Void)? = nil,
+        countText: String?,
+        @ViewBuilder accessory: () -> some View,
         @ViewBuilder content: () -> some View
     ) -> some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    if let symbolName {
-                        Image(systemName: symbolName)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                    }
-                    Text(title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    if let count {
-                        Text("\(count)")
-                            .font(.system(size: 12, weight: .medium))
-                            .monospacedDigit()
-                            .foregroundStyle(.tertiary)
-                    }
-                    if showWarning {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.red)
-                    }
-                    Spacer()
-                    if let onMarkAllRead {
-                        RowIconButton(symbol: "checkmark.circle", help: "すべて既読にする", action: onMarkAllRead)
-                    }
-                }
-                if let errorMessage {
-                    Text("クエリエラー: \(errorMessage)")
+            HStack(spacing: 6) {
+                if let symbolName {
+                    Image(systemName: symbolName)
                         .font(.system(size: 12))
-                        .foregroundStyle(.red)
-                        .lineLimit(2)
+                        .foregroundStyle(.secondary)
                 }
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                if let countText {
+                    Text(countText)
+                        .font(.system(size: 12, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(.tertiary)
+                }
+                Spacer()
+                accessory()
             }
             .padding(.horizontal, 14)
             .padding(.top, 14)
@@ -528,14 +613,18 @@ struct PopoverView: View {
     @ViewBuilder
     private func rows<Item: Identifiable>(
         of items: [Item],
+        emptyText: String? = nil,
         @ViewBuilder row: @escaping (Item) -> some View
     ) -> some View {
         if items.isEmpty {
-            Text("なし")
-                .font(.system(size: 13))
-                .foregroundStyle(.tertiary)
-                .padding(.horizontal, 10)
-                .padding(.top, 8)
+            // 空文言は行テキストの開始位置(グリフ列38px)に揃える
+            if let emptyText {
+                Text(emptyText)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.tertiary)
+                    .padding(.leading, 38)
+                    .padding(.top, 8)
+            }
         } else {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 if index > 0 {
@@ -551,7 +640,7 @@ struct PopoverView: View {
     // MARK: - Rows
 
     private func prRow(_ pr: PullRequest) -> some View {
-        ItemRow(url: pr.url) {
+        ItemRow(url: pr.url) { hovering in
             HStack(alignment: .top, spacing: 10) {
                 ciGlyph(pr.ciState)
                 VStack(alignment: .leading, spacing: 3) {
@@ -563,7 +652,7 @@ struct PopoverView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if !pr.reviewers.isEmpty {
-                    ReviewerStack(reviewers: pr.reviewers)
+                    ReviewerStack(reviewers: pr.reviewers, rowHovered: hovering)
                 }
             }
         }
@@ -606,10 +695,11 @@ struct PopoverView: View {
     // MARK: - Text building blocks
 
     private func titleText(_ title: String, dimmed: Bool = false) -> some View {
+        // 日本語タイトルは文末に要点が来ることが多いので2行まで許容する
         Text(title)
             .font(.system(size: 14, weight: .medium))
             .foregroundStyle(dimmed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-            .lineLimit(1)
+            .lineLimit(2)
     }
 
     private func metaLine(_ parts: [Text]) -> some View {
@@ -787,13 +877,14 @@ private extension Color {
 /// 依頼中(再依頼含む)は半透明。重ねて並べ、多い場合は+Nで省略する。
 private struct ReviewerStack: View {
     let reviewers: [PullRequest.Reviewer]
+    let rowHovered: Bool
 
     private static let maxAvatars = 4
 
     var body: some View {
         HStack(spacing: -5) {
             ForEach(reviewers.prefix(Self.maxAvatars), id: \.login) { reviewer in
-                ReviewerAvatar(reviewer: reviewer)
+                ReviewerAvatar(reviewer: reviewer, rowHovered: rowHovered)
             }
             if reviewers.count > Self.maxAvatars {
                 Text("+\(reviewers.count - Self.maxAvatars)")
@@ -809,6 +900,7 @@ private struct ReviewerStack: View {
 
 private struct ReviewerAvatar: View {
     let reviewer: PullRequest.Reviewer
+    let rowHovered: Bool
 
     var body: some View {
         AsyncImage(url: reviewer.avatarURL) { image in
@@ -820,6 +912,12 @@ private struct ReviewerAvatar: View {
         .clipShape(Circle())
         // 重なりの境界: 背景色の縁取りの上に状態リングを重ねる(重ねても弧が見えて状態が分かる)
         .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 3))
+        .overlay {
+            // 行ホバー中は背景がprimary 6%で塗られるので、縁取りにも同じ色を重ねて合成色を一致させる
+            if rowHovered {
+                Circle().stroke(Color.primary.opacity(0.06), lineWidth: 3)
+            }
+        }
         .overlay {
             if let ringColor {
                 Circle().stroke(ringColor, lineWidth: 1.5)
@@ -851,14 +949,15 @@ private struct ReviewerAvatar: View {
 }
 
 /// クリックアクションを持つhover行(Buttonでないコンテナ)。内側のButtonが優先される。
+/// contentにはホバー状態を渡す(ホバー時だけ操作アイコンを見せる等に使う)。
 private struct HoverRow<Content: View>: View {
     let onTap: () -> Void
-    @ViewBuilder let content: () -> Content
+    @ViewBuilder let content: (Bool) -> Content
 
     @State private var isHovering = false
 
     var body: some View {
-        content()
+        content(isHovering)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10)
             .padding(.vertical, 10)
@@ -911,10 +1010,10 @@ private struct NotificationRailToggle: View {
             Image(systemName: "bell")
                 .font(.system(size: 17))
                 .foregroundStyle(.secondary)
-                // 未読件数はアイコン右上に重なるバッジで示す(0件は非表示)
+                // 未読バッジはペインを閉じているときだけ出す(開いていれば内容が見えており重複警告になる)
                 .overlay(alignment: .topTrailing) {
-                    if count > 0 {
-                        Text(count > 99 ? "99+" : "\(count)")
+                    if !isOn, count > 0 {
+                        Text(PopoverView.cappedCountText(count))
                             .font(.system(size: 9, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(.white)
@@ -1001,10 +1100,12 @@ private struct SidebarNavRow: View {
     }
 }
 
-/// サイドバーのセクション行。ホバーで編集(⚙)と表示切り替え(👁)を出す。
+/// サイドバーのセクション行。クリックで一覧の該当セクションへジャンプ、
+/// ホバーで編集(⚙)と表示切り替え(👁)を出す。
 private struct SidebarRow: View {
     let config: SectionConfig
     let count: Int
+    let onSelect: () -> Void
     let onEdit: () -> Void
     let onToggleVisibility: () -> Void
 
@@ -1020,6 +1121,8 @@ private struct SidebarRow: View {
                 .font(.system(size: 14))
                 .foregroundStyle(config.isVisible ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
                 .lineLimit(1)
+                // 幅200で切れる長い名前はツールチップで全文を示す
+                .help(config.name)
             Spacer(minLength: 4)
             if isHovering {
                 Button(action: onEdit) {
@@ -1050,6 +1153,8 @@ private struct SidebarRow: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .contentShape(Rectangle())
+        // クリック=ジャンプ(内側の⚙/👁ボタンが優先される)、ドラッグ=並び替え
+        .onTapGesture(perform: onSelect)
         .background(
             isHovering ? Color.primary.opacity(0.06) : Color.clear,
             in: RoundedRectangle(cornerRadius: 6)
@@ -1089,9 +1194,10 @@ struct InlineSectionEditor: View {
 }
 
 /// hover状態を持つ行。クリックでブラウザを開く。
+/// contentにはホバー状態を渡す(アバター縁取りの背景色補正等に使う)。
 private struct ItemRow<Content: View>: View {
     let url: URL?
-    @ViewBuilder let content: () -> Content
+    @ViewBuilder let content: (Bool) -> Content
 
     @State private var isHovering = false
 
@@ -1101,7 +1207,7 @@ private struct ItemRow<Content: View>: View {
                 NSWorkspace.shared.open(url)
             }
         } label: {
-            content()
+            content(isHovering)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 10)

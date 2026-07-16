@@ -4,9 +4,11 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 
 ## Direction & Feel
 
-- **「色は行動が必要なものにだけ灯る」** — これが本プロダクトのシグネチャ。開いた瞬間、彩度のあるピクセルを探せば自分のやることが見つかる
+- **「色は行動が必要なものにだけ灯る」** — これが本プロダクトのシグネチャ。開いた瞬間、彩度のあるピクセルを探せば自分のやることが見つかる。色は表示で終わらせず**行動への入口**にする(列ヘッダの警告三角はクリックでCI失敗中の先頭PRへジャンプ)
 - macOSネイティブの静けさ。SF Pro(システムフォント)、システムセマンティックカラー、控えめな構造
-- 密度は**ゆとり寄り**(ユーザー要望で当初のタイトから変更)。タイトルは1行に揃え、行の区切りは余白ではなくインセットDividerで示す
+- 密度は**ゆとり寄り**(ユーザー要望で当初のタイトから変更)。行タイトルは**2行まで**(日本語は文末に要点が来るため1行だと肝心な部分が切れる)、行の区切りは余白ではなくインセットDividerで示す
+- **操作アイコンはホバーで現れる** — サイドバー行(⚙/👁)・通知行(既読・開く)とも常時表示しない。通知行は**右上へのオーバーレイ**で出す(場所を予約するとアイコン分の空白が常時残るため)。下敷きは行のhover背景と同じ合成色(windowBackground + primary 6%)・角丸7(=ボタン角丸5+padding2の同心円則)で、重なった文字を隠す
+- UI文言は日本語ハードコード。相対時刻などロケール依存文字列もルートの `.environment(\.locale, ja_JP)` で日本語に固定する(「レビュー依頼 · last month」のような混在を禁止)
 
 ## Color Rules
 
@@ -14,7 +16,8 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 
 | 色 | 意味 | 使用箇所 |
 |---|---|---|
-| `.red` | CI失敗・認証エラー | 失敗CIグリフ `xmark.circle.fill`、列ヘッダ警告 `exclamationmark.triangle.fill`、authErrorメッセージ |
+| `.red` | CI失敗・認証エラー | 失敗CIグリフ `xmark.circle.fill`、列ヘッダ警告 `exclamationmark.triangle.fill`(クリックで該当PRへ)、authErrorメッセージ |
+| `.red`(バッジ) | 未読通知 | 通知レールのベルバッジ。**通知ペインを閉じているときのみ**(開いていれば内容が見えており重複警告になる) |
 | `.orange` | 要修正・レート制限 | レビュワーアバターの状態リング、rateLimitedメッセージ |
 | `.green` | 承認 | レビュワーアバターの状態リング(1.5px)のみ。**CI成功には使わない** |
 
@@ -22,15 +25,21 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 - 「承認済み」はグレーのメタテキスト。要修正だけ橙
 - 通知は種類アイコン(`.secondary`)で示す: mention=`at` / review_requested=`eye` / comment=`bubble.left` / assign=`person.badge.plus` / ci_activity=`gearshape` / state_change=`arrow.triangle.branch` / その他=`bell`。未読は通知列の性質上自明なので色を使わない
 
+## Iconography(意味の衝突を避ける)
+
+- **checkmark系はCI成功専用**(`checkmark.circle` tertiary)。他の意味に流用しない
+- **既読操作は `envelope.open`**(行の既読・全既読とも同じシンボル=同じ意味)
+- 開く=`arrow.up.right`、編集=`gearshape`、表示切り替え=`eye`/`eye.slash`
+
 ## Typography(基準14px・比率1.2の3段スケール。階層はウェイトと不透明度で作る)
 
 | 段 | 用途 | 指定 |
 |---|---|---|
-| **主役 14** | 行タイトル | 14px / medium / primary(Draftは secondary)、`lineLimit(1)` |
-| | サイドバーのセクション名・ナビ | 14px / regular(ナビは内容と対等) |
+| **主役 14** | 行タイトル | 14px / medium / primary(Draftは secondary)、`lineLimit(2)` |
+| | サイドバーのセクション名・ナビ | 14px / regular(ナビは内容と対等)、`lineLimit(1)` + `.help(名前)` で全文提示 |
 | **副 13** | コメント抜粋 | 13px / secondary(投稿者は medium) |
 | | 構造見出し(セクション/列/設定/ダイアログ) | 13px / semibold / secondary、アイコン12px、シェブロン11px |
-| | 空表示「なし」 | 13px / tertiary |
+| | 空表示「なし」 | 13px / tertiary(通知列のみ。行テキスト開始位置 leading 38 に揃える) |
 | **注釈 12** | メタ行・相対時刻 | 12px / secondary・tertiary、区切り `·` は quaternary |
 | | 件数・チップ・+N・バナー・小操作アイコン | 12px(件数は `monospacedDigit()`) |
 
@@ -39,15 +48,16 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 
 ## Layout & Spacing
 
-- ポップオーバー: **幅1024 × コンテンツ高560** 固定。**3ペイン**(サイドバー180 / アイテム一覧と通知は**等幅の可変** ≈420ずつ)、間は `Divider()`
-  - サイドバー: ヘッダ「セクション」+右端に+ボタン。行はアイコン+名前+件数、ホバーで⚙/👁
-  - アイテム一覧: 単一スクロールに表示ONセクションをグループ表示。見出しクリックで折りたたみ(150ms ease-out、状態は `collapsedSections` に記憶)、ドラッグで並び替え(ドロップ先はアクセント色2pxライン)
-  - 上部バーは持たない。最終更新はフッタ中央(11px tertiary)、認証エラー・レート制限時のみ上部に薄いバナーが現れる
+- ポップオーバー: **幅1024 × コンテンツ高600** 固定。**3ペイン**(サイドバー200 / アイテム一覧と通知は**等幅の可変**)+右端に通知レール40、間は `Divider()`
+  - サイドバー: ヘッダ「セクション」+右端に+ボタン。行はアイコン+名前+件数、**クリックで一覧の該当セクションへジャンプ**(非表示セクションは表示に切り替えてから。折りたたみは展開)、ホバーで⚙/👁
+  - アイテム一覧: 単一スクロールに表示ONセクションをグループ表示。見出しクリックで折りたたみ(150ms ease-out、状態は `collapsedSections` に記憶)、ドラッグで並び替え(ドロップ先はアクセント色2pxライン)。ジャンプは `ScrollViewReader` + `jumpTargetID`(セクション=uuidString、行=WorkItem.id。レイアウト前スクロールを避けるため1tick遅らせる)
+  - **空セクション(0件)は見出しのみ**。「なし」行は出さない(見出しの件数0で十分。空セクションが一等地を占有しない)
+  - 上部バーは持たない。認証エラー・レート制限時のみ上部に薄いバナーが現れる
 - **横インセットの規律**: 列の見出しテキストは列端から**14px**、行コンテナは6px+行padding。全列で揃える
-- セクション見出し(一覧): シェブロン9px+アイコン10px+名前11px semibold+件数+警告。padding: 横8(スクロール6と合わせ14)・上14・下6
-- 行: padding 横10・縦9、hover時 `Color.primary.opacity(0.06)` の**角丸6px**(サイドバー行と統一)
-- **行区切りはインセットDivider**(`.padding(.leading, 34)` でテキスト先頭に揃える)。行間スペースは0
-- グリフ列: 幅14固定(アイコン12px)、テキストとの間隔10。空セクションは「なし」12px / tertiary
+- セクション見出し(一覧): シェブロン11px(**幅18固定=行グリフ列と中心を縦に揃える**)+アイコン12px+名前13px semibold+件数+警告(クリック可能なButton)。padding: 横10(行と同じ)・上14・下6。見出し行自体は `onTapGesture` で折りたたみ(内側の警告Buttonが優先される)
+- 行: padding 横10・縦10、hover時 `Color.primary.opacity(0.06)` の**角丸6px**(サイドバー行と統一)
+- **行区切りはインセットDivider**(`.padding(.leading, 38)` でテキスト先頭に揃える)。行間スペースは0
+- グリフ列: 幅18固定(アイコン14px)、テキストとの間隔10
 
 ## Depth Strategy
 
@@ -55,13 +65,16 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 
 - ルートに `.background(Color(nsColor: .windowBackgroundColor))`(壁紙の透過を殺す。ユーザー要望)
 - 区切りはすべて標準 `Divider()`。ボーダーの自作はしない
+- アバターの重なり縁取りは `windowBackgroundColor` 3px。**行ホバー中は `primary.opacity(0.06)` のstrokeを重ねて**行背景の合成色と一致させる(白い輪の浮きを防ぐ)
 
 ## Component Patterns
 
-- **ItemRow** — hover状態を持つ行ボタン。クリックで `NSWorkspace.shared.open(url)`。`contentShape(RoundedRectangle(cornerRadius: 6))` でヒット領域を確保
-- **zone(title:count:showWarning:)** — 固定ヘッダ+ScrollViewの列ゾーン。件数・警告はここに集約
+- **ItemRow / HoverRow** — hover状態を持つ行。contentクロージャに `isHovering: Bool` を渡す(ホバー時のみの操作表示・アバター縁取り補正に使う)。クリックで `NSWorkspace.shared.open(url)` / 展開トグル。内側のButtonが優先される
+- **zone(title:symbolName:countText:accessory:content:)** — 固定ヘッダ+ScrollViewの列ゾーン。件数は文字列(キャップ表記のため)、右端はaccessoryビルダー
+- **cappedCountText** — 通知APIはページングなし(1ページ=最大50件)のため、**50件は「50+」と表示**(ヘッダ件数・レールバッジ共通)
+- **markAllReadAccessory** — 全既読は取り消せない操作なので**2段階クリック**。1クリック目で「N件を既読にする」カプセルボタンに変わり、4秒で自動キャンセル
 - **reasonSymbol / localizedReason** — 通知reasonのアイコン・日本語化テーブル(両方併記する)
-- **metaLine([Text])** — `·` 区切りでText連結。要修正のみ橙
+- **metaLine([Text])** — `·` 区切りでText連結
 - **MenuBarLabel** — 複数アイコンは `ImageRenderer` で1枚のテンプレート画像に焼く(13px medium・高さ18pt)(`isTemplate = true` + `.fixedSize()` 必須。直接HStackを渡すと最初のアイコンしか描画されない)
 
 ## macOS固有の注意(ハマりどころ)
