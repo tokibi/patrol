@@ -32,12 +32,12 @@
 **Description:** プロセス実行を `CommandRunning` プロトコルで抽象化し、`gh auth token` の出力をtrimしてメモリキャッシュする `TokenProvider` actorを作る。ghの未インストール・未ログインをそれぞれ判別可能なエラーにする。
 
 **Acceptance criteria:**
-- [ ] トークンをtrimして返し、2回目はキャッシュ(runner呼び出し1回)。`forceRefresh: true` で再実行
-- [ ] `executableNotFound`(exit 127)→ `.ghNotInstalled`、非0終了・空出力 → `.notLoggedIn(stderr)`
-- [ ] `ProcessCommandRunner` は `/usr/bin/env` 経由で起動し、`waitUntilExit` の前にパイプを読み切る(大出力デッドロック回避)
+- [x] トークンをtrimして返し、2回目はキャッシュ(runner呼び出し1回)。`forceRefresh: true` で再実行
+- [x] `executableNotFound`(exit 127)→ `.ghNotInstalled`、非0終了・空出力 → `.notLoggedIn(stderr)`
+- [x] `ProcessCommandRunner` は `/usr/bin/env` 経由で起動し、`waitUntilExit` の前にパイプを読み切る(大出力デッドロック回避)
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス(FakeRunnerモックで4ケース以上)
+- [x] `cd Core && swift test` がパス(FakeRunnerモック5ケース + 実プロセスsmoke 2ケース)
 
 **Dependencies:** Task 1
 
@@ -45,7 +45,7 @@
 
 **Estimated scope:** S(3ファイル)
 
-- [ ] 完了 → コミット: `feat: add TokenProvider backed by gh CLI`
+- [x] 完了 → コミット: `feat: add TokenProvider backed by gh CLI`
 
 ### Task 3: GitHubClient — GraphQLでPR/issue取得
 

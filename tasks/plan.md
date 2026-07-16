@@ -195,7 +195,7 @@ fragment prFields on PullRequest {
 ### Phase 1: Core基盤(データ取得まで)
 
 - [x] Task 1: Coreパッケージscaffoldとドメインモデル
-- [ ] Task 2: TokenProvider(gh auth token)
+- [x] Task 2: TokenProvider(gh auth token)
 - [ ] Task 3: GitHubClient — GraphQLでPR/issue取得
 - [ ] Task 4: GitHubClient — RESTで通知取得(条件付きリクエスト)
 
