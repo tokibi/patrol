@@ -89,6 +89,14 @@ final class FetchSectionsTests: XCTestCase {
             "number": 12, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
             "repository": {"nameWithOwner": "o/r"},
             "reviewDecision": null,
+            "reviewRequests": {"nodes": [
+              {"requestedReviewer": {"login": "carol", "avatarUrl": "https://avatars.example.com/carol"}},
+              {"requestedReviewer": {"login": "bob", "avatarUrl": "https://avatars.example.com/bob"}}
+            ]},
+            "latestOpinionatedReviews": {"nodes": [
+              {"state": "APPROVED", "author": {"login": "alice", "avatarUrl": "https://avatars.example.com/alice"}},
+              {"state": "CHANGES_REQUESTED", "author": {"login": "bob", "avatarUrl": "https://avatars.example.com/bob"}}
+            ]},
             "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "SUCCESS"}}}]}
           }]},
           "s1": {"nodes": [{
@@ -111,6 +119,15 @@ final class FetchSectionsTests: XCTestCase {
         XCTAssertEqual(results[0].items?.count, 1)
         XCTAssertEqual(results[0].items?.first?.id, "PR_1")
         XCTAssertEqual(results[0].items?.first?.pullRequest?.ciState, .success)
+        XCTAssertEqual(
+            results[0].items?.first?.pullRequest?.reviewers,
+            [
+                // レビュー済み(再依頼されていない人)が先、待ちが後。再依頼(bob)は待ち扱い
+                PullRequest.Reviewer(login: "alice", avatarURL: URL(string: "https://avatars.example.com/alice"), state: .approved),
+                PullRequest.Reviewer(login: "carol", avatarURL: URL(string: "https://avatars.example.com/carol"), state: .requested),
+                PullRequest.Reviewer(login: "bob", avatarURL: URL(string: "https://avatars.example.com/bob"), state: .requested),
+            ]
+        )
         XCTAssertEqual(results[1].items?.count, 1)
         XCTAssertEqual(results[1].items?.first?.id, "I_1")
         XCTAssertNil(results[1].items?.first?.pullRequest)

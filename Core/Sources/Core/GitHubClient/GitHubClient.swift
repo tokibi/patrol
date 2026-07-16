@@ -78,6 +78,11 @@ public struct GitHubClient: Sendable {
           id title url number updatedAt isDraft
           repository { nameWithOwner }
           reviewDecision
+          reviewRequests(first: 10) { nodes { requestedReviewer {
+            ... on User { login avatarUrl }
+            ... on Team { name }
+          } } }
+          latestOpinionatedReviews(first: 10) { nodes { state author { login avatarUrl } } }
           commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
         }
         fragment issueFields on Issue {
@@ -219,11 +224,14 @@ private struct SearchResult: Decodable {
         let isDraft: Bool?
         let repository: Repository?
         let reviewDecision: String?
+        let reviewRequests: ReviewRequests?
+        let latestOpinionatedReviews: Reviews?
         let commits: Commits?
 
         private enum CodingKeys: String, CodingKey {
             case typename = "__typename"
-            case id, title, url, number, updatedAt, isDraft, repository, reviewDecision, commits
+            case id, title, url, number, updatedAt, isDraft, repository, reviewDecision
+            case reviewRequests, latestOpinionatedReviews, commits
         }
 
         struct Repository: Decodable { let nameWithOwner: String }
@@ -231,6 +239,45 @@ private struct SearchResult: Decodable {
         struct CommitNode: Decodable { let commit: Commit? }
         struct Commit: Decodable { let statusCheckRollup: Rollup? }
         struct Rollup: Decodable { let state: String? }
+        struct ReviewRequests: Decodable { let nodes: [ReviewRequestNode]? }
+        struct ReviewRequestNode: Decodable { let requestedReviewer: RequestedReviewer? }
+        struct RequestedReviewer: Decodable {
+            let login: String?   // User
+            let name: String?    // Team
+            let avatarUrl: URL?
+        }
+        struct Reviews: Decodable { let nodes: [ReviewNode]? }
+        struct ReviewNode: Decodable {
+            let state: String?
+            let author: Author?
+        }
+        struct Author: Decodable {
+            let login: String?
+            let avatarUrl: URL?
+        }
+
+        /// レビュー済み(再依頼中を除く)→ 依頼中 の順に統合する。
+        /// 再依頼された人は reviewRequests に現れるため「依頼中」を優先する。
+        var mergedReviewers: [PullRequest.Reviewer] {
+            let requested: [PullRequest.Reviewer] = (reviewRequests?.nodes ?? []).compactMap { node in
+                guard let reviewer = node.requestedReviewer,
+                      let login = reviewer.login ?? reviewer.name else { return nil }
+                return PullRequest.Reviewer(login: login, avatarURL: reviewer.avatarUrl, state: .requested)
+            }
+            let requestedLogins = Set(requested.map(\.login))
+
+            let reviewed: [PullRequest.Reviewer] = (latestOpinionatedReviews?.nodes ?? []).compactMap { node in
+                guard let author = node.author, let login = author.login,
+                      !requestedLogins.contains(login) else { return nil }
+                let state: PullRequest.Reviewer.State = switch node.state {
+                case "APPROVED": .approved
+                case "CHANGES_REQUESTED": .changesRequested
+                default: .commented
+                }
+                return PullRequest.Reviewer(login: login, avatarURL: author.avatarUrl, state: state)
+            }
+            return reviewed + requested
+        }
 
         var pullRequest: PullRequest? {
             guard let id, let title, let url, let number, let updatedAt,
@@ -245,7 +292,8 @@ private struct SearchResult: Decodable {
                 updatedAt: updatedAt,
                 isDraft: isDraft ?? false,
                 ciState: rollupState.flatMap(PullRequest.CIState.init(rawValue:)) ?? .none,
-                reviewDecision: reviewDecision.flatMap(PullRequest.ReviewDecision.init(rawValue:)) ?? .none
+                reviewDecision: reviewDecision.flatMap(PullRequest.ReviewDecision.init(rawValue:)) ?? .none,
+                reviewers: mergedReviewers
             )
         }
 

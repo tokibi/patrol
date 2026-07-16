@@ -19,6 +19,27 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
         case none = "NONE"
     }
 
+    /// PRに関わるレビュワー1人分の状態。
+    public struct Reviewer: Equatable, Sendable {
+        public enum State: Equatable, Sendable {
+            /// レビュー依頼中(再依頼を含む)
+            case requested
+            case approved
+            case changesRequested
+            case commented
+        }
+
+        public let login: String
+        public let avatarURL: URL?
+        public let state: State
+
+        public init(login: String, avatarURL: URL?, state: State) {
+            self.login = login
+            self.avatarURL = avatarURL
+            self.state = state
+        }
+    }
+
     public let id: String
     public let title: String
     public let url: URL
@@ -29,6 +50,8 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
     public let isDraft: Bool
     public let ciState: CIState
     public let reviewDecision: ReviewDecision
+    /// レビュー済み(再依頼中を除く)が先、依頼中が後
+    public let reviewers: [Reviewer]
 
     public var isCIFailing: Bool {
         ciState == .failure || ciState == .error
@@ -43,7 +66,8 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
         updatedAt: Date,
         isDraft: Bool,
         ciState: CIState,
-        reviewDecision: ReviewDecision
+        reviewDecision: ReviewDecision,
+        reviewers: [Reviewer] = []
     ) {
         self.id = id
         self.title = title
@@ -54,6 +78,7 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
         self.isDraft = isDraft
         self.ciState = ciState
         self.reviewDecision = reviewDecision
+        self.reviewers = reviewers
     }
 }
 

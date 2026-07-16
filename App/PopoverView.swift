@@ -445,6 +445,10 @@ struct PopoverView: View {
                     titleText(pr.title, dimmed: pr.isDraft)
                     metaLine(prMeta(pr))
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !pr.reviewers.isEmpty {
+                    ReviewerStack(reviewers: pr.reviewers)
+                }
             }
         }
     }
@@ -453,18 +457,6 @@ struct PopoverView: View {
         var parts: [Text] = [meta("\(pr.repository)#\(pr.number)")]
         if pr.isDraft {
             parts.append(meta("Draft"))
-        }
-        switch pr.reviewDecision {
-        case .changesRequested:
-            parts.append(
-                Text("要修正")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.orange)
-            )
-        case .approved:
-            parts.append(meta("承認済み"))
-        case .reviewRequired, .none:
-            break
         }
         parts.append(relativeTime(pr.updatedAt))
         return parts
@@ -662,6 +654,81 @@ private struct CommentExcerptView: View {
             return Text(string)
         }
         return Text(attributed)
+    }
+}
+
+/// PR行のレビュワー表示: レビュー済みは通常表示+状態ドット(承認=緑/要修正=橙)、
+/// 依頼中(再依頼含む)は半透明。重ねて並べ、多い場合は+Nで省略する。
+private struct ReviewerStack: View {
+    let reviewers: [PullRequest.Reviewer]
+
+    private static let maxAvatars = 4
+
+    var body: some View {
+        HStack(spacing: -5) {
+            ForEach(reviewers.prefix(Self.maxAvatars), id: \.login) { reviewer in
+                ReviewerAvatar(reviewer: reviewer)
+            }
+            if reviewers.count > Self.maxAvatars {
+                Text("+\(reviewers.count - Self.maxAvatars)")
+                    .font(.system(size: 10, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 8)
+            }
+        }
+        .padding(.top, 1)
+    }
+}
+
+private struct ReviewerAvatar: View {
+    let reviewer: PullRequest.Reviewer
+
+    var body: some View {
+        AsyncImage(url: reviewer.avatarURL) { image in
+            image.resizable()
+        } placeholder: {
+            Circle().fill(.quaternary)
+        }
+        .frame(width: 18, height: 18)
+        .clipShape(Circle())
+        // 重ねたときにアバター同士が滲まないよう背景色のリングで縁取る
+        .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
+        .opacity(reviewer.state == .requested ? 0.4 : 1)
+        .overlay(alignment: .bottomTrailing) {
+            stateDot
+        }
+        .help(helpText)
+    }
+
+    @ViewBuilder
+    private var stateDot: some View {
+        switch reviewer.state {
+        case .approved:
+            dot(.green)
+        case .changesRequested:
+            dot(.orange)
+        case .requested, .commented:
+            EmptyView()
+        }
+    }
+
+    private func dot(_ color: Color) -> some View {
+        Circle()
+            .fill(color)
+            .frame(width: 7, height: 7)
+            .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
+            .offset(x: 1, y: 1)
+    }
+
+    private var helpText: String {
+        let stateLabel = switch reviewer.state {
+        case .requested: "レビュー待ち"
+        case .approved: "承認済み"
+        case .changesRequested: "要修正"
+        case .commented: "コメント済み"
+        }
+        return "\(reviewer.login)(\(stateLabel))"
     }
 }
 
