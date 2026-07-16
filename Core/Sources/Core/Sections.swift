@@ -16,6 +16,8 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
     public var notifyOnReviewDecision: Bool
     /// メニューバーの件数に含める
     public var includeInBadge: Bool
+    /// ポップオーバーの一覧に表示する(表示専用。ポーリング・通知・バッジには影響しない)
+    public var isVisible: Bool
 
     public static let defaultSymbolName = "tray.full"
 
@@ -27,7 +29,8 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
         notifyOnNewMatch: Bool,
         notifyOnCIChange: Bool,
         notifyOnReviewDecision: Bool,
-        includeInBadge: Bool
+        includeInBadge: Bool,
+        isVisible: Bool = true
     ) {
         self.id = id
         self.name = name
@@ -37,6 +40,7 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
         self.notifyOnCIChange = notifyOnCIChange
         self.notifyOnReviewDecision = notifyOnReviewDecision
         self.includeInBadge = includeInBadge
+        self.isVisible = isVisible
     }
 
     public init(from decoder: any Decoder) throws {
@@ -44,14 +48,15 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
         self.init(
             id: try container.decode(UUID.self, forKey: .id),
             name: try container.decode(String.self, forKey: .name),
-            // symbolName導入(Phase 6)以前の保存データはキーがないためデフォルト補完
+            // symbolName(Phase 6)/isVisible(Phase 7)導入以前の保存データはキーがないためデフォルト補完
             symbolName: try container.decodeIfPresent(String.self, forKey: .symbolName)
                 ?? SectionConfig.defaultSymbolName,
             query: try container.decode(String.self, forKey: .query),
             notifyOnNewMatch: try container.decode(Bool.self, forKey: .notifyOnNewMatch),
             notifyOnCIChange: try container.decode(Bool.self, forKey: .notifyOnCIChange),
             notifyOnReviewDecision: try container.decode(Bool.self, forKey: .notifyOnReviewDecision),
-            includeInBadge: try container.decode(Bool.self, forKey: .includeInBadge)
+            includeInBadge: try container.decode(Bool.self, forKey: .includeInBadge),
+            isVisible: try container.decodeIfPresent(Bool.self, forKey: .isVisible) ?? true
         )
     }
 

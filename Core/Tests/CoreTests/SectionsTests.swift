@@ -48,6 +48,7 @@ final class SectionConfigStoreTests: XCTestCase {
     func testConfigCodableRoundTrip() throws {
         var section = TestData.section(notifyCI: false, badge: false)
         section.symbolName = "flag"
+        section.isVisible = false
 
         let data = try JSONEncoder().encode(section)
         let decoded = try JSONDecoder().decode(SectionConfig.self, from: data)
@@ -55,8 +56,8 @@ final class SectionConfigStoreTests: XCTestCase {
         XCTAssertEqual(decoded, section)
     }
 
-    func testDecodingLegacyJSONWithoutSymbolNameUsesDefault() throws {
-        // Phase 5時点の保存データにはsymbolNameがない
+    func testDecodingLegacyJSONFillsDefaults() throws {
+        // Phase 5時点の保存データにはsymbolName/isVisibleがない
         let legacy = #"""
         {"id": "00000000-0000-0000-0000-000000000001", "name": "旧セクション",
          "query": "is:open is:pr author:@me",
@@ -67,6 +68,7 @@ final class SectionConfigStoreTests: XCTestCase {
         let decoded = try JSONDecoder().decode(SectionConfig.self, from: Data(legacy.utf8))
 
         XCTAssertEqual(decoded.symbolName, "tray.full")
+        XCTAssertTrue(decoded.isVisible)
         XCTAssertEqual(decoded.name, "旧セクション")
     }
 
