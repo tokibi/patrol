@@ -26,10 +26,12 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 | 用途 | 指定 |
 |---|---|
 | 行タイトル | 13px / medium / primary(Draftは secondary)、`lineLimit(1)`(行高を揃える) |
-| メタ行 | 11px / regular / secondary、区切り `·` は quaternary、`lineLimit(1)` + `truncationMode(.middle)` |
-| 相対時刻 | 11px / regular / tertiary、`.relative(presentation: .named)` |
-| 列ヘッダ | 11px / semibold / secondary + 件数 11px / medium / tertiary / `monospacedDigit()` |
-| ステータス行(topBar) | 11px / secondary |
+| メタ行 | 12px / regular / secondary、区切り `·` は quaternary、`lineLimit(1)` + `truncationMode(.middle)` |
+| 相対時刻 | 12px / regular / tertiary、`.relative(presentation: .named)` |
+| 列・グループヘッダ | 12px / semibold / secondary + 件数 12px / medium / tertiary / `monospacedDigit()`、アイコン11px |
+| サイドバー行 | 名前13px / primary、アイコン12px(幅16)、件数12px |
+| フッタステータス | 11px / tertiary(意図的に一段小さく沈める) |
+| 行グリフ(CI・通知種別) | 13px、幅16固定。Dividerインセットは36 |
 
 ## Layout & Spacing
 

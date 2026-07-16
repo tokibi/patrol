@@ -200,22 +200,22 @@ struct PopoverView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.tertiary)
                         .rotationEffect(isCollapsed ? .zero : .degrees(90))
                     Image(systemName: config.symbolName)
-                        .font(.system(size: 10))
+                        .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                     Text(config.name)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
                     Text("\(items.count)")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(.tertiary)
                     if items.contains(where: { $0.pullRequest?.isCIFailing == true }) {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 10))
+                            .font(.system(size: 11))
                             .foregroundStyle(.red)
                     }
                     Spacer()
@@ -231,7 +231,7 @@ struct PopoverView: View {
 
             if let errorMessage = sectionSnapshot?.errorMessage {
                 Text("クエリエラー: \(errorMessage)")
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .foregroundStyle(.red)
                     .lineLimit(2)
                     .padding(.horizontal, 8)
@@ -323,6 +323,7 @@ struct PopoverView: View {
                                 relativeTime(item.updatedAt),
                             ])
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }
@@ -345,28 +346,28 @@ struct PopoverView: View {
                 HStack(spacing: 6) {
                     if let symbolName {
                         Image(systemName: symbolName)
-                            .font(.system(size: 10))
+                            .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
                     Text(title)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
                     if let count {
                         Text("\(count)")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: 12, weight: .medium))
                             .monospacedDigit()
                             .foregroundStyle(.tertiary)
                     }
                     if showWarning {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 10))
+                            .font(.system(size: 11))
                             .foregroundStyle(.red)
                     }
                     Spacer()
                 }
                 if let errorMessage {
                     Text("クエリエラー: \(errorMessage)")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(.red)
                         .lineLimit(2)
                 }
@@ -401,7 +402,7 @@ struct PopoverView: View {
                 if index > 0 {
                     // 行の区切りは余白ではなくインセット付きDividerで示す(テキストの先頭に揃える)
                     Divider()
-                        .padding(.leading, 34)
+                        .padding(.leading, 36)
                 }
                 row(item)
             }
@@ -431,7 +432,7 @@ struct PopoverView: View {
         case .changesRequested:
             parts.append(
                 Text("要修正")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.orange)
             )
         case .approved:
@@ -454,15 +455,15 @@ struct PopoverView: View {
         case .pending, .expected:
             glyph("circle.dotted", style: AnyShapeStyle(.tertiary))
         case .none:
-            Color.clear.frame(width: 14, height: 14)
+            Color.clear.frame(width: 16, height: 16)
         }
     }
 
     private func glyph(_ systemName: String, style: AnyShapeStyle) -> some View {
         Image(systemName: systemName)
-            .font(.system(size: 12))
+            .font(.system(size: 13))
             .foregroundStyle(style)
-            .frame(width: 14)
+            .frame(width: 16)
             .padding(.top, 1)
     }
 
@@ -488,13 +489,13 @@ struct PopoverView: View {
 
     private func meta(_ string: String) -> Text {
         Text(string)
-            .font(.system(size: 11))
+            .font(.system(size: 12))
             .foregroundStyle(.secondary)
     }
 
     private func relativeTime(_ date: Date) -> Text {
         Text(date, format: .relative(presentation: .named))
-            .font(.system(size: 11))
+            .font(.system(size: 12))
             .foregroundStyle(.tertiary)
     }
 
@@ -635,36 +636,36 @@ private struct SidebarRow: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: config.symbolName)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .frame(width: 14)
-            Text(config.name)
                 .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .frame(width: 16)
+            Text(config.name)
+                .font(.system(size: 13))
                 .foregroundStyle(config.isVisible ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
                 .lineLimit(1)
             Spacer(minLength: 4)
             if isHovering {
                 Button(action: onEdit) {
                     Image(systemName: "gearshape")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
                 .help("セクション設定")
                 Button(action: onToggleVisibility) {
                     Image(systemName: config.isVisible ? "eye" : "eye.slash")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
                 .help(config.isVisible ? "一覧から隠す" : "一覧に表示する")
             } else if !config.isVisible {
                 Image(systemName: "eye.slash")
-                    .font(.system(size: 10))
+                    .font(.system(size: 11))
                     .foregroundStyle(.tertiary)
             } else {
                 Text("\(count)")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.tertiary)
             }
