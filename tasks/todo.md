@@ -12,12 +12,12 @@
 **Description:** `.gitignore` とSwift Package `Core` を作り、全コンポーネントが使うドメインモデル(`PullRequest` / `Issue` / `NotificationItem` / `Snapshot`)を定義する。以降のテストで使い回す `TestData` ヘルパー(全引数デフォルト値付きのファクトリ)もテスト側に作る。
 
 **Acceptance criteria:**
-- [ ] plan.mdのシグネチャ通りのモデルが `public` なmemberwise init付きで定義され、rawValueがGraphQL列挙値と一致する
-- [ ] `PullRequest.isCIFailing` が failure/error でtrue、success/pending でfalse
-- [ ] `.gitignore` が `.DS_Store` / `.build/` / `build/` / `DerivedData/` / `GHMenubar.xcodeproj/` を含む
+- [x] plan.mdのシグネチャ通りのモデルが `public` なmemberwise init付きで定義され、rawValueがGraphQL列挙値と一致する
+- [x] `PullRequest.isCIFailing` が failure/error でtrue、success/pending でfalse
+- [x] `.gitignore` が `.DS_Store` / `.build/` / `build/` / `DerivedData/` / `GHMenubar.xcodeproj/` を含む
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス(swift-tools-version 6.3、platforms `.macOS(.v14)`)
+- [x] `cd Core && swift test` がパス(swift-tools-version 6.3、platforms `.macOS(.v14)`)
 
 **Dependencies:** None
 
@@ -25,7 +25,7 @@
 
 **Estimated scope:** S(4ファイル・新規)
 
-- [ ] 完了 → コミット: `feat: scaffold Core package with domain models`
+- [x] 完了 → コミット: `feat: scaffold Core package with domain models`
 
 ### Task 2: TokenProvider(gh auth token)
 
