@@ -15,7 +15,9 @@ final class NotificationsTests: XCTestCase {
             "id": "1001",
             "reason": "review_requested",
             "updated_at": "2026-07-01T12:00:00Z",
-            "subject": {"title": "Fix bug", "url": "https://api.github.com/repos/o/r/pulls/12", "type": "PullRequest"},
+            "subject": {"title": "Fix bug", "url": "https://api.github.com/repos/o/r/pulls/12",
+                        "latest_comment_url": "https://api.github.com/repos/o/r/issues/comments/999",
+                        "type": "PullRequest"},
             "repository": {"full_name": "o/r", "html_url": "https://github.com/o/r"}
           },
           {
@@ -60,9 +62,27 @@ final class NotificationsTests: XCTestCase {
         XCTAssertEqual(items[0].repository, "o/r")
         XCTAssertEqual(items[0].reason, "review_requested")
         XCTAssertEqual(items[0].webURL, URL(string: "https://github.com/o/r/pull/12"))
+        XCTAssertEqual(items[0].latestCommentURL, URL(string: "https://api.github.com/repos/o/r/issues/comments/999"))
+        XCTAssertNil(items[2].latestCommentURL, "latest_comment_urlがないスレッドはnil")
         XCTAssertEqual(items[1].webURL, URL(string: "https://github.com/o/r/issues/34"))
         XCTAssertEqual(items[2].webURL, URL(string: "https://github.com/o/r"),
                        "subject.urlがnullならリポジトリトップにフォールバック")
+    }
+
+    func testFetchCommentDecodesAuthorAndTrimmedBody() async throws {
+        let body = #"{"body": "  LGTM!\n直しておきました  ", "user": {"login": "alice"}}"#
+        nonisolated(unsafe) var capturedURL: URL?
+        StubURLProtocol.handler = { request in
+            capturedURL = request.url
+            return (makeHTTPResponse(status: 200), Data(body.utf8))
+        }
+        let url = URL(string: "https://api.github.com/repos/o/r/issues/comments/999")!
+
+        let excerpt = try await makeClient().fetchComment(url: url)
+
+        XCTAssertEqual(capturedURL, url)
+        XCTAssertEqual(excerpt.author, "alice")
+        XCTAssertEqual(excerpt.body, "LGTM!\n直しておきました")
     }
 
     func testNotModifiedSendsIfModifiedSinceHeader() async throws {

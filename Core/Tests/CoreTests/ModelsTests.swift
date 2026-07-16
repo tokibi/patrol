@@ -47,7 +47,8 @@ enum TestData {
         title: String = "You were mentioned",
         repository: String = "octocat/hello",
         reason: String = "mention",
-        webURL: URL? = URL(string: "https://github.com/octocat/hello/pull/12")
+        webURL: URL? = URL(string: "https://github.com/octocat/hello/pull/12"),
+        latestCommentURL: URL? = nil
     ) -> NotificationItem {
         NotificationItem(
             id: id,
@@ -55,7 +56,8 @@ enum TestData {
             repository: repository,
             reason: reason,
             updatedAt: Date(timeIntervalSince1970: 1_700_000_000),
-            webURL: webURL
+            webURL: webURL,
+            latestCommentURL: latestCommentURL
         )
     }
 

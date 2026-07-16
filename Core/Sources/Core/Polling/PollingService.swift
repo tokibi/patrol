@@ -5,6 +5,7 @@ public protocol GitHubFetching: Sendable {
     func viewerLogin() async throws -> String
     func fetchSections(_ configs: [SectionConfig]) async throws -> [SectionFetchResult]
     func fetchNotifications(ifModifiedSince: String?) async throws -> NotificationsResult
+    func fetchComment(url: URL) async throws -> CommentExcerpt
 }
 
 extension GitHubClient: GitHubFetching {}
@@ -33,6 +34,9 @@ public actor PollingService {
     private var lastModified: String?
     private var serverPollInterval: Int?
     private var deferUntil: Date?
+    /// 通知詳細のキャッシュ(コメントURL単位)。失敗したURLはリトライしない。
+    private var commentCache: [URL: CommentExcerpt] = [:]
+    private var failedCommentURLs: Set<URL> = []
 
     public init(
         client: any GitHubFetching,
@@ -52,7 +56,7 @@ public actor PollingService {
 
         do {
             let (results, notifications) = try await fetchWithAuthRetry(configs)
-            let (snapshot, events) = apply(configs: configs, results: results, notifications: notifications)
+            let (snapshot, events) = await apply(configs: configs, results: results, notifications: notifications)
             return .updated(snapshot, events)
         } catch GitHubClientError.unauthorized {
             return .failed(.auth)
@@ -90,14 +94,15 @@ public actor PollingService {
         configs: [SectionConfig],
         results: [SectionFetchResult],
         notifications: NotificationsResult
-    ) -> (Snapshot, [Event]) {
+    ) async -> (Snapshot, [Event]) {
         let notificationItems: [NotificationItem]
         switch notifications {
         case let .notModified(pollInterval):
+            // 前回スナップショットは充実化済みなのでそのまま使う
             notificationItems = previousSnapshot?.notifications ?? []
             serverPollInterval = pollInterval ?? serverPollInterval
         case let .updated(newItems, newLastModified, pollInterval):
-            notificationItems = newItems
+            notificationItems = await enrich(newItems)
             lastModified = newLastModified ?? lastModified
             serverPollInterval = pollInterval ?? serverPollInterval
         }
@@ -142,5 +147,45 @@ public actor PollingService {
         let events = SnapshotDiff.events(old: effectiveOld, new: snapshot, configs: configs)
         previousSnapshot = snapshot
         return (snapshot, events)
+    }
+
+    /// 通知に最新コメントの抜粋を充填する。コメントURL単位でキャッシュし、
+    /// 未取得分だけ並列で取得する。失敗はそのまま(表示は従来通り)でリトライしない。
+    private func enrich(_ items: [NotificationItem]) async -> [NotificationItem] {
+        let currentURLs = Set(items.compactMap(\.latestCommentURL))
+        let pending = currentURLs.subtracting(commentCache.keys).subtracting(failedCommentURLs)
+
+        if !pending.isEmpty {
+            let client = self.client
+            let fetched = await withTaskGroup(of: (URL, CommentExcerpt?).self) { group in
+                for url in pending {
+                    group.addTask { (url, try? await client.fetchComment(url: url)) }
+                }
+                var results: [(URL, CommentExcerpt?)] = []
+                for await result in group {
+                    results.append(result)
+                }
+                return results
+            }
+            for (url, excerpt) in fetched {
+                if let excerpt {
+                    commentCache[url] = excerpt
+                } else {
+                    failedCommentURLs.insert(url)
+                }
+            }
+        }
+
+        // 既読になった通知の分は捨ててキャッシュの成長を抑える
+        commentCache = commentCache.filter { currentURLs.contains($0.key) }
+        failedCommentURLs = failedCommentURLs.intersection(currentURLs)
+
+        return items.map { item in
+            guard let url = item.latestCommentURL, let excerpt = commentCache[url] else { return item }
+            var enriched = item
+            enriched.commentAuthor = excerpt.author
+            enriched.commentExcerpt = excerpt.body
+            return enriched
+        }
     }
 }

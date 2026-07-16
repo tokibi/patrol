@@ -317,6 +317,9 @@ struct PopoverView: View {
                         glyph(Self.reasonSymbol(item.reason), style: AnyShapeStyle(.secondary))
                         VStack(alignment: .leading, spacing: 3) {
                             titleText(item.title)
+                            if let excerpt = item.commentExcerpt, !excerpt.isEmpty {
+                                commentExcerptText(author: item.commentAuthor, body: excerpt)
+                            }
                             metaLine([
                                 meta(item.repository),
                                 meta(Self.localizedReason(item.reason)),
@@ -485,6 +488,21 @@ struct PopoverView: View {
                 $0.lineLimit(1)
                     .truncationMode(.middle)
             }
+    }
+
+    /// 通知の最新コメント抜粋: 「投稿者  本文(2行まで)」
+    private func commentExcerptText(author: String?, body: String) -> some View {
+        let composed: Text
+        if let author, !author.isEmpty {
+            composed = Text("\(author)  ")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
+                + Text(body).font(.system(size: 12)).foregroundStyle(.secondary)
+        } else {
+            composed = Text(body).font(.system(size: 12)).foregroundStyle(.secondary)
+        }
+        return composed
+            .lineLimit(2)
     }
 
     private func meta(_ string: String) -> Text {

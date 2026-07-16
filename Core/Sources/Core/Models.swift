@@ -93,6 +93,11 @@ public struct NotificationItem: Equatable, Identifiable, Sendable {
     public let updatedAt: Date
     /// ブラウザで開くURL。導出できない場合はnil(リポジトリトップ等へのフォールバックは表示側で行う)
     public let webURL: URL?
+    /// 最新コメントのAPI URL(詳細抜粋の取得元)。ないスレッドはnil
+    public let latestCommentURL: URL?
+    /// PollingServiceが `latestCommentURL` から充填する詳細(取得失敗時はnil)
+    public var commentAuthor: String?
+    public var commentExcerpt: String?
 
     public init(
         id: String,
@@ -100,7 +105,10 @@ public struct NotificationItem: Equatable, Identifiable, Sendable {
         repository: String,
         reason: String,
         updatedAt: Date,
-        webURL: URL?
+        webURL: URL?,
+        latestCommentURL: URL? = nil,
+        commentAuthor: String? = nil,
+        commentExcerpt: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -108,6 +116,9 @@ public struct NotificationItem: Equatable, Identifiable, Sendable {
         self.reason = reason
         self.updatedAt = updatedAt
         self.webURL = webURL
+        self.latestCommentURL = latestCommentURL
+        self.commentAuthor = commentAuthor
+        self.commentExcerpt = commentExcerpt
     }
 }
 

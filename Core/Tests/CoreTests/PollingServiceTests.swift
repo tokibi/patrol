@@ -6,8 +6,10 @@ import Core
 actor MockClient: GitHubFetching {
     private var sectionsResults: [Result<[SectionFetchResult], any Error>] = []
     private var notificationsResults: [Result<NotificationsResult, any Error>] = []
+    private var commentResults: [URL: Result<CommentExcerpt, any Error>] = [:]
     private(set) var sectionsCallCount = 0
     private(set) var receivedIfModifiedSince: [String?] = []
+    private(set) var commentFetchCounts: [URL: Int] = [:]
 
     func enqueueSections(_ result: Result<[SectionFetchResult], any Error>) {
         sectionsResults.append(result)
@@ -15,6 +17,10 @@ actor MockClient: GitHubFetching {
 
     func enqueueNotifications(_ result: Result<NotificationsResult, any Error>) {
         notificationsResults.append(result)
+    }
+
+    func stubComment(_ url: URL, result: Result<CommentExcerpt, any Error>) {
+        commentResults[url] = result
     }
 
     func viewerLogin() async throws -> String { "tester" }
@@ -27,6 +33,14 @@ actor MockClient: GitHubFetching {
     func fetchNotifications(ifModifiedSince: String?) async throws -> NotificationsResult {
         receivedIfModifiedSince.append(ifModifiedSince)
         return try notificationsResults.removeFirst().get()
+    }
+
+    func fetchComment(url: URL) async throws -> CommentExcerpt {
+        commentFetchCounts[url, default: 0] += 1
+        guard let result = commentResults[url] else {
+            throw GitHubClientError.http(status: 404)
+        }
+        return try result.get()
     }
 }
 
@@ -258,6 +272,53 @@ final class PollingServiceTests: XCTestCase {
         clock.advance(to: t0.addingTimeInterval(200))
         let resumed = await service.tick(configs: configs)
         XCTAssertEqual(resumed, .updated(TestData.snapshot(sections: [emptySection()]), []))
+    }
+
+    func testEnrichesNotificationsWithCachedCommentExcerpts() async {
+        let commentURL = URL(string: "https://api.github.com/repos/o/r/issues/comments/999")!
+        let notif = TestData.notification(id: "X", latestCommentURL: commentURL)
+        let client = MockClient()
+        await client.stubComment(commentURL, result: .success(CommentExcerpt(author: "alice", body: "LGTM!")))
+        await client.enqueueSections(.success(fetched([])))
+        await client.enqueueNotifications(.success(.updated(items: [notif], lastModified: "LM1", pollInterval: nil)))
+        await client.enqueueSections(.success(fetched([])))
+        await client.enqueueNotifications(.success(.notModified(pollInterval: nil)))
+        let service = PollingService(client: client)
+
+        let first = await service.tick(configs: configs)
+        _ = await service.tick(configs: configs)
+
+        guard case let .updated(snapshot, _) = first else {
+            XCTFail("expected .updated")
+            return
+        }
+        XCTAssertEqual(snapshot.notifications[0].commentAuthor, "alice")
+        XCTAssertEqual(snapshot.notifications[0].commentExcerpt, "LGTM!")
+        let fetchCount = await client.commentFetchCounts[commentURL]
+        XCTAssertEqual(fetchCount, 1, "同じコメントURLはキャッシュされ再取得しない")
+    }
+
+    func testFailedCommentFetchIsNotRetried() async {
+        let commentURL = URL(string: "https://api.github.com/repos/o/r/issues/comments/404")!
+        let notif = TestData.notification(id: "X", latestCommentURL: commentURL)
+        let client = MockClient()
+        await client.stubComment(commentURL, result: .failure(GitHubClientError.http(status: 404)))
+        await client.enqueueSections(.success(fetched([])))
+        await client.enqueueNotifications(.success(.updated(items: [notif], lastModified: "LM1", pollInterval: nil)))
+        await client.enqueueSections(.success(fetched([])))
+        await client.enqueueNotifications(.success(.notModified(pollInterval: nil)))
+        let service = PollingService(client: client)
+
+        let first = await service.tick(configs: configs)
+        _ = await service.tick(configs: configs)
+
+        guard case let .updated(snapshot, _) = first else {
+            XCTFail("expected .updated")
+            return
+        }
+        XCTAssertNil(snapshot.notifications[0].commentExcerpt, "取得失敗は従来表示のまま")
+        let fetchCount = await client.commentFetchCounts[commentURL]
+        XCTAssertEqual(fetchCount, 1, "失敗したURLはリトライしない")
     }
 
     func testEffectiveIntervalRespectsServerPollInterval() async {

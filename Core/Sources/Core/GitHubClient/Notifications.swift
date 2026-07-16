@@ -5,7 +5,39 @@ public enum NotificationsResult: Equatable, Sendable {
     case updated(items: [NotificationItem], lastModified: String?, pollInterval: Int?)
 }
 
+/// 通知の詳細表示に使う最新コメントの抜粋。
+public struct CommentExcerpt: Equatable, Sendable {
+    public let author: String
+    public let body: String
+
+    public init(author: String, body: String) {
+        self.author = author
+        self.body = body
+    }
+}
+
 extension GitHubClient {
+    /// コメントAPI(`latest_comment_url`)から投稿者と本文を取得する。
+    /// issue/PR本体のURLが渡された場合もbody/user構造は同じ。
+    public func fetchComment(url: URL) async throws -> CommentExcerpt {
+        let request = try await authorizedRequest(url: url)
+        var withAccept = request
+        withAccept.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await session.data(for: withAccept)
+        try Self.checkStatus(response)
+        let comment = try Self.restDecoder.decode(CommentBody.self, from: data)
+        return CommentExcerpt(
+            author: comment.user?.login ?? "",
+            body: comment.body?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        )
+    }
+
+    private struct CommentBody: Decodable {
+        let body: String?
+        let user: User?
+        struct User: Decodable { let login: String }
+    }
+
     /// `GET /notifications`(未読のみ)。`ifModifiedSince` を渡すと条件付きリクエストになり、
     /// 変化がなければ304(レート制限を消費しない)。
     public func fetchNotifications(ifModifiedSince: String?) async throws -> NotificationsResult {
@@ -51,6 +83,7 @@ private struct NotificationThread: Decodable {
     struct Subject: Decodable {
         let title: String
         let url: URL?
+        let latestCommentUrl: URL?
         let type: String
     }
 
@@ -66,7 +99,8 @@ private struct NotificationThread: Decodable {
             repository: repository.fullName,
             reason: reason,
             updatedAt: updatedAt,
-            webURL: webURL
+            webURL: webURL,
+            latestCommentURL: subject.latestCommentUrl
         )
     }
 
