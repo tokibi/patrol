@@ -103,6 +103,10 @@ struct PopoverView: View {
     private var settingsPane: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
+                FooterIconButton(symbol: "chevron.left", help: "監視画面に戻る") {
+                    screen = .main
+                }
+                .keyboardShortcut(.cancelAction)
                 Image(systemName: "gearshape")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
@@ -111,9 +115,10 @@ struct PopoverView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 14)
-            .padding(.bottom, 8)
+            .padding(.leading, 8)
+            .padding(.trailing, 14)
+            .padding(.top, 8)
+            .padding(.bottom, 6)
             GeneralSettingsView()
         }
         .frame(maxWidth: .infinity)
