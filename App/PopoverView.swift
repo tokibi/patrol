@@ -16,8 +16,11 @@ struct PopoverView: View {
                     notificationSection(title: "通知", items: state.snapshot?.notifications ?? [])
                 }
                 .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxHeight: 480)
+            // MenuBarExtra(.window)はコンテンツの理想サイズでウィンドウを決めるが、
+            // ScrollViewの理想高さは0になるため、maxHeightではなく固定高さが必要
+            .frame(height: 480)
             Divider()
             footer
         }
