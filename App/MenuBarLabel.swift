@@ -32,11 +32,11 @@ struct MenuBarLabel: View {
             }
             segment(icon: "bell", count: state.unreadNotificationCount)
         }
-        .font(.system(size: 12, weight: .medium))
+        .font(.system(size: 13, weight: .medium))
         .foregroundStyle(.black)
         // 幅の提案に負けてTextが「…」に省略されないよう理想サイズで描画させる
         .fixedSize()
-        .frame(height: 16)
+        .frame(height: 18)
     }
 
     private func segment(icon: String, count: Int) -> some View {

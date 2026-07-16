@@ -62,7 +62,7 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 - **zone(title:count:showWarning:)** — 固定ヘッダ+ScrollViewの列ゾーン。件数・警告はここに集約
 - **reasonSymbol / localizedReason** — 通知reasonのアイコン・日本語化テーブル(両方併記する)
 - **metaLine([Text])** — `·` 区切りでText連結。要修正のみ橙
-- **MenuBarLabel** — 複数アイコンは `ImageRenderer` で1枚のテンプレート画像に焼く(`isTemplate = true` + `.fixedSize()` 必須。直接HStackを渡すと最初のアイコンしか描画されない)
+- **MenuBarLabel** — 複数アイコンは `ImageRenderer` で1枚のテンプレート画像に焼く(13px medium・高さ18pt)(`isTemplate = true` + `.fixedSize()` 必須。直接HStackを渡すと最初のアイコンしか描画されない)
 
 ## macOS固有の注意(ハマりどころ)
 
