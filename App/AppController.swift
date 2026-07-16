@@ -49,11 +49,11 @@ final class AppController {
                 )
                 quit.target = NSApp
                 menu.addItem(quit)
-                menu.popUp(
-                    positioning: nil,
-                    at: NSPoint(x: 0, y: contentView.bounds.height + 4),
-                    in: contentView
-                )
+                // メニューのトップ(=positioning点)がアイコンの下端より少し下に来るようにする
+                let below = contentView.isFlipped
+                    ? NSPoint(x: 0, y: contentView.bounds.maxY + 6)
+                    : NSPoint(x: 0, y: contentView.bounds.minY - 6)
+                menu.popUp(positioning: nil, at: below, in: contentView)
                 return true
             }
             return handled ? nil : event
