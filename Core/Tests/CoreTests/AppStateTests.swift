@@ -4,17 +4,18 @@ import Core
 
 @MainActor
 final class AppStateTests: XCTestCase {
-    func testInitialStateIsSettingUpWithNoBadge() {
+    func testInitialStateIsSettingUpWithZeroCounts() {
         let state = AppState()
 
         XCTAssertEqual(state.status, .settingUp)
         XCTAssertNil(state.snapshot)
         XCTAssertNil(state.lastUpdated)
-        XCTAssertEqual(state.badgeCount, 0)
+        XCTAssertEqual(state.reviewRequestedCount, 0)
+        XCTAssertEqual(state.unreadNotificationCount, 0)
         XCTAssertFalse(state.hasCIFailure)
     }
 
-    func testBadgeCountAndCIFailureDeriveFromSnapshot() {
+    func testPerSectionCountsAndCIFailureDeriveFromSnapshot() {
         let state = AppState()
 
         state.snapshot = TestData.snapshot(
@@ -23,7 +24,8 @@ final class AppStateTests: XCTestCase {
             notifications: [TestData.notification(id: "N1")]
         )
 
-        XCTAssertEqual(state.badgeCount, 3, "レビュー依頼2 + 未読通知1")
+        XCTAssertEqual(state.reviewRequestedCount, 2)
+        XCTAssertEqual(state.unreadNotificationCount, 1)
         XCTAssertTrue(state.hasCIFailure)
     }
 
@@ -32,7 +34,8 @@ final class AppStateTests: XCTestCase {
 
         state.snapshot = TestData.snapshot(myPRs: [TestData.pr(id: "M", ci: .success)])
 
-        XCTAssertEqual(state.badgeCount, 0, "自分のPRとissueはバッジに数えない")
+        XCTAssertEqual(state.reviewRequestedCount, 0, "自分のPRとissueは件数に数えない")
+        XCTAssertEqual(state.unreadNotificationCount, 0)
         XCTAssertFalse(state.hasCIFailure)
     }
 }

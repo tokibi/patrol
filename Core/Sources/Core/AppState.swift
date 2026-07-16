@@ -16,10 +16,14 @@ public final class AppState {
     public var lastUpdated: Date?
     public var status: AppStatus = .settingUp
 
-    /// メニューバーのバッジ件数 = レビュー依頼数 + 未読通知数
-    public var badgeCount: Int {
-        guard let snapshot else { return 0 }
-        return snapshot.reviewRequested.count + snapshot.notifications.count
+    /// レビュー依頼数(メニューバーのセクション別表示に使う)
+    public var reviewRequestedCount: Int {
+        snapshot?.reviewRequested.count ?? 0
+    }
+
+    /// 未読通知数(メニューバーのセクション別表示に使う)
+    public var unreadNotificationCount: Int {
+        snapshot?.notifications.count ?? 0
     }
 
     /// 自分のPRにCI失敗があるか(アイコンの警告表示に使う)

@@ -7,8 +7,8 @@ struct MenuBarLabel: View {
     var body: some View {
         HStack(spacing: 2) {
             Image(systemName: iconName)
-            if state.badgeCount > 0 {
-                Text("\(state.badgeCount)")
+            if state.reviewRequestedCount + state.unreadNotificationCount > 0 {
+                Text("\(state.reviewRequestedCount + state.unreadNotificationCount)")
             }
         }
     }

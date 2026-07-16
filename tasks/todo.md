@@ -272,11 +272,11 @@
 **Description:** メニューバーをセクション別のアイコン+数値表示にするため、`AppState.badgeCount`(レビュー依頼+通知の合算)を廃止し、`reviewRequestedCount` / `unreadNotificationCount` に置き換える。`hasCIFailure` は据え置き。
 
 **Acceptance criteria:**
-- [ ] `reviewRequestedCount` / `unreadNotificationCount` がsnapshotから導出される(snapshot nilなら0)
-- [ ] `badgeCount` が削除され、参照箇所が残っていない
+- [x] `reviewRequestedCount` / `unreadNotificationCount` がsnapshotから導出される(snapshot nilなら0)
+- [x] `badgeCount` が削除され、参照箇所が残っていない(MenuBarLabelは合算表示のまま新プロパティに適応、再設計はTask 14)
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス
+- [x] `cd Core && swift test` がパス(35テスト)+ Appビルド成功
 
 **Dependencies:** Task 8
 
@@ -284,7 +284,7 @@
 
 **Estimated scope:** XS(2ファイル)
 
-- [ ] 完了 → コミット: `feat: replace badge count with per-section counts in AppState`
+- [x] 完了 → コミット: `feat: replace badge count with per-section counts in AppState`
 
 ### Task 14: 3列ポップオーバーとメニューバーのセクション別表示
 
