@@ -436,11 +436,7 @@ struct PopoverView: View {
             }
         } content: {
             HStack(alignment: .top, spacing: 10) {
-                glyph(
-                    Self.reasonSymbol(item.reason),
-                    style: AnyShapeStyle(.secondary),
-                    size: Self.glyphPointSize(forSymbol: Self.reasonSymbol(item.reason))
-                )
+                glyph(Self.reasonSymbol(item.reason), style: AnyShapeStyle(.secondary))
                 VStack(alignment: .leading, spacing: 3) {
                     titleText(item.title)
                     if let excerpt = item.commentExcerpt, !excerpt.isEmpty {
@@ -597,11 +593,11 @@ struct PopoverView: View {
         }
     }
 
-    /// 行頭グリフ。円形シンボル(CI状態)は14ptで枠いっぱいに描かれるが、
-    /// 開いた線画(通知の種類アイコン)は同ポイントだと小さく写るため、光学補正sizeを渡せる。
-    private func glyph(_ systemName: String, style: AnyShapeStyle, size: CGFloat = 14) -> some View {
+    /// 行頭グリフ。全シンボル一律14pt(SF Symbolsの標準的な光学バランスに任せる。
+    /// シンボルごとの実寸差はあるが、ptの個別補正はメンテ負債になるためしない)
+    private func glyph(_ systemName: String, style: AnyShapeStyle) -> some View {
         Image(systemName: systemName)
-            .font(.system(size: size))
+            .font(.system(size: 14))
             .foregroundStyle(style)
             .frame(width: 18)
             .padding(.top, 1)
@@ -651,17 +647,6 @@ struct PopoverView: View {
         case "state_change": "arrow.triangle.branch"
         case "subscribed": "bell"
         default: "bell"
-        }
-    }
-
-    /// 実描画サイズが14±1ptになるようシンボルごとに指定ptを補正する。
-    /// (円形シンボルは指定ptちょうどに描かれるが、その他は12〜19とばらつくため。実測に基づく)
-    static func glyphPointSize(forSymbol symbol: String) -> CGFloat {
-        switch symbol {
-        case "at", "gearshape", "person.badge.plus": 13
-        case "eye", "bubble.left": 12.5
-        case "person", "arrow.triangle.branch": 15
-        default: 13.5  // bell等
         }
     }
 
