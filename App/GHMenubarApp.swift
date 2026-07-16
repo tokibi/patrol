@@ -20,5 +20,9 @@ struct GHMenubarApp: App {
             MenuBarLabel(state: controller.state)
         }
         .menuBarExtraStyle(.window)
+
+        Settings {
+            SettingsView()
+        }
     }
 }

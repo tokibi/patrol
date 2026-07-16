@@ -222,7 +222,7 @@ fragment prFields on PullRequest {
 - [x] Task 9: アプリターゲットscaffold(XcodeGen + MenuBarExtra)
 - [x] Task 10: AppController — 起動とポーリングループの結線
 - [x] Task 11: PopoverView — 4セクションUI
-- [ ] Task 12: macOS通知と設定画面
+- [x] Task 12: macOS通知と設定画面
 
 ### Checkpoint 3: 完成
 

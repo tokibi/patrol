@@ -16,15 +16,12 @@ final class AppController {
 
     let state = AppState()
 
-    /// 通知の出力先。Task 12でUserNotificationPresenterに差し替える。
-    var presentNotification: (NotificationContent) -> Void = { content in
-        print("notification: [\(content.title)] \(content.body)")
-    }
-
+    private let notificationPresenter = UserNotificationPresenter()
     private let tokenProvider = TokenProvider()
     private var pollingTask: Task<Void, Never>?
 
     func start() {
+        notificationPresenter.requestAuthorization()
         pollingTask?.cancel()
         pollingTask = Task { await run() }
     }
@@ -81,7 +78,8 @@ final class AppController {
                 + "issues=\(snapshot.assignedIssues.count) notif=\(snapshot.notifications.count) "
                 + "events=\(events.count)")
             for content in Notifier.contents(for: events, prefs: notificationPrefs()) {
-                presentNotification(content)
+                print("notification: [\(content.title)] \(content.body)")
+                notificationPresenter.present(content)
             }
         case let .failed(error):
             switch error {

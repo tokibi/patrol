@@ -243,13 +243,13 @@
 
 **Description:** `UNUserNotificationCenter` ラッパー(許可要求、通知クリックでURLを開くdelegate)を作り、AppControllerのprintを差し替える。`NotificationPrefs` は毎tick UserDefaultsから構築(設定変更を即反映)。設定画面(`Form` + `@AppStorage`): ポーリング間隔Picker / 通知トグル4種 / エンドポイントTextField(次回起動で反映と注記)/ ログイン時自動起動(`SMAppService`)。
 
-**Acceptance criteria:**
+**Acceptance criteria:**(実装・ビルド・起動確認済み。以下3点は対話が必要なためユーザー最終確認項目)
 - [ ] 初回起動で通知許可ダイアログが出る。差分イベント(テストリポジトリでレビュー依頼を付ける等)で通知が届き、クリックで該当ページが開く
 - [ ] 設定で通知OFFにしたイベント種別は通知されない
 - [ ] 自動起動ONで `SMAppService.mainApp.status` がenabledになる
 
 **Verification:**
-- [ ] 手動確認: 上記3点
+- [x] ビルド成功・起動・常駐を確認。上記3点の実地確認はユーザーへ
 
 **Dependencies:** Task 10(Task 11と並行可)
 
@@ -257,7 +257,7 @@
 
 **Estimated scope:** M(4ファイル)
 
-- [ ] 完了 → コミット: `feat: add macOS notifications and settings window`
+- [x] 完了 → コミット: `feat: add macOS notifications and settings window`
 
 ## Checkpoint 3: 完成
 
