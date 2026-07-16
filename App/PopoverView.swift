@@ -19,6 +19,7 @@ struct PopoverView: View {
         UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSections) ?? []
     )
     @State private var dropTargetID: String?
+    @State private var expandedNotificationIDs: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -312,26 +313,47 @@ struct PopoverView: View {
     private var notificationColumn: some View {
         zone(title: "通知", symbolName: "bell", count: state.snapshot?.notifications.count) {
             rows(of: state.snapshot?.notifications ?? []) { item in
-                ItemRow(url: item.webURL) {
-                    HStack(alignment: .top, spacing: 10) {
-                        glyph(Self.reasonSymbol(item.reason), style: AnyShapeStyle(.secondary))
-                        VStack(alignment: .leading, spacing: 3) {
-                            titleText(item.title)
-                            if let excerpt = item.commentExcerpt, !excerpt.isEmpty {
-                                CommentExcerptView(author: item.commentAuthor, commentBody: excerpt)
-                            }
-                            metaLine([
-                                meta(item.repository),
-                                meta(Self.localizedReason(item.reason)),
-                                relativeTime(item.updatedAt),
-                            ])
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
+                notificationRow(item)
             }
         }
         .frame(width: 340)
+    }
+
+    /// 通知行: クリックでコメント全文の展開をトグル、GitHubへはリンクアイコン(↗)から。
+    private func notificationRow(_ item: NotificationItem) -> some View {
+        let isExpanded = expandedNotificationIDs.contains(item.id)
+        return HoverRow {
+            if item.commentExcerpt?.isEmpty == false {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    if !expandedNotificationIDs.insert(item.id).inserted {
+                        expandedNotificationIDs.remove(item.id)
+                    }
+                }
+            }
+        } content: {
+            HStack(alignment: .top, spacing: 10) {
+                glyph(Self.reasonSymbol(item.reason), style: AnyShapeStyle(.secondary))
+                VStack(alignment: .leading, spacing: 3) {
+                    titleText(item.title)
+                    if let excerpt = item.commentExcerpt, !excerpt.isEmpty {
+                        CommentExcerptView(
+                            author: item.commentAuthor,
+                            commentBody: excerpt,
+                            isExpanded: isExpanded
+                        )
+                    }
+                    metaLine([
+                        meta(item.repository),
+                        meta(Self.localizedReason(item.reason)),
+                        relativeTime(item.updatedAt),
+                    ])
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let url = item.webURL {
+                    LinkIconButton(url: url)
+                }
+            }
+        }
     }
 
     // MARK: - Zone(固定ヘッダ + スクロール領域)
@@ -601,13 +623,12 @@ struct PopoverView: View {
     }
 }
 
-/// 通知の最新コメント抜粋。通常は2行、ホバーで即時に全文へ行内展開する。
+/// 通知の最新コメント抜粋。通常は2行、行クリック(親がトグル)で全文へ行内展開する。
 /// 本文はMarkdownのインライン記法(太字・コード・リンク等)をレンダリングし、改行を保持する。
 private struct CommentExcerptView: View {
     let author: String?
     let commentBody: String
-
-    @State private var isExpanded = false
+    let isExpanded: Bool
 
     var body: some View {
         composedText
@@ -617,11 +638,6 @@ private struct CommentExcerptView: View {
                 isExpanded ? Color.primary.opacity(0.05) : Color.clear,
                 in: RoundedRectangle(cornerRadius: 5)
             )
-            .onHover { hovering in
-                withAnimation(.easeOut(duration: 0.12)) {
-                    isExpanded = hovering
-                }
-            }
     }
 
     private var composedText: Text {
@@ -645,6 +661,54 @@ private struct CommentExcerptView: View {
             return Text(string)
         }
         return Text(attributed)
+    }
+}
+
+/// クリックアクションを持つhover行(Buttonでないコンテナ)。内側のButtonが優先される。
+private struct HoverRow<Content: View>: View {
+    let onTap: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    @State private var isHovering = false
+
+    var body: some View {
+        content()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .contentShape(RoundedRectangle(cornerRadius: 6))
+            .background(
+                isHovering ? Color.primary.opacity(0.06) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 6)
+            )
+            .onHover { isHovering = $0 }
+            .onTapGesture(perform: onTap)
+    }
+}
+
+/// GitHubで開くリンクアイコン(↗)。
+private struct LinkIconButton: View {
+    let url: URL
+
+    @State private var isHovering = false
+
+    var body: some View {
+        Button {
+            NSWorkspace.shared.open(url)
+        } label: {
+            Image(systemName: "arrow.up.right")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(isHovering ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+                .frame(width: 20, height: 20)
+                .contentShape(RoundedRectangle(cornerRadius: 5))
+        }
+        .buttonStyle(.plain)
+        .background(
+            isHovering ? Color.primary.opacity(0.08) : Color.clear,
+            in: RoundedRectangle(cornerRadius: 5)
+        )
+        .onHover { isHovering = $0 }
+        .help("GitHubで開く")
     }
 }
 
