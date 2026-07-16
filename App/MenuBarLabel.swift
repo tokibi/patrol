@@ -1,8 +1,8 @@
 import SwiftUI
 import Core
 
-/// メニューバーのセクション別表示: レビュー依頼と通知をアイコン+数値で、
-/// CI失敗があるときは警告アイコンを先頭に出す。0件の数値は表示しない。
+/// メニューバーのセクション別表示: バッジ対象セクションと通知をアイコン+数値で、
+/// CI失敗があるときは警告アイコンを先頭に出す。件数は0でも表示する。
 /// MenuBarExtraのlabelは複数のImage/Textを並べると描画されないため、
 /// ImageRendererで1枚のテンプレート画像に焼いて単一Imageとして渡す。
 struct MenuBarLabel: View {
@@ -42,9 +42,7 @@ struct MenuBarLabel: View {
     private func segment(icon: String, count: Int) -> some View {
         HStack(spacing: 2) {
             Image(systemName: icon)
-            if count > 0 {
-                Text("\(count)")
-            }
+            Text("\(count)")
         }
     }
 }

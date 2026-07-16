@@ -177,5 +177,9 @@ struct SectionEditorView: View {
         "checkmark.circle", "exclamationmark.circle", "flag", "star",
         "tag", "bookmark", "bolt", "flame",
         "person.2", "bubble.left", "shippingbox", "hammer",
+        "ladybug", "curlybraces", "terminal", "wrench.adjustable",
+        "arrow.triangle.branch", "clock", "calendar", "folder",
+        "doc.text", "envelope", "lock", "key",
+        "server.rack", "cpu", "leaf", "sparkles",
     ]
 }
