@@ -665,8 +665,7 @@ private struct ReviewerStack: View {
     private static let maxAvatars = 4
 
     var body: some View {
-        // バッジが隣のアバターに隠れないよう、重ねずに並べる
-        HStack(spacing: 3) {
+        HStack(spacing: -5) {
             ForEach(reviewers.prefix(Self.maxAvatars), id: \.login) { reviewer in
                 ReviewerAvatar(reviewer: reviewer)
             }
@@ -675,11 +674,10 @@ private struct ReviewerStack: View {
                     .font(.system(size: 10, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
-                    .padding(.leading, 2)
+                    .padding(.leading, 8)
             }
         }
         .padding(.top, 1)
-        .padding(.trailing, 3)
     }
 }
 
@@ -694,35 +692,25 @@ private struct ReviewerAvatar: View {
         }
         .frame(width: 18, height: 18)
         .clipShape(Circle())
-        .opacity(reviewer.state == .requested ? 0.4 : 1)
-        .overlay(alignment: .bottomTrailing) {
-            stateDot
+        // 重なりの境界: 背景色の縁取りの上に状態リングを重ねる(重ねても弧が見えて状態が分かる)
+        .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 3))
+        .overlay {
+            if let ringColor {
+                Circle().stroke(ringColor, lineWidth: 1.5)
+            }
         }
+        .opacity(reviewer.state == .requested ? 0.4 : 1)
         .help(helpText)
     }
 
-    @ViewBuilder
-    private var stateDot: some View {
+    /// レビュー結果を示すリング色(承認=緑 / 要修正=橙 / コメント=灰、依頼中=なし)
+    private var ringColor: Color? {
         switch reviewer.state {
-        case .approved:
-            badge("checkmark.circle.fill", color: .green)
-        case .changesRequested:
-            badge("exclamationmark.circle.fill", color: .orange)
-        case .commented:
-            badge("ellipsis.circle.fill", color: .gray)
-        case .requested:
-            EmptyView()
+        case .approved: .green
+        case .changesRequested: .orange
+        case .commented: .gray
+        case .requested: nil
         }
-    }
-
-    /// 記号入りの状態バッジ(承認=✓ / 要修正=! / コメント=…)。背景色のリングで縁取る。
-    private func badge(_ systemName: String, color: Color) -> some View {
-        Image(systemName: systemName)
-            .font(.system(size: 10, weight: .bold))
-            .symbolRenderingMode(.palette)
-            .foregroundStyle(.white, color)
-            .background(Circle().fill(Color(nsColor: .windowBackgroundColor)).padding(-1.5))
-            .offset(x: 3, y: 3)
     }
 
     private var helpText: String {
