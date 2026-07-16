@@ -490,19 +490,23 @@ struct PopoverView: View {
             }
     }
 
-    /// 通知の最新コメント抜粋: 「投稿者  本文(2行まで)」
+    /// 通知の最新コメント抜粋: 「投稿者  本文(2行まで)」。ホバーで全文をツールチップ表示。
     private func commentExcerptText(author: String?, body: String) -> some View {
         let composed: Text
+        let fullText: String
         if let author, !author.isEmpty {
             composed = Text("\(author)  ")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.secondary)
                 + Text(body).font(.system(size: 12)).foregroundStyle(.secondary)
+            fullText = "\(author):\n\(body)"
         } else {
             composed = Text(body).font(.system(size: 12)).foregroundStyle(.secondary)
+            fullText = body
         }
         return composed
             .lineLimit(2)
+            .help(fullText)
     }
 
     private func meta(_ string: String) -> Text {
