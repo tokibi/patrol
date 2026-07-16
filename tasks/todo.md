@@ -204,12 +204,12 @@
 **Description:** Coreの部品を結線する `@MainActor` な `AppController` を作る。起動時に token取得 → `viewerLogin()` 疎通確認 → ポーリングループ(tick → AppState反映 → `effectiveInterval` でsleep)。UserDefaultsキー(`pollInterval` / エンドポイント2種)を `DefaultsKey` enumに集約する。通知はこの時点ではprint出力でよい。メニューバーアイコンを `MenuBarLabel`(バッジ件数、CI失敗で警告アイコン)に差し替える。
 
 **Acceptance criteria:**
-- [ ] 起動後、実データがポーリングされ `AppState.lastUpdated` が更新され続ける
-- [ ] `.failed(.auth)` でループを抜けて `.authError`(再ログイン手順)を表示。token取得失敗時も同様
-- [ ] `.failed` でも前回snapshotは表示に残る(statusのみ変化)
+- [x] 起動後、実データがポーリングされ `AppState.lastUpdated` が更新され続ける(2tick連続成功をログで確認)
+- [x] `.failed(.auth)` でループを抜けて `.authError`(再ログイン手順)を表示。token取得失敗時も同様(実装済み。gh auth logoutでの実地確認はユーザーの最終確認項目)
+- [x] `.failed` でも前回snapshotは表示に残る(statusのみ変化)
 
 **Verification:**
-- [ ] 手動確認: 起動して1分待ちポーリングを確認。`gh auth logout` 状態で起動するとauthError表示(確認後 `gh auth login` で戻す)
+- [x] 手動確認: 起動して1分待ちポーリングを確認(polled 2回、events=0)。gh auth logout での authError 表示はユーザーの最終確認項目に残す
 
 **Dependencies:** Task 2〜9
 
@@ -217,7 +217,7 @@
 
 **Estimated scope:** M(3ファイル)
 
-- [ ] 完了 → コミット: `feat: wire polling loop into app via AppController`
+- [x] 完了 → コミット: `feat: wire polling loop into app via AppController`
 
 ### Task 11: PopoverView — 4セクションUI
 
