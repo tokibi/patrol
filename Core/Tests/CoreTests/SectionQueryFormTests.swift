@@ -30,6 +30,14 @@ final class SectionQueryFormTests: XCTestCase {
         XCTAssertEqual(form.buildQuery(), "is:open is:pr author:@me org:sakurainc")
     }
 
+    func testBuildQueryWithoutInvolvement() {
+        var form = SectionQueryForm()
+        form.involvement = nil
+        form.includeLabels = ["need_review"]
+
+        XCTAssertEqual(form.buildQuery(), "is:open is:pr label:need_review")
+    }
+
     func testParsingRoundTripsBuiltQueries() {
         let forms: [SectionQueryForm] = [
             SectionQueryForm(),
@@ -40,6 +48,12 @@ final class SectionQueryFormTests: XCTestCase {
                 f.includeLabels = ["bug", "p1"]
                 f.excludeLabels = ["wontfix"]
                 f.repo = "o/r"
+                return f
+            }(),
+            {
+                var f = SectionQueryForm()
+                f.involvement = nil
+                f.includeLabels = ["need_review"]
                 return f
             }(),
         ]
@@ -59,8 +73,6 @@ final class SectionQueryFormTests: XCTestCase {
                      "未知の修飾子")
         XCTAssertNil(SectionQueryForm(parsing: #"is:open is:pr author:@me label:"foo bar""#),
                      "引用符付きラベル")
-        XCTAssertNil(SectionQueryForm(parsing: "is:open is:pr label:x"),
-                     "対象(involvement)なし")
         XCTAssertNil(SectionQueryForm(parsing: "is:open is:pr author:@me assignee:@me"),
                      "対象が2つ")
         XCTAssertNil(SectionQueryForm(parsing: "is:pr author:@me"),

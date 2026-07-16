@@ -17,7 +17,8 @@ public struct SectionQueryForm: Equatable, Sendable {
     }
 
     public var kind: Kind
-    public var involvement: Involvement
+    /// nil = 対象指定なし(例: リポジトリ全体のPRを見るセクション)
+    public var involvement: Involvement?
     public var includeLabels: [String]
     public var excludeLabels: [String]
     /// 空 = 指定なし。"owner/name"(repo:になる)または "org:name"(そのまま)
@@ -25,7 +26,7 @@ public struct SectionQueryForm: Equatable, Sendable {
 
     public init(
         kind: Kind = .pullRequest,
-        involvement: Involvement = .reviewRequested,
+        involvement: Involvement? = .reviewRequested,
         includeLabels: [String] = [],
         excludeLabels: [String] = [],
         repo: String = ""
@@ -38,7 +39,10 @@ public struct SectionQueryForm: Equatable, Sendable {
     }
 
     public func buildQuery() -> String {
-        var parts = ["is:open", kind == .pullRequest ? "is:pr" : "is:issue", involvement.qualifier]
+        var parts = ["is:open", kind == .pullRequest ? "is:pr" : "is:issue"]
+        if let involvement {
+            parts.append(involvement.qualifier)
+        }
         parts += includeLabels.map { "label:\($0)" }
         parts += excludeLabels.map { "-label:\($0)" }
         if !repo.isEmpty {
@@ -85,7 +89,7 @@ public struct SectionQueryForm: Equatable, Sendable {
             }
         }
 
-        guard isOpen, let kind, let involvement else { return nil }
+        guard isOpen, let kind else { return nil }
         self.init(
             kind: kind,
             involvement: involvement,

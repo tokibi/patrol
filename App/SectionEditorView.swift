@@ -13,6 +13,8 @@ struct SectionEditorView: View {
 
     @State private var confirmingDelete = false
     @State private var useForm = true
+    /// フォームに切り替えようとしてパースに失敗したときの説明表示
+    @State private var showsFormUnavailableHint = false
     @State private var form = SectionQueryForm()
     @State private var includeLabelsText = ""
     @State private var excludeLabelsText = ""
@@ -60,10 +62,11 @@ struct SectionEditorView: View {
                             Text("Issue").tag(SectionQueryForm.Kind.issue)
                         }
                         Picker("対象", selection: $form.involvement) {
-                            Text("レビュー依頼されている").tag(SectionQueryForm.Involvement.reviewRequested)
-                            Text("自分が作成した").tag(SectionQueryForm.Involvement.authored)
-                            Text("アサインされている").tag(SectionQueryForm.Involvement.assigned)
-                            Text("メンションされている").tag(SectionQueryForm.Involvement.mentioned)
+                            Text("レビュー依頼されている").tag(SectionQueryForm.Involvement?.some(.reviewRequested))
+                            Text("自分が作成した").tag(SectionQueryForm.Involvement?.some(.authored))
+                            Text("アサインされている").tag(SectionQueryForm.Involvement?.some(.assigned))
+                            Text("メンションされている").tag(SectionQueryForm.Involvement?.some(.mentioned))
+                            Text("指定なし").tag(SectionQueryForm.Involvement?.none)
                         }
                         TextField("ラベル(カンマ区切り)", text: $includeLabelsText)
                         TextField("除外ラベル(カンマ区切り)", text: $excludeLabelsText)
@@ -78,9 +81,16 @@ struct SectionEditorView: View {
                         TextField("クエリ", text: $section.query)
                             .font(.system(size: 12, design: .monospaced))
                     } footer: {
-                        Text("GitHubの検索構文が使えます(例: is:open is:pr review-requested:@me label:need_review)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("GitHubの検索構文が使えます(例: is:open is:pr review-requested:@me label:need_review)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            if showsFormUnavailableHint {
+                                Text("このクエリはフォームで表現できないため、詳細モードでのみ編集できます")
+                                    .font(.caption)
+                                    .foregroundStyle(.orange)
+                            }
+                        }
                     }
                 }
                 Section("通知") {
@@ -130,9 +140,16 @@ struct SectionEditorView: View {
                 // 詳細→フォーム: パースできないクエリはフォームで表現できないので詳細に留める
                 if SectionQueryForm(parsing: section.query) != nil {
                     loadFormFromQuery()
+                    showsFormUnavailableHint = false
                 } else {
                     useForm = false
+                    showsFormUnavailableHint = true
                 }
+            }
+        }
+        .onChange(of: section.query) { _, _ in
+            if !useForm {
+                showsFormUnavailableHint = false
             }
         }
     }
