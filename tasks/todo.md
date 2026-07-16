@@ -138,11 +138,11 @@
 **Description:** イベント列を `NotificationPrefs`(4トグル)でフィルタし、タイトル・本文・URLを持つ `NotificationContent` に変換する純粋関数を作る。本文はPR系 `"o/r#12 <title>"`、通知 `"o/r <title>"`。
 
 **Acceptance criteria:**
-- [ ] 各イベント種別のタイトル・body・url(PRの `url` / 通知の `webURL`)のマッピングが正しい
-- [ ] prefsがfalseの種別は出力されない(`ciFailure` は ciFailed/ciRecovered、`reviewDecision` は approved/changesRequested の両方を制御)
+- [x] 各イベント種別のタイトル・body・url(PRの `url` / 通知の `webURL`)のマッピングが正しい
+- [x] prefsがfalseの種別は出力されない(`ciFailure` は ciFailed/ciRecovered、`reviewDecision` は approved/changesRequested の両方を制御)
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス
+- [x] `cd Core && swift test` がパス
 
 **Dependencies:** Task 5(Event型)
 
@@ -150,7 +150,7 @@
 
 **Estimated scope:** XS〜S(2ファイル)
 
-- [ ] 完了 → コミット: `feat: add Notifier event-to-content mapping with prefs`
+- [x] 完了 → コミット: `feat: add Notifier event-to-content mapping with prefs`
 
 ### Task 8: AppState — @Observableなアプリ状態
 
