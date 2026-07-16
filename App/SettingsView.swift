@@ -2,6 +2,7 @@ import Core
 import ServiceManagement
 import SwiftUI
 
+/// ポップオーバー内に埋め込む設定画面(サイズは親が決める)。
 struct SettingsView: View {
     var body: some View {
         TabView {
@@ -10,7 +11,7 @@ struct SettingsView: View {
             SectionsSettingsView()
                 .tabItem { Label("セクション", systemImage: "list.bullet.rectangle") }
         }
-        .frame(width: 500)
+        .padding(12)
     }
 }
 

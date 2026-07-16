@@ -8,8 +8,7 @@ import Core
 struct PopoverView: View {
     let state: AppState
 
-    @Environment(\.openSettings) private var openSettings
-
+    @State private var showingSettings = false
     @State private var collapsedSectionIDs: Set<String> = Set(
         UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSections) ?? []
     )
@@ -17,21 +16,39 @@ struct PopoverView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            topBar
-            Divider()
-            HStack(alignment: .top, spacing: 0) {
-                workColumn
+            if showingSettings {
+                settingsHeader
                 Divider()
-                notificationColumn
+                SettingsView()
+                    // MenuBarExtra(.window)ではScrollViewの理想高さが0になるため固定高さが必要
+                    .frame(height: 560)
+            } else {
+                topBar
+                Divider()
+                HStack(alignment: .top, spacing: 0) {
+                    workColumn
+                    Divider()
+                    notificationColumn
+                }
+                .frame(height: 560)
             }
-            // MenuBarExtra(.window)ではScrollViewの理想高さが0になるため固定高さが必要
-            .frame(height: 560)
             Divider()
             footer
         }
         .frame(width: 920)
         // MenuBarExtraのデフォルトは壁紙が透けるマテリアル。不透明にして読みやすさを優先する
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var settingsHeader: some View {
+        HStack {
+            Text("設定")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+            Spacer()
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
     }
 
     // MARK: - Columns
@@ -447,10 +464,12 @@ struct PopoverView: View {
 
     private var footer: some View {
         HStack {
-            Button("設定...") {
-                openSettings()
-                // LSUIElementアプリは非アクティブのままだと設定ウィンドウが背面に開くため明示的に前面化する
-                NSApp.activate(ignoringOtherApps: true)
+            Button(showingSettings ? "‹ 戻る" : "設定...") {
+                if showingSettings {
+                    // 設定から戻るとき、セクション定義の変更を表示に即反映する
+                    state.configs = SectionConfigStore().load()
+                }
+                showingSettings.toggle()
             }
             Spacer()
             Button("終了") {
