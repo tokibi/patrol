@@ -556,7 +556,10 @@ struct PopoverView: View {
 
     private var footer: some View {
         HStack {
-            Button(screen == .main ? "設定..." : "‹ 戻る") {
+            FooterIconButton(
+                symbol: screen == .main ? "gearshape" : "chevron.left",
+                help: screen == .main ? "設定" : "戻る"
+            ) {
                 if screen == .main {
                     screen = .settings
                 } else {
@@ -566,13 +569,13 @@ struct PopoverView: View {
             Spacer()
             footerStatus
             Spacer()
-            Button("終了") {
+            FooterIconButton(symbol: "power", help: "終了 (⌘Q)") {
                 NSApplication.shared.terminate(nil)
             }
+            .keyboardShortcut("q", modifiers: .command)
         }
-        .controlSize(.small)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
     }
 
     /// フッタ中央の控えめなステータス(最終更新・オフライン表示)
@@ -591,6 +594,32 @@ struct PopoverView: View {
         }
         .font(.system(size: 11))
         .foregroundStyle(.tertiary)
+    }
+}
+
+/// フッタの控えめなアイコンボタン。通常はtertiary、ホバーで浮き上がる。
+private struct FooterIconButton: View {
+    let symbol: String
+    let help: String
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11))
+                .foregroundStyle(isHovering ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+                .frame(width: 22, height: 22)
+                .contentShape(RoundedRectangle(cornerRadius: 5))
+        }
+        .buttonStyle(.plain)
+        .background(
+            isHovering ? Color.primary.opacity(0.06) : Color.clear,
+            in: RoundedRectangle(cornerRadius: 5)
+        )
+        .onHover { isHovering = $0 }
+        .help(help)
     }
 }
 
