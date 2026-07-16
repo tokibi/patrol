@@ -9,10 +9,13 @@ public enum NotificationsResult: Equatable, Sendable {
 public struct CommentExcerpt: Equatable, Sendable {
     public let author: String
     public let body: String
+    /// コメントアンカー付きのWeb URL(例: `.../pull/12#issuecomment-999`)
+    public let htmlURL: URL?
 
-    public init(author: String, body: String) {
+    public init(author: String, body: String, htmlURL: URL? = nil) {
         self.author = author
         self.body = body
+        self.htmlURL = htmlURL
     }
 }
 
@@ -28,12 +31,14 @@ extension GitHubClient {
         let comment = try Self.restDecoder.decode(CommentBody.self, from: data)
         return CommentExcerpt(
             author: comment.user?.login ?? "",
-            body: comment.body?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            body: comment.body?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
+            htmlURL: comment.htmlUrl
         )
     }
 
     private struct CommentBody: Decodable {
         let body: String?
+        let htmlUrl: URL?
         let user: User?
         struct User: Decodable { let login: String }
     }

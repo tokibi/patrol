@@ -185,6 +185,7 @@ public actor PollingService {
             var enriched = item
             enriched.commentAuthor = excerpt.author
             enriched.commentExcerpt = excerpt.body
+            enriched.commentWebURL = excerpt.htmlURL
             return enriched
         }
     }

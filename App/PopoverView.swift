@@ -349,7 +349,8 @@ struct PopoverView: View {
                     ])
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let url = item.webURL {
+                // コメントがある通知はアンカー付きURL(該当コメント位置)を優先する
+                if let url = item.commentWebURL ?? item.webURL {
                     LinkIconButton(url: url)
                 }
             }

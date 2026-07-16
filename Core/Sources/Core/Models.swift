@@ -98,6 +98,8 @@ public struct NotificationItem: Equatable, Identifiable, Sendable {
     /// PollingServiceが `latestCommentURL` から充填する詳細(取得失敗時はnil)
     public var commentAuthor: String?
     public var commentExcerpt: String?
+    /// コメントアンカー付きのWeb URL。リンクはこちらを優先し、なければ `webURL` へ
+    public var commentWebURL: URL?
 
     public init(
         id: String,
@@ -108,7 +110,8 @@ public struct NotificationItem: Equatable, Identifiable, Sendable {
         webURL: URL?,
         latestCommentURL: URL? = nil,
         commentAuthor: String? = nil,
-        commentExcerpt: String? = nil
+        commentExcerpt: String? = nil,
+        commentWebURL: URL? = nil
     ) {
         self.id = id
         self.title = title
@@ -119,6 +122,7 @@ public struct NotificationItem: Equatable, Identifiable, Sendable {
         self.latestCommentURL = latestCommentURL
         self.commentAuthor = commentAuthor
         self.commentExcerpt = commentExcerpt
+        self.commentWebURL = commentWebURL
     }
 }
 

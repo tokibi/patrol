@@ -69,8 +69,12 @@ final class NotificationsTests: XCTestCase {
                        "subject.urlがnullならリポジトリトップにフォールバック")
     }
 
-    func testFetchCommentDecodesAuthorAndTrimmedBody() async throws {
-        let body = #"{"body": "  LGTM!\n直しておきました  ", "user": {"login": "alice"}}"#
+    func testFetchCommentDecodesAuthorTrimmedBodyAndHTMLURL() async throws {
+        let body = #"""
+        {"body": "  LGTM!\n直しておきました  ",
+         "html_url": "https://github.com/o/r/pull/12#issuecomment-999",
+         "user": {"login": "alice"}}
+        """#
         nonisolated(unsafe) var capturedURL: URL?
         StubURLProtocol.handler = { request in
             capturedURL = request.url
@@ -83,6 +87,7 @@ final class NotificationsTests: XCTestCase {
         XCTAssertEqual(capturedURL, url)
         XCTAssertEqual(excerpt.author, "alice")
         XCTAssertEqual(excerpt.body, "LGTM!\n直しておきました")
+        XCTAssertEqual(excerpt.htmlURL, URL(string: "https://github.com/o/r/pull/12#issuecomment-999"))
     }
 
     func testNotModifiedSendsIfModifiedSinceHeader() async throws {

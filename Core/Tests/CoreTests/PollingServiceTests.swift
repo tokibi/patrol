@@ -278,7 +278,11 @@ final class PollingServiceTests: XCTestCase {
         let commentURL = URL(string: "https://api.github.com/repos/o/r/issues/comments/999")!
         let notif = TestData.notification(id: "X", latestCommentURL: commentURL)
         let client = MockClient()
-        await client.stubComment(commentURL, result: .success(CommentExcerpt(author: "alice", body: "LGTM!")))
+        await client.stubComment(commentURL, result: .success(CommentExcerpt(
+            author: "alice",
+            body: "LGTM!",
+            htmlURL: URL(string: "https://github.com/o/r/pull/12#issuecomment-999")
+        )))
         await client.enqueueSections(.success(fetched([])))
         await client.enqueueNotifications(.success(.updated(items: [notif], lastModified: "LM1", pollInterval: nil)))
         await client.enqueueSections(.success(fetched([])))
@@ -294,6 +298,11 @@ final class PollingServiceTests: XCTestCase {
         }
         XCTAssertEqual(snapshot.notifications[0].commentAuthor, "alice")
         XCTAssertEqual(snapshot.notifications[0].commentExcerpt, "LGTM!")
+        XCTAssertEqual(
+            snapshot.notifications[0].commentWebURL,
+            URL(string: "https://github.com/o/r/pull/12#issuecomment-999"),
+            "コメントアンカー付きのWeb URLが充填される"
+        )
         let fetchCount = await client.commentFetchCounts[commentURL]
         XCTAssertEqual(fetchCount, 1, "同じコメントURLはキャッシュされ再取得しない")
     }
