@@ -15,25 +15,25 @@ struct PopoverView: View {
             topBar
             Divider()
             HStack(alignment: .top, spacing: 0) {
-                prColumn
-                Divider()
-                issueColumn
+                workColumn
                 Divider()
                 notificationColumn
             }
             // MenuBarExtra(.window)ではScrollViewの理想高さが0になるため固定高さが必要
-            .frame(height: 440)
+            .frame(height: 560)
             Divider()
             footer
         }
-        .frame(width: 760)
+        .frame(width: 920)
         // MenuBarExtraのデフォルトは壁紙が透けるマテリアル。不透明にして読みやすさを優先する
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
     // MARK: - Columns
 
-    private var prColumn: some View {
+    /// 左列: 自分の作業対象(レビュー依頼 / 自分のPR / アサインissue)を縦に積む。
+    /// レビュー依頼が主役なので可変、他2つは件数に応じた高さに抑える。
+    private var workColumn: some View {
         VStack(spacing: 0) {
             zone(title: "レビュー依頼", count: state.snapshot?.reviewRequested.count) {
                 rows(of: state.snapshot?.reviewRequested ?? []) { pr in
@@ -50,49 +50,42 @@ struct PopoverView: View {
                     prRow(pr, showReviewState: true)
                 }
             }
-            .frame(height: myPRZoneHeight)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    /// 自分のPRは通常少数なので、件数に応じた高さ(最大3行分)に抑えてレビュー依頼に領域を譲る
-    private var myPRZoneHeight: CGFloat {
-        let count = state.snapshot?.myPRs.count ?? 0
-        let visibleRows = CGFloat(min(max(count, 1), 3))
-        return 34 + visibleRows * 50
-    }
-
-    private var issueColumn: some View {
-        zone(title: "アサインissue", count: state.snapshot?.assignedIssues.count) {
-            rows(of: state.snapshot?.assignedIssues ?? []) { issue in
-                ItemRow(url: issue.url) {
-                    HStack(alignment: .top, spacing: 8) {
-                        glyph("smallcircle.filled.circle", style: AnyShapeStyle(.tertiary))
-                        VStack(alignment: .leading, spacing: 2) {
-                            titleText(issue.title)
-                            metaLine([
-                                meta("\(issue.repository)#\(issue.number)"),
-                                relativeTime(issue.updatedAt),
-                            ])
+            .frame(height: adaptiveZoneHeight(count: state.snapshot?.myPRs.count ?? 0, maxRows: 3))
+            Divider()
+            zone(title: "アサインissue", count: state.snapshot?.assignedIssues.count) {
+                rows(of: state.snapshot?.assignedIssues ?? []) { issue in
+                    ItemRow(url: issue.url) {
+                        HStack(alignment: .top, spacing: 10) {
+                            glyph("smallcircle.filled.circle", style: AnyShapeStyle(.tertiary))
+                            VStack(alignment: .leading, spacing: 3) {
+                                titleText(issue.title)
+                                metaLine([
+                                    meta("\(issue.repository)#\(issue.number)"),
+                                    relativeTime(issue.updatedAt),
+                                ])
+                            }
                         }
                     }
                 }
             }
+            .frame(height: adaptiveZoneHeight(count: state.snapshot?.assignedIssues.count ?? 0, maxRows: 4))
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// 件数に応じたゾーン高さ(ヘッダ + 最大maxRows行分)。空でも「なし」1行分は確保する。
+    private func adaptiveZoneHeight(count: Int, maxRows: Int) -> CGFloat {
+        let visibleRows = CGFloat(min(max(count, 1), maxRows))
+        return 42 + visibleRows * 52
     }
 
     private var notificationColumn: some View {
         zone(title: "通知", count: state.snapshot?.notifications.count) {
             rows(of: state.snapshot?.notifications ?? []) { item in
                 ItemRow(url: item.webURL) {
-                    HStack(alignment: .top, spacing: 8) {
-                        Circle()
-                            .fill(.blue)
-                            .frame(width: 7, height: 7)
-                            .padding(.horizontal, 3.5)
-                            .padding(.top, 5)
-                        VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .top, spacing: 10) {
+                        glyph(Self.reasonSymbol(item.reason), style: AnyShapeStyle(.secondary))
+                        VStack(alignment: .leading, spacing: 3) {
                             titleText(item.title)
                             metaLine([
                                 meta(item.repository),
@@ -104,7 +97,7 @@ struct PopoverView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(width: 340)
     }
 
     // MARK: - Zone(固定ヘッダ + スクロール領域)
@@ -133,16 +126,16 @@ struct PopoverView: View {
                 }
                 Spacer()
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
-            .padding(.bottom, 6)
+            .padding(.horizontal, 18)
+            .padding(.top, 14)
+            .padding(.bottom, 8)
 
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 1) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     content()
                 }
-                .padding(.horizontal, 6)
-                .padding(.bottom, 8)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 12)
             }
         }
     }
@@ -156,10 +149,15 @@ struct PopoverView: View {
             Text("なし")
                 .font(.system(size: 12))
                 .foregroundStyle(.tertiary)
-                .padding(.horizontal, 8)
-                .padding(.top, 6)
+                .padding(.horizontal, 10)
+                .padding(.top, 8)
         } else {
-            ForEach(items) { item in
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                if index > 0 {
+                    // 行の区切りは余白ではなくインセット付きDividerで示す(テキストの先頭に揃える)
+                    Divider()
+                        .padding(.leading, 34)
+                }
                 row(item)
             }
         }
@@ -169,9 +167,9 @@ struct PopoverView: View {
 
     private func prRow(_ pr: PullRequest, showReviewState: Bool) -> some View {
         ItemRow(url: pr.url) {
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: 10) {
                 ciGlyph(pr.ciState)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     titleText(pr.title, dimmed: pr.isDraft)
                     metaLine(prMeta(pr, showReviewState: showReviewState))
                 }
@@ -231,7 +229,7 @@ struct PopoverView: View {
         Text(title)
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(dimmed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-            .lineLimit(2)
+            .lineLimit(1)
     }
 
     private func metaLine(_ parts: [Text]) -> some View {
@@ -255,6 +253,21 @@ struct PopoverView: View {
         Text(date, format: .relative(presentation: .named))
             .font(.system(size: 11))
             .foregroundStyle(.tertiary)
+    }
+
+    /// 通知の種類を示すアイコン(未読はカラムの性質上自明なので、色ではなく形で種類を伝える)
+    static func reasonSymbol(_ reason: String) -> String {
+        switch reason {
+        case "mention", "team_mention": "at"
+        case "review_requested": "eye"
+        case "comment": "bubble.left"
+        case "author": "person"
+        case "assign": "person.badge.plus"
+        case "ci_activity": "gearshape"
+        case "state_change": "arrow.triangle.branch"
+        case "subscribed": "bell"
+        default: "bell"
+        }
     }
 
     static func localizedReason(_ reason: String) -> String {
@@ -296,8 +309,8 @@ struct PopoverView: View {
             }
             statusWarning
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
     }
 
     @ViewBuilder
@@ -335,8 +348,8 @@ struct PopoverView: View {
             }
         }
         .controlSize(.small)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 }
 
@@ -355,14 +368,14 @@ private struct ItemRow<Content: View>: View {
         } label: {
             content()
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .contentShape(RoundedRectangle(cornerRadius: 6))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
+                .contentShape(RoundedRectangle(cornerRadius: 7))
         }
         .buttonStyle(.plain)
         .background(
             isHovering ? Color.primary.opacity(0.06) : Color.clear,
-            in: RoundedRectangle(cornerRadius: 6)
+            in: RoundedRectangle(cornerRadius: 7)
         )
         .onHover { isHovering = $0 }
     }

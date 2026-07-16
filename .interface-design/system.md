@@ -6,7 +6,7 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 
 - **「色は行動が必要なものにだけ灯る」** — これが本プロダクトのシグネチャ。開いた瞬間、彩度のあるピクセルを探せば自分のやることが見つかる
 - macOSネイティブの静けさ。SF Pro(システムフォント)、システムセマンティックカラー、控えめな構造
-- 密度はdeveloper tool寄り(タイト)。監視ツールなので情報を削らず、階層で整理する
+- 密度は**ゆとり寄り**(ユーザー要望で当初のタイトから変更)。タイトルは1行に揃え、行の区切りは余白ではなくインセットDividerで示す
 
 ## Color Rules
 
@@ -16,16 +16,16 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 |---|---|---|
 | `.red` | CI失敗・認証エラー | 失敗CIグリフ `xmark.circle.fill`、列ヘッダ警告 `exclamationmark.triangle.fill`、authErrorメッセージ |
 | `.orange` | 要修正・レート制限 | 「要修正」メタタグ、rateLimitedメッセージ |
-| `.blue` | 未読 | 通知行の未読ドット(7px円) |
 
 - CI成功 = `checkmark.circle` を `.tertiary`、保留 = `circle.dotted` を `.tertiary`。**成功に緑を使わない**
 - 「承認済み」はグレーのメタテキスト。要修正だけ橙
+- 通知は種類アイコン(`.secondary`)で示す: mention=`at` / review_requested=`eye` / comment=`bubble.left` / assign=`person.badge.plus` / ci_activity=`gearshape` / state_change=`arrow.triangle.branch` / その他=`bell`。未読は通知列の性質上自明なので色を使わない
 
 ## Typography(階層はウェイトと不透明度で作る)
 
 | 用途 | 指定 |
 |---|---|
-| 行タイトル | 13px / medium / primary(Draftは secondary)、`lineLimit(2)` |
+| 行タイトル | 13px / medium / primary(Draftは secondary)、`lineLimit(1)`(行高を揃える) |
 | メタ行 | 11px / regular / secondary、区切り `·` は quaternary、`lineLimit(1)` + `truncationMode(.middle)` |
 | 相対時刻 | 11px / regular / tertiary、`.relative(presentation: .named)` |
 | 列ヘッダ | 11px / semibold / secondary + 件数 11px / medium / tertiary / `monospacedDigit()` |
@@ -33,11 +33,14 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 
 ## Layout & Spacing
 
-- ポップオーバー: **幅760 × コンテンツ高440** 固定。3列(PR / issue / 通知)、列間は `Divider()`
-- PR列は縦分割: レビュー依頼(可変)+ 自分のPR(件数に応じ最大3行分: `34 + min(max(count,1),3) * 50`)
-- 列ヘッダは**スクロール外の固定ゾーン**(padding: 横14・上10・下6)
-- 行: padding 横8・縦6、行間1px、hover時 `Color.primary.opacity(0.06)` の角丸6px
-- グリフ列: 幅14固定(アイコン12px)。空セクションは「なし」12px / tertiary
+- ポップオーバー: **幅920 × コンテンツ高560** 固定。**2列構成**、列間は `Divider()`
+  - 左列(可変幅 ≈580): 作業対象を縦積み — レビュー依頼(可変・主役)/ 自分のPR(最大3行)/ アサインissue(最大4行)
+  - 右列(**340固定**): 通知
+- 適応ゾーン高さ: `42 + min(max(count,1), maxRows) * 52`(空でも「なし」1行分確保)
+- 列ヘッダは**スクロール外の固定ゾーン**(padding: 横18・上14・下8)
+- 行: padding 横10・縦9、hover時 `Color.primary.opacity(0.06)` の角丸7px
+- **行区切りはインセットDivider**(`.padding(.leading, 34)` でテキスト先頭に揃える)。行間スペースは0
+- グリフ列: 幅14固定(アイコン12px)、テキストとの間隔10。空セクションは「なし」12px / tertiary
 
 ## Depth Strategy
 
@@ -50,6 +53,7 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 
 - **ItemRow** — hover状態を持つ行ボタン。クリックで `NSWorkspace.shared.open(url)`。`contentShape(RoundedRectangle(cornerRadius: 6))` でヒット領域を確保
 - **zone(title:count:showWarning:)** — 固定ヘッダ+ScrollViewの列ゾーン。件数・警告はここに集約
+- **reasonSymbol / localizedReason** — 通知reasonのアイコン・日本語化テーブル(両方併記する)
 - **metaLine([Text])** — `·` 区切りでText連結。要修正のみ橙
 - **MenuBarLabel** — 複数アイコンは `ImageRenderer` で1枚のテンプレート画像に焼く(`isTemplate = true` + `.fixedSize()` 必須。直接HStackを渡すと最初のアイコンしか描画されない)
 
