@@ -10,6 +10,10 @@ struct PopoverView: View {
 
     @Environment(\.openSettings) private var openSettings
 
+    @State private var collapsedSectionIDs: Set<String> = Set(
+        UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSections) ?? []
+    )
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             topBar
@@ -31,47 +35,87 @@ struct PopoverView: View {
 
     // MARK: - Columns
 
-    /// 左列: ユーザー定義セクションを設定順に縦積み。
-    /// 先頭セクションが主役として残り領域を取り、以降は件数に応じた高さに抑える。
+    /// 左列: 単一のスクロール領域にセクションを設定順にグループ表示。
+    /// 見出しクリックで折りたたみでき、状態はUserDefaultsに記憶される。
     private var workColumn: some View {
-        VStack(spacing: 0) {
-            if state.configs.isEmpty {
-                Text("セクションがありません(設定から追加できます)")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.tertiary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ForEach(Array(state.configs.enumerated()), id: \.element.id) { index, config in
-                    if index > 0 {
-                        Divider()
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if state.configs.isEmpty {
+                    Text("セクションがありません(設定から追加できます)")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.tertiary)
+                        .padding(12)
+                } else {
+                    ForEach(state.configs) { config in
+                        sectionGroup(config)
                     }
-                    sectionZone(config, flexible: index == 0)
                 }
             }
+            .padding(.horizontal, 6)
+            .padding(.bottom, 12)
         }
         .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
-    private func sectionZone(_ config: SectionConfig, flexible: Bool) -> some View {
+    private func sectionGroup(_ config: SectionConfig) -> some View {
         let sectionSnapshot = state.snapshot?.sections.first { $0.id == config.id }
         let items = sectionSnapshot?.items ?? []
-        let zone = zone(
-            title: config.name,
-            symbolName: config.symbolName,
-            count: items.count,
-            showWarning: items.contains { $0.pullRequest?.isCIFailing == true },
-            errorMessage: sectionSnapshot?.errorMessage
-        ) {
+        let isCollapsed = collapsedSectionIDs.contains(config.id.uuidString)
+
+        Button {
+            toggleCollapsed(config.id)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                    .rotationEffect(isCollapsed ? .zero : .degrees(90))
+                Image(systemName: config.symbolName)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                Text(config.name)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Text("\(items.count)")
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+                if items.contains(where: { $0.pullRequest?.isCIFailing == true }) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.red)
+                }
+                Spacer()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 8)
+        .padding(.top, 14)
+        .padding(.bottom, 6)
+
+        if let errorMessage = sectionSnapshot?.errorMessage {
+            Text("クエリエラー: \(errorMessage)")
+                .font(.system(size: 11))
+                .foregroundStyle(.red)
+                .lineLimit(2)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 4)
+        }
+
+        if !isCollapsed {
             rows(of: items) { item in
                 itemRow(item)
             }
         }
-        if flexible {
-            zone
-        } else {
-            zone.frame(height: adaptiveZoneHeight(count: items.count, maxRows: 4))
+    }
+
+    private func toggleCollapsed(_ id: UUID) {
+        if !collapsedSectionIDs.insert(id.uuidString).inserted {
+            collapsedSectionIDs.remove(id.uuidString)
         }
+        UserDefaults.standard.set(Array(collapsedSectionIDs), forKey: AppController.DefaultsKey.collapsedSections)
     }
 
     @ViewBuilder
@@ -93,12 +137,6 @@ struct PopoverView: View {
                 }
             }
         }
-    }
-
-    /// 件数に応じたゾーン高さ(ヘッダ + 最大maxRows行分)。空でも「なし」1行分は確保する。
-    private func adaptiveZoneHeight(count: Int, maxRows: Int) -> CGFloat {
-        let visibleRows = CGFloat(min(max(count, 1), maxRows))
-        return 42 + visibleRows * 52
     }
 
     private var notificationColumn: some View {

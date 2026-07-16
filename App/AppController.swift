@@ -9,6 +9,7 @@ final class AppController {
         static let graphQLURL = "graphQLURL"                        // String
         static let restBaseURL = "restBaseURL"                      // String
         static let notifyNewNotification = "notifyNewNotification"  // Bool、デフォルトtrue
+        static let collapsedSections = "collapsedSections"          // [String](折りたたみ中のセクションid)
         // セクションごとの通知トグルは SectionConfig(sections.v1)に移行済み
     }
 

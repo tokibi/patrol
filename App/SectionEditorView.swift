@@ -37,6 +37,20 @@ struct SectionsSettingsView: View {
                         .controlSize(.small)
                     }
                     .padding(.vertical, 2)
+                    .contextMenu {
+                        Button("上へ移動") {
+                            sections.move(fromOffsets: IndexSet(integer: index), toOffset: index - 1)
+                        }
+                        .disabled(index == 0)
+                        Button("下へ移動") {
+                            sections.move(fromOffsets: IndexSet(integer: index), toOffset: index + 2)
+                        }
+                        .disabled(index == sections.count - 1)
+                        Divider()
+                        Button("削除", role: .destructive) {
+                            sections.remove(at: index)
+                        }
+                    }
                 }
                 .onMove { sections.move(fromOffsets: $0, toOffset: $1) }
                 .onDelete { sections.remove(atOffsets: $0) }
