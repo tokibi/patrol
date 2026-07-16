@@ -8,10 +8,8 @@ final class AppController {
         static let pollInterval = "pollInterval"                    // Double、デフォルト60
         static let graphQLURL = "graphQLURL"                        // String
         static let restBaseURL = "restBaseURL"                      // String
-        static let notifyReviewRequested = "notifyReviewRequested"  // Bool、デフォルトtrue
-        static let notifyCIFailure = "notifyCIFailure"
-        static let notifyReviewDecision = "notifyReviewDecision"
-        static let notifyNewNotification = "notifyNewNotification"
+        static let notifyNewNotification = "notifyNewNotification"  // Bool、デフォルトtrue
+        // セクションごとの通知トグルは SectionConfig(sections.v1)に移行済み
     }
 
     let state = AppState()

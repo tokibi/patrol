@@ -254,11 +254,11 @@ SPEC.mdの「カスタムセクション」要件に対応する。固定3セク
 - [x] Task 19: Notifier / AppState の一般化(Core)
 - [x] Task 20: SectionQueryForm — フォーム⇄クエリ変換(Core)
 - [x] Task 21: App — 動的セクションの表示(AppController / PopoverView / MenuBarLabel)
-- [ ] Task 22: App — 設定画面のセクションエディタ
+- [x] Task 22: App — 設定画面のセクションエディタ
 
 ### Checkpoint 5: カスタムセクション完成
 
-- [ ] `cd Core && swift test` 全件パス
+- [x] `cd Core && swift test` 全件パス(49テスト)
 - [ ] プリセット3セクションが従来同等に動く(ユーザー確認)
 - [ ] `label:need_review` セクションを実際に作り、想定通り動く(ユーザー確認)
 

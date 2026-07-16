@@ -3,14 +3,20 @@ import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
+    var body: some View {
+        TabView {
+            GeneralSettingsView()
+                .tabItem { Label("一般", systemImage: "gearshape") }
+            SectionsSettingsView()
+                .tabItem { Label("セクション", systemImage: "list.bullet.rectangle") }
+        }
+        .frame(width: 500)
+    }
+}
+
+private struct GeneralSettingsView: View {
     @AppStorage(AppController.DefaultsKey.pollInterval)
     private var pollInterval: Double = 60
-    @AppStorage(AppController.DefaultsKey.notifyReviewRequested)
-    private var notifyReviewRequested = true
-    @AppStorage(AppController.DefaultsKey.notifyCIFailure)
-    private var notifyCIFailure = true
-    @AppStorage(AppController.DefaultsKey.notifyReviewDecision)
-    private var notifyReviewDecision = true
     @AppStorage(AppController.DefaultsKey.notifyNewNotification)
     private var notifyNewNotification = true
     @AppStorage(AppController.DefaultsKey.graphQLURL)
@@ -32,12 +38,7 @@ struct SettingsView: View {
                     .onChange(of: launchAtLogin) { _, enabled in
                         updateLaunchAtLogin(enabled)
                     }
-            }
-            Section("通知") {
-                Toggle("レビュー依頼", isOn: $notifyReviewRequested)
-                Toggle("CI失敗・回復", isOn: $notifyCIFailure)
-                Toggle("承認・要修正", isOn: $notifyReviewDecision)
-                Toggle("新着通知", isOn: $notifyNewNotification)
+                Toggle("新着通知(GitHub Notifications)を通知", isOn: $notifyNewNotification)
             }
             Section {
                 TextField("GraphQL URL", text: $graphQLURL)
@@ -51,7 +52,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 400)
     }
 
     private func updateLaunchAtLogin(_ enabled: Bool) {

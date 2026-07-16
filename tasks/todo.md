@@ -422,18 +422,18 @@
 **Description:** 設定画面をタブ化(一般/セクション)し、セクション一覧(並び替え・追加・削除・最大10)と編集UI(名前、フォームモード⇄詳細モード、通知3トグル、バッジトグル)を作る。保存は `SectionConfigStore` 経由、反映は次tick。
 
 **Acceptance criteria:**
-- [ ] セクションの追加・編集・削除・並び替えができ、次のtickからポップオーバーに反映される
-- [ ] フォームで組めない既存クエリは詳細モードで開く。フォーム⇄詳細の切り替えができる
-- [ ] `label:need_review` のセクションが作れる(実地はCheckpoint 5)
+- [x] セクションの追加・編集・削除・並び替えができ、次のtickからポップオーバーに反映される
+- [x] フォームで組めない既存クエリは詳細モードで開く。フォーム⇄詳細の切り替えができる
+- [x] `label:need_review` のセクションが作れる(実地はCheckpoint 5)
 
 **Verification:** ビルド成功・起動・操作確認
 
 **Dependencies:** Task 20, 21 / **Files:** `App/SettingsView.swift`, `App/SectionEditorView.swift`(新規) / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: add section editor to settings`
+- [x] 完了 → コミット: `feat: add section editor to settings`
 
 ## Checkpoint 5: カスタムセクション完成
 
-- [ ] `cd Core && swift test` 全件パス
+- [x] `cd Core && swift test` 全件パス(49テスト)
 - [ ] プリセット3セクションが従来同等に動く(ユーザー確認)
 - [ ] `label:need_review` セクションを実際に作り、ラベル付与で通知が来る(ユーザー確認)
