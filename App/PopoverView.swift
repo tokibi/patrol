@@ -436,7 +436,7 @@ struct PopoverView: View {
             }
         } content: {
             HStack(alignment: .top, spacing: 10) {
-                glyph(Self.reasonSymbol(item.reason), style: AnyShapeStyle(.secondary), size: 16)
+                glyph(Self.reasonSymbol(item.reason), style: AnyShapeStyle(.secondary), size: 15)
                 VStack(alignment: .leading, spacing: 3) {
                     titleText(item.title)
                     if let excerpt = item.commentExcerpt, !excerpt.isEmpty {
