@@ -15,7 +15,8 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 | 色 | 意味 | 使用箇所 |
 |---|---|---|
 | `.red` | CI失敗・認証エラー | 失敗CIグリフ `xmark.circle.fill`、列ヘッダ警告 `exclamationmark.triangle.fill`、authErrorメッセージ |
-| `.orange` | 要修正・レート制限 | 「要修正」メタタグ、rateLimitedメッセージ |
+| `.orange` | 要修正・レート制限 | レビュワーアバターの状態ドット、rateLimitedメッセージ |
+| `.green` | 承認 | レビュワーアバターの状態ドット(7px)のみ。**CI成功には使わない** |
 
 - CI成功 = `checkmark.circle` を `.tertiary`、保留 = `circle.dotted` を `.tertiary`。**成功に緑を使わない**
 - 「承認済み」はグレーのメタテキスト。要修正だけ橙
