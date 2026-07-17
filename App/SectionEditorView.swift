@@ -11,6 +11,8 @@ struct SectionEditorView: View {
     /// 削除時に呼ばれる(nilなら削除ボタンを出さない)
     var onDelete: (() -> Void)?
 
+    private let hostStore = HostStore()
+    @State private var hosts: [GitHubHost] = []
     @State private var confirmingDelete = false
     @State private var useForm = true
     /// フォームに切り替えようとしてパースに失敗したときの説明表示
@@ -46,6 +48,15 @@ struct SectionEditorView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .help(symbol)
+                            }
+                        }
+                    }
+                    // ホストが1つ(github.comのみ)なら選択の余地がないので出さない
+                    if hosts.count > 1 {
+                        Picker("ホスト", selection: $section.hostID) {
+                            ForEach(hosts) { host in
+                                Text(host.hostname)
+                                    .tag(host.id == GitHubHost.dotCom.id ? UUID?.none : UUID?.some(host.id))
                             }
                         }
                     }
@@ -123,7 +134,10 @@ struct SectionEditorView: View {
             }
             .padding(12)
         }
-        .onAppear(perform: loadFormFromQuery)
+        .onAppear {
+            hosts = hostStore.load()
+            loadFormFromQuery()
+        }
         .onChange(of: form) { _, _ in
             if useForm {
                 section.query = form.buildQuery()

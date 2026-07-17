@@ -680,13 +680,13 @@
 **Description:** `SectionEditorView` にホストPickerを追加する(選択肢はHostStoreの一覧、タグは `UUID?` でnil = github.com)。ホストが複数あるときのみ表示し、1つだけなら出さない(従来と同じ見た目を維持)。セクション一覧やポップオーバーの見た目は変えない(セクションエラーにはTask 35でホスト名が入る)。
 
 **Acceptance criteria:**
-- [ ] ホスト2つ以上でPickerが出て、選択がセクションに保存・復元される
-- [ ] ホスト1つ(github.comのみ)ではPickerが表示されず従来と同じ画面
-- [ ] GHESホストを選んだセクションがGHESのデータを表示する
+- [x] ホスト2つ以上でPickerが出て、選択がセクションに保存・復元される(バインディングは `$section.hostID`、nil = github.com)
+- [x] ホスト1つ(github.comのみ)ではPickerが表示されず従来と同じ画面
+- [ ] GHESホストを選んだセクションがGHESのデータを表示する(実GHESが必要 — Checkpoint 8で確認)
 
 **Verification:**
-- [ ] ビルド成功 + 手動確認: GHESホストのセクションを作成し、アイテム取得・通知トグル・バッジが機能する
+- [x] ビルド成功。GHES実機での動作確認はCheckpoint 8
 
 **Dependencies:** Task 33, 37, 38 / **Files:** `App/SectionEditorView.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: add host picker to section editor`
+- [x] 完了 → コミット: `feat: add host picker to section editor`

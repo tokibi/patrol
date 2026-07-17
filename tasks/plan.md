@@ -329,7 +329,7 @@ SPEC.mdで先送りにしていたGHES実対応。アプリ全体で1組だっ�
 - [x] Task 36: PollingService — 通知のマルチホスト統合(Core)
 - [x] Task 37: AppController — ホスト別クライアント結線と既読ルーティング(App)
 - [x] Task 38: 設定画面 — ホスト一覧エディタ(App)
-- [ ] Task 39: セクションエディタ — ホスト選択(App)
+- [x] Task 39: セクションエディタ — ホスト選択(App)
 
 ### Checkpoint 8: マルチホスト完成
 
