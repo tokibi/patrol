@@ -565,16 +565,16 @@
 **Description:** 名前付きホスト `GitHubHost`(id + hostname)と、UserDefaults(`hosts.v1`)への永続化 `HostStore` を新設する。エンドポイントURLはホスト名から規約で導出する(github.com → 既存 `.dotCom`、GHES → `https://HOST/api/graphql` / `https://HOST/api/v3`)。`GitHubHost.dotCom` はid固定で、`load()` は常にこれを先頭に含める。
 
 **Acceptance criteria:**
-- [ ] `GitHubHost(hostname: "ghes.example.com").endpoint` がgraphQL=`https://ghes.example.com/api/graphql`、rest=`https://ghes.example.com/api/v3` を返し、`"github.com"` は `.dotCom` と一致する
-- [ ] `HostStore.load()` が未保存なら `[.dotCom]`、保存済みでもdotComが先頭に補完される
-- [ ] save→loadでラウンドトリップする
+- [x] `GitHubHost(hostname: "ghes.example.com").endpoint` がgraphQL=`https://ghes.example.com/api/graphql`、rest=`https://ghes.example.com/api/v3` を返し、`"github.com"` は `.dotCom` と一致する
+- [x] `HostStore.load()` が未保存なら `[.dotCom]`、保存済みでもdotComが先頭に補完される
+- [x] save→loadでラウンドトリップする
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス
+- [x] `cd Core && swift test` がパス(66テスト)
 
 **Dependencies:** None / **Files:** `Core/Sources/Core/Hosts.swift`, `Core/Tests/CoreTests/HostsTests.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: add GitHubHost and HostStore with URL derivation`
+- [x] 完了 → コミット: `feat: add GitHubHost and HostStore with URL derivation`
 
 ### Task 33: SectionConfig.hostID / NotificationItemのホスト帰属
 
