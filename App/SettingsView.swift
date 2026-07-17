@@ -72,14 +72,15 @@ struct GeneralSettingsView: View {
 
     // MARK: - Hosts
 
-    /// スキーム・パス・空白を取り除いたホスト名。不正・重複はnil(追加ボタンを無効化)
+    /// スキーム・パス・空白を取り除いたホスト名。不正・重複はnil(追加ボタンを無効化)。
+    /// 文字集合の検証はCore側(`GitHubHost.isValidHostname`)に委ねる
     private var normalizedNewHostname: String? {
         var name = newHostname.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if let schemeRange = name.range(of: "://") {
             name = String(name[schemeRange.upperBound...])
         }
         name = name.split(separator: "/").first.map(String.init) ?? ""
-        guard !name.isEmpty, !name.contains(" "),
+        guard GitHubHost.isValidHostname(name),
               !hosts.contains(where: { $0.hostname == name }) else { return nil }
         return name
     }
