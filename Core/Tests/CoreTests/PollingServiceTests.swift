@@ -542,6 +542,44 @@ final class MultiHostPollingServiceTests: XCTestCase {
         XCTAssertEqual(events, [])
     }
 
+    func testHostRoundTripThroughFailingHostDoesNotReplayEvents() async {
+        // A(dotCom)→ B(失敗中)→ A と往復すると、B失敗中のtickで空になった
+        // スナップショットが差分の基準になり、Aの全アイテムが「新規マッチ」扱いになる退行の防止
+        let prA = WorkItem.pullRequest(TestData.pr(id: "A"))
+        let prB = WorkItem.pullRequest(TestData.pr(id: "B"))
+        var moved = comSection
+        moved.hostID = ghesHost.id
+
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        // tick1: dotComで[prA, prB]
+        await dotCom.enqueueSections(.success(fetched([prA, prB])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.success([]))
+        await ghes.enqueueNotifications(.success(noNotifications))
+        // tick2: GHESへ切替、GHESは失敗(セクションは空表示になる)
+        await dotCom.enqueueSections(.success([]))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.failure(URLError(.notConnectedToInternet)))
+        // tick3: dotComへ戻す。同じ[prA, prB]が返る
+        await dotCom.enqueueSections(.success(fetched([prA, prB])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.success([]))
+        await ghes.enqueueNotifications(.success(noNotifications))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        _ = await service.tick(configs: [comSection], hosts: hosts)
+        _ = await service.tick(configs: [moved], hosts: hosts)
+        let back = await service.tick(configs: [comSection], hosts: hosts)
+
+        guard case let .updated(snapshot, events) = back else {
+            XCTFail("expected .updated, got \(back)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[0].items, [prA, prB])
+        XCTAssertEqual(events, [], "元のホストに戻した直後のtickは通知しない(既存アイテムの再通知を防ぐ)")
+    }
+
     func testRateLimitedHostIsSkippedUntilResetWhileOthersContinue() async {
         let t0 = Date(timeIntervalSince1970: 1_780_000_000)
         let resetAt = t0.addingTimeInterval(100)

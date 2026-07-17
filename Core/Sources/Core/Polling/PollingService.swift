@@ -49,6 +49,10 @@ public actor PollingService {
     /// セクションごとの「最後に取得へ成功したホスト+クエリ」(`baselineKey`)。
     /// クエリ変更・ホスト変更・取得失敗の判定に使う。
     private var lastFetchedQueries: [UUID: String] = [:]
+    /// `previousSnapshot` の各セクションのitemsがどのベースラインの取得結果か。
+    /// 差分イベントは「同じベースライン同士」の比較に限定する(取得失敗中に空へ落ちた
+    /// スナップショットを基準に、元のホストへ戻した際の全アイテム再通知を防ぐ)
+    private var snapshotBaselines: [UUID: String] = [:]
     /// 通知の条件付きリクエスト用Last-Modified(ホスト単位)
     private var lastModified: [UUID: String] = [:]
     /// サーバのX-Poll-Interval(ホスト単位。effectiveIntervalは最大値を使う)
@@ -334,14 +338,16 @@ public actor PollingService {
             (previousSnapshot?.sections ?? []).map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        // 「既知」判定はこのtick開始時点の値で行う(ループ内の更新に影響されないようコピー)
+        // 「既知」判定と差分の基準はこのtick開始時点の値で行う(ループ内の更新に影響されないようコピー)
         let knownQueries = lastFetchedQueries
+        let baselinesAtStart = snapshotBaselines
 
         var sections: [SectionSnapshot] = []
         for config in configs {
             let hostID = config.hostID ?? GitHubHost.dotCom.id
             guard let host = hostByID[hostID] else {
                 sections.append(SectionSnapshot(id: config.id, items: [], errorMessage: "ホストが見つかりません"))
+                snapshotBaselines.removeValue(forKey: config.id)
                 continue
             }
             // 前tickまでに同じホスト+クエリで取得成功しているセクションだけが「既知」
@@ -353,16 +359,21 @@ public actor PollingService {
                 if let fetched = result.items {
                     items = fetched
                     lastFetchedQueries[config.id] = Self.baselineKey(config)
+                    snapshotBaselines[config.id] = Self.baselineKey(config)
                 } else if isKnown {
-                    // 取得失敗は前回値で補完(クエリが変わっていない場合のみ)
+                    // 取得失敗は前回値で補完(ホスト・クエリが変わっていない場合のみ。基準もそのまま)
                     items = previousItems
                 } else {
                     items = []
+                    snapshotBaselines.removeValue(forKey: config.id)
                 }
                 sections.append(SectionSnapshot(id: config.id, items: items, errorMessage: result.errorMessage))
             } else {
                 // ホスト単位の失敗。前回値で補完し、ホスト名入りのエラーを表示する
                 let message = failures[hostID].map { Self.hostErrorMessage($0, hostname: host.hostname) }
+                if !isKnown {
+                    snapshotBaselines.removeValue(forKey: config.id)
+                }
                 sections.append(SectionSnapshot(
                     id: config.id,
                     items: isKnown ? previousItems : [],
@@ -370,6 +381,10 @@ public actor PollingService {
                 ))
             }
         }
+
+        // 定義から消えたセクションの基準は捨てる
+        let configIDs = Set(configs.map(\.id))
+        snapshotBaselines = snapshotBaselines.filter { configIDs.contains($0.key) }
 
         // 失敗中のホストをUI向けに可視化する(該当ホストの表示が前回値であることを示す)。
         // messageはホスト名を含まない短形(表示側がhostnameと自由に合成できるように)
@@ -386,14 +401,15 @@ public actor PollingService {
 
         let snapshot = Snapshot(sections: sections, notifications: notificationItems, hostIssues: hostIssues)
 
-        // ホストまたはクエリが変わったセクション(取得失敗中の新クエリ含む)は差分の対象から外す
-        // → 「新しくマッチした」の基準は変更後に初めて成功した取得結果になる
+        // 前回スナップショットのitemsが現在のホスト+クエリの取得結果でないセクションは
+        // 差分の対象から外す → 「新しくマッチした」の基準は変更後に初めて成功した取得結果になる。
+        // ホスト・クエリの変更だけでなく、取得失敗中に空へ落ちた状態からの復帰もここで除外される
         var effectiveOld = previousSnapshot
         if effectiveOld != nil {
             let configByID = Dictionary(configs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             effectiveOld!.sections.removeAll { section in
                 guard let config = configByID[section.id] else { return true }
-                return knownQueries[section.id] != Self.baselineKey(config)
+                return baselinesAtStart[section.id] != Self.baselineKey(config)
             }
         }
 
