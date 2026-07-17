@@ -121,7 +121,7 @@ private struct NotificationThread: Decodable {
 
     var item: NotificationItem {
         NotificationItem(
-            id: id,
+            threadID: id,
             title: subject.title,
             repository: repository.fullName,
             reason: reason,

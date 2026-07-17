@@ -44,6 +44,7 @@ enum TestData {
 
     static func notification(
         id: String = "N_1",
+        hostID: UUID = GitHubHost.dotCom.id,
         title: String = "You were mentioned",
         repository: String = "octocat/hello",
         reason: String = "mention",
@@ -51,7 +52,8 @@ enum TestData {
         latestCommentURL: URL? = nil
     ) -> NotificationItem {
         NotificationItem(
-            id: id,
+            threadID: id,
+            hostID: hostID,
             title: title,
             repository: repository,
             reason: reason,
@@ -98,6 +100,17 @@ enum TestData {
 }
 
 final class ModelsTests: XCTestCase {
+    func testNotificationIDCombinesHostAndThread() {
+        let ghesID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000001")!
+        let dotCom = TestData.notification(id: "42")
+        let ghes = TestData.notification(id: "42", hostID: ghesID)
+
+        XCTAssertNotEqual(dotCom.id, ghes.id, "ホストが違えば同じthread idでも衝突しない")
+        XCTAssertEqual(dotCom.threadID, "42")
+        XCTAssertEqual(dotCom.hostID, GitHubHost.dotCom.id, "デフォルトはgithub.com帰属")
+        XCTAssertEqual(ghes.id, "\(ghesID.uuidString):42")
+    }
+
     func testIsCIFailingIsTrueForFailureAndError() {
         XCTAssertTrue(TestData.pr(ci: .failure).isCIFailing)
         XCTAssertTrue(TestData.pr(ci: .error).isCIFailing)

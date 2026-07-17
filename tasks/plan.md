@@ -323,7 +323,7 @@ SPEC.mdで先送りにしていたGHES実対応。アプリ全体で1組だっ�
 通知は全ホスト分を統合表示 / エラー(認証・障害・レート制限)はホスト単位で分離。
 
 - [x] Task 32: GitHubHost + HostStore — ホスト定義とURL導出(Core)
-- [ ] Task 33: SectionConfig.hostID / NotificationItemのホスト帰属(Core)
+- [x] Task 33: SectionConfig.hostID / NotificationItemのホスト帰属(Core)
 - [ ] Task 34: TokenProvider — ホスト別トークン(Core)
 - [ ] Task 35: PollingService — ホスト別セクション取得とエラー分離(Core)
 - [ ] Task 36: PollingService — 通知のマルチホスト統合(Core)

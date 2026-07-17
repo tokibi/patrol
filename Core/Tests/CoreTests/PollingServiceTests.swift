@@ -341,7 +341,7 @@ final class PollingServiceTests: XCTestCase {
         let service = PollingService(client: client)
 
         _ = await service.tick(configs: configs)
-        await service.markNotificationsRead(["N1"])
+        await service.markNotificationsRead([n1.id])
         let second = await service.tick(configs: configs)
 
         guard case let .updated(snapshot, events) = second else {

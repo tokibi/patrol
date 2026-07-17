@@ -57,7 +57,7 @@ final class NotificationsTests: XCTestCase {
         XCTAssertEqual(pollInterval, 60)
 
         XCTAssertEqual(items.count, 3)
-        XCTAssertEqual(items[0].id, "1001")
+        XCTAssertEqual(items[0].threadID, "1001")
         XCTAssertEqual(items[0].title, "Fix bug")
         XCTAssertEqual(items[0].repository, "o/r")
         XCTAssertEqual(items[0].reason, "review_requested")

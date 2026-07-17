@@ -127,7 +127,10 @@ public struct Issue: Equatable, Identifiable, Sendable {
 }
 
 public struct NotificationItem: Equatable, Identifiable, Sendable {
-    public let id: String
+    /// REST APIのthread id。既読化APIにはこちらを使う
+    public let threadID: String
+    /// 取得元ホスト(`GitHubHost.id`)
+    public let hostID: UUID
     public let title: String
     /// "owner/name" 形式
     public let repository: String
@@ -144,8 +147,12 @@ public struct NotificationItem: Equatable, Identifiable, Sendable {
     /// コメントアンカー付きのWeb URL。リンクはこちらを優先し、なければ `webURL` へ
     public var commentWebURL: URL?
 
+    /// ホスト間のthread id衝突を排除した一意id
+    public var id: String { "\(hostID.uuidString):\(threadID)" }
+
     public init(
-        id: String,
+        threadID: String,
+        hostID: UUID = GitHubHost.dotCom.id,
         title: String,
         repository: String,
         reason: String,
@@ -156,7 +163,8 @@ public struct NotificationItem: Equatable, Identifiable, Sendable {
         commentExcerpt: String? = nil,
         commentWebURL: URL? = nil
     ) {
-        self.id = id
+        self.threadID = threadID
+        self.hostID = hostID
         self.title = title
         self.repository = repository
         self.reason = reason

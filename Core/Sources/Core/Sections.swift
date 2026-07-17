@@ -18,6 +18,8 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
     public var includeInBadge: Bool
     /// ポップオーバーの一覧に表示する(表示専用。ポーリング・通知・バッジには影響しない)
     public var isVisible: Bool
+    /// 取得先ホスト(`GitHubHost.id`)。nil = github.com
+    public var hostID: UUID?
 
     public static let defaultSymbolName = "tray.full"
 
@@ -30,7 +32,8 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
         notifyOnCIChange: Bool,
         notifyOnReviewDecision: Bool,
         includeInBadge: Bool,
-        isVisible: Bool = true
+        isVisible: Bool = true,
+        hostID: UUID? = nil
     ) {
         self.id = id
         self.name = name
@@ -41,6 +44,7 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
         self.notifyOnReviewDecision = notifyOnReviewDecision
         self.includeInBadge = includeInBadge
         self.isVisible = isVisible
+        self.hostID = hostID
     }
 
     public init(from decoder: any Decoder) throws {
@@ -56,7 +60,9 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
             notifyOnCIChange: try container.decode(Bool.self, forKey: .notifyOnCIChange),
             notifyOnReviewDecision: try container.decode(Bool.self, forKey: .notifyOnReviewDecision),
             includeInBadge: try container.decode(Bool.self, forKey: .includeInBadge),
-            isVisible: try container.decodeIfPresent(Bool.self, forKey: .isVisible) ?? true
+            isVisible: try container.decodeIfPresent(Bool.self, forKey: .isVisible) ?? true,
+            // hostID(Phase 9)導入以前の保存データはキーがない → github.com(nil)
+            hostID: try container.decodeIfPresent(UUID.self, forKey: .hostID)
         )
     }
 

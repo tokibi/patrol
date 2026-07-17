@@ -49,6 +49,7 @@ final class SectionConfigStoreTests: XCTestCase {
         var section = TestData.section(notifyCI: false, badge: false)
         section.symbolName = "flag"
         section.isVisible = false
+        section.hostID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000001")!
 
         let data = try JSONEncoder().encode(section)
         let decoded = try JSONDecoder().decode(SectionConfig.self, from: data)
@@ -57,7 +58,7 @@ final class SectionConfigStoreTests: XCTestCase {
     }
 
     func testDecodingLegacyJSONFillsDefaults() throws {
-        // Phase 5時点の保存データにはsymbolName/isVisibleがない
+        // Phase 5時点の保存データにはsymbolName/isVisible/hostIDがない
         let legacy = #"""
         {"id": "00000000-0000-0000-0000-000000000001", "name": "旧セクション",
          "query": "is:open is:pr author:@me",
@@ -70,6 +71,7 @@ final class SectionConfigStoreTests: XCTestCase {
         XCTAssertEqual(decoded.symbolName, "tray.full")
         XCTAssertTrue(decoded.isVisible)
         XCTAssertEqual(decoded.name, "旧セクション")
+        XCTAssertNil(decoded.hostID, "hostIDなしの旧データはgithub.com(nil)扱い")
     }
 
     func testPresetsHaveDistinctSymbols() {

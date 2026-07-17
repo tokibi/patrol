@@ -581,16 +581,16 @@
 **Description:** `SectionConfig` に `hostID: UUID?`(nil = github.com)を追加する。旧保存データはキーなし→nilにデコード補完する(symbolName/isVisibleと同じ方式)。`NotificationItem` は `id` を `threadID` にリネームして `hostID: UUID`(initデフォルト = `GitHubHost.dotCom.id`)を追加し、`Identifiable` の `id` は `"\(hostID):\(threadID)"` の合成値にする(ホスト間のthread id衝突を排除)。既読API呼び出し側(App層のビルドはTask 37で修正)とSnapshotDiff/Notifierのコンパイルを通す。
 
 **Acceptance criteria:**
-- [ ] hostIDキーのない旧JSONが `hostID == nil` でデコードできる(既存フィールドは従来通り)
-- [ ] 同じthreadIDでもhostIDが違えば `NotificationItem.id` が異なる
-- [ ] 既存のSnapshotDiff/Notifierテストが引き続きパスする(TestDataヘルパーの追随含む)
+- [x] hostIDキーのない旧JSONが `hostID == nil` でデコードできる(既存フィールドは従来通り)
+- [x] 同じthreadIDでもhostIDが違えば `NotificationItem.id` が異なる
+- [x] 既存のSnapshotDiff/Notifierテストが引き続きパスする(TestDataヘルパーの追随含む)
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス
+- [x] `cd Core && swift test` がパス(67テスト)
 
 **Dependencies:** Task 32 / **Files:** `Core/Sources/Core/Sections.swift`, `Core/Sources/Core/Models.swift`, `Core/Tests/CoreTests/SectionsTests.swift`, `Core/Tests/CoreTests/ModelsTests.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: add host affiliation to SectionConfig and NotificationItem`
+- [x] 完了 → コミット: `feat: add host affiliation to SectionConfig and NotificationItem`
 
 ### Task 34: TokenProvider — ホスト別トークン
 
