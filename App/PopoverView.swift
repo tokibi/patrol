@@ -1304,8 +1304,29 @@ private struct WidthDragHandle: NSViewRepresentable {
         private var baseValue: CGFloat?
         private var baseMouseX: CGFloat?
 
-        override func resetCursorRects() {
-            addCursorRect(bounds, cursor: .resizeLeftRight)
+        // cursor rect(resetCursorRects)はSwiftUIホスティング下では呼ばれない/効かない。
+        // SwiftUI自身のカーソル管理が矢印へ戻し続けるため、トラッキングエリアで
+        // ハンドル上のマウス移動を毎イベント受けて、そのたびに設定し直して上書きに勝つ
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            trackingAreas.forEach(removeTrackingArea)
+            addTrackingArea(NSTrackingArea(
+                rect: bounds,
+                options: [.mouseEnteredAndExited, .mouseMoved, .cursorUpdate, .activeAlways],
+                owner: self,
+                userInfo: nil
+            ))
+        }
+
+        override func mouseEntered(with event: NSEvent) { NSCursor.resizeLeftRight.set() }
+        override func mouseMoved(with event: NSEvent) { NSCursor.resizeLeftRight.set() }
+        override func cursorUpdate(with event: NSEvent) { NSCursor.resizeLeftRight.set() }
+
+        override func mouseExited(with event: NSEvent) {
+            // ドラッグ中の一時的な離脱では戻さない(mouseUpで判定する)
+            if baseValue == nil {
+                NSCursor.arrow.set()
+            }
         }
 
         override func mouseDown(with event: NSEvent) {
@@ -1324,6 +1345,10 @@ private struct WidthDragHandle: NSViewRepresentable {
             baseValue = nil
             baseMouseX = nil
             onCommit?()
+            // ハンドルの外でドラッグを終えたら矢印に戻す
+            if !bounds.contains(convert(event.locationInWindow, from: nil)) {
+                NSCursor.arrow.set()
+            }
         }
     }
 }
