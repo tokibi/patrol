@@ -509,4 +509,4 @@
 
 **Dependencies:** Task 27 / **Files:** `App/PopoverView.swift`, `App/PaneResizeHandle.swift`, `App/AppController.swift`(DefaultsKey), `SPEC.md`, `.interface-design/system.md` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: give each pane its own width and derive the window width`
+- [x] 完了 → コミット: `feat: give each pane its own width and derive the window width`

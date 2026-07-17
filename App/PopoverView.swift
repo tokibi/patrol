@@ -27,15 +27,15 @@ struct PopoverView: View {
     @State private var expandedNotificationIDs: Set<String> = []
     @State private var notificationsPaneVisible: Bool =
         UserDefaults.standard.object(forKey: AppController.DefaultsKey.notificationsPaneVisible) as? Bool ?? true
-    @State private var popoverWidth: CGFloat = Self.storedWidth(
-        forKey: AppController.DefaultsKey.popoverWidth, default: 1024
-    )
     @State private var sidebarWidth: CGFloat = Self.storedWidth(
         forKey: AppController.DefaultsKey.sidebarWidth, default: 200
     )
+    @State private var workColumnWidth: CGFloat = Self.initialWorkColumnWidth()
     @State private var notificationColumnWidth: CGFloat = Self.storedWidth(
         forKey: AppController.DefaultsKey.notificationColumnWidth, default: 390
     )
+    /// 境界ドラッグ開始時点の隣接ペイン幅のペア(転送の基準値)。ドラッグ確定でnilに戻す
+    @State private var dragBaseWidths: (CGFloat, CGFloat)?
 
     var body: some View {
         ZStack {
@@ -47,10 +47,8 @@ struct PopoverView: View {
                 HStack(alignment: .top, spacing: 0) {
                     sidebar
                     ResizableDivider(
-                        sign: +1,
-                        value: { sidebarWidth },
-                        onResize: { sidebarWidth = clampedSidebarWidth($0) },
-                        onCommit: commitPaneWidths
+                        onDrag: { resizeSidebarBoundary(by: $0) },
+                        onCommit: endPaneDrag
                     )
                     if screen == .settings {
                         settingsPane
@@ -58,10 +56,8 @@ struct PopoverView: View {
                         workColumn
                         if notificationsPaneVisible {
                             ResizableDivider(
-                                sign: -1,
-                                value: { notificationColumnWidth },
-                                onResize: { notificationColumnWidth = clampedNotificationColumnWidth($0) },
-                                onCommit: commitPaneWidths
+                                onDrag: { resizeNotificationBoundary(by: $0) },
+                                onCommit: endPaneDrag
                             )
                             notificationColumn
                         }
@@ -82,37 +78,21 @@ struct PopoverView: View {
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
         }
-        .frame(width: popoverWidth)
-        // ウィンドウ左右端の不可視ハンドルで全体幅をリサイズする(MenuBarExtraのウィンドウは
+        .frame(width: derivedPopoverWidth)
+        // ウィンドウ左右端の不可視ハンドルで一覧の幅を増減する(MenuBarExtraのウィンドウは
         // コンテンツサイズに追従するため、ルートの幅を変えればウィンドウごと変わる)
         .overlay(alignment: .leading) {
-            WidthDragHandle(
-                sign: -1,
-                value: { popoverWidth },
-                onResize: { popoverWidth = clampedPopoverWidth($0) },
-                onCommit: commitPaneWidths
-            )
-            .frame(width: 8)
+            WidthDragHandle(onDrag: { resizeWorkColumn(by: -$0) }, onCommit: endPaneDrag)
+                .frame(width: 8)
         }
         .overlay(alignment: .trailing) {
-            WidthDragHandle(
-                sign: +1,
-                value: { popoverWidth },
-                onResize: { popoverWidth = clampedPopoverWidth($0) },
-                onCommit: commitPaneWidths
-            )
-            .frame(width: 8)
+            WidthDragHandle(onDrag: { resizeWorkColumn(by: $0) }, onCommit: endPaneDrag)
+                .frame(width: 8)
         }
         // MenuBarExtraのデフォルトは壁紙が透けるマテリアル。不透明にして読みやすさを優先する
         .background(Color(nsColor: .windowBackgroundColor))
         // UI文言は日本語ハードコードなので、相対時刻などのロケール依存文字列も日本語に固定する
         .environment(\.locale, Locale(identifier: "ja_JP"))
-        // 保存済みの幅が現在のペイン構成で成立するとは限らない(閉じた状態で保存→表示して起動)
-        .onAppear {
-            if notificationsPaneVisible {
-                reconcilePaneWidths()
-            }
-        }
     }
 
     // MARK: - Section editor dialog(同一ウィンドウ内のモーダル。シートはポップオーバーを閉じてしまう)
@@ -259,54 +239,101 @@ struct PopoverView: View {
         .frame(width: sidebarWidth)
     }
 
-    // MARK: - Pane resizing
+    // MARK: - Pane resizing(各ペインが自分の幅を持ち、全体幅は導出する)
 
     private static let minWorkColumnWidth: CGFloat = 300
     private static let railWidth: CGFloat = 40
+    private static let sidebarRange: ClosedRange<CGFloat> = 160...400
+    private static let notificationRange: ClosedRange<CGFloat> = 260...700
+    /// 導出される全体幅の上限(一覧の幅の上限として働く)
+    private static let maxPopoverWidth: CGFloat = 1680
+
+    /// 全体幅 = 各ペイン幅 + Divider(各1px)+ レールの合計。通知列のトグルは
+    /// ウィンドウ幅の増減として現れ、他ペインの幅には影響しない。
+    /// 「全ペインが収まる」が構造的に成立するため、再クランプ処理は不要
+    private var derivedPopoverWidth: CGFloat {
+        sidebarWidth + 1 + workColumnWidth
+            + (notificationsPaneVisible ? 1 + notificationColumnWidth : 0)
+            + 1 + Self.railWidth
+    }
 
     private static func storedWidth(forKey key: String, default defaultValue: CGFloat) -> CGFloat {
         let value = UserDefaults.standard.double(forKey: key)
         return value > 0 ? value : defaultValue
     }
 
+    /// 旧モデル(全体幅 `popoverWidth` を保存し一覧が残り幅を取る)からの移行:
+    /// 一覧幅が未保存なら、旧全体幅から他ペインを差し引いて逆算する
+    private static func initialWorkColumnWidth() -> CGFloat {
+        let defaults = UserDefaults.standard
+        let stored = defaults.double(forKey: AppController.DefaultsKey.workColumnWidth)
+        if stored > 0 { return CGFloat(stored) }
+        let legacyTotal = defaults.double(forKey: AppController.DefaultsKey.popoverWidth)
+        guard legacyTotal > 0 else { return 390 }
+        let sidebar = storedWidth(forKey: AppController.DefaultsKey.sidebarWidth, default: 200)
+        let notificationVisible = defaults.object(
+            forKey: AppController.DefaultsKey.notificationsPaneVisible) as? Bool ?? true
+        let notification = notificationVisible
+            ? storedWidth(forKey: AppController.DefaultsKey.notificationColumnWidth, default: 390) + 1
+            : 0
+        let work = CGFloat(legacyTotal) - sidebar - 1 - notification - 1 - railWidth
+        return Swift.max(minWorkColumnWidth, work)
+    }
+
     /// ドラッグ確定時にまとめて保存する(ドラッグ中の毎フレーム書き込みを避ける)
     private func commitPaneWidths() {
         let defaults = UserDefaults.standard
-        defaults.set(Double(popoverWidth), forKey: AppController.DefaultsKey.popoverWidth)
         defaults.set(Double(sidebarWidth), forKey: AppController.DefaultsKey.sidebarWidth)
+        defaults.set(Double(workColumnWidth), forKey: AppController.DefaultsKey.workColumnWidth)
         defaults.set(Double(notificationColumnWidth), forKey: AppController.DefaultsKey.notificationColumnWidth)
     }
 
-    /// アイテム一覧(残り幅)が最小幅を割らないよう、他ペインの現在幅から上限を導く。
-    /// Divider3本(サイドバー右・通知左・レール左)は各1px
-    private func clampedSidebarWidth(_ proposed: CGFloat) -> CGFloat {
-        let available = popoverWidth - Self.minWorkColumnWidth - Self.railWidth - 2
-            - (notificationsPaneVisible ? notificationColumnWidth + 1 : 0)
-        return clamp(proposed, min: 160, max: min(400, available))
+    private func endPaneDrag() {
+        dragBaseWidths = nil
+        commitPaneWidths()
     }
 
-    private func clampedNotificationColumnWidth(_ proposed: CGFloat) -> CGFloat {
-        let available = popoverWidth - sidebarWidth - Self.minWorkColumnWidth - Self.railWidth - 3
-        return clamp(proposed, min: 260, max: min(700, available))
+    /// サイドバー|一覧境界: 隣接2ペイン間で幅を転送する(ウィンドウ幅は不変)。
+    /// dxは両ペインの許容範囲の積集合に絞る
+    private func resizeSidebarBoundary(by dx: CGFloat) {
+        let base = dragBaseWidths ?? (sidebarWidth, workColumnWidth)
+        dragBaseWidths = base
+        let delta = clamp(
+            dx,
+            min: Self.sidebarRange.lowerBound - base.0,
+            max: Swift.min(Self.sidebarRange.upperBound - base.0, base.1 - Self.minWorkColumnWidth)
+        )
+        sidebarWidth = base.0 + delta
+        workColumnWidth = base.1 - delta
     }
 
-    private func clampedPopoverWidth(_ proposed: CGFloat) -> CGFloat {
-        let lower = sidebarWidth + Self.minWorkColumnWidth + Self.railWidth + 2
-            + (notificationsPaneVisible ? notificationColumnWidth + 1 : 0)
-        return clamp(proposed, min: lower, max: 1680)
+    /// 一覧|通知境界: 右ドラッグで一覧が広がり通知列が縮む(ウィンドウ幅は不変)
+    private func resizeNotificationBoundary(by dx: CGFloat) {
+        let base = dragBaseWidths ?? (workColumnWidth, notificationColumnWidth)
+        dragBaseWidths = base
+        let delta = clamp(
+            dx,
+            min: Swift.max(Self.minWorkColumnWidth - base.0, base.1 - Self.notificationRange.upperBound),
+            max: base.1 - Self.notificationRange.lowerBound
+        )
+        workColumnWidth = base.0 + delta
+        notificationColumnWidth = base.1 - delta
+    }
+
+    /// ウィンドウ左右端: 一覧の幅だけを増減する(ウィンドウ幅が変わる)
+    private func resizeWorkColumn(by dx: CGFloat) {
+        let base = dragBaseWidths ?? (workColumnWidth, 0)
+        dragBaseWidths = base
+        let otherPanesWidth = derivedPopoverWidth - workColumnWidth
+        workColumnWidth = clamp(
+            base.0 + dx,
+            min: Self.minWorkColumnWidth,
+            max: Self.maxPopoverWidth - otherPanesWidth
+        )
     }
 
     private func clamp(_ value: CGFloat, min lower: CGFloat, max upper: CGFloat) -> CGFloat {
         Swift.min(Swift.max(value, lower), Swift.max(lower, upper))
-    }
-
-    /// クランプはドラッグ中しか働かないため、通知ペインを閉じている間に許された
-    /// 幅の組み合わせ(サイドバー拡大・全体縮小)は再表示時に成立しないことがある。
-    /// ペインの表示切り替え時と表示時に呼び、全ペインが収まる不変条件を回復する
-    private func reconcilePaneWidths() {
-        notificationColumnWidth = clampedNotificationColumnWidth(notificationColumnWidth)
-        popoverWidth = clampedPopoverWidth(popoverWidth)
-        commitPaneWidths()
     }
 
     private func sectionItems(_ id: UUID) -> [WorkItem] {
@@ -395,7 +422,7 @@ struct PopoverView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(width: workColumnWidth)
     }
 
     private func sectionGroup(_ config: SectionConfig) -> some View {
@@ -598,9 +625,6 @@ struct PopoverView: View {
                     notificationsPaneVisible,
                     forKey: AppController.DefaultsKey.notificationsPaneVisible
                 )
-                if notificationsPaneVisible {
-                    reconcilePaneWidths()
-                }
             }
             Spacer()
         }
