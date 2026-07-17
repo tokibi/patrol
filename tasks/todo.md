@@ -682,7 +682,7 @@
 **Acceptance criteria:**
 - [x] ホスト2つ以上でPickerが出て、選択がセクションに保存・復元される(バインディングは `$section.hostID`、nil = github.com)
 - [x] ホスト1つ(github.comのみ)ではPickerが表示されず従来と同じ画面
-- [ ] GHESホストを選んだセクションがGHESのデータを表示する(実GHESが必要 — Checkpoint 8で確認)
+- [x] GHESホストを選んだセクションがGHESのデータを表示する(ユーザー確認 2026-07-17)
 
 **Verification:**
 - [x] ビルド成功。GHES実機での動作確認はCheckpoint 8
@@ -703,7 +703,7 @@
 **Verification:**
 - [x] `cd Core && swift test` がパス(86テスト)
 - [x] ビルド成功 + 到達不能なテストホストを追加したスモーク実行で他ホストのポーリング継続を確認
-- [ ] バナー表示の見た目(ユーザー確認)
+- [x] バナー表示の見た目(ユーザー確認 2026-07-17。強すぎたため後続でグレー化 → サイドバーのホスト見出し注記に移動)
 
 **Dependencies:** Task 35, 36 / **Files:** `Core/Sources/Core/Models.swift`, `Core/Sources/Core/Polling/PollingService.swift`, `Core/Tests/CoreTests/PollingServiceTests.swift`, `App/PopoverView.swift`, `App/AppController.swift` / **Scope:** M
 
