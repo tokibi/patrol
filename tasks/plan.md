@@ -333,8 +333,8 @@ SPEC.mdで先送りにしていたGHES実対応。アプリ全体で1組だっ�
 
 ### Checkpoint 8: マルチホスト完成
 
-- [ ] `cd Core && swift test` 全件パス
-- [ ] ホスト未追加(github.comのみ)で従来と完全に同一挙動(ユーザー確認)
+- [x] `cd Core && swift test` 全件パス(83テスト)
+- [x] ホスト未追加(github.comのみ)で従来と完全に同一挙動(ユーザー確認 2026-07-17)
 - [ ] GHESホストを追加し、GHES向けセクションと通知の統合表示が動く(ユーザー確認。要 `gh auth login --hostname <host>`)
 - [ ] GHES側の認証を切ってもgithub.com側のセクション・通知が動き続ける(ユーザー確認)
 
