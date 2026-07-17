@@ -937,16 +937,16 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** 一般設定の全体「ポーリング間隔」Pickerを削除し、ホスト一覧の各行(github.com含む)に間隔Picker(30秒/1分/5分)と「メニューバーの通知件数に含める」トグルを置く。変更は即 `HostStore.save` + `state.hosts` 更新 + `refreshNow()`。
 
 **Acceptance criteria:**
-- [ ] 各ホスト(dotCom含む)の間隔・トグルを変更でき、再起動後も維持される
-- [ ] 変更が次のtickを待たずに反映される(refreshNow)
-- [ ] ホストの追加・削除・重複チェック等の既存動作が維持される
+- [x] 各ホスト(dotCom含む)の間隔・トグルを変更でき、再起動後も維持される(保存はonChange(of: hosts)に一本化)
+- [x] 変更が次のtickを待たずに反映される(refreshNow)
+- [x] ホストの追加・削除・重複チェック等の既存動作が維持される
 
 **Verification:**
-- [ ] ビルド成功。UI操作の実機確認はCheckpoint 11
+- [x] ビルド成功。UI操作の実機確認はCheckpoint 11
 
 **Dependencies:** Task 52, 55 / **Files:** `App/SettingsView.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: move poll interval and badge toggle into the host list`
+- [x] 完了 → コミット: `feat: move poll interval and badge toggle into the host list`
 
 ### Task 57: 通知欄のホスト別グループとアコーディオン(App)
 

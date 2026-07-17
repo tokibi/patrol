@@ -7,8 +7,6 @@ import SwiftUI
 struct GeneralSettingsView: View {
     let controller: AppController
 
-    @AppStorage(AppController.DefaultsKey.pollInterval)
-    private var pollInterval: Double = 60
     @AppStorage(AppController.DefaultsKey.notifyNewNotification)
     private var notifyNewNotification = true
 
@@ -21,11 +19,6 @@ struct GeneralSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Picker("ポーリング間隔", selection: $pollInterval) {
-                    Text("30秒").tag(30.0)
-                    Text("1分").tag(60.0)
-                    Text("5分").tag(300.0)
-                }
                 Toggle("ログイン時に自動起動", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, enabled in
                         updateLaunchAtLogin(enabled)
@@ -34,25 +27,8 @@ struct GeneralSettingsView: View {
                 KeyboardShortcuts.Recorder("ポップオーバーの表示/非表示", name: .togglePopover)
             }
             Section {
-                ForEach(hosts) { host in
-                    HStack {
-                        Text(host.hostname)
-                        if host.id == GitHubHost.dotCom.id {
-                            Text("デフォルト")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if host.id != GitHubHost.dotCom.id {
-                            Button {
-                                removeHost(host)
-                            } label: {
-                                Image(systemName: "trash")
-                            }
-                            .buttonStyle(.borderless)
-                            .help("このホストを削除(参照中のセクションはエラー表示になります)")
-                        }
-                    }
+                ForEach($hosts) { $host in
+                    hostRow($host)
                 }
                 HStack {
                     TextField("ホスト名(例: ghes.example.com)", text: $newHostname)
@@ -70,6 +46,47 @@ struct GeneralSettingsView: View {
         }
         .formStyle(.grouped)
         .onAppear { hosts = hostStore.load() }
+        // 行内の間隔Picker・トグルの変更をまとめて永続化する(開いた直後のload代入では保存しない)
+        .onChange(of: hosts) { _, newValue in
+            guard newValue != hostStore.load() else { return }
+            hostStore.save(newValue)
+            applyHostsChange()
+        }
+    }
+
+    /// ホスト1行分: 1行目にホスト名と削除、2行目にホスト別設定(ポーリング間隔・件数トグル)。
+    private func hostRow(_ host: Binding<GitHubHost>) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(host.wrappedValue.hostname)
+                if host.wrappedValue.id == GitHubHost.dotCom.id {
+                    Text("デフォルト")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if host.wrappedValue.id != GitHubHost.dotCom.id {
+                    Button {
+                        removeHost(host.wrappedValue)
+                    } label: {
+                        Image(systemName: "trash")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("このホストを削除(参照中のセクションはエラー表示になります)")
+                }
+            }
+            HStack(spacing: 16) {
+                Picker("間隔", selection: host.pollInterval) {
+                    Text("30秒").tag(30.0)
+                    Text("1分").tag(60.0)
+                    Text("5分").tag(300.0)
+                }
+                .fixedSize()
+                Toggle("メニューバーに通知件数を含める", isOn: host.includeInBadge)
+            }
+            .font(.callout)
+        }
+        .padding(.vertical, 2)
     }
 
     // MARK: - Hosts
@@ -89,17 +106,14 @@ struct GeneralSettingsView: View {
 
     private func addHost() {
         guard let hostname = normalizedNewHostname else { return }
+        // 保存はonChange(of: hosts)に一本化する(Picker・トグルの変更と同じ経路)
         hosts.append(GitHubHost(id: UUID(), hostname: hostname))
-        hostStore.save(hosts)
         newHostname = ""
-        applyHostsChange()
     }
 
     private func removeHost(_ host: GitHubHost) {
         guard host.id != GitHubHost.dotCom.id else { return }
         hosts.removeAll { $0.id == host.id }
-        hostStore.save(hosts)
-        applyHostsChange()
     }
 
     /// サイドバーのホスト別表示へ即反映し、次のtickを待たずに取得し直す
