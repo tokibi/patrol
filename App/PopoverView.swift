@@ -737,8 +737,11 @@ struct PopoverView: View {
 
     /// 各グループが固定見出し+個別スクロール領域を持つ多段ペイン。見出しは常に見え、
     /// 展開中グループが列の残り高さを保存済みの比率で分け合う。
+    /// 最後の展開中グループだけは固定高さにせず残り全高を吸収する: 展開中が1つのときに
+    /// 保存値へ縮まず常に最大まで広がり、区切り線の実高さや端数のズレも溜まらない
     private func groupedNotificationList(_ items: [NotificationItem]) -> some View {
         let groups = notificationGroups(items)
+        let lastExpandedKey = groups.last { !collapsedNotificationHostKeys.contains($0.key) }?.key
         return GeometryReader { geo in
             let heights = resolvedNotificationGroupHeights(for: groups, totalHeight: geo.size.height)
             VStack(spacing: 0) {
@@ -749,8 +752,13 @@ struct PopoverView: View {
                     notificationGroupHeader(key: group.key, label: group.label, count: group.items.count)
                     if let height = heights[group.key] {
                         // 0件は見出しの件数表示で十分なので空文言は出さない(セクション一覧と同じ流儀)
-                        notificationScrollView(group.items)
-                            .frame(height: height)
+                        if group.key == lastExpandedKey {
+                            notificationScrollView(group.items)
+                                .frame(maxHeight: .infinity)
+                        } else {
+                            notificationScrollView(group.items)
+                                .frame(height: height)
+                        }
                     }
                 }
                 Spacer(minLength: 0)
