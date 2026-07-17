@@ -878,19 +878,26 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `lastFetchedAt: [UUID: Date]` を導入し、tickで「前回取得時刻 + max(host.pollInterval, serverPollInterval)」の期限前のホストをスキップする(前回値補完・ベースライン保持。hostIssue・エラー集計・イベントなし)。全ホストスキップのtickは前回スナップショットのまま `.updated(prev, [])`。`nextTickDelay()`(次期限までの秒数、下限1秒、レート制限は `max(期限, deferUntil)`)と `invalidateSchedule()`(全ホスト即時対象化)を追加し、`effectiveInterval(userInterval:)` を削除する。削除済みホストの `lastFetchedAt` はtick冒頭で破棄する。
 
 **Acceptance criteria:**
-- [ ] 間隔300秒のホストが期限前のtickで取得されず(クライアント呼び出し回数で検証)、前回値が保持され、イベント・hostIssuesも発生しない
-- [ ] 期限が過ぎたtickで再取得され、差分イベントが正しく出る(スキップを挟んでもベースラインが保たれ再通知の嵐にならない)
-- [ ] 全ホストスキップのtickが `.updated`(前回スナップショット・イベント0)を返す
-- [ ] `nextTickDelay()` が複数ホストの最小残り時間を返す(下限1秒)。X-Poll-Intervalが host.pollInterval より大きいときはそちらが効く
-- [ ] `invalidateSchedule()` 後のtickで全ホストが取得される
-- [ ] ホスト1つ・デフォルト間隔の全既存シナリオが従来と同一挙動(既存テスト無変更でパス)
+- [x] 間隔300秒のホストが期限前のtickで取得されず(クライアント呼び出し回数で検証)、前回値が保持され、イベント・hostIssuesも発生しない
+- [x] 期限が過ぎたtickで再取得され、差分イベントが正しく出る(スキップを挟んでもベースラインが保たれ再通知の嵐にならない)
+- [x] 全ホストスキップのtickが `.updated`(前回スナップショット・イベント0)を返す
+- [x] `nextTickDelay()` が複数ホストの最小残り時間を返す(下限1秒)。X-Poll-Intervalが host.pollInterval より大きいときはそちらが効く
+- [x] `invalidateSchedule()` 後のtickで全ホストが取得される
+- [x] ホスト1つ・デフォルト間隔の全既存シナリオが従来と同一挙動(既存テストはeffectiveInterval参照の3件のみnextTickDelayへ書き換え、他は無変更でパス)
+- [x] (追加)期限が来たホストだけ失敗しても健全なスキップ中ホストがあれば `.updated`(部分障害)。スキップ中も直近障害のhostIssue・エラー行が見え続ける
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス
+- [x] `cd Core && swift test` がパス(130テスト)
 
 **Dependencies:** Task 52 / **Files:** `Core/Sources/Core/Polling/PollingService.swift`, `Core/Tests/CoreTests/PollingServiceTests.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: schedule polling per host`
+- [x] 完了 → コミット: `feat: schedule polling per host`
+
+**設計ノート(実装時決定):** スケジューリングは `nextTickDelay()` が「起床時刻までに期限が来るホスト」を
+計画し、tickは「計画対象 or 期限到来 or 未取得」だけ取得する方式。計画なし(初回・invalidate後・
+テストの直接呼び出し)は全ホスト取得のため、既存テストのシナリオがそのまま成立する。
+失敗の持ち越しは `lastError`(取得成功で解消)で表現し、hostIssues・セクションエラー行・
+全ホスト失敗判定はすべてこれを参照する(スキップ中も障害表示が消えない)。
 
 ### Task 54: AppState.menuBarNotificationCount + MenuBarLabelの条件表示(Core + App)
 

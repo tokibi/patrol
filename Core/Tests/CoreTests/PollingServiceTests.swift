@@ -365,18 +365,32 @@ final class PollingServiceTests: XCTestCase {
         XCTAssertEqual(received, [nil, nil], "既読化後はIf-Modified-Sinceをリセットしてサーバ状態と同期する")
     }
 
-    func testEffectiveIntervalRespectsServerPollInterval() async {
+    func testNextTickDelayRespectsServerPollInterval() async {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
         let client = MockClient()
         await client.enqueueSections(.success(fetched([])))
         await client.enqueueNotifications(.success(.updated(items: [], lastModified: nil, pollInterval: 120)))
-        let service = PollingService(client: client)
+        let service = PollingService(client: client, now: { t0 })
 
         _ = await service.tick(configs: configs)
 
-        let withShortUser = await service.effectiveInterval(userInterval: 60)
-        let withLongUser = await service.effectiveInterval(userInterval: 300)
-        XCTAssertEqual(withShortUser, 120)
-        XCTAssertEqual(withLongUser, 300)
+        let delay = await service.nextTickDelay()
+        XCTAssertEqual(delay, 120, "X-Poll-Interval(120)がホスト間隔(60)より大きいときはそちらを使う")
+    }
+
+    func testNextTickDelayHasAFloorWhenOverdue() async {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        let clock = MutableClock(t0)
+        let client = MockClient()
+        await client.enqueueSections(.success(fetched([])))
+        await client.enqueueNotifications(.success(noNotifications))
+        let service = PollingService(client: client, now: { clock.now })
+
+        _ = await service.tick(configs: configs)
+        clock.advance(to: t0.addingTimeInterval(500))
+
+        let delay = await service.nextTickDelay()
+        XCTAssertEqual(delay, 1, "期限超過でも最低1秒は待つ(ビジーループ防止)")
     }
 }
 
@@ -916,21 +930,205 @@ final class MultiHostPollingServiceTests: XCTestCase {
         XCTAssertEqual(dotComReceived, [nil, "LMC1"], "無関係なホストは条件付きリクエスト継続")
     }
 
-    func testEffectiveIntervalUsesMaxAcrossHosts() async {
+    func testNextTickDelayUsesEarliestDueAcrossHosts() async {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.updated(items: [], lastModified: nil, pollInterval: 60)))
+        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.success([]))
         await ghes.enqueueNotifications(.success(.updated(items: [], lastModified: nil, pollInterval: 300)))
-        let service = makeService(dotCom: dotCom, ghes: ghes)
+        let service = makeService(dotCom: dotCom, ghes: ghes, now: { t0 })
 
         _ = await service.tick(configs: [], hosts: hosts)
 
-        let shortUser = await service.effectiveInterval(userInterval: 120)
-        XCTAssertEqual(shortUser, 300, "X-Poll-Intervalは全ホストの最大を尊重")
-        let longUser = await service.effectiveInterval(userInterval: 600)
-        XCTAssertEqual(longUser, 600)
+        let delay = await service.nextTickDelay()
+        XCTAssertEqual(delay, 60, "次の期限はホストごとの間隔(dotCom=60 / ghes=max(60, server 300))の最小")
+    }
+
+    // MARK: - ホスト別スケジューリング(Phase 12)
+
+    /// pollInterval 300のGHESホスト。スキップされるべきホストが誤ってfetchされると
+    /// MockClientの空キューでクラッシュするため、enqueue漏れがそのままガードになる
+    private var slowGhes: GitHubHost {
+        var host = ghesHost
+        host.pollInterval = 300
+        return host
+    }
+
+    private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+
+    func testPerHostIntervalSkipsHostsBeforeTheirDue() async {
+        let clock = MutableClock(t0)
+        let prG = WorkItem.pullRequest(TestData.pr(id: "G"))
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success(fetched([])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await dotCom.enqueueSections(.success(fetched([])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.success(fetched([prG])))
+        await ghes.enqueueNotifications(.success(noNotifications))
+        let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
+
+        _ = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
+        let delay = await service.nextTickDelay()
+        clock.advance(to: t0.addingTimeInterval(60))
+        let second = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
+
+        XCTAssertEqual(delay, 60)
+        guard case let .updated(snapshot, events) = second else {
+            XCTFail("expected .updated, got \(second)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[1].items, [prG], "期限前のホストは前回値を保持する")
+        XCTAssertNil(snapshot.sections[1].errorMessage, "スキップはエラーではない")
+        XCTAssertEqual(snapshot.hostIssues, [], "スキップは障害ではない")
+        XCTAssertEqual(events, [], "スキップからイベントは出ない")
+        let ghesCalls = await ghes.sectionsCallCount
+        XCTAssertEqual(ghesCalls, 1, "期限前のホストはAPIを呼ばない")
+        let dotComCalls = await dotCom.sectionsCallCount
+        XCTAssertEqual(dotComCalls, 2)
+    }
+
+    func testSkippedHostResumesWithCorrectDiff() async {
+        let clock = MutableClock(t0)
+        let prG = WorkItem.pullRequest(TestData.pr(id: "G"))
+        let prH = WorkItem.pullRequest(TestData.pr(id: "H"))
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        for _ in 0..<3 {
+            await dotCom.enqueueSections(.success(fetched([])))
+            await dotCom.enqueueNotifications(.success(noNotifications))
+        }
+        await ghes.enqueueSections(.success(fetched([prG])))
+        await ghes.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.success(fetched([prG, prH])))
+        await ghes.enqueueNotifications(.success(noNotifications))
+        let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
+
+        _ = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
+        _ = await service.nextTickDelay()
+        clock.advance(to: t0.addingTimeInterval(60))
+        _ = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
+        _ = await service.nextTickDelay()
+        // 計画(t0+120起床、dotComのみ)を追い越して期限まで進めても、期限到来ルールで取得される
+        clock.advance(to: t0.addingTimeInterval(300))
+        let resumed = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
+
+        guard case let .updated(snapshot, events) = resumed else {
+            XCTFail("expected .updated, got \(resumed)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[1].items, [prG, prH])
+        XCTAssertEqual(events, [.newMatch(section: ghesSection, item: prH)],
+                       "スキップを挟んでもベースラインが保たれ、新規分だけがイベントになる")
+    }
+
+    func testDueHostFailureWithHealthySkippedHostStaysUpdated() async {
+        let clock = MutableClock(t0)
+        let prA = WorkItem.pullRequest(TestData.pr(id: "A"))
+        let prG = WorkItem.pullRequest(TestData.pr(id: "G"))
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success(fetched([prA])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await dotCom.enqueueSections(.failure(URLError(.notConnectedToInternet)))
+        await ghes.enqueueSections(.success(fetched([prG])))
+        await ghes.enqueueNotifications(.success(noNotifications))
+        let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
+
+        _ = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
+        _ = await service.nextTickDelay()
+        clock.advance(to: t0.addingTimeInterval(60))
+        let second = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
+
+        guard case let .updated(snapshot, events) = second else {
+            XCTFail("期限が来たホストの失敗だけでtick全体を失敗にしない: \(second)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[0].items, [prA], "失敗ホストは前回値で補完")
+        XCTAssertEqual(snapshot.sections[0].errorMessage, "接続エラー(github.com)")
+        XCTAssertEqual(snapshot.sections[1].items, [prG], "スキップ中の健全ホストはそのまま")
+        XCTAssertEqual(snapshot.hostIssues, [
+            HostIssue(hostID: GitHubHost.dotCom.id, hostname: "github.com", message: "接続エラー"),
+        ])
+        XCTAssertEqual(events, [])
+    }
+
+    func testSkippedFailingHostKeepsIssueVisible() async {
+        let clock = MutableClock(t0)
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        for _ in 0..<2 {
+            await dotCom.enqueueSections(.success(fetched([])))
+            await dotCom.enqueueNotifications(.success(noNotifications))
+        }
+        await ghes.enqueueSections(.failure(URLError(.notConnectedToInternet)))
+        let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
+
+        _ = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
+        _ = await service.nextTickDelay()
+        clock.advance(to: t0.addingTimeInterval(60))
+        let second = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
+
+        guard case let .updated(snapshot, _) = second else {
+            XCTFail("expected .updated, got \(second)")
+            return
+        }
+        XCTAssertEqual(snapshot.hostIssues, [
+            HostIssue(hostID: slowGhes.id, hostname: "ghes.example.com", message: "接続エラー"),
+        ], "期限待ちでスキップ中も直近の障害は見え続ける")
+        XCTAssertEqual(snapshot.sections[1].errorMessage, "接続エラー(ghes.example.com)")
+    }
+
+    func testInvalidateScheduleForcesAllHostsNextTick() async {
+        let clock = MutableClock(t0)
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        for _ in 0..<2 {
+            await dotCom.enqueueSections(.success(fetched([])))
+            await dotCom.enqueueNotifications(.success(noNotifications))
+            await ghes.enqueueSections(.success(fetched([])))
+            await ghes.enqueueNotifications(.success(noNotifications))
+        }
+        let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
+
+        _ = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
+        _ = await service.nextTickDelay()
+        await service.invalidateSchedule()
+        clock.advance(to: t0.addingTimeInterval(1))
+        _ = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
+
+        let ghesCalls = await ghes.sectionsCallCount
+        XCTAssertEqual(ghesCalls, 2, "強制更新は期限前のホストも取得する")
+        let dotComCalls = await dotCom.sectionsCallCount
+        XCTAssertEqual(dotComCalls, 2)
+    }
+
+    func testAllHostsSkippedTickKeepsPreviousData() async {
+        let clock = MutableClock(t0)
+        let prG = WorkItem.pullRequest(TestData.pr(id: "G"))
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success(fetched([])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.success(fetched([prG])))
+        await ghes.enqueueNotifications(.success(noNotifications))
+        let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
+
+        _ = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
+        _ = await service.nextTickDelay()
+        clock.advance(to: t0.addingTimeInterval(60))
+        // 計画対象(dotCom)がホスト一覧から消え、残りは期限前 → 全ホストスキップ
+        let outcome = await service.tick(configs: [ghesSection], hosts: [slowGhes])
+
+        guard case let .updated(snapshot, events) = outcome else {
+            XCTFail("全ホストスキップは失敗ではない: \(outcome)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections, [TestData.sectionSnapshot(id: ghesSection.id, items: [prG])])
+        XCTAssertEqual(events, [])
     }
 
     func testEnrichUsesTheNotificationsOwnHostClient() async {
@@ -1072,8 +1270,8 @@ final class MultiHostPollingServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.notifications, [nCom], "削除したホストの通知はスナップショットから消える")
         XCTAssertEqual(snapshot.hostIssues, [], "削除したホストは障害としても残らない")
         XCTAssertEqual(events, [])
-        let interval = await service.effectiveInterval(userInterval: 60)
-        XCTAssertEqual(interval, 60, "削除したホストのX-Poll-Intervalに引きずられない")
+        let delay = await service.nextTickDelay()
+        XCTAssertEqual(delay, 60, accuracy: 1, "削除したホストのX-Poll-Interval(300)に引きずられない")
     }
 
     func testMismatchedSectionResultCountFallsBackToPreviousItems() async {

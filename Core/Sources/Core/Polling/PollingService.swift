@@ -55,10 +55,20 @@ public actor PollingService {
     private var snapshotBaselines: [UUID: String] = [:]
     /// 通知の条件付きリクエスト用Last-Modified(ホスト単位)
     private var lastModified: [UUID: String] = [:]
-    /// サーバのX-Poll-Interval(ホスト単位。effectiveIntervalは最大値を使う)
+    /// サーバのX-Poll-Interval(ホスト単位。ホスト間隔との大きい方を期限計算に使う)
     private var serverPollInterval: [UUID: Int] = [:]
     /// レート制限による取得延期(ホスト単位。他ホストはスキップしない)
     private var deferUntil: [UUID: Date] = [:]
+    /// ホスト別の最終取得試行時刻(成功・失敗を問わず)。ホスト別間隔のスケジューリングに使う
+    private var lastFetchedAt: [UUID: Date] = [:]
+    /// ホスト別の直近エラー(取得成功で解消)。期限待ちでスキップ中のtickでも
+    /// 障害表示(hostIssues・セクションのエラー行)を維持するために持ち越す
+    private var lastError: [UUID: TickError] = [:]
+    /// nextTickDelay()が計画した「次のtickで取得するホスト」。
+    /// nil = 全ホスト対象(初回・強制更新・計画なしの直接呼び出し)
+    private var plannedFetch: Set<UUID>?
+    /// 直近のtickに渡されたホスト一覧(nextTickDelayの期限計算に使う)
+    private var knownHosts: [GitHubHost] = []
     /// 通知詳細のキャッシュ(帰属ホスト+コメントURL単位)。失敗したURLはリトライしない。
     private var commentCache: [CommentKey: CommentExcerpt] = [:]
     private var failedCommentURLs: Set<CommentKey> = []
@@ -90,10 +100,13 @@ public actor PollingService {
         let hostByID = Dictionary(hosts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         // 一覧から消えたホストの持ち越し状態は破棄する(条件付きリクエスト・レート制限延期・
-        // クライアントを残さない。effectiveIntervalも削除済みホストに引きずられなくなる)
+        // スケジュール・クライアントを残さない。期限計算も削除済みホストに引きずられなくなる)
         lastModified = lastModified.filter { hostByID[$0.key] != nil }
         serverPollInterval = serverPollInterval.filter { hostByID[$0.key] != nil }
         deferUntil = deferUntil.filter { hostByID[$0.key] != nil }
+        lastFetchedAt = lastFetchedAt.filter { hostByID[$0.key] != nil }
+        lastError = lastError.filter { hostByID[$0.key] != nil }
+        knownHosts = Array(hostByID.values)
         let currentClientKeys = Set(hostByID.values.map(Self.clientKey))
         clients = clients.filter { currentClientKeys.contains($0.key) }
 
@@ -105,17 +118,24 @@ public actor PollingService {
             configsByHost[hostID, default: []].append(config)
         }
 
-        // レート制限延期中のホストはAPIを呼ばない。それ以外は全ホストが対象
-        // (通知はセクションの有無に関わらず全ホストから取得する)
-        var failures: [UUID: TickError] = [:]
+        // 取得対象の選定。レート制限延期中のホストはAPIを呼ばない。
+        // それ以外は「計画対象(nextTickDelayが立てた予定)・期限到来・未取得」のホストだけ取得し、
+        // 期限前のホストはスキップして前回値を保持する(通知はセクションの有無に関わらず対象)。
+        // 計画なし(初回・invalidateSchedule後・直接呼び出し)は従来通り全ホストを取得する
+        let plan = plannedFetch
+        plannedFetch = nil
         var fetchTargets: [GitHubHost] = []
         for host in hostByID.values {
             if let until = deferUntil[host.id], now() < until {
-                failures[host.id] = .rateLimited(until: until)
-            } else {
-                deferUntil[host.id] = nil
-                fetchTargets.append(host)
+                lastError[host.id] = .rateLimited(until: until)
+                continue
             }
+            let isDue = plan == nil
+                || plan?.contains(host.id) == true
+                || lastFetchedAt[host.id].map { now() >= $0.addingTimeInterval(interval(of: host)) } ?? true
+            guard isDue else { continue }
+            deferUntil[host.id] = nil
+            fetchTargets.append(host)
         }
 
         // ホスト単位で並列取得(各ホスト内はセクション → 通知の順)
@@ -144,20 +164,25 @@ public actor PollingService {
             return collected
         }
         for (hostID, result) in results {
+            lastFetchedAt[hostID] = now()
             switch result {
             case let .success(fetch):
                 fetches[hostID] = fetch
+                lastError[hostID] = nil
             case let .failure(error):
                 if case let .rateLimited(until) = error {
                     deferUntil[hostID] = until
                 }
-                failures[hostID] = error
+                lastError[hostID] = error
             }
         }
 
-        // 全ホスト失敗は従来通りtick全体の失敗(前回スナップショットを保持)
-        if fetches.isEmpty, !failures.isEmpty {
-            return .failed(Self.worstError(failures.values))
+        // 全ホストが失敗状態(今回失敗、または失敗のまま期限・レート制限を待機中)のときだけ
+        // tick全体の失敗にする(前回スナップショットを保持)。健全なホストがスキップ中なら
+        // 部分障害としてhostIssuesで可視化しつつ .updated を返す
+        if fetches.isEmpty, !hostByID.isEmpty,
+           hostByID.keys.allSatisfy({ lastError[$0] != nil }) {
+            return .failed(Self.worstError(hostByID.keys.compactMap { lastError[$0] }))
         }
 
         let (snapshot, events) = await apply(
@@ -165,14 +190,40 @@ public actor PollingService {
             hostByID: hostByID,
             configsByHost: configsByHost,
             fetches: fetches,
-            failures: failures
+            hostErrors: lastError
         )
         return .updated(snapshot, events)
     }
 
-    /// max(ユーザー設定, 全ホストのX-Poll-Intervalの最大)
-    public func effectiveInterval(userInterval: TimeInterval) -> TimeInterval {
-        max(userInterval, TimeInterval(serverPollInterval.values.max() ?? 0))
+    /// 次にいずれかのホストの期限(レート制限中は解除時刻との遅い方)が来るまでの秒数。
+    /// 併せて次のtickで取得するホストを計画する(起床時刻までに期限が来るホスト)。
+    /// 下限1秒(ビジーループ防止)。ホスト不明(tick未実行)時は60秒
+    public func nextTickDelay() -> TimeInterval {
+        guard !knownHosts.isEmpty else { return 60 }
+        let reference = now()
+        let attempts = knownHosts.map { host in (host.id, nextAttempt(of: host)) }
+        let earliest = attempts.map(\.1).min() ?? reference
+        let wake = max(earliest, reference.addingTimeInterval(1))
+        // 浮動小数の丸めで期限ちょうどのホストが漏れないよう、僅かな余裕を持たせる
+        plannedFetch = Set(attempts.filter { $0.1 <= wake.addingTimeInterval(0.5) }.map(\.0))
+        return wake.timeIntervalSince(reference)
+    }
+
+    /// 次のtickで全ホストを取得する(セクション定義・ホスト設定変更の即時反映用)。
+    public func invalidateSchedule() {
+        plannedFetch = nil
+    }
+
+    private func interval(of host: GitHubHost) -> TimeInterval {
+        max(host.pollInterval, TimeInterval(serverPollInterval[host.id] ?? 0))
+    }
+
+    private func nextAttempt(of host: GitHubHost) -> Date {
+        let due = (lastFetchedAt[host.id] ?? .distantPast).addingTimeInterval(interval(of: host))
+        if let deferred = deferUntil[host.id] {
+            return max(due, deferred)
+        }
+        return due
     }
 
     /// 既読化した通知をローカル状態から取り除く。
@@ -292,7 +343,7 @@ public actor PollingService {
         hostByID: [UUID: GitHubHost],
         configsByHost: [UUID: [SectionConfig]],
         fetches: [UUID: HostFetch],
-        failures: [UUID: TickError]
+        hostErrors: [UUID: TickError]
     ) async -> (Snapshot, [Event]) {
         // 通知: ホストごとに 更新/304/失敗 を判定し、全ホスト分を統合する。
         // 失敗・スキップ・304のホストは前回分を維持(充実化済み)。一覧から消えたホストの分は落ちる
@@ -369,8 +420,9 @@ public actor PollingService {
                 }
                 sections.append(SectionSnapshot(id: config.id, items: items, errorMessage: result.errorMessage))
             } else {
-                // ホスト単位の失敗。前回値で補完し、ホスト名入りのエラーを表示する
-                let message = failures[hostID].map { Self.hostErrorMessage($0, hostname: host.hostname) }
+                // ホスト単位の失敗・期限待ちスキップ。前回値で補完し、失敗中はホスト名入りのエラーを表示する
+                // (スキップ中も直近エラーが残っていれば表示を維持する。健全なスキップはエラーなし)
+                let message = hostErrors[hostID].map { Self.hostErrorMessage($0, hostname: host.hostname) }
                 if !isKnown {
                     snapshotBaselines.removeValue(forKey: config.id)
                 }
@@ -387,8 +439,9 @@ public actor PollingService {
         snapshotBaselines = snapshotBaselines.filter { configIDs.contains($0.key) }
 
         // 失敗中のホストをUI向けに可視化する(該当ホストの表示が前回値であることを示す)。
+        // 期限待ちでスキップ中のホストも直近エラーが未解消なら含める。
         // messageはホスト名を含まない短形(表示側がhostnameと自由に合成できるように)
-        let hostIssues = failures
+        let hostIssues = hostErrors
             .compactMap { hostID, error -> HostIssue? in
                 guard let host = hostByID[hostID] else { return nil }
                 return HostIssue(
