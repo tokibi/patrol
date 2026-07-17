@@ -581,8 +581,8 @@ final class MultiHostPollingServiceTests: XCTestCase {
             return
         }
         XCTAssertEqual(snapshot.hostIssues, [
-            HostIssue(hostID: ghesHost.id, hostname: "ghes.example.com", message: "接続エラー(ghes.example.com)"),
-        ], "失敗中のホストがスナップショットから分かる(通知ペイン等の表示に使う)")
+            HostIssue(hostID: ghesHost.id, hostname: "ghes.example.com", message: "接続エラー"),
+        ], "失敗中のホストがスナップショットから分かる(サイドバー等の表示に使う。表示側がhostnameと合成する)")
     }
 
     func testRateLimitDeferralIsAlsoReportedAsHostIssue() async {
@@ -606,7 +606,7 @@ final class MultiHostPollingServiceTests: XCTestCase {
             XCTFail("expected .updated, got \(deferred)")
             return
         }
-        XCTAssertEqual(snapshot.hostIssues.map(\.message), ["レート制限中(ghes.example.com)"],
+        XCTAssertEqual(snapshot.hostIssues.map(\.message), ["レート制限中"],
                        "API呼び出しをスキップしている間も障害として見える")
     }
 

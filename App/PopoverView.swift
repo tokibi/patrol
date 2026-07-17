@@ -196,30 +196,36 @@ struct PopoverView: View {
             .padding(.bottom, 2)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 1) {
-                    ForEach(state.configs) { config in
-                        SidebarRow(
-                            config: config,
-                            count: sectionItems(config.id).count,
-                            onSelect: { jumpToSection(config) },
-                            onEdit: { openEditor(config.id) },
-                            onToggleVisibility: { toggleVisibility(config.id) }
-                        )
-                        .dropDestination(for: String.self) { draggedIDs, _ in
-                            guard let draggedID = draggedIDs.first else { return false }
-                            moveSection(draggedID: draggedID, targetID: config.id)
-                            return true
-                        } isTargeted: { targeted in
-                            if targeted {
-                                dropTargetID = config.id.uuidString
-                            } else if dropTargetID == config.id.uuidString {
-                                dropTargetID = nil
-                            }
+                    let groups = hostGroups(state.configs)
+                    ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                        if let host = group.host {
+                            sidebarHostLabel(host, isFirst: index == 0)
                         }
-                        .overlay(alignment: .top) {
-                            if dropTargetID == config.id.uuidString {
-                                RoundedRectangle(cornerRadius: 1)
-                                    .fill(Color.accentColor)
-                                    .frame(height: 2)
+                        ForEach(group.configs) { config in
+                            SidebarRow(
+                                config: config,
+                                count: sectionItems(config.id).count,
+                                onSelect: { jumpToSection(config) },
+                                onEdit: { openEditor(config.id) },
+                                onToggleVisibility: { toggleVisibility(config.id) }
+                            )
+                            .dropDestination(for: String.self) { draggedIDs, _ in
+                                guard let draggedID = draggedIDs.first else { return false }
+                                moveSection(draggedID: draggedID, targetID: config.id)
+                                return true
+                            } isTargeted: { targeted in
+                                if targeted {
+                                    dropTargetID = config.id.uuidString
+                                } else if dropTargetID == config.id.uuidString {
+                                    dropTargetID = nil
+                                }
+                            }
+                            .overlay(alignment: .top) {
+                                if dropTargetID == config.id.uuidString {
+                                    RoundedRectangle(cornerRadius: 1)
+                                        .fill(Color.accentColor)
+                                        .frame(height: 2)
+                                }
                             }
                         }
                     }
@@ -237,6 +243,27 @@ struct PopoverView: View {
             .padding(6)
         }
         .frame(width: sidebarWidth)
+    }
+
+    /// ホストのグループ見出し(2ホスト以上のときのみ)。障害中はグレーの注記を添える
+    /// (色は灯さない — アプリ内で行動できない継続状態のため)。
+    private func sidebarHostLabel(_ host: GitHubHost, isFirst: Bool) -> some View {
+        let issue = state.snapshot?.hostIssues.first { $0.hostID == host.id }
+        return HStack(spacing: 4) {
+            Text(host.hostname)
+                .foregroundStyle(.tertiary)
+            if let issue {
+                Text("·")
+                    .foregroundStyle(.quaternary)
+                Text(issue.message)
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .font(.system(size: 11, weight: .medium))
+        .lineLimit(1)
+        .padding(.leading, 8)
+        .padding(.top, isFirst ? 4 : 12)
+        .padding(.bottom, 3)
     }
 
     // MARK: - Pane resizing(各ペインが自分の幅を持ち、全体幅は導出する)
@@ -340,6 +367,33 @@ struct PopoverView: View {
         state.snapshot?.sections.first { $0.id == id }?.items ?? []
     }
 
+    // MARK: - Host grouping(ホスト2つ以上のときサイドバー・一覧をホスト別に表示する)
+
+    /// ホストごとの表示グループ。セクションの相対順は保存順を保つ。
+    /// ホスト1つならラベルなしの1グループ(従来と同じ見た目)。
+    /// 一覧にないホストを参照するセクションは末尾にまとめる(一覧側でエラー表示される)
+    private func hostGroups(_ configs: [SectionConfig]) -> [(host: GitHubHost?, configs: [SectionConfig])] {
+        let hosts = HostStore().load()
+        guard hosts.count > 1 else { return [(nil, configs)] }
+        var groups: [(host: GitHubHost?, configs: [SectionConfig])] = hosts.map { host in
+            (host, configs.filter { ($0.hostID ?? GitHubHost.dotCom.id) == host.id })
+        }
+        let knownIDs = Set(hosts.map(\.id))
+        let orphans = configs.filter { config in
+            guard let hostID = config.hostID else { return false }
+            return !knownIDs.contains(hostID)
+        }
+        if !orphans.isEmpty {
+            groups.append((nil, orphans))
+        }
+        return groups
+    }
+
+    /// ホスト別グループを平坦化した表示順(一覧ペインもサイドバーと同じ順で並べる)
+    private var orderedConfigs: [SectionConfig] {
+        hostGroups(state.configs).flatMap(\.configs)
+    }
+
     /// サイドバー行クリック: 対象セクションを展開して一覧の該当位置へスクロールする。
     /// 非表示セクションは表示に切り替えてからジャンプする(クリックが空振りしないように)。
     private func jumpToSection(_ config: SectionConfig) {
@@ -395,7 +449,7 @@ struct PopoverView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    let visibleConfigs = state.configs.filter(\.isVisible)
+                    let visibleConfigs = orderedConfigs.filter(\.isVisible)
                     if visibleConfigs.isEmpty {
                         Text("表示中のセクションがありません(サイドバーから追加・表示できます)")
                             .font(.system(size: 12))
@@ -533,6 +587,9 @@ struct PopoverView: View {
         guard let from = sections.firstIndex(where: { $0.id.uuidString == draggedID }),
               let target = sections.firstIndex(where: { $0.id == targetID }),
               from != target else { return }
+        // 表示はホスト別グループなので、ホストをまたぐ移動は意味を持たない(見た目が動かず混乱する)
+        guard (sections[from].hostID ?? GitHubHost.dotCom.id) == (sections[target].hostID ?? GitHubHost.dotCom.id)
+        else { return }
         let moved = sections.remove(at: from)
         sections.insert(moved, at: target)
         SectionConfigStore().save(sections)
@@ -898,13 +955,8 @@ struct PopoverView: View {
         case .networkError:
             ("オフライン — 前回の取得結果を表示しています", .secondary)
         default:
-            // 一部ホストだけ失敗している場合(GHESがVPN外で到達不能など)。
-            // アプリ内で行動できない継続状態なので、オフラインバナーと同じ静かなトーンにする
-            if let issues = state.snapshot?.hostIssues, !issues.isEmpty {
-                (issues.map(\.message).joined(separator: " / ") + " — 前回の取得結果を表示しています", .secondary)
-            } else {
-                nil
-            }
+            // ホスト単位の障害はサイドバーのホスト見出しに常設表示される(バナーには出さない)
+            nil
         }
         guard let content else { return Optional<AnyView>.none }
         return AnyView(

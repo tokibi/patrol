@@ -239,15 +239,19 @@ public actor PollingService {
         return hasRateLimit ? .rateLimited(until: earliestReset) : .network
     }
 
-    private static func hostErrorMessage(_ error: TickError, hostname: String) -> String {
+    private static func hostErrorLabel(_ error: TickError) -> String {
         switch error {
         case .auth:
-            "認証エラー(\(hostname))"
+            "認証エラー"
         case .rateLimited:
-            "レート制限中(\(hostname))"
+            "レート制限中"
         case .network:
-            "接続エラー(\(hostname))"
+            "接続エラー"
         }
+    }
+
+    private static func hostErrorMessage(_ error: TickError, hostname: String) -> String {
+        "\(hostErrorLabel(error))(\(hostname))"
     }
 
     private func apply(
@@ -333,14 +337,15 @@ public actor PollingService {
             }
         }
 
-        // 失敗中のホストをUI向けに可視化する(該当ホストの表示が前回値であることを示す)
+        // 失敗中のホストをUI向けに可視化する(該当ホストの表示が前回値であることを示す)。
+        // messageはホスト名を含まない短形(表示側がhostnameと自由に合成できるように)
         let hostIssues = failures
             .compactMap { hostID, error -> HostIssue? in
                 guard let host = hostByID[hostID] else { return nil }
                 return HostIssue(
                     hostID: hostID,
                     hostname: host.hostname,
-                    message: Self.hostErrorMessage(error, hostname: host.hostname)
+                    message: Self.hostErrorLabel(error)
                 )
             }
             .sorted { $0.hostname < $1.hostname }
