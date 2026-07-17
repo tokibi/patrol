@@ -31,6 +31,13 @@ public actor PollingService {
         let notifications: NotificationsResult
     }
 
+    /// コメントキャッシュのキー。URLだけだとホストをまたいで衝突し、
+    /// あるホストが同じURLで別ホストのクライアント・キャッシュ内容を横取りできてしまう
+    private struct CommentKey: Hashable, Sendable {
+        let hostID: UUID
+        let url: URL
+    }
+
     private let clientFor: @Sendable (GitHubHost) -> any GitHubFetching
     private let refreshToken: @Sendable (_ hostname: String) async throws -> Void
     private let now: @Sendable () -> Date
@@ -47,9 +54,9 @@ public actor PollingService {
     private var serverPollInterval: [UUID: Int] = [:]
     /// レート制限による取得延期(ホスト単位。他ホストはスキップしない)
     private var deferUntil: [UUID: Date] = [:]
-    /// 通知詳細のキャッシュ(コメントURL単位)。失敗したURLはリトライしない。
-    private var commentCache: [URL: CommentExcerpt] = [:]
-    private var failedCommentURLs: Set<URL> = []
+    /// 通知詳細のキャッシュ(帰属ホスト+コメントURL単位)。失敗したURLはリトライしない。
+    private var commentCache: [CommentKey: CommentExcerpt] = [:]
+    private var failedCommentURLs: Set<CommentKey> = []
 
     public init(
         clientFor: @escaping @Sendable (GitHubHost) -> any GitHubFetching,
@@ -274,7 +281,7 @@ public actor PollingService {
         // 失敗・スキップ・304のホストは前回分を維持(充実化済み)。一覧から消えたホストの分は落ちる
         let previousNotifications = previousSnapshot?.notifications ?? []
         var keptNotifications: [NotificationItem] = []
-        var updatedGroups: [(client: any GitHubFetching, items: [NotificationItem])] = []
+        var updatedGroups: [(hostID: UUID, client: any GitHubFetching, items: [NotificationItem])] = []
         for host in hostByID.values {
             switch fetches[host.id]?.notifications {
             case .none:
@@ -284,14 +291,16 @@ public actor PollingService {
                 serverPollInterval[host.id] = pollInterval ?? serverPollInterval[host.id]
             case let .updated(newItems, newLastModified, pollInterval):
                 // RESTデコード時はホストを知らないため、ここで取得元ホストを帰属させる
-                updatedGroups.append((client(for: host), newItems.map { $0.assigned(to: host.id) }))
+                updatedGroups.append((host.id, client(for: host), newItems.map { $0.assigned(to: host.id) }))
                 lastModified[host.id] = newLastModified ?? lastModified[host.id]
                 serverPollInterval[host.id] = pollInterval ?? serverPollInterval[host.id]
             }
         }
         let enrichedNew = await enrich(
             updatedGroups,
-            retainedURLs: Set(keptNotifications.compactMap(\.latestCommentURL))
+            retained: Set(keptNotifications.compactMap { item in
+                item.latestCommentURL.map { CommentKey(hostID: item.hostID, url: $0) }
+            })
         )
         let notificationItems = (keptNotifications + enrichedNew)
             .sorted { $0.updatedAt > $1.updatedAt }
@@ -377,50 +386,51 @@ public actor PollingService {
         return (snapshot, events)
     }
 
-    /// 通知に最新コメントの抜粋を充填する。コメントURL単位でキャッシュし、
+    /// 通知に最新コメントの抜粋を充填する。帰属ホスト+コメントURL単位でキャッシュし、
     /// 未取得分だけ帰属ホストのクライアントで並列取得する。
     /// 失敗はそのまま(表示は従来通り)でリトライしない。
-    /// `retainedURLs` は今回更新のなかったホストの現役URL(キャッシュを消さないために渡す)。
+    /// `retained` は今回更新のなかったホストの現役キー(キャッシュを消さないために渡す)。
     private func enrich(
-        _ groups: [(client: any GitHubFetching, items: [NotificationItem])],
-        retainedURLs: Set<URL>
+        _ groups: [(hostID: UUID, client: any GitHubFetching, items: [NotificationItem])],
+        retained: Set<CommentKey>
     ) async -> [NotificationItem] {
-        var clientByURL: [URL: any GitHubFetching] = [:]
+        var clientByKey: [CommentKey: any GitHubFetching] = [:]
         for group in groups {
             for url in group.items.compactMap(\.latestCommentURL) {
-                clientByURL[url] = group.client
+                clientByKey[CommentKey(hostID: group.hostID, url: url)] = group.client
             }
         }
-        let currentURLs = Set(clientByURL.keys).union(retainedURLs)
-        let pending = Set(clientByURL.keys).subtracting(commentCache.keys).subtracting(failedCommentURLs)
+        let currentKeys = Set(clientByKey.keys).union(retained)
+        let pending = Set(clientByKey.keys).subtracting(commentCache.keys).subtracting(failedCommentURLs)
 
         if !pending.isEmpty {
-            let fetched = await withTaskGroup(of: (URL, CommentExcerpt?).self) { group in
-                for url in pending {
-                    guard let client = clientByURL[url] else { continue }
-                    group.addTask { (url, try? await client.fetchComment(url: url)) }
+            let fetched = await withTaskGroup(of: (CommentKey, CommentExcerpt?).self) { group in
+                for key in pending {
+                    guard let client = clientByKey[key] else { continue }
+                    group.addTask { (key, try? await client.fetchComment(url: key.url)) }
                 }
-                var results: [(URL, CommentExcerpt?)] = []
+                var results: [(CommentKey, CommentExcerpt?)] = []
                 for await result in group {
                     results.append(result)
                 }
                 return results
             }
-            for (url, excerpt) in fetched {
+            for (key, excerpt) in fetched {
                 if let excerpt {
-                    commentCache[url] = excerpt
+                    commentCache[key] = excerpt
                 } else {
-                    failedCommentURLs.insert(url)
+                    failedCommentURLs.insert(key)
                 }
             }
         }
 
         // 既読になった通知の分は捨ててキャッシュの成長を抑える
-        commentCache = commentCache.filter { currentURLs.contains($0.key) }
-        failedCommentURLs = failedCommentURLs.intersection(currentURLs)
+        commentCache = commentCache.filter { currentKeys.contains($0.key) }
+        failedCommentURLs = failedCommentURLs.intersection(currentKeys)
 
         return groups.flatMap(\.items).map { item in
-            guard let url = item.latestCommentURL, let excerpt = commentCache[url] else { return item }
+            guard let url = item.latestCommentURL,
+                  let excerpt = commentCache[CommentKey(hostID: item.hostID, url: url)] else { return item }
             var enriched = item
             enriched.commentAuthor = excerpt.author
             enriched.commentExcerpt = excerpt.body

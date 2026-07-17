@@ -23,6 +23,13 @@ extension GitHubClient {
     /// コメントAPI(`latest_comment_url`)から投稿者と本文を取得する。
     /// issue/PR本体のURLが渡された場合もbody/user構造は同じ。
     public func fetchComment(url: URL) async throws -> CommentExcerpt {
+        // latest_comment_urlはサーバー提供値。トークン付きリクエストは自ホストのHTTPSにしか送らない
+        // (侵害されたホストが任意のURLへ自ホストのトークンを流出させるのを防ぐ)
+        guard url.scheme == "https",
+              url.host()?.lowercased() == endpoint.restBaseURL.host()?.lowercased(),
+              url.port == endpoint.restBaseURL.port else {
+            throw GitHubClientError.untrustedURL(url)
+        }
         let request = try await authorizedRequest(url: url)
         var withAccept = request
         withAccept.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")

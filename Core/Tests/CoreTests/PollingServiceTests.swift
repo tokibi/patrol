@@ -911,6 +911,41 @@ final class MultiHostPollingServiceTests: XCTestCase {
         XCTAssertNil(dotComFetches, "他ホストのクライアントでは取得しない")
     }
 
+    func testNotModifiedHostRetainsItsCommentCacheWhileOthersUpdate() async {
+        let commentURL = URL(string: "https://ghes.example.com/api/v3/repos/o/r/issues/comments/1")!
+        let nGhes = TestData.notification(id: "G1", latestCommentURL: commentURL)
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await ghes.stubComment(commentURL, result: .success(CommentExcerpt(author: "bob", body: "done")))
+        // tick1: GHESが通知+コメント取得。tick2: GHESは304、dotComは更新(enrichが走る)。
+        // tick3: GHESが同じ通知を再送 → キャッシュが残っていれば再取得しない
+        await dotCom.enqueueSections(.success([]))
+        await dotCom.enqueueNotifications(.success(.updated(items: [], lastModified: "LMC1", pollInterval: nil)))
+        await dotCom.enqueueSections(.success([]))
+        await dotCom.enqueueNotifications(.success(.updated(items: [], lastModified: "LMC2", pollInterval: nil)))
+        await dotCom.enqueueSections(.success([]))
+        await dotCom.enqueueNotifications(.success(.notModified(pollInterval: nil)))
+        await ghes.enqueueSections(.success([]))
+        await ghes.enqueueNotifications(.success(.updated(items: [nGhes], lastModified: "LMG1", pollInterval: nil)))
+        await ghes.enqueueSections(.success([]))
+        await ghes.enqueueNotifications(.success(.notModified(pollInterval: nil)))
+        await ghes.enqueueSections(.success([]))
+        await ghes.enqueueNotifications(.success(.updated(items: [nGhes], lastModified: "LMG3", pollInterval: nil)))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        _ = await service.tick(configs: [], hosts: hosts)
+        _ = await service.tick(configs: [], hosts: hosts)
+        let third = await service.tick(configs: [], hosts: hosts)
+
+        guard case let .updated(snapshot, _) = third else {
+            XCTFail("expected .updated, got \(third)")
+            return
+        }
+        XCTAssertEqual(snapshot.notifications[0].commentExcerpt, "done", "抜粋は表示され続ける")
+        let fetchCount = await ghes.commentFetchCounts[commentURL]
+        XCTAssertEqual(fetchCount, 1, "304中のホストのキャッシュは他ホストの更新で消えない(再取得しない)")
+    }
+
     func testSectionWithUnknownHostShowsErrorWithoutBreakingOthers() async {
         let orphan = TestData.section(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000030")!,

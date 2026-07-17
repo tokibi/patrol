@@ -21,6 +21,8 @@ public enum GitHubClientError: Error, Equatable {
     case http(status: Int)
     /// dataがnullでerrorsのみ返ったとき(メッセージ一覧)
     case graphQL([String])
+    /// サーバー提供のURLが自ホスト外を指していた(トークン付きリクエストを送らない)
+    case untrustedURL(URL)
 }
 
 public struct SectionFetchResult: Equatable, Sendable {

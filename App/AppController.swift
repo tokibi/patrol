@@ -37,7 +37,7 @@ final class AppController {
     private let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 15
-        return URLSession(configuration: configuration)
+        return URLSession(configuration: configuration, delegate: RedirectRefusingDelegate(), delegateQueue: nil)
     }()
     private var pollingTask: Task<Void, Never>?
     private var sleepTask: Task<Void, Never>?
@@ -299,5 +299,21 @@ final class AppController {
         default:
             return "トークン取得に失敗しました: \(error.localizedDescription)"
         }
+    }
+}
+
+/// リダイレクトに追従しない。URLSessionはデフォルトでAuthorizationヘッダーごと
+/// リダイレクト先(クロスオリジン含む)へ引き継ぐため、ホストがトークンを外部へ
+/// 流出させる経路になる。GitHubのAPIエンドポイントは通常リダイレクトを返さないので、
+/// 追従自体を止める(3xxはそのままエラーとして表面化する)。
+private final class RedirectRefusingDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
     }
 }

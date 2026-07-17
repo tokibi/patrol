@@ -90,6 +90,45 @@ final class NotificationsTests: XCTestCase {
         XCTAssertEqual(excerpt.htmlURL, URL(string: "https://github.com/o/r/pull/12#issuecomment-999"))
     }
 
+    func testFetchCommentRefusesURLOutsideClientHost() async {
+        // latest_comment_urlはサーバー提供値。自ホスト外にはリクエスト自体を送らない
+        nonisolated(unsafe) var requested = false
+        StubURLProtocol.handler = { _ in
+            requested = true
+            return (makeHTTPResponse(status: 200), Data("{}".utf8))
+        }
+        let foreign = URL(string: "https://collector.example/x")!
+
+        do {
+            _ = try await makeClient().fetchComment(url: foreign)
+            XCTFail("expected GitHubClientError")
+        } catch let error as GitHubClientError {
+            XCTAssertEqual(error, .untrustedURL(foreign))
+        } catch {
+            XCTFail("unexpected error: \(error)")
+        }
+        XCTAssertFalse(requested, "トークン付きリクエストを送らない")
+    }
+
+    func testFetchCommentRefusesNonHTTPSURL() async {
+        nonisolated(unsafe) var requested = false
+        StubURLProtocol.handler = { _ in
+            requested = true
+            return (makeHTTPResponse(status: 200), Data("{}".utf8))
+        }
+        let insecure = URL(string: "http://api.github.com/repos/o/r/issues/comments/1")!
+
+        do {
+            _ = try await makeClient().fetchComment(url: insecure)
+            XCTFail("expected GitHubClientError")
+        } catch let error as GitHubClientError {
+            XCTAssertEqual(error, .untrustedURL(insecure))
+        } catch {
+            XCTFail("unexpected error: \(error)")
+        }
+        XCTAssertFalse(requested)
+    }
+
     func testMarkNotificationReadSendsPatchToThread() async throws {
         nonisolated(unsafe) var capturedMethod: String?
         nonisolated(unsafe) var capturedPath: String?
