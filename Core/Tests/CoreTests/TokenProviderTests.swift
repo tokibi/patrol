@@ -33,7 +33,30 @@ final class TokenProviderTests: XCTestCase {
         XCTAssertEqual(first, "gho_abc123")
         XCTAssertEqual(second, "gho_abc123")
         let calls = await runner.calls
-        XCTAssertEqual(calls, [FakeRunner.Call(executable: "gh", arguments: ["auth", "token"])])
+        XCTAssertEqual(calls, [FakeRunner.Call(
+            executable: "gh",
+            arguments: ["auth", "token", "--hostname", "github.com"]
+        )], "引数なしはgithub.comとして取得する")
+    }
+
+    func testCachesTokensPerHostname() async throws {
+        let runner = FakeRunner(results: [.success("tok_com\n"), .success("tok_ghes\n")])
+        let provider = TokenProvider(runner: runner)
+
+        let dotCom = try await provider.token()
+        let ghes = try await provider.token(hostname: "ghes.example.com")
+        let dotComAgain = try await provider.token()
+        let ghesAgain = try await provider.token(hostname: "ghes.example.com")
+
+        XCTAssertEqual(dotCom, "tok_com")
+        XCTAssertEqual(ghes, "tok_ghes")
+        XCTAssertEqual(dotComAgain, "tok_com", "別ホストの取得でキャッシュが壊れない")
+        XCTAssertEqual(ghesAgain, "tok_ghes")
+        let calls = await runner.calls
+        XCTAssertEqual(calls.map(\.arguments), [
+            ["auth", "token", "--hostname", "github.com"],
+            ["auth", "token", "--hostname", "ghes.example.com"],
+        ])
     }
 
     func testForceRefreshRerunsCommand() async throws {
@@ -46,6 +69,41 @@ final class TokenProviderTests: XCTestCase {
         XCTAssertEqual(refreshed, "tok2")
         let callCount = await runner.calls.count
         XCTAssertEqual(callCount, 2)
+    }
+
+    func testForceRefreshOnlyInvalidatesThatHost() async throws {
+        let runner = FakeRunner(results: [.success("tok_com\n"), .success("tok_ghes1\n"), .success("tok_ghes2\n")])
+        let provider = TokenProvider(runner: runner)
+
+        _ = try await provider.token()
+        _ = try await provider.token(hostname: "ghes.example.com")
+        let refreshed = try await provider.token(hostname: "ghes.example.com", forceRefresh: true)
+        let dotCom = try await provider.token()
+
+        XCTAssertEqual(refreshed, "tok_ghes2")
+        XCTAssertEqual(dotCom, "tok_com", "他ホストのforceRefreshはgithub.comのキャッシュに影響しない")
+        let callCount = await runner.calls.count
+        XCTAssertEqual(callCount, 3)
+    }
+
+    func testNotLoggedInHostDoesNotAffectOtherHosts() async throws {
+        let failure = CommandFailure(exitCode: 1, stderr: "not logged in to ghes.example.com")
+        let runner = FakeRunner(results: [.success("tok_com\n"), .failure(failure)])
+        let provider = TokenProvider(runner: runner)
+
+        let dotCom = try await provider.token()
+        do {
+            _ = try await provider.token(hostname: "ghes.example.com")
+            XCTFail("expected TokenError")
+        } catch let error as TokenError {
+            XCTAssertEqual(error, .notLoggedIn("not logged in to ghes.example.com"))
+        } catch {
+            XCTFail("unexpected error: \(error)")
+        }
+
+        XCTAssertEqual(dotCom, "tok_com")
+        let cached = try await provider.token()
+        XCTAssertEqual(cached, "tok_com", "失敗した別ホストがgithub.comのキャッシュを壊さない")
     }
 
     func testExecutableNotFoundMapsToGhNotInstalled() async {

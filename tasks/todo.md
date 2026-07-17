@@ -597,16 +597,16 @@
 **Description:** `token()` を `token(hostname: String = "github.com", forceRefresh: Bool = false)` に変更し、`gh auth token --hostname <hostname>` を実行する。キャッシュをhostname単位の辞書にする。`forceRefresh` は該当ホストのみ再取得する。
 
 **Acceptance criteria:**
-- [ ] hostnameごとに `--hostname` 付きでrunnerが呼ばれ、キャッシュもhostname単位(別ホストの取得が他ホストのキャッシュを壊さない)
-- [ ] 引数なし呼び出しは `github.com` として動く(既存テストの挙動維持)
-- [ ] 未ログインホストは `.notLoggedIn(stderr)` になる(他ホストには影響しない)
+- [x] hostnameごとに `--hostname` 付きでrunnerが呼ばれ、キャッシュもhostname単位(別ホストの取得が他ホストのキャッシュを壊さない)
+- [x] 引数なし呼び出しは `github.com` として動く(`--hostname github.com` は同義)
+- [x] 未ログインホストは `.notLoggedIn(stderr)` になる(他ホストには影響しない)
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス
+- [x] `cd Core && swift test` がパス(70テスト)
 
 **Dependencies:** None / **Files:** `Core/Sources/Core/Auth/TokenProvider.swift`, `Core/Tests/CoreTests/TokenProviderTests.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: support per-host tokens in TokenProvider`
+- [x] 完了 → コミット: `feat: support per-host tokens in TokenProvider`
 
 ### Task 35: PollingService — ホスト別セクション取得とエラー分離
 

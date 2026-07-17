@@ -5,23 +5,23 @@ public enum TokenError: Error, Equatable {
     case notLoggedIn(String)
 }
 
-/// `gh auth token` で取得したトークンをメモリにのみ保持する。
+/// `gh auth token --hostname <host>` で取得したトークンをメモリにのみ保持する(hostname単位)。
 public actor TokenProvider {
     private let runner: any CommandRunning
-    private var cached: String?
+    private var cached: [String: String] = [:]
 
     public init(runner: any CommandRunning = ProcessCommandRunner()) {
         self.runner = runner
     }
 
-    public func token(forceRefresh: Bool = false) async throws -> String {
-        if !forceRefresh, let cached {
+    public func token(hostname: String = "github.com", forceRefresh: Bool = false) async throws -> String {
+        if !forceRefresh, let cached = cached[hostname] {
             return cached
         }
 
         let output: String
         do {
-            output = try await runner.run("gh", ["auth", "token"])
+            output = try await runner.run("gh", ["auth", "token", "--hostname", hostname])
         } catch is CommandError {
             throw TokenError.ghNotInstalled
         } catch let failure as CommandFailure {
@@ -32,7 +32,7 @@ public actor TokenProvider {
         guard !token.isEmpty else {
             throw TokenError.notLoggedIn("gh auth token returned no output")
         }
-        cached = token
+        cached[hostname] = token
         return token
     }
 }

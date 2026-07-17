@@ -324,7 +324,7 @@ SPEC.mdで先送りにしていたGHES実対応。アプリ全体で1組だっ�
 
 - [x] Task 32: GitHubHost + HostStore — ホスト定義とURL導出(Core)
 - [x] Task 33: SectionConfig.hostID / NotificationItemのホスト帰属(Core)
-- [ ] Task 34: TokenProvider — ホスト別トークン(Core)
+- [x] Task 34: TokenProvider — ホスト別トークン(Core)
 - [ ] Task 35: PollingService — ホスト別セクション取得とエラー分離(Core)
 - [ ] Task 36: PollingService — 通知のマルチホスト統合(Core)
 - [ ] Task 37: AppController — ホスト別クライアント結線と既読ルーティング(App)
