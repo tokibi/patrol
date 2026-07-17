@@ -107,6 +107,12 @@ struct PopoverView: View {
         .background(Color(nsColor: .windowBackgroundColor))
         // UI文言は日本語ハードコードなので、相対時刻などのロケール依存文字列も日本語に固定する
         .environment(\.locale, Locale(identifier: "ja_JP"))
+        // 保存済みの幅が現在のペイン構成で成立するとは限らない(閉じた状態で保存→表示して起動)
+        .onAppear {
+            if notificationsPaneVisible {
+                reconcilePaneWidths()
+            }
+        }
     }
 
     // MARK: - Section editor dialog(同一ウィンドウ内のモーダル。シートはポップオーバーを閉じてしまう)
@@ -292,6 +298,15 @@ struct PopoverView: View {
 
     private func clamp(_ value: CGFloat, min lower: CGFloat, max upper: CGFloat) -> CGFloat {
         Swift.min(Swift.max(value, lower), Swift.max(lower, upper))
+    }
+
+    /// クランプはドラッグ中しか働かないため、通知ペインを閉じている間に許された
+    /// 幅の組み合わせ(サイドバー拡大・全体縮小)は再表示時に成立しないことがある。
+    /// ペインの表示切り替え時と表示時に呼び、全ペインが収まる不変条件を回復する
+    private func reconcilePaneWidths() {
+        notificationColumnWidth = clampedNotificationColumnWidth(notificationColumnWidth)
+        popoverWidth = clampedPopoverWidth(popoverWidth)
+        commitPaneWidths()
     }
 
     private func sectionItems(_ id: UUID) -> [WorkItem] {
@@ -583,6 +598,9 @@ struct PopoverView: View {
                     notificationsPaneVisible,
                     forKey: AppController.DefaultsKey.notificationsPaneVisible
                 )
+                if notificationsPaneVisible {
+                    reconcilePaneWidths()
+                }
             }
             Spacer()
         }
@@ -1273,9 +1291,10 @@ struct InlineSectionEditor: View {
     }
 }
 
-/// ドラッグで幅をリサイズする不可視ハンドル。
-/// カーソルはAppKitのcursor rect(`resetCursorRects`)で管理する。SwiftUIの
-/// onHover + NSCursor.push/popだとリサイズ中の再描画でカーソルが即座に矢印へ戻る。
+/// ドラッグで幅をリサイズする不可視ハンドル。カーソルは `NSTrackingArea` で管理する:
+/// SwiftUIのonHover + NSCursor.push/popは再描画のたびに矢印へ戻され、AppKitの
+/// cursor rect(`resetCursorRects`)はSwiftUIホスティング下では機能しないため、
+/// ハンドル上のマウス移動のたびに設定し直してSwiftUI側の上書きに勝ち続ける。
 /// 移動量はスクリーン座標で取る(全体幅の変更中はウィンドウ座標系自体がずれるため)。
 private struct WidthDragHandle: NSViewRepresentable {
     /// ハンドルを右へドラッグしたとき値が増えるなら+1、減るなら-1
@@ -1303,19 +1322,21 @@ private struct WidthDragHandle: NSViewRepresentable {
 
         private var baseValue: CGFloat?
         private var baseMouseX: CGFloat?
+        private var trackingArea: NSTrackingArea?
 
-        // cursor rect(resetCursorRects)はSwiftUIホスティング下では呼ばれない/効かない。
-        // SwiftUI自身のカーソル管理が矢印へ戻し続けるため、トラッキングエリアで
-        // ハンドル上のマウス移動を毎イベント受けて、そのたびに設定し直して上書きに勝つ
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
-            trackingAreas.forEach(removeTrackingArea)
-            addTrackingArea(NSTrackingArea(
+            if let trackingArea {
+                removeTrackingArea(trackingArea)
+            }
+            let area = NSTrackingArea(
                 rect: bounds,
                 options: [.mouseEnteredAndExited, .mouseMoved, .cursorUpdate, .activeAlways],
                 owner: self,
                 userInfo: nil
-            ))
+            )
+            addTrackingArea(area)
+            trackingArea = area
         }
 
         override func mouseEntered(with event: NSEvent) { NSCursor.resizeLeftRight.set() }
