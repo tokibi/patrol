@@ -96,7 +96,10 @@ struct GeneralSettingsView: View {
     private var addHostRow: some View {
         if addingHost {
             HStack {
-                TextField("ホスト名(例: ghes.example.com)", text: $newHostname)
+                // Form内のTextFieldはタイトルを左ラベルとして描くため、
+                // ラベルを隠してプレースホルダー(prompt)で案内する
+                TextField("ホスト名", text: $newHostname, prompt: Text("ホスト名(例: ghes.example.com)"))
+                    .labelsHidden()
                     .focused($hostFieldFocused)
                     .onSubmit(addHost)
                     .onAppear { hostFieldFocused = true }
