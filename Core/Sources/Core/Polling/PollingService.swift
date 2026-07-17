@@ -333,7 +333,19 @@ public actor PollingService {
             }
         }
 
-        let snapshot = Snapshot(sections: sections, notifications: notificationItems)
+        // 失敗中のホストをUI向けに可視化する(該当ホストの表示が前回値であることを示す)
+        let hostIssues = failures
+            .compactMap { hostID, error -> HostIssue? in
+                guard let host = hostByID[hostID] else { return nil }
+                return HostIssue(
+                    hostID: hostID,
+                    hostname: host.hostname,
+                    message: Self.hostErrorMessage(error, hostname: host.hostname)
+                )
+            }
+            .sorted { $0.hostname < $1.hostname }
+
+        let snapshot = Snapshot(sections: sections, notifications: notificationItems, hostIssues: hostIssues)
 
         // クエリが変わったセクション(取得失敗中の新クエリ含む)は差分の対象から外す
         // → 「新しくマッチした」の基準は変更後に初めて成功した取得結果になる

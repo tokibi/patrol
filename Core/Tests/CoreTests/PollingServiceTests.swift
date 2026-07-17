@@ -564,6 +564,70 @@ final class MultiHostPollingServiceTests: XCTestCase {
         XCTAssertEqual(hostnames, ["ghes.example.com"], "リフレッシュは該当ホストのhostnameで行う")
     }
 
+    // MARK: - ホスト障害の可視化(Task 40)
+
+    func testHostFailureIsReportedAsHostIssue() async {
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success([]))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.failure(URLError(.notConnectedToInternet)))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        let outcome = await service.tick(configs: [], hosts: hosts)
+
+        guard case let .updated(snapshot, _) = outcome else {
+            XCTFail("expected .updated, got \(outcome)")
+            return
+        }
+        XCTAssertEqual(snapshot.hostIssues, [
+            HostIssue(hostID: ghesHost.id, hostname: "ghes.example.com", message: "接続エラー(ghes.example.com)"),
+        ], "失敗中のホストがスナップショットから分かる(通知ペイン等の表示に使う)")
+    }
+
+    func testRateLimitDeferralIsAlsoReportedAsHostIssue() async {
+        let t0 = Date(timeIntervalSince1970: 1_780_000_000)
+        let resetAt = t0.addingTimeInterval(100)
+        let clock = MutableClock(t0)
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        for _ in 0..<2 {
+            await dotCom.enqueueSections(.success([]))
+            await dotCom.enqueueNotifications(.success(noNotifications))
+        }
+        await ghes.enqueueSections(.failure(GitHubClientError.rateLimited(resetAt: resetAt)))
+        let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
+
+        _ = await service.tick(configs: [], hosts: hosts)
+        clock.advance(to: t0.addingTimeInterval(10))
+        let deferred = await service.tick(configs: [], hosts: hosts)
+
+        guard case let .updated(snapshot, _) = deferred else {
+            XCTFail("expected .updated, got \(deferred)")
+            return
+        }
+        XCTAssertEqual(snapshot.hostIssues.map(\.message), ["レート制限中(ghes.example.com)"],
+                       "API呼び出しをスキップしている間も障害として見える")
+    }
+
+    func testHostIssuesAreEmptyWhenAllHostsSucceed() async {
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success([]))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.success([]))
+        await ghes.enqueueNotifications(.success(noNotifications))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        let outcome = await service.tick(configs: [], hosts: hosts)
+
+        guard case let .updated(snapshot, _) = outcome else {
+            XCTFail("expected .updated, got \(outcome)")
+            return
+        }
+        XCTAssertEqual(snapshot.hostIssues, [])
+    }
+
     // MARK: - 通知のマルチホスト統合(Task 36)
 
     func testMergesAndTagsNotificationsAcrossHostsSortedByUpdatedAt() async {

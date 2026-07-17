@@ -474,7 +474,8 @@ struct PopoverView: View {
             .id(config.id.uuidString)
 
             if let errorMessage = sectionSnapshot?.errorMessage {
-                Text("クエリエラー: \(errorMessage)")
+                // ホスト障害("接続エラー(host)")とクエリ不正の両方が入る。メッセージは自己記述的
+                Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                     .font(.system(size: 12))
                     .foregroundStyle(.red)
                     .lineLimit(2)
@@ -879,7 +880,7 @@ struct PopoverView: View {
 
     // MARK: - Status banner
 
-    /// 通常時は出ないバナー。異常時(認証・レート制限・ネットワーク断)だけ現れる(騒がない)。
+    /// 通常時は出ないバナー。異常時(認証・レート制限・ネットワーク断・一部ホストの障害)だけ現れる(騒がない)。
     private var statusBanner: (some View)? {
         let content: (text: String, color: Color)? = switch state.status {
         case let .authError(message):
@@ -893,7 +894,13 @@ struct PopoverView: View {
         case .networkError:
             ("オフライン — 前回の取得結果を表示しています", .secondary)
         default:
-            nil
+            // 一部ホストだけ失敗している場合(GHESがVPN外で到達不能など)。
+            // 該当ホストのセクション・通知は前回値のままなので、それが分かるようにする
+            if let issues = state.snapshot?.hostIssues, !issues.isEmpty {
+                (issues.map(\.message).joined(separator: " / ") + " — 前回の取得結果を表示しています", .orange)
+            } else {
+                nil
+            }
         }
         guard let content else { return Optional<AnyView>.none }
         return AnyView(

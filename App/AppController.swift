@@ -32,7 +32,13 @@ final class AppController {
     private let hostStore = HostStore()
     private let notificationPresenter = UserNotificationPresenter()
     private let tokenProvider = TokenProvider()
-    private let session = URLSession(configuration: .ephemeral)
+    /// VPN外のGHESなど到達不能ホストがtick全体を長時間ブロックしないよう、
+    /// タイムアウトをデフォルト(60秒)より短くする(全ホストの取得完了を待ってから表示を更新するため)。
+    private let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 15
+        return URLSession(configuration: configuration)
+    }()
     private var pollingTask: Task<Void, Never>?
     private var sleepTask: Task<Void, Never>?
     private var rightClickMonitor: Any?

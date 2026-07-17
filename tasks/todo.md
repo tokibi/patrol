@@ -690,3 +690,21 @@
 **Dependencies:** Task 33, 37, 38 / **Files:** `App/SectionEditorView.swift` / **Scope:** S
 
 - [x] 完了 → コミット: `feat: add host picker to section editor`
+
+### Task 40: ホスト障害の可視化 — Snapshot.hostIssues とバナー表示
+
+**Description:** VPN切断中のGHESなど、ホスト単位の取得失敗が「前回値の表示」で正常に見えてしまう問題への対応(ユーザー報告)。Coreに `HostIssue` と `Snapshot.hostIssues` を追加してtickごとに失敗ホストを可視化し、Appのポップオーバー上部バナーで「接続エラー(host) — 前回の取得結果を表示しています」を表示する。セクションのエラー行は警告アイコン+メッセージに変更し、リクエストタイムアウトを15秒に短縮する。
+
+**Acceptance criteria:**
+- [x] 片ホスト失敗のtickで `snapshot.hostIssues` に hostname と「接続エラー(host)」等のメッセージが入る(レート制限スキップ中も含む)
+- [x] 全ホスト成功なら `hostIssues == []`
+- [x] 全体エラーがない場合でもhostIssuesがあればポップオーバー上部にオレンジのバナーが出る
+
+**Verification:**
+- [x] `cd Core && swift test` がパス(86テスト)
+- [x] ビルド成功 + 到達不能なテストホストを追加したスモーク実行で他ホストのポーリング継続を確認
+- [ ] バナー表示の見た目(ユーザー確認)
+
+**Dependencies:** Task 35, 36 / **Files:** `Core/Sources/Core/Models.swift`, `Core/Sources/Core/Polling/PollingService.swift`, `Core/Tests/CoreTests/PollingServiceTests.swift`, `App/PopoverView.swift`, `App/AppController.swift` / **Scope:** M
+
+- [x] 完了 → コミット: `feat: surface per-host fetch failures in the popover`

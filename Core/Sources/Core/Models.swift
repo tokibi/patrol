@@ -209,14 +209,37 @@ public struct SectionSnapshot: Equatable, Identifiable, Sendable {
     }
 }
 
+/// 取得に失敗しているホスト。UIが「前回の内容を表示中」であることを示すのに使う。
+public struct HostIssue: Equatable, Identifiable, Sendable {
+    public let hostID: UUID
+    public let hostname: String
+    /// 例: "接続エラー(ghes.example.com)"
+    public let message: String
+
+    public var id: UUID { hostID }
+
+    public init(hostID: UUID, hostname: String, message: String) {
+        self.hostID = hostID
+        self.hostname = hostname
+        self.message = message
+    }
+}
+
 /// 1回のポーリングで取得した監視対象の完全な状態。差分検出の入力になる。
 public struct Snapshot: Equatable, Sendable {
     /// セクション定義(configs)の順に並ぶ
     public var sections: [SectionSnapshot]
     public var notifications: [NotificationItem]
+    /// このtickで取得に失敗したホスト(hostname順)。該当ホストのセクション・通知は前回値
+    public var hostIssues: [HostIssue]
 
-    public init(sections: [SectionSnapshot] = [], notifications: [NotificationItem] = []) {
+    public init(
+        sections: [SectionSnapshot] = [],
+        notifications: [NotificationItem] = [],
+        hostIssues: [HostIssue] = []
+    ) {
         self.sections = sections
         self.notifications = notifications
+        self.hostIssues = hostIssues
     }
 }

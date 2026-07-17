@@ -330,6 +330,7 @@ SPEC.mdで先送りにしていたGHES実対応。アプリ全体で1組だっ�
 - [x] Task 37: AppController — ホスト別クライアント結線と既読ルーティング(App)
 - [x] Task 38: 設定画面 — ホスト一覧エディタ(App)
 - [x] Task 39: セクションエディタ — ホスト選択(App)
+- [x] Task 40: ホスト障害の可視化 — Snapshot.hostIssues とバナー表示(Core + App)
 
 ### Checkpoint 8: マルチホスト完成
 
