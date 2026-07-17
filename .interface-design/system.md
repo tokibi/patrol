@@ -82,6 +82,8 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 - **metaLine([Text])** — `·` 区切りでText連結
 - **MenuBarLabel** — 複数アイコンは `ImageRenderer` で1枚のテンプレート画像に焼く(13px medium・高さ18pt)(`isTemplate = true` + `.fixedSize()` 必須。直接HStackを渡すと最初のアイコンしか描画されない)
 
+- **設定画面(GeneralSettingsView)** — grouped Form。ホストごとに独立したSection(カード)にし、見出しはホスト名 13px/semibold/secondary(`.textCase(nil)` 必須。デフォルト表記はcaption/tertiary、削除は見出し右端のborderless trash 12px)。設定行はラベル左・コントロール右のネイティブ配置。**フォーム全体は `.frame(maxWidth: 560)` + `.frame(maxWidth: .infinity)` で中央寄せ**(広いウィンドウでラベルとコントロールが離れて間延びするのを防ぐ)
+
 ## macOS固有の注意(ハマりどころ)
 
 - `MenuBarExtra(.window)` はコンテンツの理想サイズでウィンドウを決める。**ScrollViewは固定高さ必須**(maxHeightだけだと高さ0に潰れる)

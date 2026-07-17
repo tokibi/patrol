@@ -22,10 +22,11 @@ struct GeneralSettingsView: View {
                     }
                 KeyboardShortcuts.Recorder("ポップオーバーの表示/非表示", name: .togglePopover)
             }
+            // ホストごとに独立したグループ(カード)にして、どの設定がどのホストのものかを構造で示す
+            ForEach($hosts) { $host in
+                hostSection($host)
+            }
             Section {
-                ForEach($hosts) { $host in
-                    hostRow($host)
-                }
                 HStack {
                     TextField("ホスト名(例: ghes.example.com)", text: $newHostname)
                         .onSubmit(addHost)
@@ -33,7 +34,7 @@ struct GeneralSettingsView: View {
                         .disabled(normalizedNewHostname == nil)
                 }
             } header: {
-                Text("APIホスト")
+                Text("APIホストの追加")
             } footer: {
                 Text("追加したホストはセクションの編集画面で選べます。トークンは gh auth login --hostname <ホスト名> で取得してください")
                     .font(.caption)
@@ -41,6 +42,9 @@ struct GeneralSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        // 広いウィンドウでラベルとコントロールが離れすぎないよう、設定内容の幅に上限を設ける
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
         .onAppear { hosts = hostStore.load() }
         // 行内の間隔Picker・トグルの変更をまとめて永続化する(開いた直後のload代入では保存しない)
         .onChange(of: hosts) { _, newValue in
@@ -50,15 +54,28 @@ struct GeneralSettingsView: View {
         }
     }
 
-    /// ホスト1行分: 1行目にホスト名と削除、2行目にホスト別設定(ポーリング間隔・件数トグル)。
-    private func hostRow(_ host: Binding<GitHubHost>) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+    /// ホスト1つ分のグループ。見出しにホスト名(+デフォルト表記・削除)、
+    /// 中身はそのホストの設定行(ポーリング間隔・件数トグル・新着通知トグル)。
+    private func hostSection(_ host: Binding<GitHubHost>) -> some View {
+        Section {
+            Picker("ポーリング間隔", selection: host.pollInterval) {
+                Text("30秒").tag(30.0)
+                Text("1分").tag(60.0)
+                Text("5分").tag(300.0)
+            }
+            Toggle("メニューバーに通知件数を含める", isOn: host.includeInBadge)
+            Toggle("新着通知(GitHub Notifications)を通知", isOn: host.notifyOnNewNotification)
+        } header: {
+            HStack(spacing: 6) {
                 Text(host.wrappedValue.hostname)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .textCase(nil)
                 if host.wrappedValue.id == GitHubHost.dotCom.id {
                     Text("デフォルト")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.tertiary)
+                        .textCase(nil)
                 }
                 Spacer()
                 if host.wrappedValue.id != GitHubHost.dotCom.id {
@@ -66,25 +83,13 @@ struct GeneralSettingsView: View {
                         removeHost(host.wrappedValue)
                     } label: {
                         Image(systemName: "trash")
+                            .font(.system(size: 12))
                     }
                     .buttonStyle(.borderless)
                     .help("このホストを削除(参照中のセクションはエラー表示になります)")
                 }
             }
-            // ホスト別の設定項目は縦に並べる(項目が増えても読みやすい)
-            VStack(alignment: .leading, spacing: 6) {
-                Picker("ポーリング間隔", selection: host.pollInterval) {
-                    Text("30秒").tag(30.0)
-                    Text("1分").tag(60.0)
-                    Text("5分").tag(300.0)
-                }
-                .fixedSize()
-                Toggle("メニューバーに通知件数を含める", isOn: host.includeInBadge)
-                Toggle("新着通知(GitHub Notifications)を通知", isOn: host.notifyOnNewNotification)
-            }
-            .font(.callout)
         }
-        .padding(.vertical, 2)
     }
 
     // MARK: - Hosts
