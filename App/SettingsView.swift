@@ -7,9 +7,6 @@ import SwiftUI
 struct GeneralSettingsView: View {
     let controller: AppController
 
-    @AppStorage(AppController.DefaultsKey.notifyNewNotification)
-    private var notifyNewNotification = true
-
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     private let hostStore = HostStore()
@@ -23,7 +20,6 @@ struct GeneralSettingsView: View {
                     .onChange(of: launchAtLogin) { _, enabled in
                         updateLaunchAtLogin(enabled)
                     }
-                Toggle("新着通知(GitHub Notifications)を通知", isOn: $notifyNewNotification)
                 KeyboardShortcuts.Recorder("ポップオーバーの表示/非表示", name: .togglePopover)
             }
             Section {
@@ -75,14 +71,16 @@ struct GeneralSettingsView: View {
                     .help("このホストを削除(参照中のセクションはエラー表示になります)")
                 }
             }
-            HStack(spacing: 16) {
-                Picker("間隔", selection: host.pollInterval) {
+            // ホスト別の設定項目は縦に並べる(項目が増えても読みやすい)
+            VStack(alignment: .leading, spacing: 6) {
+                Picker("ポーリング間隔", selection: host.pollInterval) {
                     Text("30秒").tag(30.0)
                     Text("1分").tag(60.0)
                     Text("5分").tag(300.0)
                 }
                 .fixedSize()
                 Toggle("メニューバーに通知件数を含める", isOn: host.includeInBadge)
+                Toggle("新着通知(GitHub Notifications)を通知", isOn: host.notifyOnNewNotification)
             }
             .font(.callout)
         }
