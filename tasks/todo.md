@@ -491,4 +491,22 @@
 
 **Dependencies:** None / **Files:** `App/PopoverView.swift`, `App/AppController.swift`(DefaultsKey追加) / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: make popover panes and window width resizable by dragging`
+- [x] 完了 → コミット: `feat: make popover panes and window width resizable by dragging`(カーソル安定化・再表示時の再クランプ・ファイル分割のfix/refactorコミットを含む)
+
+### Task 28: ペイン幅の独立モデルへの転換
+
+設計は `tasks/plan.md` の「Phase 8 設計メモ: ペイン幅の独立モデル」を正とする。
+
+**Description:** 全体幅を保存して一覧が残り幅を取る現行モデルを、各ペインが自分の幅を持ち全体幅を導出するモデルに転換する。`workColumnWidth` を新設(旧 `popoverWidth` から初回移行)し、境界ドラッグは隣接2ペイン間の転送、ウィンドウ左右端は一覧のみ増減、通知トグルはウィンドウ幅の増減に変える。`WidthDragHandle` は移動量ベースのAPI(`onDrag(dx)`/`onCommit`)に変更し、`reconcilePaneWidths()` を削除する。
+
+**Acceptance criteria:**
+- [ ] 通知ペインをトグルしても、サイドバー・アイテム一覧の幅は変わらず、ウィンドウ幅が通知列ぶんだけ増減する
+- [ ] 境界ドラッグでウィンドウ幅は変わらず隣接2ペイン間で幅が移る。ウィンドウ左右端ドラッグで一覧の幅だけが変わる
+- [ ] 各ペインのクランプ(sidebar 160〜400 / work 300以上 / notif 260〜700)が転送でも維持され、再起動後も各幅が復元される(旧 `popoverWidth` からの移行を含む)
+
+**Verification:**
+- [ ] ビルド成功 + 手動確認: 上記3点(特に「通知ペインを閉じて幅を調整→表示」で一覧が潰れないこと)
+
+**Dependencies:** Task 27 / **Files:** `App/PopoverView.swift`, `App/PaneResizeHandle.swift`, `App/AppController.swift`(DefaultsKey), `SPEC.md`, `.interface-design/system.md` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: give each pane its own width and derive the window width`
