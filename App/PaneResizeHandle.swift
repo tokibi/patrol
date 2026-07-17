@@ -30,6 +30,14 @@ struct WidthDragHandle: NSViewRepresentable {
         private var baseMouseX: CGFloat?
         private var trackingArea: NSTrackingArea?
 
+        /// ウィンドウが非キーのときの最初のクリックはデフォルトではアクティベーションに
+        /// 消費されmouseDownが届かない(=初回ドラッグが不発になる)ため、受け取る
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        /// ハンドル上のドラッグがウィンドウ移動と解釈されないようにする
+        /// (非opaqueなNSViewのデフォルトはtrue)
+        override var mouseDownCanMoveWindow: Bool { false }
+
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
             if let trackingArea {

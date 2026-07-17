@@ -523,4 +523,4 @@
 
 **Dependencies:** Task 28 / **Files:** `App/PaneResizeHandle.swift` / **Scope:** XS
 
-- [ ] 完了 → コミット: `fix: accept first mouse so pane drags work on the first attempt`
+- [x] 完了 → コミット: `fix: accept first mouse so pane drags work on the first attempt`
