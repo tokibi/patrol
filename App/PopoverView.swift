@@ -474,12 +474,16 @@ struct PopoverView: View {
             .id(config.id.uuidString)
 
             if let errorMessage = sectionSnapshot?.errorMessage {
-                // ホスト障害("接続エラー(host)")とクエリ不正の両方が入る。メッセージは自己記述的
-                Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                // ホスト障害は行動できない継続状態なので灯さない(色=要行動の原則。全体はバナーが案内する)。
+                // クエリ不正はユーザーが直すものなので赤で示す(赤三角はCIジャンプ専用なのでアイコンは使わない)
+                let isHostIssue = state.snapshot?.hostIssues
+                    .contains { $0.hostID == config.hostID ?? GitHubHost.dotCom.id } ?? false
+                Text(errorMessage)
                     .font(.system(size: 12))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(isHostIssue ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.red))
                     .lineLimit(2)
-                    .padding(.horizontal, 8)
+                    .padding(.leading, 38)
+                    .padding(.trailing, 10)
                     .padding(.bottom, 4)
             }
 
@@ -895,9 +899,9 @@ struct PopoverView: View {
             ("オフライン — 前回の取得結果を表示しています", .secondary)
         default:
             // 一部ホストだけ失敗している場合(GHESがVPN外で到達不能など)。
-            // 該当ホストのセクション・通知は前回値のままなので、それが分かるようにする
+            // アプリ内で行動できない継続状態なので、オフラインバナーと同じ静かなトーンにする
             if let issues = state.snapshot?.hostIssues, !issues.isEmpty {
-                (issues.map(\.message).joined(separator: " / ") + " — 前回の取得結果を表示しています", .orange)
+                (issues.map(\.message).joined(separator: " / ") + " — 前回の取得結果を表示しています", .secondary)
             } else {
                 nil
             }
