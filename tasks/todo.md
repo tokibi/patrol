@@ -510,3 +510,17 @@
 **Dependencies:** Task 27 / **Files:** `App/PopoverView.swift`, `App/PaneResizeHandle.swift`, `App/AppController.swift`(DefaultsKey), `SPEC.md`, `.interface-design/system.md` / **Scope:** M
 
 - [x] 完了 → コミット: `feat: give each pane its own width and derive the window width`
+
+### Task 29: 初回ドラッグ不発の修正 — acceptsFirstMouse
+
+**Description:** ウィンドウが非キーのとき、NSViewのデフォルト(`acceptsFirstMouse == false`)では最初のクリックがアクティベーションに消費され `mouseDown` が届かず、初回ドラッグが不発になる(1〜2回で効くようになる症状の原因)。`HandleView` に `acceptsFirstMouse(for:) -> true` を追加し、あわせて `mouseDownCanMoveWindow -> false` でハンドル上のドラッグがウィンドウ移動と解釈される余地も塞ぐ。
+
+**Acceptance criteria:**
+- [ ] ポップオーバーを開いた直後や他アプリ操作後でも、1回目のドラッグからリサイズが始まる
+
+**Verification:**
+- [ ] ビルド成功 + 手動確認: ポップオーバーを開く→即座に境界をドラッグ、を数回繰り返して全て1回目で効く
+
+**Dependencies:** Task 28 / **Files:** `App/PaneResizeHandle.swift` / **Scope:** XS
+
+- [ ] 完了 → コミット: `fix: accept first mouse so pane drags work on the first attempt`

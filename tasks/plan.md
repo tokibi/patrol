@@ -290,7 +290,8 @@ SPEC.mdの「グローバルショートカット」要件に対応する。App�
 SPEC.mdの「表示」要件(幅リサイズ)に対応する。App層のみの変更でCoreは触らない。
 
 - [x] Task 27: ドラッグでのペイン幅・全体幅リサイズ(App)
-- [ ] Task 28: ペイン幅の独立モデルへの転換(App)
+- [x] Task 28: ペイン幅の独立モデルへの転換(App)
+- [ ] Task 29: 初回ドラッグ不発の修正 — acceptsFirstMouse(App)
 
 ### Checkpoint 7: リサイズ完成
 
