@@ -65,6 +65,16 @@ final class GitHubHostTests: XCTestCase {
         XCTAssertEqual(host.endpoint.graphQLURL.absoluteString, "https://ghes.example.com:8443/api/graphql")
         XCTAssertEqual(host.endpoint.restBaseURL.absoluteString, "https://ghes.example.com:8443/api/v3")
     }
+
+    func testDecodeLegacyDataWithoutPerHostSettingsUsesDefaults() throws {
+        // pollInterval / includeInBadge(Phase 12)導入以前の保存データ
+        let json = #"{"id":"11111111-0000-4000-8000-000000000001","hostname":"ghes.example.com"}"#
+
+        let host = try JSONDecoder().decode(GitHubHost.self, from: Data(json.utf8))
+
+        XCTAssertEqual(host.pollInterval, 60)
+        XCTAssertTrue(host.includeInBadge)
+    }
 }
 
 @MainActor
@@ -137,5 +147,37 @@ final class HostStoreTests: XCTestCase {
 
         XCTAssertEqual(store.load(), [.dotCom, ghes],
                        "同じホスト名の重複登録は先勝ち(二重ポーリング・通知の重複を防ぐ)")
+    }
+
+    func testLoadPreservesDotComSettings() {
+        let store = HostStore(defaults: defaults)
+        var dotCom = GitHubHost.dotCom
+        dotCom.pollInterval = 300
+        dotCom.includeInBadge = false
+        let ghes = GitHubHost(id: UUID(), hostname: "ghes.example.com", pollInterval: 30)
+
+        store.save([dotCom, ghes])
+        let loaded = store.load()
+
+        XCTAssertEqual(loaded.first?.id, GitHubHost.dotCom.id)
+        XCTAssertEqual(loaded.first?.pollInterval, 300)
+        XCTAssertEqual(loaded.first?.includeInBadge, false)
+        XCTAssertEqual(loaded.dropFirst().first?.pollInterval, 30)
+    }
+
+    func testLoadForcesDotComIdentityWhileKeepingSettings() {
+        // dotCom idのエントリのhostnameが書き換わっていても、設定だけ引き継いでid・hostnameは固定する
+        let store = HostStore(defaults: defaults)
+        var tampered = GitHubHost.dotCom
+        tampered.hostname = "evil.example.com"
+        tampered.pollInterval = 30
+
+        store.save([tampered])
+        let loaded = store.load()
+
+        XCTAssertEqual(loaded.count, 1)
+        XCTAssertEqual(loaded.first?.hostname, "github.com")
+        XCTAssertEqual(loaded.first?.id, GitHubHost.dotCom.id)
+        XCTAssertEqual(loaded.first?.pollInterval, 30)
     }
 }

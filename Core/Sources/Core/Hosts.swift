@@ -5,10 +5,35 @@ public struct GitHubHost: Equatable, Identifiable, Sendable, Codable {
     public var id: UUID
     /// スキーム・パスなしのホスト名(例: "github.com" / "ghes.example.com")
     public var hostname: String
+    /// このホストのポーリング間隔(秒)
+    public var pollInterval: TimeInterval
+    /// メニューバーの通知件数にこのホストの通知を含める
+    public var includeInBadge: Bool
 
-    public init(id: UUID, hostname: String) {
+    public static let defaultPollInterval: TimeInterval = 60
+
+    public init(
+        id: UUID,
+        hostname: String,
+        pollInterval: TimeInterval = GitHubHost.defaultPollInterval,
+        includeInBadge: Bool = true
+    ) {
         self.id = id
         self.hostname = hostname
+        self.pollInterval = pollInterval
+        self.includeInBadge = includeInBadge
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decode(UUID.self, forKey: .id),
+            hostname: try container.decode(String.self, forKey: .hostname),
+            // pollInterval / includeInBadge(Phase 12)導入以前の保存データはキーがないためデフォルト補完
+            pollInterval: try container.decodeIfPresent(TimeInterval.self, forKey: .pollInterval)
+                ?? GitHubHost.defaultPollInterval,
+            includeInBadge: try container.decodeIfPresent(Bool.self, forKey: .includeInBadge) ?? true
+        )
     }
 
     /// URLに安全に埋め込めるホスト名だけを許す(小文字英数字・ドット・ハイフン、任意で :ポート)。
@@ -76,11 +101,17 @@ public final class HostStore {
 
     /// 常にdotComを先頭に含める(未保存なら[dotCom]のみ)。
     /// 不正なホスト名と重複ホスト名(dotComとの重複含む)は読み込み時に落とす
-    /// (破損・旧データへの防御。同一ホストの二重ポーリングと通知の重複を防ぐ)
+    /// (破損・旧データへの防御。同一ホストの二重ポーリングと通知の重複を防ぐ)。
+    /// 保存済みdotComエントリからはホスト別設定だけを引き継ぎ、id・hostnameは固定する
     public func load() -> [GitHubHost] {
         guard let data = defaults.data(forKey: Self.key),
               let hosts = try? JSONDecoder().decode([GitHubHost].self, from: data) else {
             return [.dotCom]
+        }
+        var dotCom = GitHubHost.dotCom
+        if let saved = hosts.first(where: { $0.id == GitHubHost.dotCom.id }) {
+            dotCom.pollInterval = saved.pollInterval
+            dotCom.includeInBadge = saved.includeInBadge
         }
         var seenHostnames: Set<String> = [GitHubHost.dotCom.hostname]
         let extras = hosts.filter { host in
@@ -88,7 +119,7 @@ public final class HostStore {
                 && GitHubHost.isValidHostname(host.hostname)
                 && seenHostnames.insert(host.hostname).inserted
         }
-        return [.dotCom] + extras
+        return [dotCom] + extras
     }
 
     public func save(_ hosts: [GitHubHost]) {

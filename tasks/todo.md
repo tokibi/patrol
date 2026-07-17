@@ -851,4 +851,118 @@ SPEC.md「変更タイムライン」要件。設計・コントラクトは `ta
 - [x] macOS通知OFFのセクションのイベントも記録される(ユーザー確認 2026-07-17)
 - [x] 再起動後も履歴が残る。全クリアで空になり、再起動後も空のまま(ユーザー確認 2026-07-17)
 - [x] タイムライン・通知ペインの同時表示と境界ドラッグが破綻しない(ユーザー確認 2026-07-17)
+
+## Phase 12: 通知まわりの整理 — ホスト別設定と通知欄グルーピング(2026-07-17追加)
+
+SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「表示(通知列)」の変更。
+設計・コントラクトは `tasks/plan.md` の Phase 12 設計メモを正とする。
+
+### Task 52: GitHubHost.pollInterval / includeInBadge + HostStoreのdotCom設定保持(Core)
+
+**Description:** `GitHubHost` に `pollInterval: TimeInterval`(デフォルト60)と `includeInBadge: Bool`(デフォルトtrue)を追加する。旧保存データはキーなし→デフォルト補完(SectionConfigのデコーダと同方式)。`HostStore.load()` を変更し、保存済みdotComエントリがあればその設定を引き継ぐ(id・hostnameは固定のまま)。
+
+**Acceptance criteria:**
+- [x] 旧形式(新フィールドなし)のJSONがデコードでき、pollInterval=60 / includeInBadge=true になる
+- [x] dotComの設定(間隔・トグル)をsave→loadで復元できる。hostnameとidは保存値に関わらず固定
+- [x] 既存のバリデーション(不正ホスト名・重複の除去、dotCom先頭)が維持される
+
+**Verification:**
+- [x] `cd Core && swift test` がパス(123テスト)
+
+**Dependencies:** None / **Files:** `Core/Sources/Core/Hosts.swift`, `Core/Tests/CoreTests/HostsTests.swift` / **Scope:** S
+
+- [x] 完了 → コミット: `feat: add per-host poll interval and badge settings`
+
+### Task 53: PollingService — ホスト別スケジューリング(Core)
+
+**Description:** `lastFetchedAt: [UUID: Date]` を導入し、tickで「前回取得時刻 + max(host.pollInterval, serverPollInterval)」の期限前のホストをスキップする(前回値補完・ベースライン保持。hostIssue・エラー集計・イベントなし)。全ホストスキップのtickは前回スナップショットのまま `.updated(prev, [])`。`nextTickDelay()`(次期限までの秒数、下限1秒、レート制限は `max(期限, deferUntil)`)と `invalidateSchedule()`(全ホスト即時対象化)を追加し、`effectiveInterval(userInterval:)` を削除する。削除済みホストの `lastFetchedAt` はtick冒頭で破棄する。
+
+**Acceptance criteria:**
+- [ ] 間隔300秒のホストが期限前のtickで取得されず(クライアント呼び出し回数で検証)、前回値が保持され、イベント・hostIssuesも発生しない
+- [ ] 期限が過ぎたtickで再取得され、差分イベントが正しく出る(スキップを挟んでもベースラインが保たれ再通知の嵐にならない)
+- [ ] 全ホストスキップのtickが `.updated`(前回スナップショット・イベント0)を返す
+- [ ] `nextTickDelay()` が複数ホストの最小残り時間を返す(下限1秒)。X-Poll-Intervalが host.pollInterval より大きいときはそちらが効く
+- [ ] `invalidateSchedule()` 後のtickで全ホストが取得される
+- [ ] ホスト1つ・デフォルト間隔の全既存シナリオが従来と同一挙動(既存テスト無変更でパス)
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス
+
+**Dependencies:** Task 52 / **Files:** `Core/Sources/Core/Polling/PollingService.swift`, `Core/Tests/CoreTests/PollingServiceTests.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: schedule polling per host`
+
+### Task 54: AppState.menuBarNotificationCount + MenuBarLabelの条件表示(Core + App)
+
+**Description:** `AppState` に `menuBarNotificationCount: Int?` を追加する(includeInBadge ONのホストの通知のみ合算。ONのホストが1つもなければnil)。`unreadNotificationCount`(レール用・全ホスト)は変更しない。`MenuBarLabel` はnilのときベルセグメントを描かない。
+
+**Acceptance criteria:**
+- [ ] 2ホストで片方OFFのとき、OFFホストの通知が件数から除かれる
+- [ ] 全ホストOFFでnil(ベル非表示)、ONのホストがあれば0件でも0を返す
+- [ ] 一覧にないhostIDの通知は数えない
+- [ ] `unreadNotificationCount` は従来通り全ホスト合算
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス + ビルド成功
+
+**Dependencies:** Task 52 / **Files:** `Core/Sources/Core/AppState.swift`, `Core/Tests/CoreTests/AppStateTests.swift`, `App/MenuBarLabel.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: gate the menu bar notification count by host`
+
+### Task 55: AppController — nextTickDelayループと旧pollInterval移行(App)
+
+**Description:** ポーリングループのsleepを `service.nextTickDelay()` に置き換え、`refreshNow()` で `invalidateSchedule()` を呼んでからsleepを中断する。起動時に一度だけ、旧 `DefaultsKey.pollInterval` が存在すれば全ホストの `pollInterval` に書き込んで保存しキーを削除する(migrateLegacyEndpointと同方式)。`userPollInterval()` は削除する。
+
+**Acceptance criteria:**
+- [ ] 旧全体設定(例: 300)が全ホストの間隔に移行され、旧キーが消える
+- [ ] セクション編集・手動更新で全ホストが即時取得される
+- [ ] github.comのみ・移行なしの構成で従来と同一挙動(デフォルト60秒間隔)
+
+**Verification:**
+- [ ] ビルド成功 + スモーク実行(polledログの間隔確認)
+
+**Dependencies:** Task 53 / **Files:** `App/AppController.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: drive the polling loop from per-host schedules`
+
+### Task 56: 設定画面 — ホスト行の間隔Picker・件数トグル、全体Picker削除(App)
+
+**Description:** 一般設定の全体「ポーリング間隔」Pickerを削除し、ホスト一覧の各行(github.com含む)に間隔Picker(30秒/1分/5分)と「メニューバーの通知件数に含める」トグルを置く。変更は即 `HostStore.save` + `state.hosts` 更新 + `refreshNow()`。
+
+**Acceptance criteria:**
+- [ ] 各ホスト(dotCom含む)の間隔・トグルを変更でき、再起動後も維持される
+- [ ] 変更が次のtickを待たずに反映される(refreshNow)
+- [ ] ホストの追加・削除・重複チェック等の既存動作が維持される
+
+**Verification:**
+- [ ] ビルド成功。UI操作の実機確認はCheckpoint 11
+
+**Dependencies:** Task 52, 55 / **Files:** `App/SettingsView.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: move poll interval and badge toggle into the host list`
+
+### Task 57: 通知欄のホスト別グループとアコーディオン(App)
+
+**Description:** `state.hosts.count > 1` のとき通知欄をホスト順にグループ表示する。見出しはシェブロン+ホスト名+件数で、**0件のホストも見出しを出す**。見出しクリックで折りたたみ、状態は `DefaultsKey.collapsedNotificationHosts`(hostIDのuuidString配列)に永続化。一覧にないhostIDの通知は「不明なホスト」見出しで末尾(0件なら出さない)。ホスト1つなら従来のフラット表示。全既読ボタンは全ホスト対象のまま変更しない。
+
+**Acceptance criteria:**
+- [ ] 2ホスト以上で見出しが出る(0件ホスト含む)。ホスト1つで従来と同じ見た目
+- [ ] 折りたたみがクリックでトグルされ、再起動後も維持される
+- [ ] グループ内の通知は従来通り `updatedAt` 降順。既読化・コメント展開・リンクが従来通り動く
+- [ ] 削除済みホストの通知(過渡状態)が「不明なホスト」に表示される
+
+**Verification:**
+- [ ] ビルド成功。実機確認はCheckpoint 11
+
+**Dependencies:** Task 52 / **Files:** `App/PopoverView.swift`, `App/AppController.swift`(DefaultsKey追加) / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: group the notification pane by host`
+
+## Checkpoint 11: 通知まわりの整理完成
+
+- [ ] `cd Core && swift test` 全件パス
+- [ ] ホストの件数トグルOFFでメニューバーの件数から除外され、全OFFでベルが消える。レール・通知ペインは変わらない(ユーザー確認)
+- [ ] 2ホスト以上で通知欄がグループ表示(0件ホストも見出しあり)され、折りたたみが再起動後も維持される(ユーザー確認)
+- [ ] ホスト別間隔(例: github.com 1分、GHES 5分)がそれぞれ独立に効く(ログのpolled間隔で確認)(ユーザー確認)
+- [ ] 旧全体間隔の設定値が移行され、セクション編集の即時反映も従来通り動く(ユーザー確認)
 `cd Core && swift test` 111テスト全パス。

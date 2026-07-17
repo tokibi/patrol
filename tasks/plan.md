@@ -355,7 +355,70 @@ SPEC.mdの「変更タイムライン」要件に対応する。`SnapshotDiff` �
 - [x] 実イベント(例: CI失敗)がタイムラインに新しい順で並び、行クリックで該当ページが開く(ユーザー確認 2026-07-17)
 - [x] 再起動後も履歴が残り、全クリアで空になる(ユーザー確認 2026-07-17)
 
-## Phase 11 設計メモ: 変更タイムライン(2026-07-17追加)
+### Phase 12: 通知まわりの整理 — ホスト別設定と通知欄グルーピング(2026-07-17追加)
+
+SPEC.mdの通知系の変更に対応する。決定事項(ユーザー確認済み): メニューバーのベル表示は
+ホスト別トグルに一本化(全体トグルなし、全ホストOFFでベルごと非表示)/ ポーリング間隔は
+ホスト別に完全移行(全体設定は廃止・移行)/ 通知欄は2ホスト以上でホスト別グループ+
+アコーディオン(**0件のホストも見出しを出す**)。
+Phase 10で見送った `effectiveInterval` のホスト別スケジューリングの後続でもある。
+
+- [ ] Task 52: GitHubHost.pollInterval / includeInBadge + HostStoreのdotCom設定保持(Core)
+- [ ] Task 53: PollingService — ホスト別スケジューリング(Core)
+- [ ] Task 54: AppState.menuBarNotificationCount + MenuBarLabelの条件表示(Core + App)
+- [ ] Task 55: AppController — nextTickDelayループと旧pollInterval移行(App)
+- [ ] Task 56: 設定画面 — ホスト行の間隔Picker・件数トグル、全体Picker削除(App)
+- [ ] Task 57: 通知欄のホスト別グループとアコーディオン(App)
+
+### Checkpoint 11: 通知まわりの整理完成
+
+- [ ] `cd Core && swift test` 全件パス
+- [ ] ホストの件数トグルOFFでメニューバーの件数から除外、全OFFでベル非表示(ユーザー確認)
+- [ ] 2ホスト以上で通知欄がグループ表示され、折りたたみが再起動後も維持される(ユーザー確認)
+- [ ] ホスト別間隔(例: github.com 1分、GHES 5分)がそれぞれ独立に効く(ユーザー確認)
+
+## Phase 12 設計メモ: 通知まわりの整理(2026-07-17追加)
+
+### 主要コントラクト
+
+```swift
+// GitHubHost 追加(旧保存データはキーなし → デフォルト補完)
+public var pollInterval: TimeInterval   // 30/60/300。デフォルト60
+public var includeInBadge: Bool         // メニューバーの通知件数に含める。デフォルトtrue
+
+// HostStore.load 変更: 保存済みdotComエントリの設定(pollInterval / includeInBadge)を保持する。
+// id・hostnameは従来通り固定(設定だけを引き継ぐ)。未保存なら [.dotCom]
+
+// PollingService
+// tick: ホストごとに「前回取得時刻 + max(host.pollInterval, X-Poll-Interval)」の期限を管理し、
+//       期限前のホストは取得をスキップして前回値で補完する(hostIssueなし・イベントなし・エラー扱いなし)。
+//       全ホストがスキップのtickは前回スナップショットのまま .updated(prev, []) を返す
+public func nextTickDelay() -> TimeInterval  // 次に期限が来るホストまでの秒数(下限1秒、ホスト不明時60)
+                                             // レート制限中のホストは max(期限, deferUntil) で計算
+public func invalidateSchedule()             // 次のtickで全ホストを取得する(refreshNow用)
+// effectiveInterval(userInterval:) は廃止
+
+// AppState
+/// メニューバーの未読通知数。nil = ベルを出さない(「含める」がONのホストが1つもない)
+public var menuBarNotificationCount: Int? {
+    // includeInBadge ONのホストの通知だけを合算。unreadNotificationCount(レール用・全ホスト)は変更しない
+}
+```
+
+### データフロー・挙動
+
+- スキップの補完は既存の失敗補完と同じ経路(前回値+ベースライン保持)を使うが、
+  `hostIssues` とエラー種別集計には入れない(スキップは異常ではない)
+- `AppController.run()`: sleepは `nextTickDelay()`。`refreshNow()` は `invalidateSchedule()` を
+  呼んでからsleepを中断する(セクション編集・ホスト設定変更で全ホスト即時更新)
+- 旧 `pollInterval`(全体設定)の移行: 起動時に一度だけ、キーが存在すれば全ホストの
+  `pollInterval` にその値を書き込んで保存し、キーを削除する(migrateLegacyEndpointと同様の方式)
+- MenuBarLabel: `menuBarNotificationCount` がnilならベルセグメントを描かない
+- 設定画面のホスト行: ホスト名 + 間隔Picker(30秒/1分/5分)+ 件数トグル + 削除。
+  変更は即save + `state.hosts` 更新 + `refreshNow()`(次tickを待たずスケジュール再計算)
+- 通知欄グループ: `state.hosts.count > 1` のときホスト順に見出し(ホスト名+件数、0件も表示)。
+  折りたたみは `collapsedNotificationHosts`(DefaultsKey、hostIDのuuidString配列)に永続化。
+  一覧にないhostIDの通知は「不明なホスト」見出しで末尾(0件なら出さない)
 
 ### 主要コントラクト
 
