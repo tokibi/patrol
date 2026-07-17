@@ -371,13 +371,16 @@ struct PopoverView: View {
 
     /// ホストごとの表示グループ。セクションの相対順は保存順を保つ。
     /// ホスト1つならラベルなしの1グループ(従来と同じ見た目)。
+    /// セクションを持たないホストは出さない(サイドバーはあくまでセクションの一覧)。
     /// 一覧にないホストを参照するセクションは末尾にまとめる(一覧側でエラー表示される)
     private func hostGroups(_ configs: [SectionConfig]) -> [(host: GitHubHost?, configs: [SectionConfig])] {
         let hosts = HostStore().load()
         guard hosts.count > 1 else { return [(nil, configs)] }
-        var groups: [(host: GitHubHost?, configs: [SectionConfig])] = hosts.map { host in
-            (host, configs.filter { ($0.hostID ?? GitHubHost.dotCom.id) == host.id })
-        }
+        var groups: [(host: GitHubHost?, configs: [SectionConfig])] = hosts
+            .map { host in
+                (host, configs.filter { ($0.hostID ?? GitHubHost.dotCom.id) == host.id })
+            }
+            .filter { !$0.configs.isEmpty }
         let knownIDs = Set(hosts.map(\.id))
         let orphans = configs.filter { config in
             guard let hostID = config.hostID else { return false }
@@ -385,6 +388,10 @@ struct PopoverView: View {
         }
         if !orphans.isEmpty {
             groups.append((nil, orphans))
+        }
+        // セクションが1ホストに集中しているなら見出しは情報を持たない(従来と同じ見た目に)
+        if groups.count <= 1 {
+            return [(nil, groups.first?.configs ?? [])]
         }
         return groups
     }
