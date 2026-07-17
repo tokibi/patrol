@@ -345,9 +345,9 @@ SPEC.mdの「変更タイムライン」要件に対応する。`SnapshotDiff` �
 (新規マッチ / CI失敗 / CI回復 / 承認 / 要修正)を永続化し、第4ペインとして新しい順に表示する。
 通知ペインとは独立トグルで同時表示できる。※Phase 10はtodo.mdのみ(出荷前レビューの修正束)
 
-- [ ] Task 49: TimelineEvent + TimelineStore — イベント履歴の永続化(Core)
-- [ ] Task 50: AppController — タイムライン記録の結線(App)
-- [ ] Task 51: PopoverView — タイムラインペインとレールトグル(App)
+- [x] Task 49: TimelineEvent + TimelineStore — イベント履歴の永続化(Core)
+- [x] Task 50: AppController — タイムライン記録の結線(App)
+- [x] Task 51: PopoverView — タイムラインペインとレールトグル(App)
 
 ### Checkpoint 10: 変更タイムライン完成
 

@@ -24,15 +24,21 @@ struct PopoverView: View {
     @State private var dropTargetID: String?
     @State private var jumpTargetID: String?
     @State private var confirmingMarkAll = false
+    @State private var confirmingClearTimeline = false
     @State private var expandedNotificationIDs: Set<String> = []
     @State private var notificationsPaneVisible: Bool =
         UserDefaults.standard.object(forKey: AppController.DefaultsKey.notificationsPaneVisible) as? Bool ?? true
+    @State private var timelinePaneVisible: Bool =
+        UserDefaults.standard.bool(forKey: AppController.DefaultsKey.timelinePaneVisible)
     @State private var sidebarWidth: CGFloat = Self.storedWidth(
         forKey: AppController.DefaultsKey.sidebarWidth, default: 200
     )
     @State private var workColumnWidth: CGFloat = Self.initialWorkColumnWidth()
     @State private var notificationColumnWidth: CGFloat = Self.storedWidth(
         forKey: AppController.DefaultsKey.notificationColumnWidth, default: 390
+    )
+    @State private var timelineColumnWidth: CGFloat = Self.storedWidth(
+        forKey: AppController.DefaultsKey.timelineColumnWidth, default: 320
     )
     /// 境界ドラッグ開始時点の隣接ペイン幅のペア(転送の基準値)。ドラッグ確定でnilに戻す
     @State private var dragBaseWidths: (CGFloat, CGFloat)?
@@ -54,6 +60,13 @@ struct PopoverView: View {
                         settingsPane
                     } else {
                         workColumn
+                        if timelinePaneVisible {
+                            ResizableDivider(
+                                onDrag: { resizeTimelineBoundary(by: $0) },
+                                onCommit: endPaneDrag
+                            )
+                            timelineColumn
+                        }
                         if notificationsPaneVisible {
                             ResizableDivider(
                                 onDrag: { resizeNotificationBoundary(by: $0) },
@@ -276,14 +289,16 @@ struct PopoverView: View {
     private static let railWidth: CGFloat = 40
     private static let sidebarRange: ClosedRange<CGFloat> = 160...400
     private static let notificationRange: ClosedRange<CGFloat> = 260...700
+    private static let timelineRange: ClosedRange<CGFloat> = 260...700
     /// 導出される全体幅の上限(一覧の幅の上限として働く)
     private static let maxPopoverWidth: CGFloat = 1680
 
-    /// 全体幅 = 各ペイン幅 + Divider(各1px)+ レールの合計。通知列のトグルは
+    /// 全体幅 = 各ペイン幅 + Divider(各1px)+ レールの合計。タイムライン列・通知列のトグルは
     /// ウィンドウ幅の増減として現れ、他ペインの幅には影響しない。
     /// 「全ペインが収まる」が構造的に成立するため、再クランプ処理は不要
     private var derivedPopoverWidth: CGFloat {
         sidebarWidth + 1 + workColumnWidth
+            + (timelinePaneVisible ? 1 + timelineColumnWidth : 0)
             + (notificationsPaneVisible ? 1 + notificationColumnWidth : 0)
             + 1 + Self.railWidth
     }
@@ -317,6 +332,7 @@ struct PopoverView: View {
         defaults.set(Double(sidebarWidth), forKey: AppController.DefaultsKey.sidebarWidth)
         defaults.set(Double(workColumnWidth), forKey: AppController.DefaultsKey.workColumnWidth)
         defaults.set(Double(notificationColumnWidth), forKey: AppController.DefaultsKey.notificationColumnWidth)
+        defaults.set(Double(timelineColumnWidth), forKey: AppController.DefaultsKey.timelineColumnWidth)
     }
 
     private func endPaneDrag() {
@@ -338,17 +354,43 @@ struct PopoverView: View {
         workColumnWidth = base.1 - delta
     }
 
-    /// 一覧|通知境界: 右ドラッグで一覧が広がり通知列が縮む(ウィンドウ幅は不変)
-    private func resizeNotificationBoundary(by dx: CGFloat) {
-        let base = dragBaseWidths ?? (workColumnWidth, notificationColumnWidth)
+    /// 一覧|タイムライン境界: 右ドラッグで一覧が広がりタイムライン列が縮む(ウィンドウ幅は不変)
+    private func resizeTimelineBoundary(by dx: CGFloat) {
+        let base = dragBaseWidths ?? (workColumnWidth, timelineColumnWidth)
         dragBaseWidths = base
         let delta = clamp(
             dx,
-            min: Swift.max(Self.minWorkColumnWidth - base.0, base.1 - Self.notificationRange.upperBound),
-            max: base.1 - Self.notificationRange.lowerBound
+            min: Swift.max(Self.minWorkColumnWidth - base.0, base.1 - Self.timelineRange.upperBound),
+            max: base.1 - Self.timelineRange.lowerBound
         )
         workColumnWidth = base.0 + delta
-        notificationColumnWidth = base.1 - delta
+        timelineColumnWidth = base.1 - delta
+    }
+
+    /// 通知列の左境界: 左隣(タイムライン表示中はタイムライン列、非表示なら一覧)との間で
+    /// 幅を転送する(ウィンドウ幅は不変)
+    private func resizeNotificationBoundary(by dx: CGFloat) {
+        if timelinePaneVisible {
+            let base = dragBaseWidths ?? (timelineColumnWidth, notificationColumnWidth)
+            dragBaseWidths = base
+            let delta = clamp(
+                dx,
+                min: Swift.max(Self.timelineRange.lowerBound - base.0, base.1 - Self.notificationRange.upperBound),
+                max: Swift.min(Self.timelineRange.upperBound - base.0, base.1 - Self.notificationRange.lowerBound)
+            )
+            timelineColumnWidth = base.0 + delta
+            notificationColumnWidth = base.1 - delta
+        } else {
+            let base = dragBaseWidths ?? (workColumnWidth, notificationColumnWidth)
+            dragBaseWidths = base
+            let delta = clamp(
+                dx,
+                min: Swift.max(Self.minWorkColumnWidth - base.0, base.1 - Self.notificationRange.upperBound),
+                max: base.1 - Self.notificationRange.lowerBound
+            )
+            workColumnWidth = base.0 + delta
+            notificationColumnWidth = base.1 - delta
+        }
     }
 
     /// ウィンドウ左右端: 一覧の幅だけを増減する(ウィンドウ幅が変わる)
@@ -684,9 +726,106 @@ struct PopoverView: View {
         }
     }
 
-    /// 右端のアイコンレール: 通知ペインの開閉トグル(ベル+件数)。
+    private var timelineColumn: some View {
+        let events = state.timelineEvents
+        return zone(
+            title: "タイムライン",
+            symbolName: "clock.arrow.circlepath",
+            countText: nil
+        ) {
+            clearTimelineAccessory(count: events.count)
+        } content: {
+            rows(of: events, emptyText: "なし") { event in
+                timelineRow(event)
+            }
+        }
+        .frame(width: timelineColumnWidth)
+    }
+
+    /// 履歴の全消去は取り消せない操作なので、2段階クリックで確定する(全既読と同じパターン)。
+    /// 確認状態は4秒で自動キャンセル。
+    @ViewBuilder
+    private func clearTimelineAccessory(count: Int) -> some View {
+        if count > 0 {
+            if confirmingClearTimeline {
+                Button {
+                    confirmingClearTimeline = false
+                    controller.clearTimeline()
+                } label: {
+                    Text("履歴を消去する")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.primary.opacity(0.08), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("もう一度クリックで確定")
+                .task {
+                    try? await Task.sleep(for: .seconds(4))
+                    confirmingClearTimeline = false
+                }
+            } else {
+                RowIconButton(symbol: "trash", help: "履歴をすべて消去") {
+                    confirmingClearTimeline = true
+                }
+            }
+        }
+    }
+
+    /// タイムライン行: クリックで該当PR/issueをブラウザで開く。
+    private func timelineRow(_ event: TimelineEvent) -> some View {
+        ItemRow(url: event.url) { _ in
+            HStack(alignment: .top, spacing: 10) {
+                timelineGlyph(event.kind)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(Self.timelineKindLabel(event.kind))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    titleText(event.title)
+                    metaLine([
+                        meta("\(event.repository)#\(event.number)"),
+                        meta(event.sectionName),
+                        relativeTime(event.occurredAt),
+                    ])
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    /// 彩色は既存方針(色=要行動)に従う: CI失敗=赤、要修正=橙、承認=緑、他は灰
+    @ViewBuilder
+    private func timelineGlyph(_ kind: TimelineEvent.Kind) -> some View {
+        switch kind {
+        case .newMatch:
+            glyph("plus.circle", style: AnyShapeStyle(.tertiary))
+        case .ciFailed:
+            glyph("xmark.circle.fill", style: AnyShapeStyle(.red))
+        case .ciRecovered:
+            glyph("checkmark.circle", style: AnyShapeStyle(.tertiary))
+        case .reviewApproved:
+            glyph("checkmark.seal", style: AnyShapeStyle(.green))
+        case .changesRequested:
+            glyph("exclamationmark.bubble", style: AnyShapeStyle(.orange))
+        }
+    }
+
+    /// macOS通知(Notifier)の文言と揃える(「承認されました」は行ラベルには長いので短縮)
+    static func timelineKindLabel(_ kind: TimelineEvent.Kind) -> String {
+        switch kind {
+        case .newMatch: "追加"
+        case .ciFailed: "CI失敗"
+        case .ciRecovered: "CI回復"
+        case .reviewApproved: "承認"
+        case .changesRequested: "修正リクエスト"
+        }
+    }
+
+    /// 右端のアイコンレール: 通知・タイムラインの各ペインの開閉トグル。
     private var notificationRail: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 4) {
             NotificationRailToggle(
                 isOn: notificationsPaneVisible,
                 count: state.unreadNotificationCount
@@ -697,6 +836,15 @@ struct PopoverView: View {
                 UserDefaults.standard.set(
                     notificationsPaneVisible,
                     forKey: AppController.DefaultsKey.notificationsPaneVisible
+                )
+            }
+            TimelineRailToggle(isOn: timelinePaneVisible) {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    timelinePaneVisible.toggle()
+                }
+                UserDefaults.standard.set(
+                    timelinePaneVisible,
+                    forKey: AppController.DefaultsKey.timelinePaneVisible
                 )
             }
             Spacer()
@@ -1231,6 +1379,34 @@ private struct NotificationRailToggle: View {
         )
         .onHover { isHovering = $0 }
         .help(isOn ? "通知を隠す" : "通知を表示")
+    }
+}
+
+/// タイムラインレールのトグルボタン(時計)。開いているときは背景が付く。
+/// 件数バッジは付けない(履歴の件数は行動を促す情報ではないため)。
+private struct TimelineRailToggle: View {
+    let isOn: Bool
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "clock.arrow.circlepath")
+                .font(.system(size: 15))
+                .foregroundStyle(.secondary)
+                .frame(width: 30, height: 30)
+                .contentShape(RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+        .background(
+            isOn
+                ? Color.primary.opacity(0.09)
+                : (isHovering ? Color.primary.opacity(0.06) : Color.clear),
+            in: RoundedRectangle(cornerRadius: 6)
+        )
+        .onHover { isHovering = $0 }
+        .help(isOn ? "タイムラインを隠す" : "タイムラインを表示")
     }
 }
 
