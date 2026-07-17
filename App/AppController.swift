@@ -129,21 +129,37 @@ final class AppController {
     }
 
     /// 全通知を既読にする(通知を持つホストごとにAPIを呼ぶ)。
+    /// ホストごとに独立して実行し、成功したホストの分だけローカルからも除去する
+    /// (到達不能なホストが他ホストの既読化を巻き込まない。失敗ホストの通知は残る)。
     func markAllNotificationsRead() {
         guard let service,
               let items = state.snapshot?.notifications, !items.isEmpty else { return }
         let hostsByID = Dictionary(hostStore.load().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let targetHosts = Set(items.map(\.hostID)).compactMap { hostsByID[$0] }
+        let clients = targetHosts.map { host in (host, makeClient(for: host)) }
         Task {
-            do {
-                for host in targetHosts {
-                    try await makeClient(for: host).markAllNotificationsRead()
+            let succeededHostIDs = await withTaskGroup(of: UUID?.self) { group in
+                for (host, client) in clients {
+                    group.addTask {
+                        do {
+                            try await client.markAllNotificationsRead()
+                            return host.id
+                        } catch {
+                            print("mark all read failed for \(host.hostname): \(error)")
+                            return nil
+                        }
+                    }
                 }
-                await service.markNotificationsRead(Set(items.map(\.id)))
-                state.snapshot?.notifications = []
-            } catch {
-                print("mark all read failed: \(error)")
+                var ids = Set<UUID>()
+                for await id in group {
+                    if let id { ids.insert(id) }
+                }
+                return ids
             }
+            let readIDs = Set(items.filter { succeededHostIDs.contains($0.hostID) }.map(\.id))
+            guard !readIDs.isEmpty else { return }
+            await service.markNotificationsRead(readIDs)
+            state.snapshot?.notifications.removeAll { readIDs.contains($0.id) }
         }
     }
 
