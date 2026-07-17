@@ -708,3 +708,66 @@
 **Dependencies:** Task 35, 36 / **Files:** `Core/Sources/Core/Models.swift`, `Core/Sources/Core/Polling/PollingService.swift`, `Core/Tests/CoreTests/PollingServiceTests.swift`, `App/PopoverView.swift`, `App/AppController.swift` / **Scope:** M
 
 - [x] 完了 → コミット: `feat: surface per-host fetch failures in the popover`
+
+## Phase 10: マルチホストの出荷前レビュー対応(2026-07-17追加)
+
+`/ship` の3並列レビュー(code-reviewer / security-auditor / test-engineer)で出た指摘の一括修正。
+Critical 0 / Important 3 / security Medium 1 + Low 3 / テストギャップ多数 → `effectiveInterval` の
+ホスト別スケジューリング(設計変更を伴う後続機能)を除く全件を修正した。
+
+### Task 41: ホスト変更をベースラインリセットとして扱う
+
+- [x] `lastFetchedQueries` の値をホスト+クエリの複合キー(`baselineKey`)にする
+- [x] クエリを変えずにホストを付け替えたセクションが1tickイベント抑制される(誤通知の嵐を防止)
+- [x] 新ホストが取得失敗中に旧ホストのアイテムが前回値として出ない
+- [x] 完了 → コミット: `fix: treat a section's host change as a baseline reset`
+
+### Task 42: worstErrorのauth昇格を全ホストauth時のみに限定
+
+- [x] 一部ホストのauth失敗+他ホストの一時失敗でポーリングが恒久停止しない
+- [x] 全ホストレート制限時は最早resetを返す。猶予中ホスト+新規失敗の相互作用テスト追加
+- [x] 完了 → コミット: `fix: stop polling only when every failed host reports auth`
+
+### Task 43: 全既読化のホスト別隔離
+
+- [x] `markAllNotificationsRead` をホストごとにタスクグループで独立実行し、成功ホスト分だけローカル反映
+- [x] 完了 → コミット: `fix: isolate per-host failures in mark-all-read`
+
+### Task 44: トークンの信頼境界(security Medium/Low)
+
+- [x] `fetchComment` はサーバー提供URLを自ホスト+HTTPSに限定(`GitHubClientError.untrustedURL`)
+- [x] コメントキャッシュ・クライアント対応表を `(hostID, URL)` キーに変更(横取り・汚染防止)
+- [x] URLSessionにリダイレクト拒否デリゲート(Authorizationのクロスオリジン流出防止)
+- [x] 完了 → コミット: `fix: keep bearer tokens within their own host's trust boundary`
+
+### Task 45: ホスト名検証のCore移設と強制アンラップ除去
+
+- [x] `GitHubHost.isValidHostname`(小文字英数字・ドット・ハイフン+任意ポート)をCoreに追加
+- [x] `endpoint` はURLComponentsで構築し、不正時はクラッシュせず `invalid.invalid` に縮退
+- [x] `HostStore.load` が不正・重複ホスト名を弾く(二重ポーリング・通知重複の防止)
+- [x] 完了 → コミット: `fix: validate hostnames in Core and drop the endpoint force-unwrap`
+
+### Task 46: ポーリング状態管理の硬化
+
+- [x] 通知ソートにid副キー(updatedAt同値の順序揺れ防止)
+- [x] tick冒頭で削除済みホストの持ち越し状態(Last-Modified等・クライアント)を破棄
+- [x] `fetchSections` の件数契約を明記し、違反時は誤帰属せず前回値補完
+- [x] 未カバー分岐のテスト追加(空ホスト一覧・明示的dotCom・リフレッシュ失敗・生成回数・hostIssues順序・assigned全フィールド)
+- [x] 完了 → コミット: `fix: harden polling state management across host-list changes`
+
+### Task 47: サイドバーの監視駆動化+孤児ラベル+SPEC更新
+
+- [x] ホスト一覧を `AppState.hosts` に載せ、設定変更を即時反映(+`refreshNow`)
+- [x] 削除済みホスト参照のグループに「不明なホスト」見出し
+- [x] SPEC.mdのエンドポイント記述をAPIホスト(GHES対応)に更新し、スコープ外リストからGHESを削除
+- [x] 完了 → コミット: `fix: drive sidebar host grouping from observable state` / `docs: ...`
+
+**Verification:** `cd Core && swift test` 110テスト全パス。`xcodebuild build` 成功。
+UI変更(全既読の部分失敗・ホスト追加の即時反映・不明なホスト見出し)の実機確認はCheckpoint 9。
+
+## Checkpoint 9: 出荷前レビュー対応の実機確認(未実施)
+
+- [ ] ホストを追加・削除するとサイドバーのグループ表示が即座に変わる
+- [ ] セクションのホストを切り替えても通知が大量発火しない
+- [ ] GHES到達不能時に「すべて既読にする」でgithub.com分だけ既読になり、GHES分は残る
+- [ ] 削除済みホストを参照するセクションに「不明なホスト」見出しが付く
