@@ -507,6 +507,27 @@ final class MultiHostPollingServiceTests: XCTestCase {
         XCTAssertNil(snapshot.sections[1].errorMessage)
     }
 
+    func testTokenErrorIsTreatedAsHostAuthError() async {
+        let prA = WorkItem.pullRequest(TestData.pr(id: "A"))
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success(fetched([prA])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        // GHES側は gh auth login --hostname 未実施 → トークン取得がTokenErrorで失敗する
+        await ghes.enqueueSections(.failure(TokenError.notLoggedIn("no token")))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        let outcome = await service.tick(configs: configs, hosts: hosts)
+
+        guard case let .updated(snapshot, _) = outcome else {
+            XCTFail("expected .updated, got \(outcome)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[1].errorMessage, "認証エラー(ghes.example.com)",
+                       "トークン取得失敗は認証エラーとして表示する")
+        XCTAssertEqual(snapshot.sections[0].items, [prA], "他ホストは無傷")
+    }
+
     func testAllHostsFailedReturnsWorstError() async {
         let dotCom = MockClient()
         let ghes = MockClient()

@@ -14,8 +14,8 @@ extension KeyboardShortcuts.Name {
 final class AppController {
     enum DefaultsKey {
         static let pollInterval = "pollInterval"                    // Double、デフォルト60
-        static let graphQLURL = "graphQLURL"                        // String
-        static let restBaseURL = "restBaseURL"                      // String
+        static let graphQLURL = "graphQLURL"                        // String(旧グローバルエンドポイント。ホスト一覧へ移行済み)
+        static let restBaseURL = "restBaseURL"                      // String(同上)
         static let notifyNewNotification = "notifyNewNotification"  // Bool、デフォルトtrue
         static let collapsedSections = "collapsedSections"          // [String](折りたたみ中のセクションid)
         static let notificationsPaneVisible = "notificationsPaneVisible"  // Bool、デフォルトtrue
@@ -29,15 +29,17 @@ final class AppController {
     let state = AppState()
 
     private let sectionStore = SectionConfigStore()
+    private let hostStore = HostStore()
     private let notificationPresenter = UserNotificationPresenter()
     private let tokenProvider = TokenProvider()
+    private let session = URLSession(configuration: .ephemeral)
     private var pollingTask: Task<Void, Never>?
     private var sleepTask: Task<Void, Never>?
     private var rightClickMonitor: Any?
-    private var client: GitHubClient?
     private var service: PollingService?
 
     func start() {
+        migrateLegacyEndpointIfNeeded()
         notificationPresenter.requestAuthorization()
         installStatusItemMenu()
         KeyboardShortcuts.onKeyUp(for: .togglePopover) { [weak self] in
@@ -103,12 +105,15 @@ final class AppController {
         sleepTask?.cancel()
     }
 
-    /// 通知1件を既読にする。成功したらローカルからも即時除去する。
+    /// 通知1件を既読にする。帰属ホストのクライアントに送り、成功したらローカルからも即時除去する。
     func markNotificationRead(_ id: String) {
-        guard let client, let service else { return }
+        guard let service,
+              let item = state.snapshot?.notifications.first(where: { $0.id == id }),
+              let host = hostStore.load().first(where: { $0.id == item.hostID }) else { return }
+        let client = makeClient(for: host)
         Task {
             do {
-                try await client.markNotificationRead(threadID: id)
+                try await client.markNotificationRead(threadID: item.threadID)
                 await service.markNotificationsRead([id])
                 state.snapshot?.notifications.removeAll { $0.id == id }
             } catch {
@@ -117,13 +122,17 @@ final class AppController {
         }
     }
 
-    /// 全通知を既読にする。
+    /// 全通知を既読にする(通知を持つホストごとにAPIを呼ぶ)。
     func markAllNotificationsRead() {
-        guard let client, let service,
+        guard let service,
               let items = state.snapshot?.notifications, !items.isEmpty else { return }
+        let hostsByID = Dictionary(hostStore.load().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let targetHosts = Set(items.map(\.hostID)).compactMap { hostsByID[$0] }
         Task {
             do {
-                try await client.markAllNotificationsRead()
+                for host in targetHosts {
+                    try await makeClient(for: host).markAllNotificationsRead()
+                }
                 await service.markNotificationsRead(Set(items.map(\.id)))
                 state.snapshot?.notifications = []
             } catch {
@@ -135,41 +144,36 @@ final class AppController {
     // MARK: - Private
 
     private func run() async {
+        // gh CLI自体がなければ全ホストで取得不能なのでここで止める。
+        // ホスト個別の未ログインはtick側でセクション単位のエラーとして表面化する。
         do {
             _ = try await tokenProvider.token()
-        } catch {
-            state.status = .authError(message: Self.authMessage(for: error))
-            return
-        }
-
-        let client = GitHubClient(
-            endpoint: endpointFromDefaults(),
-            session: URLSession(configuration: .ephemeral),
-            token: { [tokenProvider] in try await tokenProvider.token() }
-        )
-        self.client = client
-
-        // 疎通確認。認証エラーだけはここで止め、その他はポーリング側のリトライに任せる。
-        do {
-            _ = try await client.viewerLogin()
-        } catch GitHubClientError.unauthorized {
-            state.status = .authError(message: Self.reloginMessage)
+        } catch TokenError.ghNotInstalled {
+            state.status = .authError(message: Self.authMessage(for: TokenError.ghNotInstalled))
             return
         } catch {
-            state.status = .networkError
+            // github.com未ログイン等。GHESのみ使う構成もあるため起動は続ける
         }
 
+        let session = session
+        let tokenProvider = tokenProvider
         let service = PollingService(
-            client: client,
-            refreshToken: { [tokenProvider] in _ = try await tokenProvider.token(forceRefresh: true) }
+            clientFor: { host in
+                GitHubClient(
+                    endpoint: host.endpoint,
+                    session: session,
+                    token: { try await tokenProvider.token(hostname: host.hostname) }
+                )
+            },
+            refreshToken: { hostname in _ = try await tokenProvider.token(hostname: hostname, forceRefresh: true) }
         )
         self.service = service
 
         while !Task.isCancelled {
-            // 毎tick読み直すことでセクション定義の変更を次のtickから反映する
+            // 毎tick読み直すことでセクション定義・ホスト一覧の変更を次のtickから反映する
             let configs = sectionStore.load()
             state.configs = configs
-            let outcome = await service.tick(configs: configs)
+            let outcome = await service.tick(configs: configs, hosts: hostStore.load())
             apply(outcome)
             if case .failed(.auth) = outcome {
                 return
@@ -180,6 +184,15 @@ final class AppController {
             sleepTask = sleep
             await sleep.value
         }
+    }
+
+    /// 既読化API用のホスト別クライアント(軽量structなので都度生成でよい)。
+    private func makeClient(for host: GitHubHost) -> GitHubClient {
+        GitHubClient(
+            endpoint: host.endpoint,
+            session: session,
+            token: { [tokenProvider] in try await tokenProvider.token(hostname: host.hostname) }
+        )
     }
 
     private func apply(_ outcome: TickOutcome) {
@@ -216,14 +229,38 @@ final class AppController {
         return value > 0 ? value : 60
     }
 
-    private func endpointFromDefaults() -> GitHubEndpoint {
+    /// 旧グローバルエンドポイント設定(URL 2つ)からホスト一覧への一度きりの移行。
+    /// dotCom以外を指していた場合はホストを作り、旧設定は全セクション共通だったため
+    /// hostID未設定の全セクションをそのホストに付け替える。移行後は旧キーを削除する。
+    private func migrateLegacyEndpointIfNeeded() {
         let defaults = UserDefaults.standard
-        let graphQL = defaults.string(forKey: DefaultsKey.graphQLURL).flatMap(URL.init(string:))
-        let rest = defaults.string(forKey: DefaultsKey.restBaseURL).flatMap(URL.init(string:))
-        return GitHubEndpoint(
-            graphQLURL: graphQL ?? GitHubEndpoint.dotCom.graphQLURL,
-            restBaseURL: rest ?? GitHubEndpoint.dotCom.restBaseURL
-        )
+        let graphQLString = defaults.string(forKey: DefaultsKey.graphQLURL)
+        let restString = defaults.string(forKey: DefaultsKey.restBaseURL)
+        guard graphQLString != nil || restString != nil else { return }
+        defer {
+            defaults.removeObject(forKey: DefaultsKey.graphQLURL)
+            defaults.removeObject(forKey: DefaultsKey.restBaseURL)
+        }
+
+        let legacyHostname = [graphQLString, restString]
+            .compactMap { $0.flatMap(URL.init(string:))?.host() }
+            .first { $0 != "api.github.com" }
+        guard let legacyHostname else { return }
+
+        var hosts = hostStore.load()
+        let host = hosts.first { $0.hostname == legacyHostname }
+            ?? GitHubHost(id: UUID(), hostname: legacyHostname)
+        if !hosts.contains(where: { $0.id == host.id }) {
+            hosts.append(host)
+            hostStore.save(hosts)
+        }
+
+        var sections = sectionStore.load()
+        for index in sections.indices where sections[index].hostID == nil {
+            sections[index].hostID = host.id
+        }
+        sectionStore.save(sections)
+        print("migrated legacy endpoint to host: \(legacyHostname)")
     }
 
     // MARK: - Messages

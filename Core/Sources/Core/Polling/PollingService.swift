@@ -210,6 +210,9 @@ public actor PollingService {
         switch error {
         case GitHubClientError.unauthorized:
             .auth
+        // トークン取得失敗(gh未ログイン等)も認証エラー扱い(クライアントのtokenクロージャから飛ぶ)
+        case is TokenError:
+            .auth
         case let GitHubClientError.rateLimited(resetAt):
             .rateLimited(until: resetAt)
         default:

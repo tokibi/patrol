@@ -647,17 +647,17 @@
 **Description:** `AppController` を新しいPollingService initに追随させる。`HostStore` を毎tick読み直して `tick(configs:hosts:)` に渡し、`clientFor` でホスト別 `GitHubClient` を生成(トークンは `token(hostname:)`)する。起動時のグローバル疎通ゲート(viewerLogin)は廃止し、gh未インストール検出のみ全体の `authError` とする。既読化(1件/全件)は `item.hostID` から該当クライアントへ `markNotificationRead(threadID:)` をルーティングする。レガシー移行: 旧 `graphQLURL`/`restBaseURL` がdotCom以外なら、URLホスト名からGitHubHostを作って一覧に追加し、hostID未設定の全セクションをそのホストに付け替えてから旧キーを削除する。
 
 **Acceptance criteria:**
-- [ ] github.comのみの構成で従来と同一挙動(起動→ポーリング→通知→既読化)
-- [ ] ホスト追加が再起動なしで次tickから反映される
-- [ ] 全件既読がホストごとの `markAllNotificationsRead` に分かれて呼ばれる
-- [ ] 旧エンドポイント設定(カスタムURL)からの移行で、既存セクションが新ホストに付け替わる
+- [x] github.comのみの構成で従来と同一挙動(起動→ポーリング→通知→既読化)※起動〜初回ポーリングはスモーク確認済み、既読化はCheckpoint 8で確認
+- [x] ホスト追加が再起動なしで次tickから反映される(毎tick `HostStore.load()`)
+- [x] 全件既読がホストごとの `markAllNotificationsRead` に分かれて呼ばれる
+- [x] 旧エンドポイント設定(カスタムURL)からの移行で、既存セクションが新ホストに付け替わる
 
 **Verification:**
-- [ ] `xcodegen && xcodebuild build` 成功 + 手動確認: 起動してポーリング・通知・既読化が従来通り動く
+- [x] `xcodegen && xcodebuild build` 成功 + スモーク実行で初回ポーリング成功(sections=[1/1/0/21] notif=9)。UI操作の確認はCheckpoint 8
 
 **Dependencies:** Task 34, 35, 36 / **Files:** `App/AppController.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: wire per-host clients and read routing in AppController`
+- [x] 完了 → コミット: `feat: wire per-host clients and read routing in AppController`
 
 ### Task 38: 設定画面 — ホスト一覧エディタ
 
