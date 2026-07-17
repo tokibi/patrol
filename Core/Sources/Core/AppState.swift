@@ -20,6 +20,8 @@ public final class AppState {
     /// 現在のAPIホスト一覧。AppControllerが起動時・毎tick・設定変更時に更新する
     /// (サイドバーのホスト別グループ表示に使う。storeを直接読むと変更が観測されない)
     public var hosts: [GitHubHost] = []
+    /// タイムラインのイベント履歴(新しい順)。AppControllerが起動時・毎tickに更新する
+    public var timelineEvents: [TimelineEvent] = []
 
     /// メニューバーに並べるセグメント(アイコン+件数)
     public struct BadgeSegment: Equatable, Sendable {

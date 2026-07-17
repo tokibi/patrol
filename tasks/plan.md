@@ -339,6 +339,81 @@ SPEC.mdで先送りにしていたGHES実対応。アプリ全体で1組だっ�
 - [x] GHESホストを追加し、GHES向けセクションと通知の統合表示が動く(ユーザー確認 2026-07-17。github.sakura.codes 併用で運用開始)
 - [x] GHES側に到達できなくてもgithub.com側のセクション・通知が動き続ける(ユーザー確認 2026-07-17。GlobalProtect切断時の実挙動で確認 → 障害可視化のTask 40-41を追加実施)
 
+### Phase 11: 変更タイムライン(2026-07-17追加)
+
+SPEC.mdの「変更タイムライン」要件に対応する。`SnapshotDiff` が検知済みのPR/issue系イベント
+(新規マッチ / CI失敗 / CI回復 / 承認 / 要修正)を永続化し、第4ペインとして新しい順に表示する。
+通知ペインとは独立トグルで同時表示できる。※Phase 10はtodo.mdのみ(出荷前レビューの修正束)
+
+- [ ] Task 49: TimelineEvent + TimelineStore — イベント履歴の永続化(Core)
+- [ ] Task 50: AppController — タイムライン記録の結線(App)
+- [ ] Task 51: PopoverView — タイムラインペインとレールトグル(App)
+
+### Checkpoint 10: 変更タイムライン完成
+
+- [ ] `cd Core && swift test` 全件パス
+- [ ] 実イベント(例: CI失敗)がタイムラインに新しい順で並び、行クリックで該当ページが開く(ユーザー確認)
+- [ ] 再起動後も履歴が残り、全クリアで空になる(ユーザー確認)
+
+## Phase 11 設計メモ: 変更タイムライン(2026-07-17追加)
+
+### 主要コントラクト
+
+```swift
+// Timeline.swift(新規)
+public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
+    public enum Kind: String, Sendable, Codable {
+        case newMatch, ciFailed, ciRecovered, reviewApproved, changesRequested
+    }
+    public let id: UUID
+    public let occurredAt: Date           // 検知時刻(記録側が付与)
+    public let kind: Kind
+    public let sectionName: String        // 記録時点の値(セクションの改名・削除の影響を受けない)
+    public let sectionSymbolName: String
+    public let title: String              // PR/issueのタイトル
+    public let repository: String         // "owner/name"
+    public let number: Int
+    public let url: URL
+
+    /// Event → TimelineEvent。`.newNotification` はnil(通知ペインと重複するため対象外)
+    public static func make(from event: Event, at date: Date, id: UUID = UUID()) -> TimelineEvent?
+}
+
+@MainActor
+public final class TimelineStore {
+    public static let maxEvents = 200
+    public init(defaults: UserDefaults = .standard)   // UserDefaults "timeline.v1"
+    public func load() -> [TimelineEvent]             // 新しい順。未保存・デコード不能は []
+    public func append(_ events: [TimelineEvent]) -> [TimelineEvent]
+        // 先頭(新しい側)に追加 → maxEventsに切り詰めて保存 → 保存後の全体を返す
+    public func clear()
+}
+
+// AppState 追加
+public var timelineEvents: [TimelineEvent] = []       // 新しい順。AppControllerが起動時・毎tickに更新
+```
+
+### データフロー
+
+- 記録源は `TickOutcome.updated` の `[Event]` そのもの(Notifierの**前段**)。macOS通知のトグルとは
+  独立に記録され、通知OFFのセクションのイベントもタイムラインに載る
+- 抑制ルールは既存の `SnapshotDiff` / `PollingService` に従う: 初回tick・セクション定義変更直後・
+  ホスト往復(Task 48)ではeventsが空になるため、タイムラインにも自動的に載らない。追加の抑制は実装しない
+- App層(`AppController.apply`): `events.compactMap { TimelineEvent.make(from: $0, at: Date()) }` を
+  `timelineStore.append` に渡し、戻り値を `state.timelineEvents` に反映する。`clearTimeline()` で全消去
+
+### UI(PopoverView)
+
+- ペイン順: サイドバー | アイテム一覧 | **タイムライン** | 通知 | レール。表示状態・幅は独立で
+  DefaultsKey `timelinePaneVisible`(**デフォルト非表示**。既存ユーザーのウィンドウ幅を勝手に広げない)/
+  `timelineColumnWidth`(デフォルト320、クランプ260〜700)。`derivedPopoverWidth` に加算
+- 境界ドラッグは隣接転送の既存意味論を維持: 一覧|タイムライン(表示中)/ タイムライン|通知(両方表示中)/
+  一覧|通知(タイムライン非表示時 = 従来と同一)
+- レールに時計アイコン(`clock.arrow.circlepath`)のトグルをベルの下に追加。件数バッジは付けない
+- 行: kind別グリフ+イベントラベル、アイテムのタイトル、メタ行(repo#number / セクション名 / 相対時刻)。
+  行クリックでURLをブラウザで開く。彩色は既存方針に従う(CI失敗=赤、要修正=橙、承認=緑、他は灰)
+- ヘッダの全クリアは既存の全既読と同じ**2段階クリック確認**パターン(4秒で自動キャンセル)
+
 ## Phase 9 設計メモ: セクション別APIホスト(2026-07-17追加)
 
 ### 主要コントラクト

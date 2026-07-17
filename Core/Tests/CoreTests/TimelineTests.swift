@@ -1,0 +1,121 @@
+import Foundation
+import XCTest
+import Core
+
+final class TimelineEventTests: XCTestCase {
+    private let date = Date(timeIntervalSince1970: 1_800_000_000)
+
+    func testMakeFromNewMatchWithPullRequest() {
+        let section = TestData.section(name: "レビュー待ち")
+        let pr = TestData.pr(id: "PR_9", title: "Add feature", repository: "octocat/hello", number: 42)
+
+        let event = TimelineEvent.make(from: .newMatch(section: section, item: .pullRequest(pr)), at: date)
+
+        XCTAssertEqual(event?.kind, .newMatch)
+        XCTAssertEqual(event?.occurredAt, date)
+        XCTAssertEqual(event?.sectionName, "レビュー待ち")
+        XCTAssertEqual(event?.sectionSymbolName, section.symbolName)
+        XCTAssertEqual(event?.title, "Add feature")
+        XCTAssertEqual(event?.repository, "octocat/hello")
+        XCTAssertEqual(event?.number, 42)
+        XCTAssertEqual(event?.url, pr.url)
+    }
+
+    func testMakeFromNewMatchWithIssue() {
+        let issue = TestData.issue(id: "I_9", title: "Broken", repository: "octocat/hello", number: 7)
+
+        let event = TimelineEvent.make(from: .newMatch(section: TestData.section(), item: .issue(issue)), at: date)
+
+        XCTAssertEqual(event?.kind, .newMatch)
+        XCTAssertEqual(event?.title, "Broken")
+        XCTAssertEqual(event?.number, 7)
+        XCTAssertEqual(event?.url, issue.url)
+    }
+
+    func testMakeMapsPullRequestEventKinds() {
+        let section = TestData.section()
+        let pr = TestData.pr()
+        let cases: [(Event, TimelineEvent.Kind)] = [
+            (.ciFailed(section: section, pr: pr), .ciFailed),
+            (.ciRecovered(section: section, pr: pr), .ciRecovered),
+            (.reviewApproved(section: section, pr: pr), .reviewApproved),
+            (.changesRequested(section: section, pr: pr), .changesRequested),
+        ]
+
+        for (source, expected) in cases {
+            let event = TimelineEvent.make(from: source, at: date)
+            XCTAssertEqual(event?.kind, expected)
+            XCTAssertEqual(event?.title, pr.title)
+            XCTAssertEqual(event?.repository, pr.repository)
+            XCTAssertEqual(event?.number, pr.number)
+            XCTAssertEqual(event?.url, pr.url)
+        }
+    }
+
+    func testMakeFromNewNotificationReturnsNil() {
+        let event = TimelineEvent.make(from: .newNotification(TestData.notification()), at: date)
+
+        XCTAssertNil(event, "新規通知は通知ペインと重複するためタイムライン対象外")
+    }
+}
+
+@MainActor
+final class TimelineStoreTests: XCTestCase {
+    private var defaults: UserDefaults!
+
+    override func setUp() {
+        super.setUp()
+        defaults = UserDefaults(suiteName: "TimelineStoreTests")!
+        defaults.removePersistentDomain(forName: "TimelineStoreTests")
+    }
+
+    private func event(number: Int, at seconds: TimeInterval) -> TimelineEvent {
+        TimelineEvent.make(
+            from: .newMatch(section: TestData.section(), item: .pullRequest(TestData.pr(id: "PR_\(number)", number: number))),
+            at: Date(timeIntervalSince1970: seconds)
+        )!
+    }
+
+    func testLoadReturnsEmptyWhenNothingSaved() {
+        XCTAssertEqual(TimelineStore(defaults: defaults).load(), [])
+    }
+
+    func testLoadReturnsEmptyForCorruptedData() {
+        defaults.set(Data("not json".utf8), forKey: "timeline.v1")
+
+        XCTAssertEqual(TimelineStore(defaults: defaults).load(), [])
+    }
+
+    func testAppendPrependsAndPersistsAcrossInstances() {
+        let store = TimelineStore(defaults: defaults)
+        let first = store.append([event(number: 1, at: 100)])
+        let second = store.append([event(number: 2, at: 200), event(number: 3, at: 300)])
+
+        XCTAssertEqual(first.map(\.number), [1])
+        XCTAssertEqual(second.map(\.number), [2, 3, 1], "新しいtickのイベントが先頭に来る")
+        XCTAssertEqual(TimelineStore(defaults: defaults).load().map(\.number), [2, 3, 1])
+    }
+
+    func testAppendTrimsOldestBeyondMaxEvents() {
+        let store = TimelineStore(defaults: defaults)
+        _ = store.append((0..<TimelineStore.maxEvents).map { event(number: $0, at: TimeInterval($0)) })
+
+        let result = store.append([event(number: 999, at: 999)])
+
+        XCTAssertEqual(result.count, TimelineStore.maxEvents)
+        XCTAssertEqual(result.first?.number, 999)
+        XCTAssertEqual(result.last?.number, TimelineStore.maxEvents - 2, "末尾(最古)の1件が捨てられる")
+        XCTAssertFalse(result.contains { $0.number == TimelineStore.maxEvents - 1 })
+        XCTAssertEqual(TimelineStore(defaults: defaults).load().count, TimelineStore.maxEvents)
+    }
+
+    func testClearRemovesEverything() {
+        let store = TimelineStore(defaults: defaults)
+        _ = store.append([event(number: 1, at: 100)])
+
+        store.clear()
+
+        XCTAssertEqual(store.load(), [])
+        XCTAssertEqual(TimelineStore(defaults: defaults).load(), [])
+    }
+}

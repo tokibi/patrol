@@ -784,4 +784,70 @@ B失敗中のtickでスナップショットが空として記録され、Aに�
 - [x] 削除済みホストを参照するセクションに「不明なホスト」見出しが付く
 
 初回実施で Task 48 のバグを発見 → 修正・再ビルド後に再実施して全項目クリア。
+
+## Phase 11: 変更タイムライン(2026-07-17追加)
+
+SPEC.md「変更タイムライン」要件。設計・コントラクトは `tasks/plan.md` の Phase 11 設計メモを正とする。
+
+### Task 49: TimelineEvent + TimelineStore — イベント履歴の永続化(Core)
+
+**Description:** `Timeline.swift` を新規作成し、`TimelineEvent`(id / occurredAt / kind / sectionName / sectionSymbolName / title / repository / number / url、Codable)と `TimelineStore`(UserDefaults "timeline.v1"、上限200件、新しい順)を実装する。`TimelineEvent.make(from:at:id:)` で `Event` から変換し、`.newNotification` はnilを返す。`AppState` に `timelineEvents: [TimelineEvent] = []` を追加する。
+
+**Acceptance criteria:**
+- [x] `make(from:at:)` が5種のEventを正しくマップする: newMatchはWorkItemのPR/issue両方から title/repository/number/url を取れる。CI系・レビュー系はPRから。sectionName/sectionSymbolName はEventが内包するconfigの値
+- [x] `.newNotification` は nil(タイムライン対象外)
+- [x] `load()` は未保存・デコード不能データで [] を返す
+- [x] `append` が先頭(新しい側)に追加し、200件超過分を末尾(古い側)から捨てて保存する。別インスタンスの `load()` で順序ごと復元される
+- [x] `clear()` 後は `load()` も [] を返す
+
+**Verification:**
+- [x] `cd Core && swift test` がパス(120テスト)
+
+**Dependencies:** None / **Files:** `Core/Sources/Core/Timeline.swift`, `Core/Sources/Core/AppState.swift`, `Core/Tests/CoreTests/TimelineTests.swift` / **Scope:** S
+
+- [x] 完了 → コミット: `feat: add timeline event model and persistent store`
+
+### Task 50: AppController — タイムライン記録の結線(App)
+
+**Description:** `AppController` に `TimelineStore` を持たせ、`start()` で `load()` を `state.timelineEvents` に反映する。`apply(.updated)` で `events.compactMap { TimelineEvent.make(from: $0, at: Date()) }` を `append` し、戻り値をstateへ反映する(Notifierの前段の生eventsを使い、macOS通知トグルと独立に記録する)。ペイン用の `clearTimeline()`(store.clear + state反映)と `DefaultsKey.timelinePaneVisible` / `timelineColumnWidth` を追加する(キーの使用はTask 51)。
+
+**Acceptance criteria:**
+- [ ] 起動直後に保存済み履歴が `state.timelineEvents` に載る
+- [ ] tickでイベントが発生すると新しい順でstateに反映され、再起動後も残る
+- [ ] newNotificationイベントはタイムラインに載らない
+- [ ] macOS通知トグルOFFのセクションのイベントも載る
+- [ ] `clearTimeline()` でstateと保存データの両方が空になる
+
+**Verification:**
+- [ ] `xcodegen generate` + `xcodebuild build` 成功 + スモーク実行(polledログとタイムライン記録の整合)
+
+**Dependencies:** Task 49 / **Files:** `App/AppController.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: record timeline events in the polling loop`
+
+### Task 51: PopoverView — タイムラインペインとレールトグル(App)
+
+**Description:** `timelineColumn`(`zone` ベース)をアイテム一覧と通知列の間に追加する。レールに時計アイコン(`clock.arrow.circlepath`、件数バッジなし)のトグルを追加し、表示状態をDefaultsKeyに保存する(デフォルト非表示)。幅モデルを拡張: `timelineColumnWidth`(デフォルト320、クランプ260〜700)を `derivedPopoverWidth` に加算し、境界ドラッグを3パターン(一覧|タイムライン、タイムライン|通知、タイムライン非表示時の一覧|通知=従来)に対応させる。行はkind別グリフ+イベントラベル+タイトル+メタ行(repo#number / セクション名 / 相対時刻)で、行クリックでURLを開く。ヘッダに全クリア(2段階クリック確認、4秒自動キャンセル)。
+
+**Acceptance criteria:**
+- [ ] レールの時計アイコンでペインが開閉し、表示状態・幅が再起動後も維持される
+- [ ] 通知ペインと独立にトグルでき、同時表示できる。トグルはウィンドウ幅の増減として現れ、他ペインの幅は変わらない
+- [ ] 3パターンの境界ドラッグで隣接ペイン間の幅転送が働く(ウィンドウ幅不変)。ウィンドウ左右端ドラッグは従来通り一覧の幅を増減する
+- [ ] 行クリックで該当PR/issueがブラウザで開く。全クリアで空になる
+- [ ] 彩色が既存方針に従う: CI失敗=赤、要修正=橙、承認=緑、新規マッチ・CI回復=灰
+
+**Verification:**
+- [ ] ビルド成功。実機の見た目・操作はCheckpoint 10で確認
+
+**Dependencies:** Task 49, 50 / **Files:** `App/PopoverView.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: add timeline pane to the popover`
+
+## Checkpoint 10: 変更タイムライン完成
+
+- [ ] `cd Core && swift test` 全件パス
+- [ ] 実イベント(例: CI失敗)がタイムラインに新しい順で並び、行クリックで該当ページが開く(ユーザー確認)
+- [ ] macOS通知OFFのセクションのイベントも記録される(ユーザー確認)
+- [ ] 再起動後も履歴が残る。全クリアで空になり、再起動後も空のまま(ユーザー確認)
+- [ ] タイムライン・通知ペインの同時表示と境界ドラッグが破綻しない(ユーザー確認)
 `cd Core && swift test` 111テスト全パス。
