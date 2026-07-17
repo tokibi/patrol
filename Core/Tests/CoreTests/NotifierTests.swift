@@ -16,7 +16,7 @@ final class NotifierTests: XCTestCase {
             .newNotification(notif),
         ]
 
-        let contents = Notifier.contents(for: events, newNotificationEnabled: true)
+        let contents = Notifier.contents(for: events, newNotificationEnabledHostIDs: [GitHubHost.dotCom.id])
 
         XCTAssertEqual(contents.count, 4)
         XCTAssertEqual(contents[0].title, "レビュー待ちに追加")
@@ -38,7 +38,7 @@ final class NotifierTests: XCTestCase {
             .changesRequested(section: sec, pr: pr),
         ]
 
-        let contents = Notifier.contents(for: events, newNotificationEnabled: true)
+        let contents = Notifier.contents(for: events, newNotificationEnabledHostIDs: [])
 
         XCTAssertEqual(contents.map(\.title), ["CI回復", "承認されました", "修正リクエスト"])
     }
@@ -55,16 +55,29 @@ final class NotifierTests: XCTestCase {
             .newMatch(section: sec, item: .pullRequest(pr)),
         ]
 
-        let contents = Notifier.contents(for: events, newNotificationEnabled: true)
+        let contents = Notifier.contents(for: events, newNotificationEnabledHostIDs: [])
 
         XCTAssertEqual(contents.map(\.title), ["レビュー待ちに追加"],
                        "OFFのセクションのイベントは全て落ちる")
     }
 
-    func testNewNotificationCanBeDisabled() {
+    func testNewNotificationIsFilteredPerHost() {
+        let ghesID = UUID()
+        let events: [Event] = [
+            .newNotification(TestData.notification(id: "C1", title: "dotCom side")),
+            .newNotification(TestData.notification(id: "G1", hostID: ghesID, title: "GHES side")),
+        ]
+
+        let contents = Notifier.contents(for: events, newNotificationEnabledHostIDs: [ghesID])
+
+        XCTAssertEqual(contents.map(\.body), ["octocat/hello GHES side"],
+                       "通知ONのホストの新着だけがmacOS通知になる")
+    }
+
+    func testNewNotificationCanBeDisabledForAllHosts() {
         let contents = Notifier.contents(
             for: [.newNotification(TestData.notification())],
-            newNotificationEnabled: false
+            newNotificationEnabledHostIDs: []
         )
 
         XCTAssertTrue(contents.isEmpty)

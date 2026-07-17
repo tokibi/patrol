@@ -9,6 +9,8 @@ public struct GitHubHost: Equatable, Identifiable, Sendable, Codable {
     public var pollInterval: TimeInterval
     /// メニューバーの通知件数にこのホストの通知を含める
     public var includeInBadge: Bool
+    /// このホストの新着通知(GitHub Notifications)をmacOS通知する
+    public var notifyOnNewNotification: Bool
 
     public static let defaultPollInterval: TimeInterval = 60
 
@@ -16,12 +18,14 @@ public struct GitHubHost: Equatable, Identifiable, Sendable, Codable {
         id: UUID,
         hostname: String,
         pollInterval: TimeInterval = GitHubHost.defaultPollInterval,
-        includeInBadge: Bool = true
+        includeInBadge: Bool = true,
+        notifyOnNewNotification: Bool = true
     ) {
         self.id = id
         self.hostname = hostname
         self.pollInterval = pollInterval
         self.includeInBadge = includeInBadge
+        self.notifyOnNewNotification = notifyOnNewNotification
     }
 
     public init(from decoder: any Decoder) throws {
@@ -29,10 +33,12 @@ public struct GitHubHost: Equatable, Identifiable, Sendable, Codable {
         self.init(
             id: try container.decode(UUID.self, forKey: .id),
             hostname: try container.decode(String.self, forKey: .hostname),
-            // pollInterval / includeInBadge(Phase 12)導入以前の保存データはキーがないためデフォルト補完
+            // ホスト別設定(Phase 12)導入以前の保存データはキーがないためデフォルト補完
             pollInterval: try container.decodeIfPresent(TimeInterval.self, forKey: .pollInterval)
                 ?? GitHubHost.defaultPollInterval,
-            includeInBadge: try container.decodeIfPresent(Bool.self, forKey: .includeInBadge) ?? true
+            includeInBadge: try container.decodeIfPresent(Bool.self, forKey: .includeInBadge) ?? true,
+            notifyOnNewNotification: try container.decodeIfPresent(Bool.self, forKey: .notifyOnNewNotification)
+                ?? true
         )
     }
 
@@ -112,6 +118,7 @@ public final class HostStore {
         if let saved = hosts.first(where: { $0.id == GitHubHost.dotCom.id }) {
             dotCom.pollInterval = saved.pollInterval
             dotCom.includeInBadge = saved.includeInBadge
+            dotCom.notifyOnNewNotification = saved.notifyOnNewNotification
         }
         var seenHostnames: Set<String> = [GitHubHost.dotCom.hostname]
         let extras = hosts.filter { host in

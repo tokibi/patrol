@@ -14,8 +14,11 @@ public struct NotificationContent: Equatable, Sendable {
 
 public enum Notifier {
     /// イベントに内包されたセクション設定のトグルでフィルタし、macOS通知向けの内容に変換する。
-    /// 通知列(未読通知)の新着だけはセクション外なので引数で制御する。
-    public static func contents(for events: [Event], newNotificationEnabled: Bool) -> [NotificationContent] {
+    /// 通知列(未読通知)の新着はセクション外なので、通知を出すホストのid集合で制御する。
+    public static func contents(
+        for events: [Event],
+        newNotificationEnabledHostIDs: Set<UUID>
+    ) -> [NotificationContent] {
         events.compactMap { event in
             switch event {
             case let .newMatch(section, item) where section.notifyOnNewMatch:
@@ -28,7 +31,7 @@ public enum Notifier {
                 return content(title: "承認されました", pr: pr)
             case let .changesRequested(section, pr) where section.notifyOnReviewDecision:
                 return content(title: "修正リクエスト", pr: pr)
-            case let .newNotification(item) where newNotificationEnabled:
+            case let .newNotification(item) where newNotificationEnabledHostIDs.contains(item.hostID):
                 return NotificationContent(
                     title: "新着通知",
                     body: "\(item.repository) \(item.title)",

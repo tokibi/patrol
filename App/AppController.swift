@@ -16,7 +16,7 @@ final class AppController {
         static let pollInterval = "pollInterval"                    // Double(旧全体設定。ホスト別pollIntervalへ移行済み)
         static let graphQLURL = "graphQLURL"                        // String(旧グローバルエンドポイント。ホスト一覧へ移行済み)
         static let restBaseURL = "restBaseURL"                      // String(同上)
-        static let notifyNewNotification = "notifyNewNotification"  // Bool、デフォルトtrue
+        static let notifyNewNotification = "notifyNewNotification"  // Bool(旧全体設定。ホスト別notifyOnNewNotificationへ移行済み)
         static let collapsedSections = "collapsedSections"          // [String](折りたたみ中のセクションid)
         static let collapsedNotificationHosts = "collapsedNotificationHosts"  // [String](通知欄で折りたたみ中のホストid)
         static let notificationGroupHeights = "notificationGroupHeights"  // [String: Double](通知欄グループの高さ配分)
@@ -52,6 +52,7 @@ final class AppController {
     func start() {
         migrateLegacyEndpointIfNeeded()
         migrateLegacyPollIntervalIfNeeded()
+        migrateLegacyNewNotificationToggleIfNeeded()
         state.hosts = hostStore.load()
         state.timelineEvents = timelineStore.load()
         notificationPresenter.requestAuthorization()
@@ -252,9 +253,9 @@ final class AppController {
             if !timelineEvents.isEmpty {
                 state.timelineEvents = timelineStore.append(timelineEvents)
             }
-            let newNotificationEnabled = UserDefaults.standard
-                .object(forKey: DefaultsKey.notifyNewNotification) as? Bool ?? true
-            for content in Notifier.contents(for: events, newNotificationEnabled: newNotificationEnabled) {
+            // 新着通知のmacOS通知は「通知する」がONのホストの分だけ(state.hostsは同tickで更新済み)
+            let notifyingHostIDs = Set(state.hosts.filter(\.notifyOnNewNotification).map(\.id))
+            for content in Notifier.contents(for: events, newNotificationEnabledHostIDs: notifyingHostIDs) {
                 print("notification: [\(content.title)] \(content.body)")
                 notificationPresenter.present(content)
             }
@@ -287,6 +288,19 @@ final class AppController {
         }
         hostStore.save(hosts)
         print("migrated legacy poll interval to hosts: \(value)")
+    }
+
+    /// 旧全体「新着通知を通知」トグルからホスト別トグルへの一度きりの移行。
+    private func migrateLegacyNewNotificationToggleIfNeeded() {
+        let defaults = UserDefaults.standard
+        guard let value = defaults.object(forKey: DefaultsKey.notifyNewNotification) as? Bool else { return }
+        defaults.removeObject(forKey: DefaultsKey.notifyNewNotification)
+        var hosts = hostStore.load()
+        for index in hosts.indices {
+            hosts[index].notifyOnNewNotification = value
+        }
+        hostStore.save(hosts)
+        print("migrated legacy new-notification toggle to hosts: \(value)")
     }
 
     /// 旧グローバルエンドポイント設定(URL 2つ)からホスト一覧への一度きりの移行。

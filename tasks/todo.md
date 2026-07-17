@@ -983,6 +983,39 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 - [x] 完了 → コミット: `feat: turn notification host groups into resizable stacked panes`
 
+### Task 59: 新着通知のmacOS通知をホスト別トグルに(Core + App)
+
+**Description:** `GitHubHost` に `notifyOnNewNotification: Bool`(デフォルトtrue)を追加し、`Notifier.contents` の全体フラグ `newNotificationEnabled: Bool` を `newNotificationEnabledHostIDs: Set<UUID>` に置き換える(`.newNotification` は通知の `hostID` がセットに含まれるときだけ通知)。`AppController.apply` は `state.hosts` から有効ホスト集合を作って渡す。旧 `notifyNewNotification` キーは起動時に一度だけ全ホストへ移行して削除する。`HostStore.load` のdotCom設定引き継ぎに新フィールドを追加。
+
+**Acceptance criteria:**
+- [x] 通知OFFのホストの新着通知イベントはmacOS通知にならず、ONのホストは従来通り通知される
+- [x] 旧形式(フィールドなし)の保存データはtrue補完。dotComの設定も引き継がれる
+- [x] 旧全体トグル(例: false)が全ホストへ移行され、旧キーが消える
+- [x] 一覧にないホストの通知イベントは通知しない(削除直後の過渡状態。有効集合に含まれないため)
+
+**Verification:**
+- [x] `cd Core && swift test` がパス(134テスト)+ ビルド成功
+
+**Dependencies:** Task 52 / **Files:** `Core/Sources/Core/Hosts.swift`, `Core/Sources/Core/Notifier.swift`, `Core/Tests/CoreTests/HostsTests.swift`, `Core/Tests/CoreTests/NotifierTests.swift`, `App/AppController.swift` / **Scope:** S
+
+- [x] 完了 → コミット: `feat: gate new-notification alerts by host`
+
+### Task 60: 設定画面 — ホスト行の設定項目を縦並びに(App)
+
+**Description:** ホスト行の設定項目(間隔Picker・件数トグル・Task 59の新着通知トグル)を横並びから縦並びに変更する。一般設定の全体「新着通知を通知」トグルは削除(ホスト行へ移動)。
+
+**Acceptance criteria:**
+- [x] 各ホスト行で 間隔 / 件数トグル / 新着通知トグル が縦に並ぶ
+- [x] 一般設定から全体の新着通知トグルが消えている
+- [x] 変更の即時反映・永続化は従来通り(onChange経路)
+
+**Verification:**
+- [x] ビルド成功。見た目の実機確認はCheckpoint 11
+
+**Dependencies:** Task 59 / **Files:** `App/SettingsView.swift` / **Scope:** S
+
+- [x] 完了 → コミット: `feat: stack per-host settings vertically in the host list`
+
 ## Checkpoint 11: 通知まわりの整理完成
 
 - [x] `cd Core && swift test` 全件パス(133テスト)
