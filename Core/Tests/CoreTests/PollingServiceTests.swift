@@ -463,6 +463,76 @@ final class MultiHostPollingServiceTests: XCTestCase {
                        "失敗ホストのセクションからはイベントを出さない")
     }
 
+    func testHostChangeSuppressesEventsForOneTick() async {
+        let prX = WorkItem.pullRequest(TestData.pr(id: "X"))
+        let prY = WorkItem.pullRequest(TestData.pr(id: "Y"))
+        let prZ = WorkItem.pullRequest(TestData.pr(id: "Z"))
+        // クエリはそのままdotCom → GHESへ付け替える
+        var moved = comSection
+        moved.hostID = ghesHost.id
+
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success(fetched([prX])))
+        await ghes.enqueueSections(.success([]))
+        for _ in 0..<2 {
+            await dotCom.enqueueSections(.success([]))
+            await dotCom.enqueueNotifications(.success(noNotifications))
+        }
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.success(fetched([prY])))
+        await ghes.enqueueSections(.success(fetched([prY, prZ])))
+        for _ in 0..<3 {
+            await ghes.enqueueNotifications(.success(noNotifications))
+        }
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        _ = await service.tick(configs: [comSection], hosts: hosts)
+        let afterMove = await service.tick(configs: [moved], hosts: hosts)
+        let nextTick = await service.tick(configs: [moved], hosts: hosts)
+
+        guard case let .updated(snapshot, events) = afterMove else {
+            XCTFail("expected .updated, got \(afterMove)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[0].items, [prY], "変更直後も新ホストの取得結果は表示される")
+        XCTAssertEqual(events, [], "ホスト変更直後のtickは通知しない(クエリ変更と同じ扱い)")
+
+        guard case let .updated(_, nextEvents) = nextTick else {
+            XCTFail("expected .updated, got \(nextTick)")
+            return
+        }
+        XCTAssertEqual(nextEvents, [.newMatch(section: moved, item: prZ)], "次のtickからは差分が出る")
+    }
+
+    func testHostChangeDoesNotShowOldHostItemsWhileNewHostFails() async {
+        let prX = WorkItem.pullRequest(TestData.pr(id: "X"))
+        var moved = comSection
+        moved.hostID = ghesHost.id
+
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success(fetched([prX])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await dotCom.enqueueSections(.success([]))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.success([]))
+        await ghes.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.failure(URLError(.notConnectedToInternet)))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        _ = await service.tick(configs: [comSection], hosts: hosts)
+        let afterMove = await service.tick(configs: [moved], hosts: hosts)
+
+        guard case let .updated(snapshot, events) = afterMove else {
+            XCTFail("expected .updated, got \(afterMove)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[0].items, [], "旧ホストのアイテムを新ホストの前回値として見せない")
+        XCTAssertEqual(snapshot.sections[0].errorMessage, "接続エラー(ghes.example.com)")
+        XCTAssertEqual(events, [])
+    }
+
     func testRateLimitedHostIsSkippedUntilResetWhileOthersContinue() async {
         let t0 = Date(timeIntervalSince1970: 1_780_000_000)
         let resetAt = t0.addingTimeInterval(100)

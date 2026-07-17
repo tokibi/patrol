@@ -38,7 +38,8 @@ public actor PollingService {
     /// ホスト別クライアントのキャッシュ(hostnameが変わったら作り直す)
     private var clients: [String: any GitHubFetching] = [:]
     private var previousSnapshot: Snapshot?
-    /// セクションごとの「最後に取得へ成功したクエリ」。クエリ変更・取得失敗の判定に使う。
+    /// セクションごとの「最後に取得へ成功したホスト+クエリ」(`baselineKey`)。
+    /// クエリ変更・ホスト変更・取得失敗の判定に使う。
     private var lastFetchedQueries: [UUID: String] = [:]
     /// 通知の条件付きリクエスト用Last-Modified(ホスト単位)
     private var lastModified: [UUID: String] = [:]
@@ -239,6 +240,12 @@ public actor PollingService {
         return hasRateLimit ? .rateLimited(until: earliestReset) : .network
     }
 
+    /// 「既知セクション」判定のキー。ホストを含めることで、ホストの付け替えも
+    /// クエリ変更と同じ扱い(1tickのイベント抑制+前回値補完の停止)になる
+    private static func baselineKey(_ config: SectionConfig) -> String {
+        "\((config.hostID ?? GitHubHost.dotCom.id).uuidString):\(config.query)"
+    }
+
     private static func hostErrorLabel(_ error: TickError) -> String {
         switch error {
         case .auth:
@@ -310,15 +317,15 @@ public actor PollingService {
                 sections.append(SectionSnapshot(id: config.id, items: [], errorMessage: "ホストが見つかりません"))
                 continue
             }
-            // 前tickまでに同じクエリで取得成功しているセクションだけが「既知」
-            let isKnown = knownQueries[config.id] == config.query
+            // 前tickまでに同じホスト+クエリで取得成功しているセクションだけが「既知」
+            let isKnown = knownQueries[config.id] == Self.baselineKey(config)
             let previousItems = previousSections[config.id]?.items ?? []
 
             if let result = resultByConfigID[config.id] {
                 let items: [WorkItem]
                 if let fetched = result.items {
                     items = fetched
-                    lastFetchedQueries[config.id] = config.query
+                    lastFetchedQueries[config.id] = Self.baselineKey(config)
                 } else if isKnown {
                     // 取得失敗は前回値で補完(クエリが変わっていない場合のみ)
                     items = previousItems
@@ -352,14 +359,14 @@ public actor PollingService {
 
         let snapshot = Snapshot(sections: sections, notifications: notificationItems, hostIssues: hostIssues)
 
-        // クエリが変わったセクション(取得失敗中の新クエリ含む)は差分の対象から外す
+        // ホストまたはクエリが変わったセクション(取得失敗中の新クエリ含む)は差分の対象から外す
         // → 「新しくマッチした」の基準は変更後に初めて成功した取得結果になる
         var effectiveOld = previousSnapshot
         if effectiveOld != nil {
             let configByID = Dictionary(configs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             effectiveOld!.sections.removeAll { section in
                 guard let config = configByID[section.id] else { return true }
-                return knownQueries[section.id] != config.query
+                return knownQueries[section.id] != Self.baselineKey(config)
             }
         }
 
