@@ -523,4 +523,35 @@
 
 **Dependencies:** Task 28 / **Files:** `App/PaneResizeHandle.swift` / **Scope:** XS
 
-- [x] 完了 → コミット: `fix: accept first mouse so pane drags work on the first attempt`
+- [x] 完了 → コミット: `fix: accept first mouse so pane drags work on the first attempt`(※症状継続。Task 30-31で再調査)
+
+### Task 30: ドラッグ不発の計測 — ハンドルへのログ仕込みと再現
+
+仮説一覧は `tasks/plan.md` の「ドラッグ不発の仮説」を正とする。
+
+**Description:** `HandleView` に `hitTest`(呼び出し座標と返り値)/ `mouseDown` / 最初の `mouseDragged` / `mouseUp` のprintログを一時的に仕込み、ハンドルのラベル(どの境界か)・`window.isKeyWindow`・`NSApp.isActive` を添える。バイナリを直接起動してstdoutをファイルにリダイレクトし、ユーザーが不発を再現したログから「不発時にどのイベントまで届いているか」を特定する。
+
+**Acceptance criteria:**
+- [ ] 不発の再現時に、hitTest/mouseDownの到達有無がログで判別できる
+
+**Verification:**
+- [ ] ビルド成功 + ユーザーの再現操作でログが取れている
+
+**Dependencies:** Task 29 / **Files:** `App/PaneResizeHandle.swift` / **Scope:** XS(一時コード)
+
+- [ ] 完了(ログはTask 31で除去)
+
+### Task 31: 計測結果に基づくドラッグ不発の修正
+
+**Description:** Task 30の結果に基づき修正する。H1(隣接NSScrollViewによる遮蔽)なら、境界ハンドルをDividerのオーバーレイからルートの `.overlay` に移し、`sidebarWidth` 等の導出値からx位置を計算して配置する(最前面が保証される。ウィンドウ左右端ハンドルと同方式)。見た目のDividerは従来のまま。あわせてTask 30のログを除去する。
+
+**Acceptance criteria:**
+- [ ] 境界のどちら側(±5px)を掴んでも毎回1回目からリサイズが効く
+- [ ] デバッグログが残っていない
+
+**Verification:**
+- [ ] ビルド成功 + 手動確認: 各境界・ウィンドウ左右端で「開いて即ドラッグ」を10回程度試し全て成功
+
+**Dependencies:** Task 30 / **Files:** `App/PaneResizeHandle.swift`, `App/PopoverView.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `fix: hoist pane drag handles above scroll views`(内容は計測結果で調整)
