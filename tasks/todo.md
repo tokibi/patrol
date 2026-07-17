@@ -630,17 +630,17 @@
 **Description:** 通知取得を全ホストに拡張する。`lastModified` / `X-Poll-Interval` をホスト単位の辞書にし、取得した通知に `hostID` を付与して全ホスト分を `updatedAt` 降順にマージする。失敗ホストの通知は前回スナップショットの該当ホスト分を維持する。`effectiveInterval` は全ホストのX-Poll-Intervalの最大値を使う。`markNotificationsRead(ids)` は除去に加えて該当ホストの `lastModified` だけリセットする。コメント抜粋の充填(enrich)は通知の `hostID` に対応するクライアントで行う。
 
 **Acceptance criteria:**
-- [ ] 2ホストの通知がマージされ `updatedAt` 降順で並ぶ。304のホストは前回値維持
-- [ ] 片ホスト失敗時、そのホストの通知だけ前回値が残り他ホストは更新される
-- [ ] 既読化で該当ホストのlastModifiedのみリセットされる(他ホストは条件付きリクエスト継続)
-- [ ] enrichが通知の帰属ホストのクライアントで `fetchComment` を呼ぶ
+- [x] 2ホストの通知がマージされ `updatedAt` 降順で並ぶ。304のホストは前回値維持
+- [x] 片ホスト失敗時、そのホストの通知だけ前回値が残り他ホストは更新される
+- [x] 既読化で該当ホストのlastModifiedのみリセットされる(他ホストは条件付きリクエスト継続)
+- [x] enrichが通知の帰属ホストのクライアントで `fetchComment` を呼ぶ
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス
+- [x] `cd Core && swift test` がパス(82テスト)
 
 **Dependencies:** Task 35 / **Files:** `Core/Sources/Core/Polling/PollingService.swift`, `Core/Tests/CoreTests/PollingServiceTests.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: merge notifications across hosts`
+- [x] 完了 → コミット: `feat: merge notifications across hosts`
 
 ### Task 37: AppController — ホスト別クライアント結線と既読ルーティング
 
