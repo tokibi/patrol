@@ -765,9 +765,23 @@ Critical 0 / Important 3 / security Medium 1 + Low 3 / テストギャップ多�
 **Verification:** `cd Core && swift test` 110テスト全パス。`xcodebuild build` 成功。
 UI変更(全既読の部分失敗・ホスト追加の即時反映・不明なホスト見出し)の実機確認はCheckpoint 9。
 
-## Checkpoint 9: 出荷前レビュー対応の実機確認(未実施)
+### Task 48: ホスト往復での全アイテム再通知を防ぐ(Checkpoint 9で発見)
 
-- [ ] ホストを追加・削除するとサイドバーのグループ表示が即座に変わる
-- [ ] セクションのホストを切り替えても通知が大量発火しない
-- [ ] GHES到達不能時に「すべて既読にする」でgithub.com分だけ既読になり、GHES分は残る
-- [ ] 削除済みホストを参照するセクションに「不明なホスト」見出しが付く
+**Description:** Checkpoint 9の初回実施でセクションを A(github.com)→ B(取得失敗中)→ A と
+往復させたところ、Aに戻したtickで `events=20`(全アイテムがnewMatch扱い)がログに出た。
+B失敗中のtickでスナップショットが空として記録され、Aに戻るとベースラインは「既知」のため
+空→全件の差分になる。Task 41(一方向の切替抑制)の漏れ。
+
+- [x] 失敗テスト(`testHostRoundTripThroughFailingHostDoesNotReplayEvents`)で再現を固定
+- [x] `snapshotBaselines` でスナップショット各セクションのitemsの由来(ホスト+クエリ)を追跡し、差分イベントを同一ベースライン同士の比較に限定
+- [x] 完了 → コミット: `fix: do not replay events after a host round-trip through a failing host`
+
+## Checkpoint 9: 出荷前レビュー対応の実機確認(ユーザー確認 2026-07-17)
+
+- [x] ホストを追加・削除するとサイドバーのグループ表示が即座に変わる
+- [x] セクションのホストを切り替えても通知が大量発火しない(修正版でホスト往復を再実施し、ログで `events=0` を確認。修正前の同一操作は `events=20`)
+- [x] GHES到達不能時に「すべて既読にする」でgithub.com分だけ既読になり、GHES分は残る(ログの通知 12→1 とも整合)
+- [x] 削除済みホストを参照するセクションに「不明なホスト」見出しが付く
+
+初回実施で Task 48 のバグを発見 → 修正・再ビルド後に再実施して全項目クリア。
+`cd Core && swift test` 111テスト全パス。
