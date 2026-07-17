@@ -221,10 +221,12 @@ public actor PollingService {
         }
     }
 
-    /// auth > rateLimited > network の優先で全ホスト失敗の代表エラーを選ぶ。
+    /// 全ホスト失敗の代表エラーを選ぶ。authは全ホストがauthのときだけ返す
+    /// (呼び出し側がauthでポーリングを恒久停止するため。一部ホストのauth失敗は恒常的でも、
+    ///  残りのホストの失敗は一時的なことが多く、次のtickで回復し得る)。
     /// rateLimitedは最も早いresetを返す(その時点でどれかのホストが再開できる)。
     private static func worstError(_ errors: some Collection<TickError>) -> TickError {
-        if errors.contains(.auth) {
+        if !errors.isEmpty, errors.allSatisfy({ $0 == .auth }) {
             return .auth
         }
         var hasRateLimit = false

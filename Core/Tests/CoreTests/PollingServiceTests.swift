@@ -598,9 +598,24 @@ final class MultiHostPollingServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.sections[0].items, [prA], "他ホストは無傷")
     }
 
-    func testAllHostsFailedReturnsWorstError() async {
+    func testAllHostsAuthFailedReturnsAuth() async {
         let dotCom = MockClient()
         let ghes = MockClient()
+        for _ in 0..<2 {
+            await dotCom.enqueueSections(.failure(GitHubClientError.unauthorized))
+            await ghes.enqueueSections(.failure(GitHubClientError.unauthorized))
+        }
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        let outcome = await service.tick(configs: configs, hosts: hosts)
+
+        XCTAssertEqual(outcome, .failed(.auth), "全ホストがauthのときだけポーリング停止につながるauthを返す")
+    }
+
+    func testMixedAuthAndTransientFailureDoesNotReturnAuth() async {
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        // dotComは一時的なネットワーク断、GHESは未ログイン(恒常的なauth失敗)
         await dotCom.enqueueSections(.failure(URLError(.notConnectedToInternet)))
         await ghes.enqueueSections(.failure(GitHubClientError.unauthorized))
         await ghes.enqueueSections(.failure(GitHubClientError.unauthorized))
@@ -608,7 +623,62 @@ final class MultiHostPollingServiceTests: XCTestCase {
 
         let outcome = await service.tick(configs: configs, hosts: hosts)
 
-        XCTAssertEqual(outcome, .failed(.auth), "全ホスト失敗時はauth > rateLimited > networkの優先")
+        XCTAssertEqual(outcome, .failed(.network),
+                       "一部ホストのauth失敗でポーリングを恒久停止しない(dotComは次のtickで回復し得る)")
+    }
+
+    func testAllHostsRateLimitedReturnsEarliestReset() async {
+        let t0 = Date(timeIntervalSince1970: 1_780_000_000)
+        let earlyReset = t0.addingTimeInterval(60)
+        let lateReset = t0.addingTimeInterval(600)
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.failure(GitHubClientError.rateLimited(resetAt: lateReset)))
+        await ghes.enqueueSections(.failure(GitHubClientError.rateLimited(resetAt: earlyReset)))
+        let service = makeService(dotCom: dotCom, ghes: ghes, now: { t0 })
+
+        let outcome = await service.tick(configs: configs, hosts: hosts)
+
+        XCTAssertEqual(outcome, .failed(.rateLimited(until: earlyReset)),
+                       "最も早いresetを返す(その時点でどれかのホストが再開できる)")
+    }
+
+    func testDeferredHostPlusFreshFailureFailsTickWithoutLosingBaseline() async {
+        let t0 = Date(timeIntervalSince1970: 1_780_000_000)
+        let resetAt = t0.addingTimeInterval(100)
+        let clock = MutableClock(t0)
+        let prA = WorkItem.pullRequest(TestData.pr(id: "A"))
+        let prB = WorkItem.pullRequest(TestData.pr(id: "B"))
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        // tick1: dotComは[prA]、GHESはレート制限
+        await dotCom.enqueueSections(.success(fetched([prA])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.failure(GitHubClientError.rateLimited(resetAt: resetAt)))
+        // tick2(GHESは猶予中でスキップ): dotComがネットワーク断 → tick全体の失敗
+        await dotCom.enqueueSections(.failure(URLError(.notConnectedToInternet)))
+        // tick3(reset後): 両ホスト回復。dotComは[prA, prB]
+        await dotCom.enqueueSections(.success(fetched([prA, prB])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.success([]))
+        await ghes.enqueueNotifications(.success(noNotifications))
+        let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
+
+        _ = await service.tick(configs: [comSection], hosts: hosts)
+        clock.advance(to: t0.addingTimeInterval(10))
+        let failed = await service.tick(configs: [comSection], hosts: hosts)
+        clock.advance(to: t0.addingTimeInterval(200))
+        let recovered = await service.tick(configs: [comSection], hosts: hosts)
+
+        XCTAssertEqual(failed, .failed(.rateLimited(until: resetAt)),
+                       "猶予中ホスト+新規失敗で取得ゼロならtick全体の失敗(auth以外を優先)")
+        guard case let .updated(snapshot, events) = recovered else {
+            XCTFail("expected .updated, got \(recovered)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[0].items, [prA, prB])
+        XCTAssertEqual(events, [.newMatch(section: comSection, item: prB)],
+                       "復帰後は失敗前のスナップショットとの差分だけ通知する")
     }
 
     func testUnauthorizedHostRefreshesTokenWithItsHostname() async {
