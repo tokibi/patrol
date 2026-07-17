@@ -18,6 +18,7 @@ final class AppController {
         static let restBaseURL = "restBaseURL"                      // String(同上)
         static let notifyNewNotification = "notifyNewNotification"  // Bool、デフォルトtrue
         static let collapsedSections = "collapsedSections"          // [String](折りたたみ中のセクションid)
+        static let collapsedNotificationHosts = "collapsedNotificationHosts"  // [String](通知欄で折りたたみ中のホストid)
         static let notificationsPaneVisible = "notificationsPaneVisible"  // Bool、デフォルトtrue
         static let timelinePaneVisible = "timelinePaneVisible"      // Bool、デフォルトfalse
         static let timelineColumnWidth = "timelineColumnWidth"      // Double、デフォルト320

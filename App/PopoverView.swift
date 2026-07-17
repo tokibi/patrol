@@ -21,6 +21,9 @@ struct PopoverView: View {
     @State private var collapsedSectionIDs: Set<String> = Set(
         UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSections) ?? []
     )
+    @State private var collapsedNotificationHostKeys: Set<String> = Set(
+        UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedNotificationHosts) ?? []
+    )
     @State private var dropTargetID: String?
     @State private var jumpTargetID: String?
     @State private var confirmingMarkAll = false
@@ -682,11 +685,81 @@ struct PopoverView: View {
         ) {
             markAllReadAccessory(count: items.count)
         } content: {
-            rows(of: items, emptyText: "なし") { item in
-                notificationRow(item)
+            // 2ホスト以上のときだけホスト別グループ(サイドバーと同じルール)。
+            // 通知0件のホストも見出しを出す(取得できていることが分かる)
+            if state.hosts.count > 1 {
+                notificationHostGroups(items)
+            } else {
+                rows(of: items, emptyText: "なし") { item in
+                    notificationRow(item)
+                }
             }
         }
         .frame(width: notificationColumnWidth)
+    }
+
+    @ViewBuilder
+    private func notificationHostGroups(_ items: [NotificationItem]) -> some View {
+        let byHost = Dictionary(grouping: items, by: \.hostID)
+        ForEach(state.hosts) { host in
+            notificationHostGroup(
+                key: host.id.uuidString,
+                label: host.hostname,
+                items: byHost[host.id] ?? []
+            )
+        }
+        // 一覧にないホストの通知(削除直後の過渡状態)は末尾にまとめる
+        let knownIDs = Set(state.hosts.map(\.id))
+        let orphans = items.filter { !knownIDs.contains($0.hostID) }
+        if !orphans.isEmpty {
+            notificationHostGroup(key: "unknown-host", label: "不明なホスト", items: orphans)
+        }
+    }
+
+    /// 通知欄のホストグループ(アコーディオン)。見出しクリックで折りたたみ、状態は記憶される。
+    private func notificationHostGroup(key: String, label: String, items: [NotificationItem]) -> some View {
+        let isCollapsed = collapsedNotificationHostKeys.contains(key)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                    .rotationEffect(isCollapsed ? .zero : .degrees(90))
+                    .frame(width: 18)
+                Text(label)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Text(Self.cappedCountText(items.count))
+                    .font(.system(size: 12, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+                Spacer()
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { toggleNotificationHostCollapsed(key) }
+            .padding(.horizontal, 10)
+            .padding(.top, 14)
+            .padding(.bottom, 6)
+
+            if !isCollapsed {
+                // 0件は見出しの件数表示で十分なので空文言は出さない(セクション一覧と同じ流儀)
+                rows(of: items) { item in
+                    notificationRow(item)
+                }
+            }
+        }
+    }
+
+    private func toggleNotificationHostCollapsed(_ key: String) {
+        withAnimation(.easeOut(duration: 0.15)) {
+            if !collapsedNotificationHostKeys.insert(key).inserted {
+                collapsedNotificationHostKeys.remove(key)
+            }
+        }
+        UserDefaults.standard.set(
+            Array(collapsedNotificationHostKeys),
+            forKey: AppController.DefaultsKey.collapsedNotificationHosts
+        )
     }
 
     /// 通知APIはページングしていない(1ページ=最大50件)ため、50件は「50以上」を意味する

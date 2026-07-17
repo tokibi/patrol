@@ -953,17 +953,17 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `state.hosts.count > 1` のとき通知欄をホスト順にグループ表示する。見出しはシェブロン+ホスト名+件数で、**0件のホストも見出しを出す**。見出しクリックで折りたたみ、状態は `DefaultsKey.collapsedNotificationHosts`(hostIDのuuidString配列)に永続化。一覧にないhostIDの通知は「不明なホスト」見出しで末尾(0件なら出さない)。ホスト1つなら従来のフラット表示。全既読ボタンは全ホスト対象のまま変更しない。
 
 **Acceptance criteria:**
-- [ ] 2ホスト以上で見出しが出る(0件ホスト含む)。ホスト1つで従来と同じ見た目
-- [ ] 折りたたみがクリックでトグルされ、再起動後も維持される
-- [ ] グループ内の通知は従来通り `updatedAt` 降順。既読化・コメント展開・リンクが従来通り動く
-- [ ] 削除済みホストの通知(過渡状態)が「不明なホスト」に表示される
+- [x] 2ホスト以上で見出しが出る(0件ホスト含む)。ホスト1つで従来と同じ見た目
+- [x] 折りたたみがクリックでトグルされ、再起動後も維持される(collapsedNotificationHosts)
+- [x] グループ内の通知は従来通り `updatedAt` 降順。既読化・コメント展開・リンクが従来通り動く(notificationRowを共用)
+- [x] 削除済みホストの通知(過渡状態)が「不明なホスト」に表示される
 
 **Verification:**
-- [ ] ビルド成功。実機確認はCheckpoint 11
+- [x] ビルド成功。実機確認はCheckpoint 11
 
 **Dependencies:** Task 52 / **Files:** `App/PopoverView.swift`, `App/AppController.swift`(DefaultsKey追加) / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: group the notification pane by host`
+- [x] 完了 → コミット: `feat: group the notification pane by host`
 
 ## Checkpoint 11: 通知まわりの整理完成
 
