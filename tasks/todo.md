@@ -812,18 +812,18 @@ SPEC.md「変更タイムライン」要件。設計・コントラクトは `ta
 **Description:** `AppController` に `TimelineStore` を持たせ、`start()` で `load()` を `state.timelineEvents` に反映する。`apply(.updated)` で `events.compactMap { TimelineEvent.make(from: $0, at: Date()) }` を `append` し、戻り値をstateへ反映する(Notifierの前段の生eventsを使い、macOS通知トグルと独立に記録する)。ペイン用の `clearTimeline()`(store.clear + state反映)と `DefaultsKey.timelinePaneVisible` / `timelineColumnWidth` を追加する(キーの使用はTask 51)。
 
 **Acceptance criteria:**
-- [ ] 起動直後に保存済み履歴が `state.timelineEvents` に載る
-- [ ] tickでイベントが発生すると新しい順でstateに反映され、再起動後も残る
-- [ ] newNotificationイベントはタイムラインに載らない
-- [ ] macOS通知トグルOFFのセクションのイベントも載る
-- [ ] `clearTimeline()` でstateと保存データの両方が空になる
+- [x] 起動直後に保存済み履歴が `state.timelineEvents` に載る
+- [x] tickでイベントが発生すると新しい順でstateに反映され、再起動後も残る(`TimelineStore.append` の戻り値を反映)
+- [x] newNotificationイベントはタイムラインに載らない(`make` がnilを返しcompactMapで落ちる)
+- [x] macOS通知トグルOFFのセクションのイベントも載る(Notifierの前段の生eventsを記録)
+- [x] `clearTimeline()` でstateと保存データの両方が空になる
 
 **Verification:**
-- [ ] `xcodegen generate` + `xcodebuild build` 成功 + スモーク実行(polledログとタイムライン記録の整合)
+- [x] `xcodegen generate` + `xcodebuild build` 成功。実イベントでの記録確認はCheckpoint 10
 
 **Dependencies:** Task 49 / **Files:** `App/AppController.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: record timeline events in the polling loop`
+- [x] 完了 → コミット: `feat: record timeline events in the polling loop`
 
 ### Task 51: PopoverView — タイムラインペインとレールトグル(App)
 

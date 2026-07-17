@@ -19,6 +19,8 @@ final class AppController {
         static let notifyNewNotification = "notifyNewNotification"  // Bool、デフォルトtrue
         static let collapsedSections = "collapsedSections"          // [String](折りたたみ中のセクションid)
         static let notificationsPaneVisible = "notificationsPaneVisible"  // Bool、デフォルトtrue
+        static let timelinePaneVisible = "timelinePaneVisible"      // Bool、デフォルトfalse
+        static let timelineColumnWidth = "timelineColumnWidth"      // Double、デフォルト320
         static let popoverWidth = "popoverWidth"                    // Double。旧モデルの全体幅(workColumnWidthへの初回移行にのみ読む)
         static let sidebarWidth = "sidebarWidth"                    // Double、デフォルト200
         static let workColumnWidth = "workColumnWidth"              // Double、デフォルト390(未保存なら旧popoverWidthから逆算)
@@ -30,6 +32,7 @@ final class AppController {
 
     private let sectionStore = SectionConfigStore()
     private let hostStore = HostStore()
+    private let timelineStore = TimelineStore()
     private let notificationPresenter = UserNotificationPresenter()
     private let tokenProvider = TokenProvider()
     /// VPN外のGHESなど到達不能ホストがtick全体を長時間ブロックしないよう、
@@ -47,6 +50,7 @@ final class AppController {
     func start() {
         migrateLegacyEndpointIfNeeded()
         state.hosts = hostStore.load()
+        state.timelineEvents = timelineStore.load()
         notificationPresenter.requestAuthorization()
         installStatusItemMenu()
         KeyboardShortcuts.onKeyUp(for: .togglePopover) { [weak self] in
@@ -110,6 +114,12 @@ final class AppController {
     /// 待機中のsleepを中断して次のtickを即座に実行する(セクション定義の変更を即反映)
     func refreshNow() {
         sleepTask?.cancel()
+    }
+
+    /// タイムラインの履歴を全消去する(保存データと表示の両方)。
+    func clearTimeline() {
+        timelineStore.clear()
+        state.timelineEvents = []
     }
 
     /// 通知1件を既読にする。帰属ホストのクライアントに送り、成功したらローカルからも即時除去する。
@@ -228,6 +238,11 @@ final class AppController {
             state.status = .ok
             let counts = snapshot.sections.map { "\($0.items.count)" }.joined(separator: "/")
             print("polled: sections=[\(counts)] notif=\(snapshot.notifications.count) events=\(events.count)")
+            // タイムラインはNotifierの前段の生イベントを記録する(macOS通知トグルと独立)
+            let timelineEvents = events.compactMap { TimelineEvent.make(from: $0, at: Date()) }
+            if !timelineEvents.isEmpty {
+                state.timelineEvents = timelineStore.append(timelineEvents)
+            }
             let newNotificationEnabled = UserDefaults.standard
                 .object(forKey: DefaultsKey.notifyNewNotification) as? Bool ?? true
             for content in Notifier.contents(for: events, newNotificationEnabled: newNotificationEnabled) {
