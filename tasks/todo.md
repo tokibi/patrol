@@ -555,3 +555,138 @@
 **Dependencies:** Task 30 / **Files:** `App/PaneResizeHandle.swift`, `App/PopoverView.swift` / **Scope:** S
 
 - [x] 完了 → コミット: `fix: capture pane drags with a local event monitor`
+
+## Phase 9: セクション別APIホスト(GitHub.com/GHES併用)
+
+設計・コントラクト・tickデータフローは `tasks/plan.md` の「Phase 9 設計メモ」を正とする。
+
+### Task 32: GitHubHost + HostStore — ホスト定義とURL導出
+
+**Description:** 名前付きホスト `GitHubHost`(id + hostname)と、UserDefaults(`hosts.v1`)への永続化 `HostStore` を新設する。エンドポイントURLはホスト名から規約で導出する(github.com → 既存 `.dotCom`、GHES → `https://HOST/api/graphql` / `https://HOST/api/v3`)。`GitHubHost.dotCom` はid固定で、`load()` は常にこれを先頭に含める。
+
+**Acceptance criteria:**
+- [ ] `GitHubHost(hostname: "ghes.example.com").endpoint` がgraphQL=`https://ghes.example.com/api/graphql`、rest=`https://ghes.example.com/api/v3` を返し、`"github.com"` は `.dotCom` と一致する
+- [ ] `HostStore.load()` が未保存なら `[.dotCom]`、保存済みでもdotComが先頭に補完される
+- [ ] save→loadでラウンドトリップする
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス
+
+**Dependencies:** None / **Files:** `Core/Sources/Core/Hosts.swift`, `Core/Tests/CoreTests/HostsTests.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: add GitHubHost and HostStore with URL derivation`
+
+### Task 33: SectionConfig.hostID / NotificationItemのホスト帰属
+
+**Description:** `SectionConfig` に `hostID: UUID?`(nil = github.com)を追加する。旧保存データはキーなし→nilにデコード補完する(symbolName/isVisibleと同じ方式)。`NotificationItem` は `id` を `threadID` にリネームして `hostID: UUID`(initデフォルト = `GitHubHost.dotCom.id`)を追加し、`Identifiable` の `id` は `"\(hostID):\(threadID)"` の合成値にする(ホスト間のthread id衝突を排除)。既読API呼び出し側(App層のビルドはTask 37で修正)とSnapshotDiff/Notifierのコンパイルを通す。
+
+**Acceptance criteria:**
+- [ ] hostIDキーのない旧JSONが `hostID == nil` でデコードできる(既存フィールドは従来通り)
+- [ ] 同じthreadIDでもhostIDが違えば `NotificationItem.id` が異なる
+- [ ] 既存のSnapshotDiff/Notifierテストが引き続きパスする(TestDataヘルパーの追随含む)
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス
+
+**Dependencies:** Task 32 / **Files:** `Core/Sources/Core/Sections.swift`, `Core/Sources/Core/Models.swift`, `Core/Tests/CoreTests/SectionsTests.swift`, `Core/Tests/CoreTests/ModelsTests.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: add host affiliation to SectionConfig and NotificationItem`
+
+### Task 34: TokenProvider — ホスト別トークン
+
+**Description:** `token()` を `token(hostname: String = "github.com", forceRefresh: Bool = false)` に変更し、`gh auth token --hostname <hostname>` を実行する。キャッシュをhostname単位の辞書にする。`forceRefresh` は該当ホストのみ再取得する。
+
+**Acceptance criteria:**
+- [ ] hostnameごとに `--hostname` 付きでrunnerが呼ばれ、キャッシュもhostname単位(別ホストの取得が他ホストのキャッシュを壊さない)
+- [ ] 引数なし呼び出しは `github.com` として動く(既存テストの挙動維持)
+- [ ] 未ログインホストは `.notLoggedIn(stderr)` になる(他ホストには影響しない)
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス
+
+**Dependencies:** None / **Files:** `Core/Sources/Core/Auth/TokenProvider.swift`, `Core/Tests/CoreTests/TokenProviderTests.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: support per-host tokens in TokenProvider`
+
+### Task 35: PollingService — ホスト別セクション取得とエラー分離
+
+**Description:** `PollingService` のinitを `clientFor: (GitHubHost) -> any GitHubFetching`(host.id単位で内部キャッシュ)+ `refreshToken(hostname:)` に変更し、`tick(configs:hosts:)` でconfigをホスト別にグループ化して並列取得する。ホスト単位の失敗はそのホストのセクションだけ前回値補完+ホスト名入りerrorMessageにし、他ホストは通常更新する。レート制限の `deferUntil` をホスト単位の辞書にする。1ホストでも成功すれば `.updated`、全ホスト失敗時のみ `.failed`(auth > rateLimited > network)。一覧にないhostIDのセクションは空+「ホストが見つかりません」。通知はこのタスクでは従来通り(dotComクライアント経由)でよい。
+
+**Acceptance criteria:**
+- [ ] 2ホスト構成で片方のfetchSectionsが失敗(auth/network/rateLimited)しても、もう片方のセクションは更新され outcome が `.updated`。失敗ホストのセクションはクエリ既知なら前回値+errorMessage
+- [ ] レート制限中のホストだけがスキップされ、resetAt経過後に再取得される
+- [ ] 全ホスト失敗で `.failed`(優先順の検証含む)。ホスト1つ(github.comのみ)の全テストシナリオが従来と同一挙動
+- [ ] 401→該当ホストの `refreshToken(hostname)` →1回リトライ
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス
+
+**Dependencies:** Task 32, 33 / **Files:** `Core/Sources/Core/Polling/PollingService.swift`, `Core/Tests/CoreTests/PollingServiceTests.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: fetch sections per host with isolated failures`
+
+### Task 36: PollingService — 通知のマルチホスト統合
+
+**Description:** 通知取得を全ホストに拡張する。`lastModified` / `X-Poll-Interval` をホスト単位の辞書にし、取得した通知に `hostID` を付与して全ホスト分を `updatedAt` 降順にマージする。失敗ホストの通知は前回スナップショットの該当ホスト分を維持する。`effectiveInterval` は全ホストのX-Poll-Intervalの最大値を使う。`markNotificationsRead(ids)` は除去に加えて該当ホストの `lastModified` だけリセットする。コメント抜粋の充填(enrich)は通知の `hostID` に対応するクライアントで行う。
+
+**Acceptance criteria:**
+- [ ] 2ホストの通知がマージされ `updatedAt` 降順で並ぶ。304のホストは前回値維持
+- [ ] 片ホスト失敗時、そのホストの通知だけ前回値が残り他ホストは更新される
+- [ ] 既読化で該当ホストのlastModifiedのみリセットされる(他ホストは条件付きリクエスト継続)
+- [ ] enrichが通知の帰属ホストのクライアントで `fetchComment` を呼ぶ
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス
+
+**Dependencies:** Task 35 / **Files:** `Core/Sources/Core/Polling/PollingService.swift`, `Core/Tests/CoreTests/PollingServiceTests.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: merge notifications across hosts`
+
+### Task 37: AppController — ホスト別クライアント結線と既読ルーティング
+
+**Description:** `AppController` を新しいPollingService initに追随させる。`HostStore` を毎tick読み直して `tick(configs:hosts:)` に渡し、`clientFor` でホスト別 `GitHubClient` を生成(トークンは `token(hostname:)`)する。起動時のグローバル疎通ゲート(viewerLogin)は廃止し、gh未インストール検出のみ全体の `authError` とする。既読化(1件/全件)は `item.hostID` から該当クライアントへ `markNotificationRead(threadID:)` をルーティングする。レガシー移行: 旧 `graphQLURL`/`restBaseURL` がdotCom以外なら、URLホスト名からGitHubHostを作って一覧に追加し、hostID未設定の全セクションをそのホストに付け替えてから旧キーを削除する。
+
+**Acceptance criteria:**
+- [ ] github.comのみの構成で従来と同一挙動(起動→ポーリング→通知→既読化)
+- [ ] ホスト追加が再起動なしで次tickから反映される
+- [ ] 全件既読がホストごとの `markAllNotificationsRead` に分かれて呼ばれる
+- [ ] 旧エンドポイント設定(カスタムURL)からの移行で、既存セクションが新ホストに付け替わる
+
+**Verification:**
+- [ ] `xcodegen && xcodebuild build` 成功 + 手動確認: 起動してポーリング・通知・既読化が従来通り動く
+
+**Dependencies:** Task 34, 35, 36 / **Files:** `App/AppController.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: wire per-host clients and read routing in AppController`
+
+### Task 38: 設定画面 — ホスト一覧エディタ
+
+**Description:** `GeneralSettingsView` のAPIエンドポイント欄(TextField 2つ)をホスト一覧に置き換える。一覧はHostStore経由で読み書きし、行にはホスト名を表示(github.comは「デフォルト」表記で削除不可)。追加はホスト名のTextField+追加ボタンで、スキーム(`https://`)・スラッシュ・空白を含む入力は正規化または拒否する。フッターに「トークンは gh auth login --hostname <ホスト名> で取得します」の案内を出す。「次回起動で反映」の注記は削除する(次tickから反映)。
+
+**Acceptance criteria:**
+- [ ] ホストの追加・削除ができ、再起動後も維持される。github.comは削除できない
+- [ ] `https://ghes.example.com/` のような入力が `ghes.example.com` に正規化されるか拒否される
+- [ ] セクションから参照中のホストを削除しようとした場合の挙動が破綻しない(削除は許可し、該当セクションは「ホストが見つかりません」エラー表示になる — Task 35の挙動)
+
+**Verification:**
+- [ ] ビルド成功 + 手動確認: ホスト追加→一覧に表示→再起動後も残る→削除
+
+**Dependencies:** Task 32, 37 / **Files:** `App/SettingsView.swift`, `App/AppController.swift`(DefaultsKey整理) / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: replace endpoint fields with host list editor`
+
+### Task 39: セクションエディタ — ホスト選択
+
+**Description:** `SectionEditorView` にホストPickerを追加する(選択肢はHostStoreの一覧、タグは `UUID?` でnil = github.com)。ホストが複数あるときのみ表示し、1つだけなら出さない(従来と同じ見た目を維持)。セクション一覧やポップオーバーの見た目は変えない(セクションエラーにはTask 35でホスト名が入る)。
+
+**Acceptance criteria:**
+- [ ] ホスト2つ以上でPickerが出て、選択がセクションに保存・復元される
+- [ ] ホスト1つ(github.comのみ)ではPickerが表示されず従来と同じ画面
+- [ ] GHESホストを選んだセクションがGHESのデータを表示する
+
+**Verification:**
+- [ ] ビルド成功 + 手動確認: GHESホストのセクションを作成し、アイテム取得・通知トグル・バッジが機能する
+
+**Dependencies:** Task 33, 37, 38 / **Files:** `App/SectionEditorView.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: add host picker to section editor`

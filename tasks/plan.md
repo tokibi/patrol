@@ -315,7 +315,102 @@ SPEC.mdの「表示」要件(幅リサイズ)に対応する。App層のみの�
 - [x] 通知ペインのトグルで他ペインの幅が変わらない(ユーザー確認 2026-07-17)
 - [x] 初回ドラッグ不発の解消(ユーザー確認 2026-07-17。mainへマージ済み)
 
-## Phase 8 設計メモ: ペイン幅の独立モデル(Task 28、2026-07-17追加)
+### Phase 9: セクション別APIホスト — GitHub.com/GHES併用(2026-07-17追加)
+
+SPEC.mdで先送りにしていたGHES実対応。アプリ全体で1組だったエンドポイント設定を、
+名前付きホスト一覧(設定画面で管理)+セクションごとのホスト選択に置き換える。
+決定事項(ユーザー確認済み): ホストはホスト名のみ入力しURLは規約で導出 /
+通知は全ホスト分を統合表示 / エラー(認証・障害・レート制限)はホスト単位で分離。
+
+- [ ] Task 32: GitHubHost + HostStore — ホスト定義とURL導出(Core)
+- [ ] Task 33: SectionConfig.hostID / NotificationItemのホスト帰属(Core)
+- [ ] Task 34: TokenProvider — ホスト別トークン(Core)
+- [ ] Task 35: PollingService — ホスト別セクション取得とエラー分離(Core)
+- [ ] Task 36: PollingService — 通知のマルチホスト統合(Core)
+- [ ] Task 37: AppController — ホスト別クライアント結線と既読ルーティング(App)
+- [ ] Task 38: 設定画面 — ホスト一覧エディタ(App)
+- [ ] Task 39: セクションエディタ — ホスト選択(App)
+
+### Checkpoint 8: マルチホスト完成
+
+- [ ] `cd Core && swift test` 全件パス
+- [ ] ホスト未追加(github.comのみ)で従来と完全に同一挙動(ユーザー確認)
+- [ ] GHESホストを追加し、GHES向けセクションと通知の統合表示が動く(ユーザー確認。要 `gh auth login --hostname <host>`)
+- [ ] GHES側の認証を切ってもgithub.com側のセクション・通知が動き続ける(ユーザー確認)
+
+## Phase 9 設計メモ: セクション別APIホスト(2026-07-17追加)
+
+### 主要コントラクト
+
+```swift
+// Hosts.swift(新規)
+public struct GitHubHost: Equatable, Identifiable, Sendable, Codable {
+    public var id: UUID
+    public var hostname: String              // "github.com" / "ghes.example.com"(スキーム・パスなし)
+    public var endpoint: GitHubEndpoint      // 導出: dotComは既存定数、GHESは
+                                             //   graphQL = https://HOST/api/graphql
+                                             //   rest    = https://HOST/api/v3
+    public static let dotCom: GitHubHost     // id固定(UUID直書き)。常にホスト一覧の先頭
+}
+@MainActor public final class HostStore {
+    // UserDefaults "hosts.v1"。load()は常にdotComを先頭に含める(未保存なら[dotCom])
+    public func load() -> [GitHubHost]
+    public func save(_ hosts: [GitHubHost])
+}
+
+// SectionConfig 追加
+public var hostID: UUID?                     // nil = github.com(旧保存データはキーなし→nil)
+
+// NotificationItem 変更
+public let threadID: String                  // 旧id(REST thread id)。既読APIにはこちらを使う
+public let hostID: UUID                      // 取得元ホスト(initデフォルト = dotCom.id)
+public var id: String                        // "\(hostID):\(threadID)"(ホスト間のid衝突を排除)
+
+// TokenProvider 変更
+public func token(hostname: String = "github.com", forceRefresh: Bool = false) async throws -> String
+// gh auth token --hostname <hostname>。キャッシュはhostname単位
+
+// PollingService 変更
+public init(
+    clientFor: @escaping @Sendable (GitHubHost) -> any GitHubFetching,  // ホスト別クライアント生成(内部でid単位キャッシュ)
+    refreshToken: @escaping @Sendable (_ hostname: String) async throws -> Void = { _ in },
+    now: @escaping @Sendable () -> Date = { Date() }
+)
+public func tick(configs: [SectionConfig], hosts: [GitHubHost]) async -> TickOutcome
+```
+
+### tickのデータフロー(マルチホスト)
+
+1. 各configのホストを解決(`hostID ?? dotCom.id`。一覧にないhostIDのセクションは
+   「ホストが見つかりません」のerrorMessageを付けて空にする)
+2. ホストごとにグループ化し、**ホスト単位で並列に** fetchSections + fetchNotifications
+   (per-hostの `lastModified` を使用。401は `refreshToken(hostname)` 後に1回だけリトライ)
+3. ホスト単位のエラー分離:
+   - 失敗ホストのセクション: 前回値補完(クエリ既知の場合)+ ホスト名入りerrorMessage
+     (例: 「認証エラー(ghes.example.com)」)
+   - 失敗ホストの通知: 前回スナップショットの該当ホスト分を維持
+   - レート制限はホスト単位の `deferUntil[hostID]`。該当ホストだけスキップ
+4. 統合: セクションはconfigs順に再構成。通知は全ホスト分をマージし `updatedAt` 降順
+5. outcome: 1ホストでも成功すれば `.updated`。**全ホスト失敗**時のみ `.failed`
+   (種別の優先: auth > rateLimited > network)。ホスト1つの構成では従来と同一挙動
+
+- `effectiveInterval`: max(ユーザー設定, 全ホストのX-Poll-Intervalの最大)
+- `markNotificationsRead(ids)`: 除去に加え、該当ホストの `lastModified` のみリセット
+
+### App層
+
+- AppController: 毎tick `HostStore.load()` を読み直し(ホスト追加が次tickから反映)。
+  クライアントは `clientFor` クロージャで生成(token取得は `tokenProvider.token(hostname:)`)。
+  起動時のグローバル疎通ゲートは廃止し、gh未インストールのみ全体エラーとする。
+  既読化は `item.hostID` → 該当ホストのクライアントに `markNotificationRead(threadID:)` をルーティング
+- レガシー移行(起動時1回): 旧 `graphQLURL`/`restBaseURL` がdotCom以外を指していたら
+  URLのホスト名からGitHubHostを生成して一覧に追加し、hostID未設定の全セクションを
+  そのホストに付け替える(旧設定は全セクション共通だったため)。移行後に旧キーを削除
+- 設定画面: エンドポイントTextField 2つをホスト一覧(追加/削除、github.comは削除不可)に置き換え。
+  ホスト名はスキーム・スラッシュを含まない形式のみ許可
+- セクションエディタ: ホストPicker(選択肢はHostStoreの一覧。デフォルト github.com)
+
+
 
 Task 27の実装は全体幅(`popoverWidth`)を固定し、アイテム一覧が残り幅を取るモデル。
 このモデルでは通知ペインの表示がアイテム一覧を圧迫する(ユーザー要望により転換)。
@@ -462,6 +557,8 @@ public var unreadNotificationCount: Int      // 維持。reviewRequestedCountは
 | レート制限(Search API 30req/分) | Low | GraphQL 1本に束ねて毎分1クエリ。通知は条件付きリクエストで304はカウント外 |
 | MenuBarExtra(.window)の細かい挙動(SettingsLink等) | Low | App層は手動確認タスクで検証。代替(NSStatusItem直叩き)は最後の手段 |
 | NSStatusBarWindowからのボタン探索がmacOSアップデートで壊れる(Phase 7) | Low | 見つからなければ何もしない実装にし、ショートカットが効かなくなるだけでクリック操作は無傷。右クリックメニューで実績のある探索方法を踏襲 |
+| GHESのGraphQLスキーマ差異(古いGHESで `latestOpinionatedReviews` 等が未実装)(Phase 9) | Med | クエリエラーはセクション単位のerrorMessageとして表示され他ホストは無傷。実GHESでの確認をCheckpoint 8に含める。必要になったらフィールドを条件分岐する後続タスクで対応 |
+| ホスト数ぶんAPIリクエストが増える(GraphQL+通知が各ホスト毎tick)(Phase 9) | Low | レート制限はホスト別に独立しており実質影響なし。X-Poll-Intervalはホスト最大値を尊重 |
 
 ## Open Questions
 
