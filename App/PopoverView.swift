@@ -24,6 +24,12 @@ struct PopoverView: View {
     @State private var collapsedNotificationHostKeys: Set<String> = Set(
         UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedNotificationHosts) ?? []
     )
+    /// 通知欄グループの希望高さ(比率のもと)。ドラッグ確定時に保存する
+    @State private var notificationGroupPreferredHeights: [String: Double] =
+        UserDefaults.standard.dictionary(forKey: AppController.DefaultsKey.notificationGroupHeights)?
+            .compactMapValues { $0 as? Double } ?? [:]
+    /// グループ境界ドラッグ開始時点の上下グループ高さのペア(転送の基準値)。確定でnilに戻す
+    @State private var dragBaseGroupHeights: (CGFloat, CGFloat)?
     @State private var dropTargetID: String?
     @State private var jumpTargetID: String?
     @State private var confirmingMarkAll = false
@@ -678,76 +684,169 @@ struct PopoverView: View {
 
     private var notificationColumn: some View {
         let items = state.snapshot?.notifications ?? []
-        return zone(
-            title: "通知",
-            symbolName: "bell",
-            countText: state.snapshot == nil ? nil : Self.cappedCountText(items.count)
-        ) {
-            markAllReadAccessory(count: items.count)
-        } content: {
+        return VStack(spacing: 0) {
+            zoneHeader(
+                title: "通知",
+                symbolName: "bell",
+                countText: state.snapshot == nil ? nil : Self.cappedCountText(items.count)
+            ) {
+                markAllReadAccessory(count: items.count)
+            }
             // 2ホスト以上のときだけホスト別グループ(サイドバーと同じルール)。
             // 通知0件のホストも見出しを出す(取得できていることが分かる)
             if state.hosts.count > 1 {
-                notificationHostGroups(items)
+                groupedNotificationList(items)
             } else {
-                rows(of: items, emptyText: "なし") { item in
-                    notificationRow(item)
-                }
+                notificationScrollView(items, emptyText: "なし")
             }
         }
         .frame(width: notificationColumnWidth)
     }
 
-    @ViewBuilder
-    private func notificationHostGroups(_ items: [NotificationItem]) -> some View {
-        let byHost = Dictionary(grouping: items, by: \.hostID)
-        ForEach(state.hosts) { host in
-            notificationHostGroup(
-                key: host.id.uuidString,
-                label: host.hostname,
-                items: byHost[host.id] ?? []
-            )
-        }
-        // 一覧にないホストの通知(削除直後の過渡状態)は末尾にまとめる
-        let knownIDs = Set(state.hosts.map(\.id))
-        let orphans = items.filter { !knownIDs.contains($0.hostID) }
-        if !orphans.isEmpty {
-            notificationHostGroup(key: "unknown-host", label: "不明なホスト", items: orphans)
-        }
-    }
-
-    /// 通知欄のホストグループ(アコーディオン)。見出しクリックで折りたたみ、状態は記憶される。
-    private func notificationHostGroup(key: String, label: String, items: [NotificationItem]) -> some View {
-        let isCollapsed = collapsedNotificationHostKeys.contains(key)
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    .rotationEffect(isCollapsed ? .zero : .degrees(90))
-                    .frame(width: 18)
-                Text(label)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Text(Self.cappedCountText(items.count))
-                    .font(.system(size: 12, weight: .medium))
-                    .monospacedDigit()
-                    .foregroundStyle(.tertiary)
-                Spacer()
-            }
-            .contentShape(Rectangle())
-            .onTapGesture { toggleNotificationHostCollapsed(key) }
-            .padding(.horizontal, 10)
-            .padding(.top, 14)
-            .padding(.bottom, 6)
-
-            if !isCollapsed {
-                // 0件は見出しの件数表示で十分なので空文言は出さない(セクション一覧と同じ流儀)
-                rows(of: items) { item in
+    /// 通知行のスクロール領域(フラット表示とグループ内容の共用)。
+    private func notificationScrollView(_ items: [NotificationItem], emptyText: String? = nil) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                rows(of: items, emptyText: emptyText) { item in
                     notificationRow(item)
                 }
             }
+            .padding(.horizontal, 6)
+            .padding(.bottom, 12)
         }
+    }
+
+    // MARK: - Notification host groups(多段ペイン: 固定見出し+個別スクロール+高さ調整)
+
+    private static let notificationGroupHeaderHeight: CGFloat = 34
+    private static let minNotificationGroupHeight: CGFloat = 60
+
+    /// ホスト順のグループ。一覧にないホストの通知(削除直後の過渡状態)は「不明なホスト」で末尾。
+    private func notificationGroups(_ items: [NotificationItem]) -> [(key: String, label: String, items: [NotificationItem])] {
+        let byHost = Dictionary(grouping: items, by: \.hostID)
+        var groups: [(key: String, label: String, items: [NotificationItem])] = state.hosts.map { host in
+            (host.id.uuidString, host.hostname, byHost[host.id] ?? [])
+        }
+        let knownIDs = Set(state.hosts.map(\.id))
+        let orphans = items.filter { !knownIDs.contains($0.hostID) }
+        if !orphans.isEmpty {
+            groups.append(("unknown-host", "不明なホスト", orphans))
+        }
+        return groups
+    }
+
+    /// 各グループが固定見出し+個別スクロール領域を持つ多段ペイン。見出しは常に見え、
+    /// 展開中グループが列の残り高さを保存済みの比率で分け合う。
+    private func groupedNotificationList(_ items: [NotificationItem]) -> some View {
+        let groups = notificationGroups(items)
+        return GeometryReader { geo in
+            let heights = resolvedNotificationGroupHeights(for: groups, totalHeight: geo.size.height)
+            VStack(spacing: 0) {
+                ForEach(Array(groups.enumerated()), id: \.element.key) { index, group in
+                    if index > 0 {
+                        notificationGroupBoundary(groups: groups, boundary: index, heights: heights)
+                    }
+                    notificationGroupHeader(key: group.key, label: group.label, count: group.items.count)
+                    if let height = heights[group.key] {
+                        // 0件は見出しの件数表示で十分なので空文言は出さない(セクション一覧と同じ流儀)
+                        notificationScrollView(group.items)
+                            .frame(height: height)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    /// グループ見出し(固定高さ)。クリックで折りたたみ、状態は記憶される。
+    private func notificationGroupHeader(key: String, label: String, count: Int) -> some View {
+        let isCollapsed = collapsedNotificationHostKeys.contains(key)
+        return HStack(spacing: 6) {
+            Image(systemName: "chevron.right")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.tertiary)
+                .rotationEffect(isCollapsed ? .zero : .degrees(90))
+                .frame(width: 18)
+            Text(label)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+            Text(Self.cappedCountText(count))
+                .font(.system(size: 12, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(.tertiary)
+            Spacer()
+        }
+        .padding(.horizontal, 10)
+        .frame(height: Self.notificationGroupHeaderHeight)
+        .contentShape(Rectangle())
+        .onTapGesture { toggleNotificationHostCollapsed(key) }
+    }
+
+    /// 展開中グループへの高さ配分。保存済みの希望高さの比で残り高さを分ける
+    /// (列の高さやグループ数が変わっても比率が保たれる)。折りたたみ中のグループには配らない
+    private func resolvedNotificationGroupHeights(
+        for groups: [(key: String, label: String, items: [NotificationItem])],
+        totalHeight: CGFloat
+    ) -> [String: CGFloat] {
+        let expandedKeys = groups.map(\.key).filter { !collapsedNotificationHostKeys.contains($0) }
+        guard !expandedKeys.isEmpty else { return [:] }
+        let fixed = CGFloat(groups.count) * Self.notificationGroupHeaderHeight + CGFloat(groups.count - 1)
+        let available = max(0, totalHeight - fixed)
+        let preferred = expandedKeys.map {
+            max(Self.minNotificationGroupHeight, CGFloat(notificationGroupPreferredHeights[$0] ?? 300))
+        }
+        let sum = preferred.reduce(0, +)
+        var heights: [String: CGFloat] = [:]
+        for (key, value) in zip(expandedKeys, preferred) {
+            heights[key] = available * value / sum
+        }
+        return heights
+    }
+
+    /// グループ境界。上下に展開中のグループがあるときだけドラッグで高さ配分を調整できる。
+    @ViewBuilder
+    private func notificationGroupBoundary(
+        groups: [(key: String, label: String, items: [NotificationItem])],
+        boundary index: Int,
+        heights: [String: CGFloat]
+    ) -> some View {
+        let above = groups[..<index].last { heights[$0.key] != nil }?.key
+        let below = groups[index...].first { heights[$0.key] != nil }?.key
+        if let above, let below {
+            ResizableHorizontalDivider(
+                onDrag: { resizeNotificationGroup(above: above, below: below, by: $0, heights: heights) },
+                onCommit: endNotificationGroupDrag
+            )
+        } else {
+            Divider()
+        }
+    }
+
+    /// 境界ドラッグ: 上下の展開中グループ間で高さを転送する。ドラッグ開始時に全展開グループの
+    /// 現在高さを希望高さとして固定してから転送する(比率配分による他グループへの波及を防ぐ)
+    private func resizeNotificationGroup(above: String, below: String, by dy: CGFloat, heights: [String: CGFloat]) {
+        if dragBaseGroupHeights == nil {
+            for (key, height) in heights {
+                notificationGroupPreferredHeights[key] = Double(height)
+            }
+        }
+        let base = dragBaseGroupHeights ?? (heights[above] ?? 0, heights[below] ?? 0)
+        dragBaseGroupHeights = base
+        let delta = clamp(
+            dy,
+            min: Self.minNotificationGroupHeight - base.0,
+            max: base.1 - Self.minNotificationGroupHeight
+        )
+        notificationGroupPreferredHeights[above] = Double(base.0 + delta)
+        notificationGroupPreferredHeights[below] = Double(base.1 - delta)
+    }
+
+    private func endNotificationGroupDrag() {
+        dragBaseGroupHeights = nil
+        UserDefaults.standard.set(
+            notificationGroupPreferredHeights,
+            forKey: AppController.DefaultsKey.notificationGroupHeights
+        )
     }
 
     private func toggleNotificationHostCollapsed(_ key: String) {
@@ -994,28 +1093,7 @@ struct PopoverView: View {
         @ViewBuilder content: () -> some View
     ) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                if let symbolName {
-                    Image(systemName: symbolName)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                }
-                Text(title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                if let countText {
-                    Text(countText)
-                        .font(.system(size: 12, weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(.tertiary)
-                }
-                Spacer()
-                accessory()
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 14)
-            .padding(.bottom, 8)
-
+            zoneHeader(title: title, symbolName: symbolName, countText: countText, accessory: accessory)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     content()
@@ -1024,6 +1102,35 @@ struct PopoverView: View {
                 .padding(.bottom, 12)
             }
         }
+    }
+
+    private func zoneHeader(
+        title: String,
+        symbolName: String? = nil,
+        countText: String?,
+        @ViewBuilder accessory: () -> some View
+    ) -> some View {
+        HStack(spacing: 6) {
+            if let symbolName {
+                Image(systemName: symbolName)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+            }
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+            if let countText {
+                Text(countText)
+                    .font(.system(size: 12, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+            }
+            Spacer()
+            accessory()
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
     }
 
     @ViewBuilder

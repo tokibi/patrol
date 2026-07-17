@@ -19,6 +19,8 @@ import SwiftUI
 struct WidthDragHandle: NSViewRepresentable {
     let onDrag: (CGFloat) -> Void
     let onCommit: () -> Void
+    /// 縦リサイズ(下方向が正)にする。デフォルトは横(右方向が正)
+    var axis: Axis = .horizontal
 
     func makeNSView(context: Context) -> HandleView {
         HandleView()
@@ -27,13 +29,15 @@ struct WidthDragHandle: NSViewRepresentable {
     func updateNSView(_ view: HandleView, context: Context) {
         view.onDrag = onDrag
         view.onCommit = onCommit
+        view.axis = axis
     }
 
     final class HandleView: NSView {
         var onDrag: ((CGFloat) -> Void)?
         var onCommit: (() -> Void)?
+        var axis: Axis = .horizontal
 
-        private var baseMouseX: CGFloat?
+        private var baseMousePosition: CGFloat?
         private var trackingArea: NSTrackingArea?
         private var eventMonitor: Any?
 
@@ -60,23 +64,34 @@ struct WidthDragHandle: NSViewRepresentable {
             }
         }
 
+        /// 軸に沿ったマウス位置(スクリーン座標)。縦はYが上向きなので符号は使用側で反転する
+        private var mousePosition: CGFloat {
+            axis == .horizontal ? NSEvent.mouseLocation.x : NSEvent.mouseLocation.y
+        }
+
+        private var resizeCursor: NSCursor {
+            axis == .horizontal ? .resizeLeftRight : .resizeUpDown
+        }
+
         /// trueを返したイベントは消費され、SwiftUI側のジェスチャ認識に渡らない
         private func consume(_ event: NSEvent) -> Bool {
             switch event.type {
             case .leftMouseDown:
                 guard event.window === window,
                       bounds.contains(convert(event.locationInWindow, from: nil)) else { return false }
-                baseMouseX = NSEvent.mouseLocation.x
+                baseMousePosition = mousePosition
                 return true
             case .leftMouseDragged:
-                guard let baseMouseX else { return false }
-                onDrag?(NSEvent.mouseLocation.x - baseMouseX)
+                guard let baseMousePosition else { return false }
+                // 横は右が正。縦はスクリーンYが上向きなので反転し、下が正になるようにする
+                let delta = mousePosition - baseMousePosition
+                onDrag?(axis == .horizontal ? delta : -delta)
                 // ドラッグがハンドルの外に出てもリサイズカーソルを維持する
-                NSCursor.resizeLeftRight.set()
+                resizeCursor.set()
                 return true
             case .leftMouseUp:
-                guard baseMouseX != nil else { return false }
-                baseMouseX = nil
+                guard baseMousePosition != nil else { return false }
+                baseMousePosition = nil
                 onCommit?()
                 // ハンドルの外でドラッグを終えたら矢印に戻す
                 if !bounds.contains(convert(event.locationInWindow, from: nil)) {
@@ -103,13 +118,13 @@ struct WidthDragHandle: NSViewRepresentable {
             trackingArea = area
         }
 
-        override func mouseEntered(with event: NSEvent) { NSCursor.resizeLeftRight.set() }
-        override func mouseMoved(with event: NSEvent) { NSCursor.resizeLeftRight.set() }
-        override func cursorUpdate(with event: NSEvent) { NSCursor.resizeLeftRight.set() }
+        override func mouseEntered(with event: NSEvent) { resizeCursor.set() }
+        override func mouseMoved(with event: NSEvent) { resizeCursor.set() }
+        override func cursorUpdate(with event: NSEvent) { resizeCursor.set() }
 
         override func mouseExited(with event: NSEvent) {
             // ドラッグ中の一時的な離脱では戻さない(mouseUpで判定する)
-            if baseMouseX == nil {
+            if baseMousePosition == nil {
                 NSCursor.arrow.set()
             }
         }
@@ -127,6 +142,21 @@ struct ResizableDivider: View {
             .overlay {
                 WidthDragHandle(onDrag: onDrag, onCommit: onCommit)
                     .frame(width: 11)
+            }
+    }
+}
+
+/// リサイズ可能な水平境界(縦方向のドラッグで上下の高さ配分を調整する)。
+/// 見た目は標準Dividerの1pxのまま、±5pxの不可視ハンドルをオーバーレイで重ねる。
+struct ResizableHorizontalDivider: View {
+    let onDrag: (CGFloat) -> Void
+    let onCommit: () -> Void
+
+    var body: some View {
+        Divider()
+            .overlay {
+                WidthDragHandle(onDrag: onDrag, onCommit: onCommit, axis: .vertical)
+                    .frame(height: 11)
             }
     }
 }

@@ -965,6 +965,24 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 - [x] 完了 → コミット: `feat: group the notification pane by host`
 
+### Task 58: 通知欄グループの多段ペイン化 — 固定見出し+個別スクロール+高さ調整(App)
+
+**Description:** Task 57の「単一スクロール内のアコーディオン」を多段ペイン方式に置き換える(ユーザー要望: 見出しが画面外に行かない・グループ高さを個別調整したい)。各グループは固定見出し(高さ一定)+個別ScrollViewを持ち、列の高さをGeometryReaderで取得して展開中グループに保存済み比率で配分する。グループ境界に縦リサイズハンドル(`WidthDragHandle` を軸対応に一般化した `HeightDragHandle`)を置き、ドラッグで隣接する展開中グループ間の高さを転送する(最小60px)。高さ配分は `DefaultsKey.notificationGroupHeights`([String: Double])に、折りたたみは従来キーに永続化。ホスト1つのフラット表示は従来通り。
+
+**Acceptance criteria:**
+- [x] グループ内をスクロールしても各グループの見出しが常に見える(見出しはScrollViewの外の固定行)
+- [x] 境界ドラッグでグループの高さ配分が変わり、再起動後も維持される(notificationGroupHeights)
+- [x] 折りたたむと見出しだけになり、残り高さが展開中グループに配分される。全部折りたたんでも破綻しない(Spacerが残りを埋める)
+- [x] 3グループ以上(不明なホスト含む)でも境界ごとに正しい隣接ペア(上下の最寄り展開中グループ)が調整される
+- [x] ホスト1つでは従来のフラット表示のまま
+
+**Verification:**
+- [x] ビルド成功。実機確認はCheckpoint 11
+
+**Dependencies:** Task 57 / **Files:** `App/PopoverView.swift`, `App/PaneResizeHandle.swift`, `App/AppController.swift`(DefaultsKey追加) / **Scope:** M
+
+- [x] 完了 → コミット: `feat: turn notification host groups into resizable stacked panes`
+
 ## Checkpoint 11: 通知まわりの整理完成
 
 - [ ] `cd Core && swift test` 全件パス
