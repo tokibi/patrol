@@ -9,12 +9,12 @@ struct GeneralSettingsView: View {
     private var pollInterval: Double = 60
     @AppStorage(AppController.DefaultsKey.notifyNewNotification)
     private var notifyNewNotification = true
-    @AppStorage(AppController.DefaultsKey.graphQLURL)
-    private var graphQLURL = "https://api.github.com/graphql"
-    @AppStorage(AppController.DefaultsKey.restBaseURL)
-    private var restBaseURL = "https://api.github.com"
 
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+
+    private let hostStore = HostStore()
+    @State private var hosts: [GitHubHost] = []
+    @State private var newHostname = ""
 
     var body: some View {
         Form {
@@ -32,17 +32,69 @@ struct GeneralSettingsView: View {
                 KeyboardShortcuts.Recorder("ポップオーバーの表示/非表示", name: .togglePopover)
             }
             Section {
-                TextField("GraphQL URL", text: $graphQLURL)
-                TextField("REST base URL", text: $restBaseURL)
+                ForEach(hosts) { host in
+                    HStack {
+                        Text(host.hostname)
+                        if host.id == GitHubHost.dotCom.id {
+                            Text("デフォルト")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if host.id != GitHubHost.dotCom.id {
+                            Button {
+                                removeHost(host)
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("このホストを削除(参照中のセクションはエラー表示になります)")
+                        }
+                    }
+                }
+                HStack {
+                    TextField("ホスト名(例: ghes.example.com)", text: $newHostname)
+                        .onSubmit(addHost)
+                    Button("追加", action: addHost)
+                        .disabled(normalizedNewHostname == nil)
+                }
             } header: {
-                Text("APIエンドポイント")
+                Text("APIホスト")
             } footer: {
-                Text("変更は次回起動で反映されます")
+                Text("追加したホストはセクションの編集画面で選べます。トークンは gh auth login --hostname <ホスト名> で取得してください")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
+        .onAppear { hosts = hostStore.load() }
+    }
+
+    // MARK: - Hosts
+
+    /// スキーム・パス・空白を取り除いたホスト名。不正・重複はnil(追加ボタンを無効化)
+    private var normalizedNewHostname: String? {
+        var name = newHostname.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let schemeRange = name.range(of: "://") {
+            name = String(name[schemeRange.upperBound...])
+        }
+        name = name.split(separator: "/").first.map(String.init) ?? ""
+        guard !name.isEmpty, !name.contains(" "),
+              !hosts.contains(where: { $0.hostname == name }) else { return nil }
+        return name
+    }
+
+    private func addHost() {
+        guard let hostname = normalizedNewHostname else { return }
+        hosts.append(GitHubHost(id: UUID(), hostname: hostname))
+        hostStore.save(hosts)
+        newHostname = ""
+    }
+
+    private func removeHost(_ host: GitHubHost) {
+        guard host.id != GitHubHost.dotCom.id else { return }
+        hosts.removeAll { $0.id == host.id }
+        hostStore.save(hosts)
     }
 
     private func updateLaunchAtLogin(_ enabled: Bool) {

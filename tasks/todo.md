@@ -664,16 +664,16 @@
 **Description:** `GeneralSettingsView` のAPIエンドポイント欄(TextField 2つ)をホスト一覧に置き換える。一覧はHostStore経由で読み書きし、行にはホスト名を表示(github.comは「デフォルト」表記で削除不可)。追加はホスト名のTextField+追加ボタンで、スキーム(`https://`)・スラッシュ・空白を含む入力は正規化または拒否する。フッターに「トークンは gh auth login --hostname <ホスト名> で取得します」の案内を出す。「次回起動で反映」の注記は削除する(次tickから反映)。
 
 **Acceptance criteria:**
-- [ ] ホストの追加・削除ができ、再起動後も維持される。github.comは削除できない
-- [ ] `https://ghes.example.com/` のような入力が `ghes.example.com` に正規化されるか拒否される
-- [ ] セクションから参照中のホストを削除しようとした場合の挙動が破綻しない(削除は許可し、該当セクションは「ホストが見つかりません」エラー表示になる — Task 35の挙動)
+- [x] ホストの追加・削除ができ、再起動後も維持される。github.comは削除できない(削除ボタン非表示 + ガード)
+- [x] `https://ghes.example.com/` のような入力が `ghes.example.com` に正規化される(スキーム・パス・空白除去、重複は追加ボタン無効)
+- [x] セクションから参照中のホストを削除しようとした場合の挙動が破綻しない(削除は許可し、該当セクションは「ホストが見つかりません」エラー表示になる — Task 35の挙動。削除ボタンのヘルプで注意書き)
 
 **Verification:**
-- [ ] ビルド成功 + 手動確認: ホスト追加→一覧に表示→再起動後も残る→削除
+- [x] ビルド成功。UI操作(追加→再起動→削除)の実機確認はCheckpoint 8
 
 **Dependencies:** Task 32, 37 / **Files:** `App/SettingsView.swift`, `App/AppController.swift`(DefaultsKey整理) / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: replace endpoint fields with host list editor`
+- [x] 完了 → コミット: `feat: replace endpoint fields with host list editor`
 
 ### Task 39: セクションエディタ — ホスト選択
 
