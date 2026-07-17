@@ -613,17 +613,17 @@
 **Description:** `PollingService` のinitを `clientFor: (GitHubHost) -> any GitHubFetching`(host.id単位で内部キャッシュ)+ `refreshToken(hostname:)` に変更し、`tick(configs:hosts:)` でconfigをホスト別にグループ化して並列取得する。ホスト単位の失敗はそのホストのセクションだけ前回値補完+ホスト名入りerrorMessageにし、他ホストは通常更新する。レート制限の `deferUntil` をホスト単位の辞書にする。1ホストでも成功すれば `.updated`、全ホスト失敗時のみ `.failed`(auth > rateLimited > network)。一覧にないhostIDのセクションは空+「ホストが見つかりません」。通知はこのタスクでは従来通り(dotComクライアント経由)でよい。
 
 **Acceptance criteria:**
-- [ ] 2ホスト構成で片方のfetchSectionsが失敗(auth/network/rateLimited)しても、もう片方のセクションは更新され outcome が `.updated`。失敗ホストのセクションはクエリ既知なら前回値+errorMessage
-- [ ] レート制限中のホストだけがスキップされ、resetAt経過後に再取得される
-- [ ] 全ホスト失敗で `.failed`(優先順の検証含む)。ホスト1つ(github.comのみ)の全テストシナリオが従来と同一挙動
-- [ ] 401→該当ホストの `refreshToken(hostname)` →1回リトライ
+- [x] 2ホスト構成で片方のfetchSectionsが失敗(auth/network/rateLimited)しても、もう片方のセクションは更新され outcome が `.updated`。失敗ホストのセクションはクエリ既知なら前回値+errorMessage
+- [x] レート制限中のホストだけがスキップされ、resetAt経過後に再取得される
+- [x] 全ホスト失敗で `.failed`(優先順の検証含む)。ホスト1つ(github.comのみ)の全テストシナリオが従来と同一挙動(既存テストは簡便イニシャライザ経由で無変更のままパス)
+- [x] 401→該当ホストの `refreshToken(hostname)` →1回リトライ
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス
+- [x] `cd Core && swift test` がパス(76テスト)
 
 **Dependencies:** Task 32, 33 / **Files:** `Core/Sources/Core/Polling/PollingService.swift`, `Core/Tests/CoreTests/PollingServiceTests.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: fetch sections per host with isolated failures`
+- [x] 完了 → コミット: `feat: fetch sections per host with isolated failures`
 
 ### Task 36: PollingService — 通知のマルチホスト統合
 

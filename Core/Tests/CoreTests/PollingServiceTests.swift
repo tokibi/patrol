@@ -8,6 +8,7 @@ actor MockClient: GitHubFetching {
     private var notificationsResults: [Result<NotificationsResult, any Error>] = []
     private var commentResults: [URL: Result<CommentExcerpt, any Error>] = [:]
     private(set) var sectionsCallCount = 0
+    private(set) var receivedSectionConfigs: [[SectionConfig]] = []
     private(set) var receivedIfModifiedSince: [String?] = []
     private(set) var commentFetchCounts: [URL: Int] = [:]
 
@@ -27,6 +28,7 @@ actor MockClient: GitHubFetching {
 
     func fetchSections(_ configs: [SectionConfig]) async throws -> [SectionFetchResult] {
         sectionsCallCount += 1
+        receivedSectionConfigs.append(configs)
         return try sectionsResults.removeFirst().get()
     }
 
@@ -366,5 +368,198 @@ final class PollingServiceTests: XCTestCase {
         let withLongUser = await service.effectiveInterval(userInterval: 300)
         XCTAssertEqual(withShortUser, 120)
         XCTAssertEqual(withLongUser, 300)
+    }
+}
+
+/// リフレッシュ対象のhostnameを記録するモック。
+actor HostnameRecorder {
+    private(set) var hostnames: [String] = []
+    func record(_ hostname: String) { hostnames.append(hostname) }
+}
+
+final class MultiHostPollingServiceTests: XCTestCase {
+    private let ghesHost = GitHubHost(
+        id: UUID(uuidString: "BBBBBBBB-0000-4000-8000-000000000001")!,
+        hostname: "ghes.example.com"
+    )
+    private var hosts: [GitHubHost] { [.dotCom, ghesHost] }
+
+    private let comSection = TestData.section(
+        id: UUID(uuidString: "00000000-0000-0000-0000-000000000010")!,
+        name: "github.com側"
+    )
+    private var ghesSection: SectionConfig {
+        TestData.section(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000020")!,
+            name: "GHES側",
+            hostID: ghesHost.id
+        )
+    }
+    private var configs: [SectionConfig] { [comSection, ghesSection] }
+
+    private func makeService(
+        dotCom: MockClient,
+        ghes: MockClient,
+        refreshToken: @escaping @Sendable (String) async throws -> Void = { _ in },
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) -> PollingService {
+        let ghesID = ghesHost.id
+        return PollingService(
+            clientFor: { host in host.id == ghesID ? ghes : dotCom },
+            refreshToken: refreshToken,
+            now: now
+        )
+    }
+
+    func testGroupsConfigsByHostAndMergesInConfigOrder() async {
+        let prA = WorkItem.pullRequest(TestData.pr(id: "A"))
+        let prG = WorkItem.pullRequest(TestData.pr(id: "G"))
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success(fetched([prA])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.success(fetched([prG])))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        let outcome = await service.tick(configs: configs, hosts: hosts)
+
+        XCTAssertEqual(outcome, .updated(TestData.snapshot(sections: [
+            TestData.sectionSnapshot(id: comSection.id, items: [prA]),
+            TestData.sectionSnapshot(id: ghesSection.id, items: [prG]),
+        ]), []))
+        let comConfigs = await dotCom.receivedSectionConfigs
+        XCTAssertEqual(comConfigs, [[comSection]], "github.comには自ホストのセクションだけ渡す")
+        let ghesConfigs = await ghes.receivedSectionConfigs
+        XCTAssertEqual(ghesConfigs, [[ghesSection]], "GHESには自ホストのセクションだけ渡す")
+    }
+
+    func testHostFailureIsIsolatedToItsSections() async {
+        let prA = WorkItem.pullRequest(TestData.pr(id: "A"))
+        let prB = WorkItem.pullRequest(TestData.pr(id: "B"))
+        let prG = WorkItem.pullRequest(TestData.pr(id: "G"))
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success(fetched([prA])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await dotCom.enqueueSections(.success(fetched([prA, prB])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.success(fetched([prG])))
+        await ghes.enqueueSections(.failure(URLError(.notConnectedToInternet)))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        _ = await service.tick(configs: configs, hosts: hosts)
+        let second = await service.tick(configs: configs, hosts: hosts)
+
+        guard case let .updated(snapshot, events) = second else {
+            XCTFail("expected .updated, got \(second)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[0].items, [prA, prB], "無傷のホストは通常更新")
+        XCTAssertEqual(snapshot.sections[1].items, [prG], "失敗ホストは前回値で補完")
+        XCTAssertEqual(snapshot.sections[1].errorMessage, "接続エラー(ghes.example.com)")
+        XCTAssertEqual(events, [.newMatch(section: comSection, item: prB)],
+                       "失敗ホストのセクションからはイベントを出さない")
+    }
+
+    func testRateLimitedHostIsSkippedUntilResetWhileOthersContinue() async {
+        let t0 = Date(timeIntervalSince1970: 1_780_000_000)
+        let resetAt = t0.addingTimeInterval(100)
+        let clock = MutableClock(t0)
+        let prG = WorkItem.pullRequest(TestData.pr(id: "G"))
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        for _ in 0..<3 {
+            await dotCom.enqueueSections(.success(fetched([])))
+            await dotCom.enqueueNotifications(.success(noNotifications))
+        }
+        await ghes.enqueueSections(.failure(GitHubClientError.rateLimited(resetAt: resetAt)))
+        await ghes.enqueueSections(.success(fetched([prG])))
+        let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
+
+        let first = await service.tick(configs: configs, hosts: hosts)
+        guard case let .updated(firstSnapshot, _) = first else {
+            XCTFail("expected .updated, got \(first)")
+            return
+        }
+        XCTAssertEqual(firstSnapshot.sections[1].errorMessage, "レート制限中(ghes.example.com)")
+
+        clock.advance(to: t0.addingTimeInterval(10))
+        let deferred = await service.tick(configs: configs, hosts: hosts)
+        guard case .updated = deferred else {
+            XCTFail("expected .updated, got \(deferred)")
+            return
+        }
+        let callsWhileDeferred = await ghes.sectionsCallCount
+        XCTAssertEqual(callsWhileDeferred, 1, "reset前は該当ホストだけAPIを呼ばない")
+        let dotComCalls = await dotCom.sectionsCallCount
+        XCTAssertEqual(dotComCalls, 2, "他ホストはポーリング継続")
+
+        clock.advance(to: t0.addingTimeInterval(200))
+        let resumed = await service.tick(configs: configs, hosts: hosts)
+        guard case let .updated(snapshot, _) = resumed else {
+            XCTFail("expected .updated, got \(resumed)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[1].items, [prG], "reset後は再取得する")
+        XCTAssertNil(snapshot.sections[1].errorMessage)
+    }
+
+    func testAllHostsFailedReturnsWorstError() async {
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.failure(URLError(.notConnectedToInternet)))
+        await ghes.enqueueSections(.failure(GitHubClientError.unauthorized))
+        await ghes.enqueueSections(.failure(GitHubClientError.unauthorized))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        let outcome = await service.tick(configs: configs, hosts: hosts)
+
+        XCTAssertEqual(outcome, .failed(.auth), "全ホスト失敗時はauth > rateLimited > networkの優先")
+    }
+
+    func testUnauthorizedHostRefreshesTokenWithItsHostname() async {
+        let prG = WorkItem.pullRequest(TestData.pr(id: "G"))
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success(fetched([])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.failure(GitHubClientError.unauthorized))
+        await ghes.enqueueSections(.success(fetched([prG])))
+        let recorder = HostnameRecorder()
+        let service = makeService(dotCom: dotCom, ghes: ghes, refreshToken: { await recorder.record($0) })
+
+        let outcome = await service.tick(configs: configs, hosts: hosts)
+
+        guard case let .updated(snapshot, _) = outcome else {
+            XCTFail("expected .updated, got \(outcome)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[1].items, [prG], "401はリフレッシュ後に1回リトライ")
+        let hostnames = await recorder.hostnames
+        XCTAssertEqual(hostnames, ["ghes.example.com"], "リフレッシュは該当ホストのhostnameで行う")
+    }
+
+    func testSectionWithUnknownHostShowsErrorWithoutBreakingOthers() async {
+        let orphan = TestData.section(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000030")!,
+            name: "消えたホスト",
+            hostID: UUID(uuidString: "CCCCCCCC-0000-4000-8000-000000000001")!
+        )
+        let prA = WorkItem.pullRequest(TestData.pr(id: "A"))
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success(fetched([prA])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        let outcome = await service.tick(configs: [comSection, orphan], hosts: [.dotCom])
+
+        guard case let .updated(snapshot, _) = outcome else {
+            XCTFail("expected .updated, got \(outcome)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[0].items, [prA])
+        XCTAssertEqual(snapshot.sections[1].items, [])
+        XCTAssertEqual(snapshot.sections[1].errorMessage, "ホストが見つかりません")
     }
 }
