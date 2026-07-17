@@ -92,7 +92,7 @@ struct PopoverView: View {
                 onResize: { popoverWidth = clampedPopoverWidth($0) },
                 onCommit: commitPaneWidths
             )
-            .frame(width: 6)
+            .frame(width: 8)
         }
         .overlay(alignment: .trailing) {
             WidthDragHandle(
@@ -101,7 +101,7 @@ struct PopoverView: View {
                 onResize: { popoverWidth = clampedPopoverWidth($0) },
                 onCommit: commitPaneWidths
             )
-            .frame(width: 6)
+            .frame(width: 8)
         }
         // MenuBarExtraのデフォルトは壁紙が透けるマテリアル。不透明にして読みやすさを優先する
         .background(Color(nsColor: .windowBackgroundColor))
@@ -1273,44 +1273,63 @@ struct InlineSectionEditor: View {
     }
 }
 
-/// ドラッグで幅をリサイズする不可視ハンドル。ホバーで左右リサイズカーソルに変わる。
-/// ドラッグ開始時点の値を保持し、開始値+累積移動量で更新する(累積誤差を防ぐ)。
-private struct WidthDragHandle: View {
+/// ドラッグで幅をリサイズする不可視ハンドル。
+/// カーソルはAppKitのcursor rect(`resetCursorRects`)で管理する。SwiftUIの
+/// onHover + NSCursor.push/popだとリサイズ中の再描画でカーソルが即座に矢印へ戻る。
+/// 移動量はスクリーン座標で取る(全体幅の変更中はウィンドウ座標系自体がずれるため)。
+private struct WidthDragHandle: NSViewRepresentable {
     /// ハンドルを右へドラッグしたとき値が増えるなら+1、減るなら-1
     let sign: CGFloat
     let value: () -> CGFloat
     let onResize: (CGFloat) -> Void
     let onCommit: () -> Void
 
-    @State private var baseValue: CGFloat?
+    func makeNSView(context: Context) -> HandleView {
+        HandleView()
+    }
 
-    var body: some View {
-        Color.clear
-            .contentShape(Rectangle())
-            .onHover { hovering in
-                if hovering {
-                    NSCursor.resizeLeftRight.push()
-                } else {
-                    NSCursor.pop()
-                }
-            }
-            .gesture(
-                DragGesture(minimumDistance: 1)
-                    .onChanged { drag in
-                        let base = baseValue ?? value()
-                        baseValue = base
-                        onResize(base + sign * drag.translation.width)
-                    }
-                    .onEnded { _ in
-                        baseValue = nil
-                        onCommit()
-                    }
-            )
+    func updateNSView(_ view: HandleView, context: Context) {
+        view.sign = sign
+        view.value = value
+        view.onResize = onResize
+        view.onCommit = onCommit
+    }
+
+    final class HandleView: NSView {
+        var sign: CGFloat = 1
+        var value: (() -> CGFloat)?
+        var onResize: ((CGFloat) -> Void)?
+        var onCommit: (() -> Void)?
+
+        private var baseValue: CGFloat?
+        private var baseMouseX: CGFloat?
+
+        override func resetCursorRects() {
+            addCursorRect(bounds, cursor: .resizeLeftRight)
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            baseValue = value?()
+            baseMouseX = NSEvent.mouseLocation.x
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            guard let baseValue, let baseMouseX else { return }
+            onResize?(baseValue + sign * (NSEvent.mouseLocation.x - baseMouseX))
+            // ドラッグがハンドルの外に出てもリサイズカーソルを維持する
+            NSCursor.resizeLeftRight.set()
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            baseValue = nil
+            baseMouseX = nil
+            onCommit?()
+        }
     }
 }
 
 /// リサイズ可能なペイン境界。見た目は標準Dividerの1pxのまま、
-/// ±4pxの不可視ハンドルをオーバーレイで重ねる(レイアウト幅は増やさない)。
+/// ±5pxの不可視ハンドルをオーバーレイで重ねる(レイアウト幅は増やさない)。
 private struct ResizableDivider: View {
     let sign: CGFloat
     let value: () -> CGFloat
@@ -1321,7 +1340,7 @@ private struct ResizableDivider: View {
         Divider()
             .overlay {
                 WidthDragHandle(sign: sign, value: value, onResize: onResize, onCommit: onCommit)
-                    .frame(width: 9)
+                    .frame(width: 11)
             }
     }
 }

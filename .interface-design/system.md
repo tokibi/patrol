@@ -49,7 +49,7 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 ## Layout & Spacing
 
 - ポップオーバー: **デフォルト幅1024 × コンテンツ高600**。**3ペイン**(サイドバー200 / アイテム一覧=残り幅 / 通知390)+右端に通知レール40、間は `Divider()`
-  - **幅はドラッグでリサイズ可**: ペイン境界は `ResizableDivider`(1px見た目のまま±4pxの不可視ハンドル)、全体幅はウィンドウ左右端の6px不可視ハンドル(`WidthDragHandle`、ホバーで `resizeLeftRight` カーソル)。アイテム一覧の最小幅300を割らないよう動的クランプし、ドラッグ確定時にUserDefaultsへ保存(`popoverWidth` / `sidebarWidth` / `notificationColumnWidth`)
+  - **幅はドラッグでリサイズ可**: ペイン境界は `ResizableDivider`(1px見た目のまま±5pxの不可視ハンドル)、全体幅はウィンドウ左右端の8px不可視ハンドル(`WidthDragHandle`)。アイテム一覧の最小幅300を割らないよう動的クランプし、ドラッグ確定時にUserDefaultsへ保存(`popoverWidth` / `sidebarWidth` / `notificationColumnWidth`)。カーソルは**AppKitのcursor rectで管理**(SwiftUIのonHover + push/popは再描画で矢印に戻る)、移動量は**スクリーン座標**で取る(ウィンドウ幅変更中はウィンドウ座標系がずれる)
   - サイドバー: ヘッダ「セクション」+右端に+ボタン。行はアイコン+名前+件数、**クリックで一覧の該当セクションへジャンプ**(非表示セクションは表示に切り替えてから。折りたたみは展開)、ホバーで⚙/👁
   - アイテム一覧: 単一スクロールに表示ONセクションをグループ表示。見出しクリックで折りたたみ(150ms ease-out、状態は `collapsedSections` に記憶)、ドラッグで並び替え(ドロップ先はアクセント色2pxライン)。ジャンプは `ScrollViewReader` + `jumpTargetID`(セクション=uuidString、行=WorkItem.id。レイアウト前スクロールを避けるため1tick遅らせる)
   - **空セクション(0件)は見出しのみ**。「なし」行は出さない(見出しの件数0で十分。空セクションが一等地を占有しない)
