@@ -539,19 +539,19 @@
 
 **Dependencies:** Task 29 / **Files:** `App/PaneResizeHandle.swift` / **Scope:** XS(一時コード)
 
-- [ ] 完了(ログはTask 31で除去)
+- [x] 完了(2026-07-17実施。結果: 不発時もhitTestは到達、mouseDownが不達 → H2確定。診断結果はplan.md参照。ログはTask 31で除去)
 
 ### Task 31: 計測結果に基づくドラッグ不発の修正
 
-**Description:** Task 30の結果に基づき修正する。H1(隣接NSScrollViewによる遮蔽)なら、境界ハンドルをDividerのオーバーレイからルートの `.overlay` に移し、`sidebarWidth` 等の導出値からx位置を計算して配置する(最前面が保証される。ウィンドウ左右端ハンドルと同方式)。見た目のDividerは従来のまま。あわせてTask 30のログを除去する。
+**Description:** Task 30でH2(NSHostingViewのジェスチャ認識器がmouseDownを奪う)が確定したため、`NSEvent.addLocalMonitorForEvents` で左マウスイベントをウィンドウ分配前に捕まえる方式に変更する。ハンドル領域内のmouseDownと、それに続くドラッグ列・mouseUpを消費して自前処理する(認識器と構造的に競合しない。右クリックメニューと同じ手法)。あわせてTask 30のログを除去する。
 
 **Acceptance criteria:**
-- [ ] 境界のどちら側(±5px)を掴んでも毎回1回目からリサイズが効く
+- [ ] どのハンドルでも毎回1回目からリサイズが効く
 - [ ] デバッグログが残っていない
 
 **Verification:**
-- [ ] ビルド成功 + 手動確認: 各境界・ウィンドウ左右端で「開いて即ドラッグ」を10回程度試し全て成功
+- [ ] ビルド成功 + 手動確認: 各境界・ウィンドウ左右端で「開いて即ドラッグ」を10回程度試し全て成功。行クリック・サイドバーのドラッグ並び替え等の既存操作が無傷
 
 **Dependencies:** Task 30 / **Files:** `App/PaneResizeHandle.swift`, `App/PopoverView.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `fix: hoist pane drag handles above scroll views`(内容は計測結果で調整)
+- [x] 完了 → コミット: `fix: capture pane drags with a local event monitor`

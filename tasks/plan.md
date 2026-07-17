@@ -295,23 +295,19 @@ SPEC.mdの「表示」要件(幅リサイズ)に対応する。App層のみの�
 - [ ] Task 30: ドラッグ不発の計測 — ハンドルへのログ仕込みと再現(App)
 - [ ] Task 31: 計測結果に基づく修正(App)
 
-### ドラッグ不発の仮説(Task 30で検証)
+### ドラッグ不発の診断結果(Task 30、2026-07-17実施)
 
-1. **H1(最有力): 隣接ScrollViewによるヒット領域の遮蔽** — 各ペインのScrollViewは実体がNSScrollView
-   (起動時の `AppleShowScrollBars` ハックが効いている=AppKitスクローラーを使っている)。SwiftUIは
-   プラットフォームビューを描画順に重ねるため、HStackで境界より後に宣言されたペインのScrollViewが
-   ハンドル(±5px)の後半側を覆い、実効ヒット領域が約半分になっている。位置依存の不発は
-   「掴み直すと動く」と整合する
-2. H2: SwiftUIのジェスチャ認識(サイドバー行の `.draggable` / `onTapGesture`)が最初のmouseDownを奪う
-3. H3: acceptsFirstMouseで拾えないアクティベーション経路が残っている
+計測ログの決定的事実: **不発時も `hitTest` はハンドルを返している(ウィンドウはキー・アプリはアクティブ)のに、
+`mouseDown` がビューに一度も届かない**。成功時は hitTest → mouseDown → mouseDragged が揃う。
 
-検証方法: `HandleView` に `hitTest` / `mouseDown` / 最初の `mouseDragged` / `mouseUp` のprintログ
-(座標・`isKeyWindow`・`NSApp.isActive` 付き)を仕込み、バイナリ直接起動でstdoutをファイルへ
-リダイレクトして再現操作のログを取る。H1なら「不発時はhitTestすら呼ばれない(または別ビューが受ける)」が観測される。
+- H1(隣接NSScrollViewによる遮蔽)は**否定** — hitTestは到達している
+- H3(アクティベーション)は**否定** — key=true / active=true で発生
+- **H2が確定**: NSHostingViewがルートに張るジェスチャ認識器(.draggable / onTapGesture /
+  dropDestination等)がウィンドウ分配の過程でmouseDownを奪っている
 
-想定される修正(H1の場合): 境界ハンドルをHStack内のDividerオーバーレイからルートのoverlayへ移し、
-導出済みの幅からx位置を計算して配置する(ルートoverlayは描画順で最前面=全NSViewの上に来る。
-ウィンドウ左右端ハンドルが既にこの方式で安定していることが傍証)。見た目のDividerは従来のまま残す。
+修正(Task 31): `NSEvent.addLocalMonitorForEvents` で左マウスイベントをウィンドウ分配**前**に
+捕まえ、ハンドル領域内のmouseDownとそれに続くドラッグ列を消費して自前処理する。
+認識器と構造的に競合しない(右クリックメニューで実績のある手法)。
 
 ### Checkpoint 7: リサイズ完成
 

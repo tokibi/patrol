@@ -5,6 +5,12 @@ import SwiftUI
 /// `onDrag` で通知する。基準値の捕捉とクランプは呼び出し側が行う(境界ドラッグは
 /// 隣接2ペインの同時更新=転送なので、単一値の更新APIでは表現できない)。
 ///
+/// マウスイベントは**ローカルイベントモニタ**で捕まえて消費する: SwiftUIのNSHostingViewは
+/// ルートにジェスチャ認識器(.draggable / onTapGesture / dropDestination等)を張っており、
+/// hitTestがこのビューを返してもmouseDownが届かないことがある(Task 30の実測:
+/// hitTest到達・mouseDown不達)。モニタはウィンドウ分配前にイベントを受けるため
+/// 認識器と競合しない(右クリックメニューと同じ手法)。
+///
 /// カーソルは `NSTrackingArea` で管理する: SwiftUIのonHover + NSCursor.push/popは
 /// 再描画のたびに矢印へ戻され、AppKitのcursor rect(`resetCursorRects`)はSwiftUI
 /// ホスティング下では機能しないため、ハンドル上のマウス移動のたびに設定し直して
@@ -29,14 +35,58 @@ struct WidthDragHandle: NSViewRepresentable {
 
         private var baseMouseX: CGFloat?
         private var trackingArea: NSTrackingArea?
-
-        /// ウィンドウが非キーのときの最初のクリックはデフォルトではアクティベーションに
-        /// 消費されmouseDownが届かない(=初回ドラッグが不発になる)ため、受け取る
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        private var eventMonitor: Any?
 
         /// ハンドル上のドラッグがウィンドウ移動と解釈されないようにする
         /// (非opaqueなNSViewのデフォルトはtrue)
         override var mouseDownCanMoveWindow: Bool { false }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window == nil {
+                if let eventMonitor {
+                    NSEvent.removeMonitor(eventMonitor)
+                    self.eventMonitor = nil
+                }
+            } else if eventMonitor == nil {
+                eventMonitor = NSEvent.addLocalMonitorForEvents(
+                    matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]
+                ) { event in
+                    let consumed = MainActor.assumeIsolated { [weak self] in
+                        self?.consume(event) ?? false
+                    }
+                    return consumed ? nil : event
+                }
+            }
+        }
+
+        /// trueを返したイベントは消費され、SwiftUI側のジェスチャ認識に渡らない
+        private func consume(_ event: NSEvent) -> Bool {
+            switch event.type {
+            case .leftMouseDown:
+                guard event.window === window,
+                      bounds.contains(convert(event.locationInWindow, from: nil)) else { return false }
+                baseMouseX = NSEvent.mouseLocation.x
+                return true
+            case .leftMouseDragged:
+                guard let baseMouseX else { return false }
+                onDrag?(NSEvent.mouseLocation.x - baseMouseX)
+                // ドラッグがハンドルの外に出てもリサイズカーソルを維持する
+                NSCursor.resizeLeftRight.set()
+                return true
+            case .leftMouseUp:
+                guard baseMouseX != nil else { return false }
+                baseMouseX = nil
+                onCommit?()
+                // ハンドルの外でドラッグを終えたら矢印に戻す
+                if !bounds.contains(convert(event.locationInWindow, from: nil)) {
+                    NSCursor.arrow.set()
+                }
+                return true
+            default:
+                return false
+            }
+        }
 
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
@@ -60,26 +110,6 @@ struct WidthDragHandle: NSViewRepresentable {
         override func mouseExited(with event: NSEvent) {
             // ドラッグ中の一時的な離脱では戻さない(mouseUpで判定する)
             if baseMouseX == nil {
-                NSCursor.arrow.set()
-            }
-        }
-
-        override func mouseDown(with event: NSEvent) {
-            baseMouseX = NSEvent.mouseLocation.x
-        }
-
-        override func mouseDragged(with event: NSEvent) {
-            guard let baseMouseX else { return }
-            onDrag?(NSEvent.mouseLocation.x - baseMouseX)
-            // ドラッグがハンドルの外に出てもリサイズカーソルを維持する
-            NSCursor.resizeLeftRight.set()
-        }
-
-        override func mouseUp(with event: NSEvent) {
-            baseMouseX = nil
-            onCommit?()
-            // ハンドルの外でドラッグを終えたら矢印に戻す
-            if !bounds.contains(convert(event.locationInWindow, from: nil)) {
                 NSCursor.arrow.set()
             }
         }
