@@ -12,6 +12,9 @@ struct GeneralSettingsView: View {
     private let hostStore = HostStore()
     @State private var hosts: [GitHubHost] = []
     @State private var newHostname = ""
+    /// 「ホストを追加」クリックで入力欄を出す(常設すると追加ボタンとの関係に気づきにくい)
+    @State private var addingHost = false
+    @FocusState private var hostFieldFocused: Bool
 
     var body: some View {
         Form {
@@ -28,12 +31,7 @@ struct GeneralSettingsView: View {
                 ForEach($hosts) { $host in
                     hostRows($host)
                 }
-                HStack {
-                    TextField("ホスト名(例: ghes.example.com)", text: $newHostname)
-                        .onSubmit(addHost)
-                    Button("追加", action: addHost)
-                        .disabled(normalizedNewHostname == nil)
-                }
+                addHostRow
             } header: {
                 Text("APIホスト")
             } footer: {
@@ -88,7 +86,34 @@ struct GeneralSettingsView: View {
             Toggle("メニューバーに通知件数を含める", isOn: host.includeInBadge)
             Toggle("新着通知(GitHub Notifications)を通知", isOn: host.notifyOnNewNotification)
         }
+        // ホスト名(primary/semibold)に対し設定項目はsecondary+インデントで従属を示す
+        .foregroundStyle(.secondary)
         .padding(.leading, 16)
+    }
+
+    /// 追加行: 通常は「+ ホストを追加」だけを見せ、クリックで入力欄に切り替える。
+    @ViewBuilder
+    private var addHostRow: some View {
+        if addingHost {
+            HStack {
+                TextField("ホスト名(例: ghes.example.com)", text: $newHostname)
+                    .focused($hostFieldFocused)
+                    .onSubmit(addHost)
+                    .onAppear { hostFieldFocused = true }
+                Button("追加", action: addHost)
+                    .disabled(normalizedNewHostname == nil)
+                Button("キャンセル", action: cancelAddHost)
+                    .keyboardShortcut(.cancelAction)
+            }
+        } else {
+            Button {
+                addingHost = true
+            } label: {
+                Label("ホストを追加", systemImage: "plus")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+        }
     }
 
     // MARK: - Hosts
@@ -111,6 +136,12 @@ struct GeneralSettingsView: View {
         // 保存はonChange(of: hosts)に一本化する(Picker・トグルの変更と同じ経路)
         hosts.append(GitHubHost(id: UUID(), hostname: hostname))
         newHostname = ""
+        addingHost = false
+    }
+
+    private func cancelAddHost() {
+        newHostname = ""
+        addingHost = false
     }
 
     private func removeHost(_ host: GitHubHost) {
