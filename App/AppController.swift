@@ -13,7 +13,7 @@ extension KeyboardShortcuts.Name {
 @MainActor
 final class AppController {
     enum DefaultsKey {
-        static let pollInterval = "pollInterval"                    // Double、デフォルト60
+        static let pollInterval = "pollInterval"                    // Double(旧全体設定。ホスト別pollIntervalへ移行済み)
         static let graphQLURL = "graphQLURL"                        // String(旧グローバルエンドポイント。ホスト一覧へ移行済み)
         static let restBaseURL = "restBaseURL"                      // String(同上)
         static let notifyNewNotification = "notifyNewNotification"  // Bool、デフォルトtrue
@@ -49,6 +49,7 @@ final class AppController {
 
     func start() {
         migrateLegacyEndpointIfNeeded()
+        migrateLegacyPollIntervalIfNeeded()
         state.hosts = hostStore.load()
         state.timelineEvents = timelineStore.load()
         notificationPresenter.requestAuthorization()
@@ -111,9 +112,15 @@ final class AppController {
         }
     }
 
-    /// 待機中のsleepを中断して次のtickを即座に実行する(セクション定義の変更を即反映)
+    /// 待機中のsleepを中断して次のtickを即座に実行する(セクション定義・ホスト設定の変更を即反映)。
+    /// ホスト別スケジュールを無効化してから起こすことで、期限前のホストも取得し直す
     func refreshNow() {
-        sleepTask?.cancel()
+        let service = service
+        let sleep = sleepTask
+        Task {
+            await service?.invalidateSchedule()
+            sleep?.cancel()
+        }
     }
 
     /// タイムラインの履歴を全消去する(保存データと表示の両方)。
@@ -213,7 +220,7 @@ final class AppController {
             if case .failed(.auth) = outcome {
                 return
             }
-            let interval = await service.effectiveInterval(userInterval: userPollInterval())
+            let interval = await service.nextTickDelay()
             // refreshNow()で中断できるよう、sleepを独立したTaskにする
             let sleep = Task { _ = try? await Task.sleep(for: .seconds(interval)) }
             sleepTask = sleep
@@ -262,11 +269,22 @@ final class AppController {
         }
     }
 
-    // MARK: - Settings(毎tick読み直して設定変更を即反映する)
+    // MARK: - Settings
 
-    private func userPollInterval() -> TimeInterval {
-        let value = UserDefaults.standard.double(forKey: DefaultsKey.pollInterval)
-        return value > 0 ? value : 60
+    /// 旧全体ポーリング間隔からホスト別間隔への一度きりの移行。
+    /// キーが存在すれば全ホストに書き込んで保存し、旧キーを削除する
+    private func migrateLegacyPollIntervalIfNeeded() {
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: DefaultsKey.pollInterval) != nil else { return }
+        let value = defaults.double(forKey: DefaultsKey.pollInterval)
+        defaults.removeObject(forKey: DefaultsKey.pollInterval)
+        guard value > 0 else { return }
+        var hosts = hostStore.load()
+        for index in hosts.indices {
+            hosts[index].pollInterval = value
+        }
+        hostStore.save(hosts)
+        print("migrated legacy poll interval to hosts: \(value)")
     }
 
     /// 旧グローバルエンドポイント設定(URL 2つ)からホスト一覧への一度きりの移行。

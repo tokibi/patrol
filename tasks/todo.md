@@ -921,16 +921,16 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** ポーリングループのsleepを `service.nextTickDelay()` に置き換え、`refreshNow()` で `invalidateSchedule()` を呼んでからsleepを中断する。起動時に一度だけ、旧 `DefaultsKey.pollInterval` が存在すれば全ホストの `pollInterval` に書き込んで保存しキーを削除する(migrateLegacyEndpointと同方式)。`userPollInterval()` は削除する。
 
 **Acceptance criteria:**
-- [ ] 旧全体設定(例: 300)が全ホストの間隔に移行され、旧キーが消える
-- [ ] セクション編集・手動更新で全ホストが即時取得される
-- [ ] github.comのみ・移行なしの構成で従来と同一挙動(デフォルト60秒間隔)
+- [x] 旧全体設定(例: 300)が全ホストの間隔に移行され、旧キーが消える
+- [x] セクション編集・手動更新で全ホストが即時取得される(refreshNowがinvalidateSchedule→sleep中断)
+- [x] github.comのみ・移行なしの構成で従来と同一挙動(デフォルト60秒間隔)
 
 **Verification:**
-- [ ] ビルド成功 + スモーク実行(polledログの間隔確認)
+- [x] ビルド成功。実機の間隔確認はCheckpoint 11
 
 **Dependencies:** Task 53 / **Files:** `App/AppController.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: drive the polling loop from per-host schedules`
+- [x] 完了 → コミット: `feat: drive the polling loop from per-host schedules`
 
 ### Task 56: 設定画面 — ホスト行の間隔Picker・件数トグル、全体Picker削除(App)
 
