@@ -3,6 +3,7 @@ import Foundation
 /// GitHubClientのモック差し替え点。
 public protocol GitHubFetching: Sendable {
     func viewerLogin() async throws -> String
+    /// `configs` と同数・同順の結果を返すこと(呼び出し側がzipで対応付ける契約)。
     func fetchSections(_ configs: [SectionConfig]) async throws -> [SectionFetchResult]
     func fetchNotifications(ifModifiedSince: String?) async throws -> NotificationsResult
     func fetchComment(url: URL) async throws -> CommentExcerpt
@@ -83,6 +84,14 @@ public actor PollingService {
 
     public func tick(configs: [SectionConfig], hosts: [GitHubHost] = [.dotCom]) async -> TickOutcome {
         let hostByID = Dictionary(hosts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        // 一覧から消えたホストの持ち越し状態は破棄する(条件付きリクエスト・レート制限延期・
+        // クライアントを残さない。effectiveIntervalも削除済みホストに引きずられなくなる)
+        lastModified = lastModified.filter { hostByID[$0.key] != nil }
+        serverPollInterval = serverPollInterval.filter { hostByID[$0.key] != nil }
+        deferUntil = deferUntil.filter { hostByID[$0.key] != nil }
+        let currentClientKeys = Set(hostByID.values.map(Self.clientKey))
+        clients = clients.filter { currentClientKeys.contains($0.key) }
 
         // ホスト別にグループ化(定義順を保つ)。一覧にないホストのセクションはapplyでエラー表示
         var configsByHost: [UUID: [SectionConfig]] = [:]
@@ -177,8 +186,12 @@ public actor PollingService {
 
     // MARK: - Private
 
+    private static func clientKey(_ host: GitHubHost) -> String {
+        "\(host.id.uuidString):\(host.hostname)"
+    }
+
     private func client(for host: GitHubHost) -> any GitHubFetching {
-        let key = "\(host.id.uuidString):\(host.hostname)"
+        let key = Self.clientKey(host)
         if let cached = clients[key] {
             return cached
         }
@@ -302,13 +315,16 @@ public actor PollingService {
                 item.latestCommentURL.map { CommentKey(hostID: item.hostID, url: $0) }
             })
         )
+        // updatedAt同値はidで安定化する(不安定ソートによるtickごとの順序揺れ=無用なUI更新を防ぐ)
         let notificationItems = (keptNotifications + enrichedNew)
-            .sorted { $0.updatedAt > $1.updatedAt }
+            .sorted { $0.updatedAt == $1.updatedAt ? $0.id < $1.id : $0.updatedAt > $1.updatedAt }
 
         // セクション単位の取得結果(取得成功したホストの分だけ)をconfigに対応付ける
         var resultByConfigID: [UUID: SectionFetchResult] = [:]
         for (hostID, hostConfigs) in configsByHost {
             guard let fetch = fetches[hostID] else { continue }
+            // 件数不一致(GitHubFetching実装の契約違反)は誤帰属を避けて前回値補完に落とす
+            guard fetch.sections.count == hostConfigs.count else { continue }
             for (config, result) in zip(hostConfigs, fetch.sections) {
                 resultByConfigID[config.id] = result
             }

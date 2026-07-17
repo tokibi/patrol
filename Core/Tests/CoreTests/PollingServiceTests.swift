@@ -51,6 +51,15 @@ actor Counter {
     func bump() { count += 1 }
 }
 
+/// 同期クロージャ(clientFor等)から呼べるスレッドセーフなカウンタ。
+final class SyncCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+
+    func bump() { lock.withLock { value += 1 } }
+    var count: Int { lock.withLock { value } }
+}
+
 final class MutableClock: @unchecked Sendable {
     private let lock = NSLock()
     private var current: Date
@@ -968,5 +977,255 @@ final class MultiHostPollingServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.sections[0].items, [prA])
         XCTAssertEqual(snapshot.sections[1].items, [])
         XCTAssertEqual(snapshot.sections[1].errorMessage, "ホストが見つかりません")
+    }
+
+    // MARK: - 状態管理の硬化
+
+    func testNotificationOrderIsDeterministicForEqualUpdatedAt() async {
+        let t = Date(timeIntervalSince1970: 1_700_000_000)
+        let nCom = TestData.notification(id: "1", updatedAt: t)
+        let nGhes = TestData.notification(id: "1", hostID: ghesHost.id, updatedAt: t)
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success([]))
+        await dotCom.enqueueNotifications(.success(.updated(items: [nCom], lastModified: "LMC1", pollInterval: nil)))
+        await dotCom.enqueueSections(.success([]))
+        await dotCom.enqueueNotifications(.success(.notModified(pollInterval: nil)))
+        await ghes.enqueueSections(.success([]))
+        await ghes.enqueueNotifications(.success(.updated(items: [nGhes], lastModified: "LMG1", pollInterval: nil)))
+        await ghes.enqueueSections(.success([]))
+        await ghes.enqueueNotifications(.success(.notModified(pollInterval: nil)))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        let first = await service.tick(configs: [], hosts: hosts)
+        let second = await service.tick(configs: [], hosts: hosts)
+
+        guard case let .updated(firstSnapshot, _) = first,
+              case let .updated(secondSnapshot, _) = second else {
+            XCTFail("expected .updated")
+            return
+        }
+        XCTAssertEqual(firstSnapshot.notifications.map(\.id), [nCom.id, nGhes.id].sorted(),
+                       "updatedAt同値はid順で安定させる")
+        XCTAssertEqual(firstSnapshot.notifications.map(\.id), secondSnapshot.notifications.map(\.id),
+                       "tickをまたいで順序が揺れない(無用なUI更新を防ぐ)")
+    }
+
+    func testRemovedHostsNotificationsAndStateAreDropped() async {
+        let nCom = TestData.notification(id: "C1")
+        let nGhes = TestData.notification(id: "G1", hostID: ghesHost.id)
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success([]))
+        await dotCom.enqueueNotifications(.success(.updated(items: [nCom], lastModified: "LMC1", pollInterval: nil)))
+        await dotCom.enqueueSections(.success([]))
+        await dotCom.enqueueNotifications(.success(.notModified(pollInterval: nil)))
+        await ghes.enqueueSections(.success([]))
+        await ghes.enqueueNotifications(.success(.updated(items: [nGhes], lastModified: "LMG1", pollInterval: 300)))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        _ = await service.tick(configs: [], hosts: hosts)
+        let second = await service.tick(configs: [], hosts: [.dotCom])
+
+        guard case let .updated(snapshot, events) = second else {
+            XCTFail("expected .updated, got \(second)")
+            return
+        }
+        XCTAssertEqual(snapshot.notifications, [nCom], "削除したホストの通知はスナップショットから消える")
+        XCTAssertEqual(snapshot.hostIssues, [], "削除したホストは障害としても残らない")
+        XCTAssertEqual(events, [])
+        let interval = await service.effectiveInterval(userInterval: 60)
+        XCTAssertEqual(interval, 60, "削除したホストのX-Poll-Intervalに引きずられない")
+    }
+
+    func testMismatchedSectionResultCountFallsBackToPreviousItems() async {
+        let c1 = TestData.section(id: UUID(uuidString: "00000000-0000-0000-0000-000000000040")!, name: "A")
+        let c2 = TestData.section(id: UUID(uuidString: "00000000-0000-0000-0000-000000000050")!, name: "B")
+        let prA = WorkItem.pullRequest(TestData.pr(id: "A"))
+        let prB = WorkItem.pullRequest(TestData.pr(id: "B"))
+        let prC = WorkItem.pullRequest(TestData.pr(id: "C"))
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success([
+            SectionFetchResult(items: [prA], errorMessage: nil),
+            SectionFetchResult(items: [prB], errorMessage: nil),
+        ]))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        // 2tick目は契約違反(2セクションに対して結果1件)を返す
+        await dotCom.enqueueSections(.success([SectionFetchResult(items: [prC], errorMessage: nil)]))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        _ = await service.tick(configs: [c1, c2], hosts: [.dotCom])
+        let second = await service.tick(configs: [c1, c2], hosts: [.dotCom])
+
+        guard case let .updated(snapshot, events) = second else {
+            XCTFail("expected .updated, got \(second)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[0].items, [prA], "件数不一致は誤帰属せず前回値で補完")
+        XCTAssertEqual(snapshot.sections[1].items, [prB])
+        XCTAssertEqual(events, [])
+    }
+
+    func testClientIsCreatedOncePerHostAcrossTicks() async {
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        for _ in 0..<2 {
+            await dotCom.enqueueSections(.success([]))
+            await dotCom.enqueueNotifications(.success(noNotifications))
+            await ghes.enqueueSections(.success([]))
+            await ghes.enqueueNotifications(.success(noNotifications))
+        }
+        let created = SyncCounter()
+        let ghesID = ghesHost.id
+        let service = PollingService(clientFor: { host in
+            created.bump()
+            return host.id == ghesID ? ghes : dotCom
+        })
+
+        _ = await service.tick(configs: [], hosts: hosts)
+        _ = await service.tick(configs: [], hosts: hosts)
+
+        XCTAssertEqual(created.count, 2, "クライアントはホストごとに1回だけ生成してキャッシュする")
+    }
+
+    func testHostIssuesAreSortedByHostname() async {
+        let hostB = GitHubHost(
+            id: UUID(uuidString: "DDDDDDDD-0000-4000-8000-000000000001")!,
+            hostname: "b.example.com"
+        )
+        let hostA = GitHubHost(
+            id: UUID(uuidString: "EEEEEEEE-0000-4000-8000-000000000001")!,
+            hostname: "a.example.com"
+        )
+        let dotCom = MockClient()
+        let clientA = MockClient()
+        let clientB = MockClient()
+        await dotCom.enqueueSections(.success([]))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await clientA.enqueueSections(.failure(URLError(.notConnectedToInternet)))
+        await clientB.enqueueSections(.failure(URLError(.notConnectedToInternet)))
+        let service = PollingService(clientFor: { host in
+            switch host.id {
+            case hostA.id: clientA
+            case hostB.id: clientB
+            default: dotCom
+            }
+        })
+
+        let outcome = await service.tick(configs: [], hosts: [.dotCom, hostB, hostA])
+
+        guard case let .updated(snapshot, _) = outcome else {
+            XCTFail("expected .updated, got \(outcome)")
+            return
+        }
+        XCTAssertEqual(snapshot.hostIssues.map(\.hostname), ["a.example.com", "b.example.com"],
+                       "hostIssuesはhostname順(辞書順の揺れでUIが動かないように)")
+    }
+
+    func testExplicitDotComHostIDBehavesLikeNil() async {
+        let explicit = TestData.section(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000060")!,
+            name: "明示的dotCom",
+            hostID: GitHubHost.dotCom.id
+        )
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success([
+            SectionFetchResult(items: [], errorMessage: nil),
+            SectionFetchResult(items: [], errorMessage: nil),
+        ]))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.success([]))
+        await ghes.enqueueNotifications(.success(noNotifications))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        _ = await service.tick(configs: [comSection, explicit], hosts: hosts)
+
+        let received = await dotCom.receivedSectionConfigs
+        XCTAssertEqual(received, [[comSection, explicit]], "hostID未設定と明示的なdotCom指定は同じバッチになる")
+    }
+
+    func testRefreshTokenFailureAfter401IsHostAuthError() async {
+        let prA = WorkItem.pullRequest(TestData.pr(id: "A"))
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success(fetched([prA])))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.failure(GitHubClientError.unauthorized))
+        let service = makeService(
+            dotCom: dotCom,
+            ghes: ghes,
+            refreshToken: { _ in throw TokenError.notLoggedIn("no token") }
+        )
+
+        let outcome = await service.tick(configs: configs, hosts: hosts)
+
+        guard case let .updated(snapshot, _) = outcome else {
+            XCTFail("expected .updated, got \(outcome)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[1].errorMessage, "認証エラー(ghes.example.com)",
+                       "リフレッシュ自体の失敗も該当ホストの認証エラーに閉じる")
+        XCTAssertEqual(snapshot.sections[0].items, [prA], "他ホストは無傷")
+        let ghesCalls = await ghes.sectionsCallCount
+        XCTAssertEqual(ghesCalls, 1, "リフレッシュ失敗後はリトライしない")
+    }
+
+    func testEmptyHostListShowsSectionErrorsWithoutCrashing() async {
+        let service = makeService(dotCom: MockClient(), ghes: MockClient())
+
+        let outcome = await service.tick(configs: [comSection], hosts: [])
+
+        guard case let .updated(snapshot, events) = outcome else {
+            XCTFail("expected .updated, got \(outcome)")
+            return
+        }
+        XCTAssertEqual(snapshot.sections[0].items, [])
+        XCTAssertEqual(snapshot.sections[0].errorMessage, "ホストが見つかりません")
+        XCTAssertEqual(snapshot.notifications, [])
+        XCTAssertEqual(events, [])
+    }
+
+    func testAssignedHostPreservesAllNotificationFields() async {
+        // assigned(to:)は手書きのフィールドコピー。フィールド追加時の欠落をここで検出する
+        let full = NotificationItem(
+            threadID: "T1",
+            title: "全フィールド",
+            repository: "o/r",
+            reason: "mention",
+            updatedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            webURL: URL(string: "https://ghes.example.com/o/r/pull/1"),
+            latestCommentURL: URL(string: "https://ghes.example.com/api/v3/repos/o/r/issues/comments/9"),
+            commentAuthor: "alice",
+            commentExcerpt: "hi",
+            commentWebURL: URL(string: "https://ghes.example.com/o/r/pull/1#issuecomment-9")
+        )
+        let dotCom = MockClient()
+        let ghes = MockClient()
+        await dotCom.enqueueSections(.success([]))
+        await dotCom.enqueueNotifications(.success(noNotifications))
+        await ghes.enqueueSections(.success([]))
+        await ghes.enqueueNotifications(.success(.updated(items: [full], lastModified: nil, pollInterval: nil)))
+        let service = makeService(dotCom: dotCom, ghes: ghes)
+
+        let outcome = await service.tick(configs: [], hosts: hosts)
+
+        guard case let .updated(snapshot, _) = outcome, let item = snapshot.notifications.first else {
+            XCTFail("expected .updated with a notification, got \(outcome)")
+            return
+        }
+        XCTAssertEqual(item.hostID, ghesHost.id, "取得元ホストが帰属される")
+        XCTAssertEqual(item.threadID, full.threadID)
+        XCTAssertEqual(item.title, full.title)
+        XCTAssertEqual(item.repository, full.repository)
+        XCTAssertEqual(item.reason, full.reason)
+        XCTAssertEqual(item.updatedAt, full.updatedAt)
+        XCTAssertEqual(item.webURL, full.webURL)
+        XCTAssertEqual(item.latestCommentURL, full.latestCommentURL)
+        XCTAssertEqual(item.commentAuthor, full.commentAuthor)
+        XCTAssertEqual(item.commentExcerpt, full.commentExcerpt)
+        XCTAssertEqual(item.commentWebURL, full.commentWebURL)
     }
 }
