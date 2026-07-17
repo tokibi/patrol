@@ -163,7 +163,7 @@ struct PopoverView: View {
             .padding(.trailing, 14)
             .padding(.top, 8)
             .padding(.bottom, 6)
-            GeneralSettingsView()
+            GeneralSettingsView(controller: controller)
         }
         .frame(maxWidth: .infinity)
     }
@@ -200,6 +200,9 @@ struct PopoverView: View {
                     ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
                         if let host = group.host {
                             sidebarHostLabel(host, isFirst: index == 0)
+                        } else if groups.count > 1 {
+                            // 削除済みホストを参照するセクション。見出しなしだと直前のホストに紛れる
+                            sidebarHostLabel(nil, isFirst: index == 0)
                         }
                         ForEach(group.configs) { config in
                             SidebarRow(
@@ -247,10 +250,11 @@ struct PopoverView: View {
 
     /// ホストのグループ見出し(2ホスト以上のときのみ)。障害中はグレーの注記を添える
     /// (色は灯さない — アプリ内で行動できない継続状態のため)。
-    private func sidebarHostLabel(_ host: GitHubHost, isFirst: Bool) -> some View {
-        let issue = state.snapshot?.hostIssues.first { $0.hostID == host.id }
+    /// nilは削除済みホストを参照するセクションのグループ(「不明なホスト」)
+    private func sidebarHostLabel(_ host: GitHubHost?, isFirst: Bool) -> some View {
+        let issue = host.flatMap { host in state.snapshot?.hostIssues.first { $0.hostID == host.id } }
         return HStack(spacing: 4) {
-            Text(host.hostname)
+            Text(host?.hostname ?? "不明なホスト")
                 .foregroundStyle(.tertiary)
             if let issue {
                 Text("·")
@@ -372,9 +376,9 @@ struct PopoverView: View {
     /// ホストごとの表示グループ。セクションの相対順は保存順を保つ。
     /// ホスト1つならラベルなしの1グループ(従来と同じ見た目)。
     /// セクションを持たないホストは出さない(サイドバーはあくまでセクションの一覧)。
-    /// 一覧にないホストを参照するセクションは末尾にまとめる(一覧側でエラー表示される)
+    /// 一覧にないホストを参照するセクションは「不明なホスト」として末尾にまとめる
     private func hostGroups(_ configs: [SectionConfig]) -> [(host: GitHubHost?, configs: [SectionConfig])] {
-        let hosts = HostStore().load()
+        let hosts = state.hosts
         guard hosts.count > 1 else { return [(nil, configs)] }
         var groups: [(host: GitHubHost?, configs: [SectionConfig])] = hosts
             .map { host in

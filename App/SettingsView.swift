@@ -5,6 +5,8 @@ import SwiftUI
 
 /// 一般設定。ポップオーバーの右ペインに埋め込む(セクション管理はサイドバーから)。
 struct GeneralSettingsView: View {
+    let controller: AppController
+
     @AppStorage(AppController.DefaultsKey.pollInterval)
     private var pollInterval: Double = 60
     @AppStorage(AppController.DefaultsKey.notifyNewNotification)
@@ -90,12 +92,20 @@ struct GeneralSettingsView: View {
         hosts.append(GitHubHost(id: UUID(), hostname: hostname))
         hostStore.save(hosts)
         newHostname = ""
+        applyHostsChange()
     }
 
     private func removeHost(_ host: GitHubHost) {
         guard host.id != GitHubHost.dotCom.id else { return }
         hosts.removeAll { $0.id == host.id }
         hostStore.save(hosts)
+        applyHostsChange()
+    }
+
+    /// サイドバーのホスト別表示へ即反映し、次のtickを待たずに取得し直す
+    private func applyHostsChange() {
+        controller.state.hosts = hostStore.load()
+        controller.refreshNow()
     }
 
     private func updateLaunchAtLogin(_ enabled: Bool) {

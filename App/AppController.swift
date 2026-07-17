@@ -46,6 +46,7 @@ final class AppController {
 
     func start() {
         migrateLegacyEndpointIfNeeded()
+        state.hosts = hostStore.load()
         notificationPresenter.requestAuthorization()
         installStatusItemMenu()
         KeyboardShortcuts.onKeyUp(for: .togglePopover) { [weak self] in
@@ -195,7 +196,9 @@ final class AppController {
             // 毎tick読み直すことでセクション定義・ホスト一覧の変更を次のtickから反映する
             let configs = sectionStore.load()
             state.configs = configs
-            let outcome = await service.tick(configs: configs, hosts: hostStore.load())
+            let hosts = hostStore.load()
+            state.hosts = hosts
+            let outcome = await service.tick(configs: configs, hosts: hosts)
             apply(outcome)
             if case .failed(.auth) = outcome {
                 return

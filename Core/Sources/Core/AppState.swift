@@ -17,6 +17,9 @@ public final class AppState {
     public var status: AppStatus = .settingUp
     /// 現在のセクション定義。AppControllerが毎tick更新する(表示・バッジ計算に使う)
     public var configs: [SectionConfig] = []
+    /// 現在のAPIホスト一覧。AppControllerが起動時・毎tick・設定変更時に更新する
+    /// (サイドバーのホスト別グループ表示に使う。storeを直接読むと変更が観測されない)
+    public var hosts: [GitHubHost] = []
 
     /// メニューバーに並べるセグメント(アイコン+件数)
     public struct BadgeSegment: Equatable, Sendable {
