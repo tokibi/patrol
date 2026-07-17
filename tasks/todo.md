@@ -904,17 +904,17 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `AppState` に `menuBarNotificationCount: Int?` を追加する(includeInBadge ONのホストの通知のみ合算。ONのホストが1つもなければnil)。`unreadNotificationCount`(レール用・全ホスト)は変更しない。`MenuBarLabel` はnilのときベルセグメントを描かない。
 
 **Acceptance criteria:**
-- [ ] 2ホストで片方OFFのとき、OFFホストの通知が件数から除かれる
-- [ ] 全ホストOFFでnil(ベル非表示)、ONのホストがあれば0件でも0を返す
-- [ ] 一覧にないhostIDの通知は数えない
-- [ ] `unreadNotificationCount` は従来通り全ホスト合算
+- [x] 2ホストで片方OFFのとき、OFFホストの通知が件数から除かれる
+- [x] 全ホストOFFでnil(ベル非表示)、ONのホストがあれば0件でも0を返す
+- [x] 一覧にないhostIDの通知は数えない
+- [x] `unreadNotificationCount` は従来通り全ホスト合算
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス + ビルド成功
+- [x] `cd Core && swift test` がパス(133テスト)+ ビルド成功
 
 **Dependencies:** Task 52 / **Files:** `Core/Sources/Core/AppState.swift`, `Core/Tests/CoreTests/AppStateTests.swift`, `App/MenuBarLabel.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: gate the menu bar notification count by host`
+- [x] 完了 → コミット: `feat: gate the menu bar notification count by host`
 
 ### Task 55: AppController — nextTickDelayループと旧pollInterval移行(App)
 

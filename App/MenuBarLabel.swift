@@ -27,10 +27,13 @@ struct MenuBarLabel: View {
                 Image(systemName: "exclamationmark.triangle.fill")
             }
             // バッジ対象セクションをそれぞれのアイコン+件数で並べ、最後に未読通知数
+            // (「含める」がONのホストの分だけ。全ホストOFFならベルごと出さない)
             ForEach(Array(state.badgeSegments.enumerated()), id: \.offset) { _, badge in
                 segment(icon: badge.symbolName, count: badge.count)
             }
-            segment(icon: "bell", count: state.unreadNotificationCount)
+            if let count = state.menuBarNotificationCount {
+                segment(icon: "bell", count: count)
+            }
         }
         .font(.system(size: 13, weight: .medium))
         .foregroundStyle(.black)

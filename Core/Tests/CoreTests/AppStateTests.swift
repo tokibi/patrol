@@ -49,6 +49,41 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(state.unreadNotificationCount, 1)
     }
 
+    func testMenuBarNotificationCountSumsOnlyIncludedHosts() {
+        let state = AppState()
+        var ghes = GitHubHost(id: UUID(), hostname: "ghes.example.com")
+        ghes.includeInBadge = false
+        state.hosts = [.dotCom, ghes]
+        state.snapshot = TestData.snapshot(notifications: [
+            TestData.notification(id: "C1"),
+            TestData.notification(id: "C2"),
+            TestData.notification(id: "G1", hostID: ghes.id),
+            TestData.notification(id: "X1", hostID: UUID()),
+        ])
+
+        XCTAssertEqual(state.menuBarNotificationCount, 2,
+                       "含めるがONのホストの通知だけを数える(一覧にないホストの通知も数えない)")
+        XCTAssertEqual(state.unreadNotificationCount, 4, "レール用の未読数は全件のまま")
+    }
+
+    func testMenuBarNotificationCountIsNilWhenNoHostIsIncluded() {
+        let state = AppState()
+        var dotCom = GitHubHost.dotCom
+        dotCom.includeInBadge = false
+        state.hosts = [dotCom]
+        state.snapshot = TestData.snapshot(notifications: [TestData.notification(id: "C1")])
+
+        XCTAssertNil(state.menuBarNotificationCount, "全ホストOFFはベルごと非表示(nil)")
+    }
+
+    func testMenuBarNotificationCountIsZeroWhenIncludedHostHasNoUnread() {
+        let state = AppState()
+        state.hosts = [.dotCom]
+        state.snapshot = TestData.snapshot()
+
+        XCTAssertEqual(state.menuBarNotificationCount, 0, "ONのホストがあれば0件でもベルは出す")
+    }
+
     func testHasCIFailureLooksOnlyAtCINotifyingSections() {
         let state = AppState()
         state.configs = [badged, unbadged]
