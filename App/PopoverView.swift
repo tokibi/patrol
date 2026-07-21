@@ -1,5 +1,5 @@
-import SwiftUI
 import Core
+import SwiftUI
 
 /// デザイン方針: 「色は行動が必要なものにだけ灯る」
 /// - 彩色は 失敗CI(赤) / 要修正(橙) / 承認(緑リング) のみ。成功・保留は灰色に沈める
@@ -31,6 +31,10 @@ struct PopoverView: View {
     /// グループ境界ドラッグ開始時点の上下グループ高さのペア(転送の基準値)。確定でnilに戻す
     @State private var dragBaseGroupHeights: (CGFloat, CGFloat)?
     @State private var dropTargetID: String?
+    /// サイドバー行のビューポート座標フレーム(ドロップ先判定用)
+    @State private var sidebarRowFrames: [String: CGRect] = [:]
+    /// ドラッグ並び替え中のセクションid(uuidString)。ドラッグ中の行を薄く表示する
+    @State private var draggingSectionID: String?
     @State private var jumpTargetID: String?
     @State private var confirmingMarkAll = false
     @State private var confirmingClearTimeline = false
@@ -234,28 +238,47 @@ struct PopoverView: View {
                                 onEdit: { openEditor(config.id) },
                                 onToggleVisibility: { toggleVisibility(config.id) }
                             )
-                            .dropDestination(for: String.self) { draggedIDs, _ in
-                                guard let draggedID = draggedIDs.first else { return false }
-                                moveSection(draggedID: draggedID, targetID: config.id)
-                                return true
-                            } isTargeted: { targeted in
-                                if targeted {
-                                    dropTargetID = config.id.uuidString
-                                } else if dropTargetID == config.id.uuidString {
-                                    dropTargetID = nil
-                                }
-                            }
-                            .overlay(alignment: .top) {
-                                if dropTargetID == config.id.uuidString {
+                            .opacity(draggingSectionID == config.id.uuidString ? 0.5 : 1)
+                            .background(GeometryReader { geometry in
+                                Color.clear.preference(
+                                    key: SidebarRowFramePreference.self,
+                                    value: [config.id.uuidString: geometry.frame(in: .named("sidebarDrop"))]
+                                )
+                            })
+                            .overlay {
+                                if let edge = dropIndicatorEdge(for: config) {
                                     RoundedRectangle(cornerRadius: 1)
                                         .fill(Color.accentColor)
                                         .frame(height: 2)
+                                        .frame(
+                                            maxHeight: .infinity,
+                                            alignment: edge == .bottom ? .bottom : .top
+                                        )
                                 }
                             }
                         }
                     }
                 }
                 .padding(6)
+            }
+            .coordinateSpace(name: "sidebarDrop")
+            .onPreferenceChange(SidebarRowFramePreference.self) { sidebarRowFrames = $0 }
+            .background {
+                SidebarReorderHandle(
+                    rowFrames: sidebarRowFrames,
+                    onBegin: { draggingSectionID = $0 },
+                    onUpdate: { y in dropTargetID = sidebarDropTarget(atY: y) },
+                    onEnd: { y in
+                        defer {
+                            draggingSectionID = nil
+                            dropTargetID = nil
+                        }
+                        guard let dragged = draggingSectionID,
+                              let target = sidebarDropTarget(atY: y),
+                              let targetUUID = UUID(uuidString: target) else { return }
+                        moveSection(draggedID: dragged, targetID: targetUUID)
+                    }
+                )
             }
             Divider()
             SidebarNavRow(
@@ -598,9 +621,10 @@ struct PopoverView: View {
                 Spacer()
             }
             .contentShape(Rectangle())
-            // クリック=折りたたみ、ドラッグ=並び替え(内側の警告ボタンが優先される)
+            // クリック=折りたたみ(内側の警告ボタンが優先される)。
+            // 並び替えはサイドバーのドラッグで行う(MenuBarExtraのウィンドウは
+            // システムのドラッグ&ドロップが機能しないため、見出しのドラッグは廃止)
             .onTapGesture { toggleCollapsed(config.id) }
-            .draggable(config.id.uuidString)
             // 行(padding 10)とインセットを揃える
             .padding(.horizontal, 10)
             .padding(.top, 14)
@@ -629,25 +653,6 @@ struct PopoverView: View {
                 }
             }
         }
-        .dropDestination(for: String.self) { draggedIDs, _ in
-            guard let draggedID = draggedIDs.first else { return false }
-            moveSection(draggedID: draggedID, targetID: config.id)
-            return true
-        } isTargeted: { targeted in
-            if targeted {
-                dropTargetID = config.id.uuidString
-            } else if dropTargetID == config.id.uuidString {
-                dropTargetID = nil
-            }
-        }
-        .overlay(alignment: .top) {
-            if dropTargetID == config.id.uuidString {
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(Color.accentColor)
-                    .frame(height: 2)
-                    .padding(.horizontal, 8)
-            }
-        }
     }
 
     private func toggleCollapsed(_ id: UUID) {
@@ -657,6 +662,29 @@ struct PopoverView: View {
             }
         }
         UserDefaults.standard.set(Array(collapsedSectionIDs), forKey: AppController.DefaultsKey.collapsedSections)
+    }
+
+    /// ドラッグ中のY座標(sidebarDrop空間)からドロップ先の行を返す。
+    /// 行間の余白や上下のはみ出しは最寄りの行に丸める(端までドラッグしても反応が途切れない)
+    private func sidebarDropTarget(atY y: CGFloat) -> String? {
+        let ordered = sidebarRowFrames.sorted { $0.value.minY < $1.value.minY }
+        guard let first = ordered.first, let last = ordered.last else { return nil }
+        if y < first.value.minY { return first.key }
+        if y >= last.value.maxY { return last.key }
+        return ordered.first { y >= $0.value.minY && y < $0.value.maxY }?.key
+            ?? ordered.min { abs($0.value.midY - y) < abs($1.value.midY - y) }?.key
+    }
+
+    /// 挿入線を出す辺。moveSectionの挿入位置(下方向ドラッグ=対象の後ろ、上方向=前)と
+    /// 一致させる。ドラッグ中の行自身の上では出さない(ドロップしても動かないため)
+    private func dropIndicatorEdge(for config: SectionConfig) -> Edge? {
+        guard dropTargetID == config.id.uuidString,
+              let dragging = draggingSectionID,
+              dragging != dropTargetID else { return nil }
+        let order = orderedConfigs.map(\.id.uuidString)
+        guard let from = order.firstIndex(of: dragging),
+              let to = order.firstIndex(of: config.id.uuidString) else { return nil }
+        return from < to ? .bottom : .top
     }
 
     /// ドロップ先のセクションの位置へ移動する(下方向へのドラッグは後ろに、上方向は前に入る)。
@@ -1334,6 +1362,14 @@ struct PopoverView: View {
     }
 }
 
+/// サイドバー行のフレーム収集(ドロップ先判定用)。
+private struct SidebarRowFramePreference: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
 /// 通知の最新コメント抜粋。通常は2行、行クリック(親がトグル)で全文へ行内展開する。
 /// 本文はMarkdownのインライン記法(太字・コード・リンク等)をレンダリングし、改行を保持する。
 private struct CommentExcerptView: View {
@@ -1680,6 +1716,7 @@ private struct SidebarNavRow: View {
 
 /// サイドバーのセクション行。クリックで一覧の該当セクションへジャンプ、
 /// ホバーで編集(⚙)と表示切り替え(👁)を出す。
+/// 並び替えドラッグは行自身では扱わない(sidebar側のSidebarReorderHandleが担う)。
 private struct SidebarRow: View {
     let config: SectionConfig
     let count: Int
@@ -1731,14 +1768,13 @@ private struct SidebarRow: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .contentShape(Rectangle())
-        // クリック=ジャンプ(内側の⚙/👁ボタンが優先される)、ドラッグ=並び替え
+        // クリック=ジャンプ(内側の⚙/👁ボタンが優先される)
         .onTapGesture(perform: onSelect)
         .background(
             isHovering ? Color.primary.opacity(0.06) : Color.clear,
             in: RoundedRectangle(cornerRadius: 6)
         )
         .onHover { isHovering = $0 }
-        .draggable(config.id.uuidString)
     }
 }
 
