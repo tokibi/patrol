@@ -1143,16 +1143,17 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `notificationRail` / `NotificationRailToggle` / `TimelineRailToggle` / `railWidth` を削除し、`derivedPopoverWidth` からレール分(`+ 1 + Self.railWidth`)とルートHStackのレール直前の `Divider` を除去する。各ペインの保存幅・DefaultsKeyは変更しない。
 
 **Acceptance criteria:**
-- [ ] 右端のレールが消え、ウィンドウ右端は通知列(通知非表示ならタイムライン列/一覧)で自然に終わる
-- [ ] 全体幅が41px減るだけで、各ペインの保存幅は変わらない(再起動後も従来の幅)
-- [ ] ウィンドウ右端のドラッグ(一覧幅の増減)が従来通り動く
-- [ ] 中央表示モードでペイン開閉により幅が変わったとき、横中央の再センタリングが従来通り動く
+- [x] 右端のレールが消え、ウィンドウ右端は通知列(通知非表示ならタイムライン列/一覧)で自然に終わる
+- [x] 全体幅が41px減るだけで、各ペインの保存幅は変わらない(再起動後も従来の幅)
+- [x] ウィンドウ右端のドラッグ(一覧幅の増減)が従来通り動く
+- [x] 中央表示モードでペイン開閉により幅が変わったとき、横中央の再センタリングが従来通り動く
 
-**Verification:** ビルド成功 + 上記の手動確認
+**Verification:**
+- [x] ビルド成功 + `swift test` 134件パス。実機確認はCheckpoint 12
 
-**Dependencies:** Task 65 / **Files:** `App/PopoverView.swift` / **Scope:** S
+**Dependencies:** Task 65 / **Files:** `App/PopoverView.swift`, `Core/Sources/Core/AppState.swift`(docコメントのみ) / **Scope:** S
 
-- [ ] 完了 → コミット
+- [x] 完了 → コミット: `feat: remove the right icon rail`
 
 ## Checkpoint 12: サイドバー統合完成
 

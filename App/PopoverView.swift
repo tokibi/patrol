@@ -87,8 +87,6 @@ struct PopoverView: View {
                             )
                             notificationColumn
                         }
-                        Divider()
-                        notificationRail
                     }
                 }
                 // MenuBarExtra(.window)ではScrollViewの理想高さが0になるため固定高さが必要
@@ -349,21 +347,19 @@ struct PopoverView: View {
     // MARK: - Pane resizing(各ペインが自分の幅を持ち、全体幅は導出する)
 
     private static let minWorkColumnWidth: CGFloat = 300
-    private static let railWidth: CGFloat = 40
     private static let sidebarRange: ClosedRange<CGFloat> = 160...400
     private static let notificationRange: ClosedRange<CGFloat> = 260...700
     private static let timelineRange: ClosedRange<CGFloat> = 260...700
     /// 導出される全体幅の上限(一覧の幅の上限として働く)
     private static let maxPopoverWidth: CGFloat = 1680
 
-    /// 全体幅 = 各ペイン幅 + Divider(各1px)+ レールの合計。タイムライン列・通知列のトグルは
+    /// 全体幅 = 各ペイン幅 + Divider(各1px)の合計。タイムライン列・通知列のトグルは
     /// ウィンドウ幅の増減として現れ、他ペインの幅には影響しない。
     /// 「全ペインが収まる」が構造的に成立するため、再クランプ処理は不要
     private var derivedPopoverWidth: CGFloat {
         sidebarWidth + 1 + workColumnWidth
             + (timelinePaneVisible ? 1 + timelineColumnWidth : 0)
             + (notificationsPaneVisible ? 1 + notificationColumnWidth : 0)
-            + 1 + Self.railWidth
     }
 
     private static func storedWidth(forKey key: String, default defaultValue: CGFloat) -> CGFloat {
@@ -385,7 +381,8 @@ struct PopoverView: View {
         let notification = notificationVisible
             ? storedWidth(forKey: AppController.DefaultsKey.notificationColumnWidth, default: 390) + 1
             : 0
-        let work = CGFloat(legacyTotal) - sidebar - 1 - notification - 1 - railWidth
+        // 旧全体幅は右端のアイコンレール(40px + Divider)込みのレイアウトで保存されていた
+        let work = CGFloat(legacyTotal) - sidebar - 1 - notification - 1 - 40
         return Swift.max(minWorkColumnWidth, work)
     }
 
@@ -1080,36 +1077,6 @@ struct PopoverView: View {
         }
     }
 
-    /// 右端のアイコンレール: 通知・タイムラインの各ペインの開閉トグル。
-    private var notificationRail: some View {
-        VStack(spacing: 4) {
-            NotificationRailToggle(
-                isOn: notificationsPaneVisible,
-                count: state.unreadNotificationCount
-            ) {
-                withAnimation(.easeOut(duration: 0.15)) {
-                    notificationsPaneVisible.toggle()
-                }
-                UserDefaults.standard.set(
-                    notificationsPaneVisible,
-                    forKey: AppController.DefaultsKey.notificationsPaneVisible
-                )
-            }
-            TimelineRailToggle(isOn: timelinePaneVisible) {
-                withAnimation(.easeOut(duration: 0.15)) {
-                    timelinePaneVisible.toggle()
-                }
-                UserDefaults.standard.set(
-                    timelinePaneVisible,
-                    forKey: AppController.DefaultsKey.timelinePaneVisible
-                )
-            }
-            Spacer()
-        }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 4)
-        .frame(width: 40)
-    }
 
     /// 通知行: クリックでコメント全文の展開をトグル、GitHubへはリンクアイコン(↗)から。
     private func notificationRow(_ item: NotificationItem) -> some View {
@@ -1611,75 +1578,6 @@ private struct RowIconButton: View {
         )
         .onHover { isHovering = $0 }
         .help(help)
-    }
-}
-
-/// 通知レールのトグルボタン(ベル+未読件数)。開いているときは背景が付く。
-private struct NotificationRailToggle: View {
-    let isOn: Bool
-    let count: Int
-    let action: () -> Void
-
-    @State private var isHovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "bell")
-                .font(.system(size: 17))
-                .foregroundStyle(.secondary)
-                // 未読バッジはペインを閉じているときだけ出す(開いていれば内容が見えており重複警告になる)
-                .overlay(alignment: .topTrailing) {
-                    if !isOn, count > 0 {
-                        Text(PopoverView.cappedCountText(count))
-                            .font(.system(size: 9, weight: .bold))
-                            .monospacedDigit()
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 1.5)
-                            .background(Capsule().fill(.red))
-                            .offset(x: 9, y: -7)
-                    }
-                }
-                .frame(width: 30, height: 30)
-                .contentShape(RoundedRectangle(cornerRadius: 6))
-        }
-        .buttonStyle(.plain)
-        .background(
-            isOn
-                ? Color.primary.opacity(0.09)
-                : (isHovering ? Color.primary.opacity(0.06) : Color.clear),
-            in: RoundedRectangle(cornerRadius: 6)
-        )
-        .onHover { isHovering = $0 }
-        .help(isOn ? "通知を隠す" : "通知を表示")
-    }
-}
-
-/// タイムラインレールのトグルボタン(時計)。開いているときは背景が付く。
-/// 件数バッジは付けない(履歴の件数は行動を促す情報ではないため)。
-private struct TimelineRailToggle: View {
-    let isOn: Bool
-    let action: () -> Void
-
-    @State private var isHovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 15))
-                .foregroundStyle(.secondary)
-                .frame(width: 30, height: 30)
-                .contentShape(RoundedRectangle(cornerRadius: 6))
-        }
-        .buttonStyle(.plain)
-        .background(
-            isOn
-                ? Color.primary.opacity(0.09)
-                : (isHovering ? Color.primary.opacity(0.06) : Color.clear),
-            in: RoundedRectangle(cornerRadius: 6)
-        )
-        .onHover { isHovering = $0 }
-        .help(isOn ? "タイムラインを隠す" : "タイムラインを表示")
     }
 }
 

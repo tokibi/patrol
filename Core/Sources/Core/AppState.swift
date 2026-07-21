@@ -56,7 +56,7 @@ public final class AppState {
         }
     }
 
-    /// 通知ペイン・レール用の未読数(全ホスト合算)。
+    /// 通知ペイン・サイドバーの通知トグル用の未読数(全ホスト合算)。
     public var unreadNotificationCount: Int {
         snapshot?.notifications.count ?? 0
     }
