@@ -377,6 +377,55 @@ Phase 10で見送った `effectiveInterval` のホスト別スケジューリン
 - [ ] 2ホスト以上で通知欄がグループ表示され、折りたたみが再起動後も維持される(ユーザー確認)
 - [ ] ホスト別間隔(例: github.com 1分、GHES 5分)がそれぞれ独立に効く(ユーザー確認)
 
+## Phase 13 設計メモ: 表示モード — 画面中央パネル(2026-07-21追加)
+
+SPEC.md「表示モード」を実装する。中央モードはSpotlight風の自前NSPanelで、メニューバーモード(従来のMenuBarExtraポップオーバー)と一般設定で切り替える。
+
+### Architecture Decisions
+
+- **自前NSPanelで表示する**: `MenuBarExtra(.window)` のウィンドウは位置を制御できず、システムのドラッグ&ドロップ配送も受けない(Phase 12後の不具合調査で実測)。パネルは `NSHostingView` で既存の `PopoverView` をそのままホストし、UI実装は共有する
+- **MenuBarExtraは両モードで維持する**: アイコン(MenuBarLabel)と右クリック終了メニューの土台として残す。中央モード時はアイコンへの左クリックを**ローカルイベントモニタで横取り・消費**してMenuBarExtraのウィンドウを開かせず、代わりにパネルをトグルする(右クリックメニューと同系統の実績ある手法)
+- **NSStatusItem直叩きへの全面移行はしない**: 制御は増えるがメニューバーモードの実績あるコードを捨てることになる。横取りが将来のmacOSで壊れた場合の最後の手段として温存
+- **閉じる挙動はresignKeyで一元化**: パネル外クリック・他アプリへの切り替えはキー喪失として一様に検出できる(Spotlightと同じ)。ESCは `cancelOperation` で閉じる(セクション設定ダイアログが開いている間はSwiftUIの `.keyboardShortcut(.cancelAction)` が先に消費するため、自然にダイアログ優先になる)
+
+### 主要コントラクト
+
+```swift
+// App/CenteredPanelController.swift
+@MainActor
+final class CenteredPanelController {
+    init(controller: AppController)
+    var isVisible: Bool
+    func toggle()   // 表示中なら閉じ、非表示ならマウスのある画面へ表示
+    func close()
+}
+// パネル仕様: borderless / canBecomeKey / level .floating /
+// collectionBehavior [.canJoinAllSpaces, .fullScreenAuxiliary] /
+// isOpaque=false + 角丸(hostingViewのlayer)+ hasShadow
+// 位置: マウスのあるNSScreenのvisibleFrameに対し、横中央・上辺=上から1/4
+// コンテンツ幅変化(frameDidChangeNotification)で横中央を保ち上辺は固定
+// didResignKey → close / cancelOperation → close / 開くとき NSApp.activate
+
+// AppController
+enum DefaultsKey { static let displayMode = "displayMode" }  // "menuBar" | "centered"
+// 左クリックモニタ: displayMode == .centered かつ NSStatusBarWindow 上の
+// leftMouseDown を消費してpanel.toggle()(rightClickMonitorと同居)
+// togglePopover(): centered → panel.toggle() / menuBar → 従来のperformClickハック
+```
+
+- 設定は `UserDefaults`(既存の一般設定と同じ層)。Coreは変更しない
+- MenuBarExtraのコンテンツとパネルで `PopoverView` インスタンスが2つになる。ペイン幅等の@StateはUserDefaults初期化のため、モード切替時にMenuBarExtra側を `.id(切替世代)` で作り直して古い状態の再表示を防ぐ
+- モード切替時に表示中のプレゼンテーション(ポップオーバー/パネル)は閉じる(SPEC通り)
+
+### Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| 左クリック横取りしてもMenuBarExtraのウィンドウが開いてしまう(mouseUp契機等) | Med | leftMouseDown/Upの両方を消費して検証。ダメならアイコンのハイライトごと自前制御(NSStatusItem直叩き)に切り替える |
+| LSUIElement配下でパネルにキーフォーカスが来ない | Med | 表示時に `NSApp.activate()`(ショートカットハックで実績あり)。それでも不安定ならpanel.makeKeyAndOrderFront + becomesKeyOnlyIfNeeded調整 |
+| ESCがダイアログとパネルの両方を閉じる | Low | SwiftUIのキーボードショートカットはperformKeyEquivalent段で先に消費される想定。手動確認タスクで検証し、破れたらcancelOperation側でeditingSectionID相当の状態を見る |
+| resignKeyでの閉じが行内操作(ツールチップ・ホバー)で誤発動 | Low | ツールチップ等はキー喪失を起こさない。手動確認で網羅 |
+
 ## Phase 12 設計メモ: 通知まわりの整理(2026-07-17追加)
 
 ### 主要コントラクト

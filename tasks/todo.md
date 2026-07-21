@@ -1024,3 +1024,92 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 - [ ] ホスト別間隔(例: github.com 1分、GHES 5分)がそれぞれ独立に効く(ログのpolled間隔で確認)(ユーザー確認)
 - [ ] 旧全体間隔の設定値が移行され、セクション編集の即時反映も従来通り動く(ユーザー確認)
 `cd Core && swift test` 111テスト全パス。
+
+## Phase 13: 表示モード — 画面中央パネル(2026-07-21追加)
+
+設計は `tasks/plan.md` の「Phase 13 設計メモ」を正とする。App層のみ(Core変更なし)。
+
+### Task 61: 表示モード設定の土台(App)
+
+**Description:** `AppController.DefaultsKey.displayMode`("menuBar" / "centered"、未保存はmenuBar)を追加し、一般設定の先頭Sectionに表示位置のPicker(「メニューバーに吸着」/「画面中央」)を置く。値の読み書きだけで、表示の切り替え自体はTask 63。
+
+**Acceptance criteria:**
+- [ ] 一般設定に「表示位置」Pickerが出て、選択がUserDefaultsに保存される
+- [ ] 未設定時のデフォルトは「メニューバーに吸着」(従来挙動)
+- [ ] Pickerを切り替えてもこの時点では表示挙動は変わらない(結線前)
+
+**Verification:**
+- [ ] `xcodebuild ... build` が成功し、設定画面で選択・再起動後も値が保持されることを手動確認
+
+**Dependencies:** None
+
+**Files likely touched:** `App/AppController.swift`, `App/SettingsView.swift`
+
+**Estimated scope:** S
+
+- [ ] 完了 → コミット: `feat: add display-mode setting with a location picker`
+
+### Task 62: CenteredPanelController — パネル生成と閉じる挙動(App)
+
+**Description:** plan.mdのコントラクト通りの `CenteredPanelController` を新設する。borderless・floating・全Space対応のNSPanelに `PopoverView` をホストし、マウスのある画面の横中央・上辺1/4に表示。resignKey / ESC(cancelOperation)で閉じ、コンテンツ幅の変化で横中央を保つ。
+
+**Acceptance criteria:**
+- [ ] `toggle()` で表示/非表示が切り替わり、表示時にキーフォーカスが移る(NSApp.activate)
+- [ ] マウスのあるディスプレイの横中央・上辺=visibleFrameの上から1/4に出る
+- [ ] パネル外クリック・他アプリへの切り替え・ESCで閉じる
+- [ ] 角丸+影付きで、中身は既存ポップオーバーと同一(4ペイン)
+- [ ] 通知ペインの開閉やペイン幅ドラッグで幅が変わっても横中央を保つ(上辺は不動)
+
+**Verification:**
+- [ ] ビルド成功。一時的なデバッグ起動(またはTask 63結線後)でパネル表示を手動確認
+
+**Dependencies:** Task 61
+
+**Files likely touched:** `App/CenteredPanelController.swift`(新規), `project.yml`(不要: sourcesはApp配下glob)
+
+**Estimated scope:** M
+
+- [ ] 完了 → コミット: `feat: add centered floating panel hosting the popover view`
+
+### Task 63: AppController結線 — クリック横取り・ショートカット・モード切替(App)
+
+**Description:** 中央モード時にステータスアイコンへの左クリックをローカルイベントモニタで消費してパネルをトグルする。グローバルショートカットもモードで分岐(centered=パネル、menuBar=既存performClick)。モード切替時は表示中のプレゼンテーションを閉じ、MenuBarExtraコンテンツを世代idで作り直す。
+
+**Acceptance criteria:**
+- [ ] 中央モード: アイコン左クリックでパネルがトグルし、MenuBarExtraのポップオーバーは開かない
+- [ ] メニューバーモード: 従来のポップオーバー挙動が完全に無変化
+- [ ] ショートカットが両モードで正しい方をトグルする
+- [ ] 設定でモードを切り替えると、開いていた表示は閉じ、次の表示から新モードになる
+- [ ] モードを往復してもペイン幅などの記憶が最新値で表示される(世代idによる再生成)
+
+**Verification:**
+- [ ] ビルド成功+上記5項目の手動確認(右クリック終了メニューが両モードで生きていることも含む)
+
+**Dependencies:** Task 62
+
+**Files likely touched:** `App/AppController.swift`, `App/GHMenubarApp.swift`
+
+**Estimated scope:** M
+
+- [ ] 完了 → コミット: `feat: open the popover as a centered panel when the display mode selects it`
+
+### Task 64: 磨きと回帰チェックリスト(App)
+
+**Description:** エッジケースの検証と微調整。ESCの優先順位(セクション設定ダイアログ表示中はダイアログのみ閉じる)、パネル内での既存機能(ジャンプ・並び替え・ペインリサイズ・⌘Q・エディタ)の回帰確認、縦位置の見た目調整。
+
+**Acceptance criteria:**
+- [ ] ダイアログ表示中のESCはダイアログだけを閉じ、もう一度ESCでパネルが閉じる
+- [ ] パネル内でサイドバーのクリックジャンプ・ドラッグ並び替え・ペイン幅ドラッグ・通知既読化・⌘Qが動く
+- [ ] メニューバーモードに戻しても全機能が従来通り
+- [ ] 縦位置(上辺1/4)を実際に見て、必要ならSPECごと調整
+
+**Verification:**
+- [ ] 手動チェックリスト全消化(不具合があればタスクを追加して修正)
+
+**Dependencies:** Task 63
+
+**Files likely touched:** 調整に応じて `App/CenteredPanelController.swift`, `App/PopoverView.swift`, `SPEC.md`
+
+**Estimated scope:** S
+
+- [ ] 完了 → コミット: `fix: polish centered display mode edge cases`(内容に応じて調整)
