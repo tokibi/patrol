@@ -1157,5 +1157,5 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 ## Checkpoint 12: サイドバー統合完成
 
-- [ ] `cd Core && swift test` 全件パス(App層のみの変更で影響がないこと)
+- [x] `cd Core && swift test` 全件パス(134テスト。App層のみの変更で影響なし)
 - [ ] SPEC.mdの新Success Criteria(サイドバー下部の開閉・ハイライト・未読バッジ・状態記憶)を両表示モードで確認(ユーザー確認)
