@@ -1223,7 +1223,28 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 - [x] 完了 → コミット: `feat: rename the timeline pane to activity`
 
+### Task 71: 3列レイアウト — 右ペインのタブ化(App)
+
+**Description:** 設計は plan.md「デザイン改訂2」を正とする。アクティビティ列・通知列を1つの右ペインに集約し、タブ(アクティビティ / 通知)で切り替える。右ペインの開閉はフィード列ヘッダ右端の `RightPaneToggleButton`(sidebar.right)。サイドバーのトグル行は廃止。状態は新キー rightPaneVisible / rightPaneTab / rightPaneWidth に保存し、未保存時のみ旧キーから移行する。
+
+**Acceptance criteria:**
+- [x] 3列構成(サイドバー | フィード | 右ペイン)になり、右ペインにタブ「アクティビティ」「通知」が出る
+- [x] フィード列ヘッダ右端のボタンで右ペインが開閉し、ウィンドウ幅の増減として現れる(他列の幅は不変)
+- [x] タブ切り替えで内容とアクセサリ(履歴消去 / 全既読)が切り替わり、2段階確認はタブ切り替えで仕切り直される
+- [x] 未読バッジ: ペインを閉じているとき=開閉ボタン、アクティビティタブ表示中=通知タブ(赤)、通知タブ選択中=グレー件数
+- [x] 旧設定の引き継ぎ: 旧2ペインのどちらかが開いていれば右ペインも開いた状態、旧タイムラインのみ表示ならアクティビティタブ、幅は旧通知列幅
+- [x] フィード|右ペイン境界のドラッグ・ウィンドウ左右端のドラッグが従来通り動く
+- [x] サイドバーからアクティビティ・通知の行が消え、フィード見出し行+フィルタ+設定になる
+- [x] 通知タブ内のホスト別グループ(多段ペイン・高さ調整)は従来通り動く
+
+**Verification:**
+- [x] ビルド成功 + `swift test` 134件パス。実機確認はCheckpoint 12
+
+**Dependencies:** Task 70 / **Files:** `App/PopoverView.swift`, `App/AppController.swift`(DefaultsKey追加), `SPEC.md` / **Scope:** M
+
+- [x] 完了 → コミット: `feat: merge activity and notifications into a tabbed right pane`
+
 ## Checkpoint 12: サイドバー統合完成
 
 - [x] `cd Core && swift test` 全件パス(134テスト。App層のみの変更で影響なし)
-- [ ] SPEC.mdの新Success Criteria(3ペインの同列表示・セクションのインデント・濃淡による状態表示・未読バッジ・状態記憶)を両表示モードで確認(ユーザー確認)
+- [ ] SPEC.mdの新Success Criteria(右ペインの開閉・タブ切り替え・未読バッジ・旧設定の引き継ぎ・フィルタのインデント表示)を両表示モードで確認(ユーザー確認)

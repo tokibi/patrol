@@ -37,14 +37,17 @@ final class AppController {
         static let collapsedSections = "collapsedSections"          // [String](折りたたみ中のセクションid)
         static let collapsedNotificationHosts = "collapsedNotificationHosts"  // [String](通知欄で折りたたみ中のホストid)
         static let notificationGroupHeights = "notificationGroupHeights"  // [String: Double](通知欄グループの高さ配分)
-        static let notificationsPaneVisible = "notificationsPaneVisible"  // Bool、デフォルトtrue
-        static let timelinePaneVisible = "timelinePaneVisible"      // Bool、デフォルトfalse
-        static let timelineColumnWidth = "timelineColumnWidth"      // Double、デフォルト320
+        static let notificationsPaneVisible = "notificationsPaneVisible"  // Bool(旧2ペイン開閉。rightPane*への初回移行にのみ読む)
+        static let timelinePaneVisible = "timelinePaneVisible"      // Bool(同上)
+        static let timelineColumnWidth = "timelineColumnWidth"      // Double(旧タイムライン列幅。移行後は未使用)
         static let popoverWidth = "popoverWidth"                    // Double。旧モデルの全体幅(workColumnWidthへの初回移行にのみ読む)
         static let sidebarWidth = "sidebarWidth"                    // Double、デフォルト200
         static let displayMode = "displayMode"                      // String(DisplayMode.rawValue)、デフォルトmenuBar
         static let workColumnWidth = "workColumnWidth"              // Double、デフォルト390(未保存なら旧popoverWidthから逆算)
-        static let notificationColumnWidth = "notificationColumnWidth"  // Double、デフォルト390
+        static let notificationColumnWidth = "notificationColumnWidth"  // Double(旧通知列幅。rightPaneWidthへの初回移行にのみ読む)
+        static let rightPaneVisible = "rightPaneVisible"            // Bool(未保存なら旧2ペインの開閉から移行)
+        static let rightPaneTab = "rightPaneTab"                    // String("activity" | "notifications")
+        static let rightPaneWidth = "rightPaneWidth"                // Double(未保存なら旧通知列幅から移行、デフォルト390)
         // セクションごとの通知トグルは SectionConfig(sections.v1)に移行済み
     }
 

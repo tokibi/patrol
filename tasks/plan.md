@@ -430,6 +430,33 @@ private struct SidebarPaneToggleRow: View {
 - **命名(2026-07-21 ユーザー確認済み)**: ペイン1=「フィード」、セクション=「フィルタ」に改称。英語化耐性を基準に含めて選定した — Feed はGitHubホームの公式名称、Filters はGitHub通知の Custom filters と同一概念で日英とも自然。「購読(Subscription)」はGitHubのsubscribed・課金の連想と、「ウォッチ(Watch)」はリポジトリWatchと衝突するため却下。**コード識別子(`SectionConfig` 等)と保存キー(`sections.v1` / `collapsedSections` 等)は据え置き**(リネームは保存データ移行とCoreテスト全面改修に見合わない)。UI文言とドキュメントの表記のみ変更し、対応はSPEC.mdに明記
 - **命名の追補(2026-07-21 ユーザー確認済み)**: 「タイムライン」→「アクティビティ」に改称。理由: (1)「タイムライン」は提示形式の名前で「フィード」と時系列ストリームの系統がかぶる。「アクティビティ」は中身(起きたこと)の名前で、フィード=今見るべきもの/アクティビティ=起きたこと、と役割の違いが名前に出る (2) 英語 Activity はGitHub公式の語(リポジトリのActivityビュー)と意味が一致する。コード識別子(`TimelineEvent` / `TimelineStore` / `timelinePaneVisible` 等)と保存キー(`timeline.v1`)は同じ方針で据え置き
 
+### デザイン改訂2: 3列レイアウト — 右ペインのタブ化(2026-07-21 ユーザー要望)
+
+4列(サイドバー | フィード | アクティビティ | 通知)を3列に集約する。アクティビティと通知は
+**1つの右ペインのタブ**で切り替え、右ペインの開閉は**フィード列ヘッダ右端のボタン**で行う。
+サイドバーのトグル行(Task 65-67)は役割が開閉ボタン+タブに移るため廃止し、
+サイドバーは「フィード見出し行+フィルタ一覧+設定」に戻る。
+
+- **タブの選択は背景で示す**(背景=選択の言語。設定行と同じ0.09)。未読の赤バッジは
+  「内容が見えていないときだけ」の既存ルールを拡張: ペインを閉じているとき=開閉ボタンに、
+  アクティビティタブ表示中=通知タブに。通知タブ選択中は件数をグレーで表示
+- **開閉ボタン**は `sidebar.right`(macOS標準の右サイドバー開閉の図像)。表示状態は濃淡
+
+```swift
+// PopoverView
+enum RightPaneTab: String { case activity, notifications }
+// @State rightPaneVisible / rightPaneTab / rightPaneWidth(クランプ260〜700)
+// DefaultsKey: rightPaneVisible / rightPaneTab / rightPaneWidth(AppController)
+// 初回移行(未保存時のみ、旧キーは残す):
+//   visible = 旧notificationsPaneVisible(デフォルトtrue) || 旧timelinePaneVisible
+//   tab     = 旧タイムラインだけ表示していた場合は .activity、それ以外 .notifications
+//   width   = 旧notificationColumnWidth(旧デフォルト表示ペイン)、未保存なら390
+// 境界ドラッグはフィード|右ペインの1本に集約(resizeRightPaneBoundary)。
+// 削除: SidebarPaneToggleRow / zone() / timelineColumn / notificationColumn /
+//        resizeTimelineBoundary / resizeNotificationBoundary / timelineRange・notificationRange
+// 追加: RightPaneToggleButton(フィードヘッダ) / RightPaneTabButton / rightPane / activityList / notificationList
+```
+
 ### Risks and Mitigations
 
 | Risk | Impact | Mitigation |
@@ -437,6 +464,7 @@ private struct SidebarPaneToggleRow: View {
 | サイドバー最小幅(160)でラベルが窮屈 | Low | `lineLimit(1)` + 固定短ラベル(最長6文字)で収まる。手動確認項目に含める |
 | レール前提の操作習慣(右端クリック)が失われる | Low | 開閉状態は引き継がれるため実害なし。SPECのSuccess Criteriaで新導線を確認 |
 | 濃淡だけでは非表示ペインのクリック可能性が伝わりにくい | Low | ホバー背景と`.help`ツールチップで操作可能性を担保。非表示セクションで学習済みの表現 |
+| 旧2ペインを同時表示していたユーザーは片方がタブの裏に隠れる(改訂2) | Low | タブ1クリックで到達可能。未読は赤バッジで気づける。同時表示の需要が再燃したら分割表示を再検討 |
 
 ## Phase 13 設計メモ: 表示モード — 画面中央パネル(2026-07-21追加)
 
