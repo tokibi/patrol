@@ -1190,6 +1190,23 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 - [x] 完了 → コミット: `feat: rename the panes to feed and sections to filters`
 
+### Task 69: フィード列にペインヘッダを追加(App)
+
+**Description:** フィード列(2列目)にタイムライン・通知と同じ `zoneHeader`(「フィード」+ list.bulletアイコン)を付け、3ペインの同列性を列側でも示す。件数は出さない(各フィルタ見出しに件数があり、重複マッチを含む合計は誤解を招くため)。既存のScrollViewReaderは `workColumnScrollView` に切り出し、幅指定は外側のVStackへ移す。
+
+**Acceptance criteria:**
+- [x] フィード列の先頭に「フィード」ヘッダが出て、タイムライン・通知のヘッダと同じ見た目(13pt semibold + 12ptアイコン)
+- [x] ヘッダに件数・アクセサリは出ない
+- [x] サイドバーからのジャンプ・折りたたみ・スクロールは従来通り動く
+- [x] 列幅・リサイズ挙動は従来通り
+
+**Verification:**
+- [x] ビルド成功 + `swift test` 134件パス。実機確認はCheckpoint 12
+
+**Dependencies:** Task 68 / **Files:** `App/PopoverView.swift` / **Scope:** S
+
+- [x] 完了 → コミット: `feat: add a pane header to the feed column`
+
 ## Checkpoint 12: サイドバー統合完成
 
 - [x] `cd Core && swift test` 全件パス(134テスト。App層のみの変更で影響なし)

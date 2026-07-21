@@ -568,7 +568,24 @@ struct PopoverView: View {
 
     /// 左列: 単一のスクロール領域にセクションを設定順にグループ表示。
     /// 見出しクリックで折りたたみでき、状態はUserDefaultsに記憶される。
+    /// ヘッダはタイムライン・通知と同じzoneHeader(3ペインの同列性を列側でも示す)。
+    /// 件数は出さない — 各フィルタ見出しに件数があり、複数フィルタに重複マッチした
+    /// アイテムを含む合計は誤解を招くため。
     private var workColumn: some View {
+        VStack(spacing: 0) {
+            zoneHeader(
+                title: "フィード",
+                symbolName: "list.bullet",
+                countText: nil
+            ) {
+                EmptyView()
+            }
+            workColumnScrollView
+        }
+        .frame(width: workColumnWidth)
+    }
+
+    private var workColumnScrollView: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -617,7 +634,6 @@ struct PopoverView: View {
                 }
             }
         }
-        .frame(width: workColumnWidth)
     }
 
     private func sectionGroup(_ config: SectionConfig) -> some View {
