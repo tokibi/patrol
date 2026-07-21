@@ -531,8 +531,26 @@ struct PopoverView: View {
                 guard let target else { return }
                 // 折りたたみ展開・表示切り替えと同フレームだとレイアウト前なので1tick遅らせる
                 Task { @MainActor in
+                    // ヘッダの .id(String) はLazyVStackがそのセクションを描画するまで
+                    // ScrollViewReaderに登録されず、画面から遠いセクションへのscrollToは
+                    // 無反応になる。まずForEachのidentity(UUID)で飛ぶ(未描画でも解決
+                    // できるが、推定レイアウトのため着地はずれる)
                     withAnimation(.easeOut(duration: 0.2)) {
-                        proxy.scrollTo(target, anchor: .top)
+                        if let sectionID = UUID(uuidString: target) {
+                            proxy.scrollTo(sectionID, anchor: .top)
+                        } else {
+                            proxy.scrollTo(target, anchor: .top)
+                        }
+                    }
+                    // 着地後は目標が描画済みになるので、ヘッダ・行の .id で正確な位置へ
+                    // 寄せ直す。周辺の実レイアウト確定で位置が数回ずれるため、収束するまで
+                    // 繰り返す(収束済みならscrollToは何もしない)
+                    for _ in 0..<6 {
+                        try? await Task.sleep(for: .milliseconds(150))
+                        guard jumpTargetID == target else { return }
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            proxy.scrollTo(target, anchor: .top)
+                        }
                     }
                     jumpTargetID = nil
                 }
