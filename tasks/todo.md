@@ -1054,14 +1054,14 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** plan.mdのコントラクト通りの `CenteredPanelController` を新設する。borderless・floating・全Space対応のNSPanelに `PopoverView` をホストし、マウスのある画面の横中央・上辺1/4に表示。resignKey / ESC(cancelOperation)で閉じ、コンテンツ幅の変化で横中央を保つ。
 
 **Acceptance criteria:**
-- [ ] `toggle()` で表示/非表示が切り替わり、表示時にキーフォーカスが移る(NSApp.activate)
-- [ ] マウスのあるディスプレイの横中央・上辺=visibleFrameの上から1/4に出る
-- [ ] パネル外クリック・他アプリへの切り替え・ESCで閉じる
-- [ ] 角丸+影付きで、中身は既存ポップオーバーと同一(4ペイン)
-- [ ] 通知ペインの開閉やペイン幅ドラッグで幅が変わっても横中央を保つ(上辺は不動)
+- [x] `toggle()` で表示/非表示が切り替わり、表示時にキーフォーカスが移る(NSApp.activate)
+- [x] マウスのあるディスプレイの横中央・上辺=visibleFrameの上から1/4に出る
+- [x] パネル外クリック・他アプリへの切り替え・ESCで閉じる
+- [x] 角丸+影付きで、中身は既存ポップオーバーと同一(4ペイン)
+- [x] 通知ペインの開閉やペイン幅ドラッグで幅が変わっても横中央を保つ(上辺は不動)
 
 **Verification:**
-- [ ] ビルド成功。一時的なデバッグ起動(またはTask 63結線後)でパネル表示を手動確認
+- [x] ビルド成功。一時的なデバッグ起動(またはTask 63結線後)でパネル表示を手動確認
 
 **Dependencies:** Task 61
 
@@ -1069,7 +1069,7 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 **Estimated scope:** M
 
-- [ ] 完了 → コミット: `feat: add centered floating panel hosting the popover view`
+- [x] 完了 → コミット: `feat: add centered floating panel hosting the popover view`
 
 ### Task 63: AppController結線 — クリック横取り・ショートカット・モード切替(App)
 
