@@ -9,30 +9,42 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         case ciRecovered
         case reviewApproved
         case changesRequested
+        /// 新しく未読になった通知(内訳は `reason` で区別する)
+        case notification
     }
 
     public let id: UUID
     /// 検知時刻(記録側が付与する)
     public let occurredAt: Date
     public let kind: Kind
-    public let sectionName: String
-    public let sectionSymbolName: String
+    /// 通知由来のイベントはフィルタに属さないためnil
+    public let sectionName: String?
+    public let sectionSymbolName: String?
     public let title: String
     /// "owner/name" 形式
     public let repository: String
-    public let number: Int
+    /// 通知はPR/issue番号を持たないためnil
+    public let number: Int?
     public let url: URL
+    /// 通知由来のイベントのGitHub reason(mention / review_requested 等)。PR/issue系はnil
+    public let reason: String?
+    /// 記録時点で取得済みだった最新コメントの投稿者・本文抜粋(通知由来のみ、未取得はnil)
+    public let commentAuthor: String?
+    public let commentExcerpt: String?
 
     public init(
         id: UUID,
         occurredAt: Date,
         kind: Kind,
-        sectionName: String,
-        sectionSymbolName: String,
+        sectionName: String?,
+        sectionSymbolName: String?,
         title: String,
         repository: String,
-        number: Int,
-        url: URL
+        number: Int?,
+        url: URL,
+        reason: String? = nil,
+        commentAuthor: String? = nil,
+        commentExcerpt: String? = nil
     ) {
         self.id = id
         self.occurredAt = occurredAt
@@ -43,9 +55,13 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         self.repository = repository
         self.number = number
         self.url = url
+        self.reason = reason
+        self.commentAuthor = commentAuthor
+        self.commentExcerpt = commentExcerpt
     }
 
-    /// 差分イベントからの変換。`.newNotification` は通知ペインと重複するためnil。
+    /// 差分イベントからの変換。
+    /// `.newNotification` は開き先URLを導出できない場合のみnil(記録しても行動できないため)。
     public static func make(from event: Event, at date: Date, id: UUID = UUID()) -> TimelineEvent? {
         switch event {
         case let .newMatch(section, item):
@@ -73,8 +89,22 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
             return make(id: id, at: date, kind: .reviewApproved, section: section, pr: pr)
         case let .changesRequested(section, pr):
             return make(id: id, at: date, kind: .changesRequested, section: section, pr: pr)
-        case .newNotification:
-            return nil
+        case let .newNotification(item):
+            guard let url = item.commentWebURL ?? item.webURL else { return nil }
+            return TimelineEvent(
+                id: id,
+                occurredAt: date,
+                kind: .notification,
+                sectionName: nil,
+                sectionSymbolName: nil,
+                title: item.title,
+                repository: item.repository,
+                number: nil,
+                url: url,
+                reason: item.reason,
+                commentAuthor: item.commentAuthor,
+                commentExcerpt: item.commentExcerpt
+            )
         }
     }
 

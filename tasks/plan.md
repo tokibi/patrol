@@ -377,6 +377,45 @@ Phase 10で見送った `effectiveInterval` のホスト別スケジューリン
 - [ ] 2ホスト以上で通知欄がグループ表示され、折りたたみが再起動後も維持される(ユーザー確認)
 - [ ] ホスト別間隔(例: github.com 1分、GHES 5分)がそれぞれ独立に効く(ユーザー確認)
 
+## Phase 15 設計メモ: 通知のアクティビティ統合(2026-07-21追加)
+
+SPEC.md「アクティビティ」の変更に対応する。新しく未読になった通知(メンション・レビュアー登録・
+アサイン・コメント等)をアクティビティにも履歴として記録する。役割分担: 通知タブ=未読の受信箱
+(既読化で消える)、アクティビティ=消えない履歴。
+
+決定事項(ユーザー確認済み): 全reasonを記録(主要4種は専用ラベル、他は「通知」)/
+コメントの投稿者+本文抜粋を1行で残す / 記録OFFの設定は設けない。
+
+### Architecture Decisions
+
+- **既存の `.newNotification` イベントを記録源にする**: `SnapshotDiff` が「新しく未読になった
+  スレッド」単位で既に発火しており(macOS通知で使用中)、抑制ルール(初回tick・ホスト復帰)も
+  そのまま効く。`TimelineEvent.make` の「newNotificationはnil」を変換に置き換えるだけで、
+  PollingService/SnapshotDiff/AppControllerは無変更
+- **粒度はスレッド遷移単位**(通知APIの制約): 未読のまま複数コメントが付いても1件。
+  既読化後の新コメントで再検知される
+- **コメント詳細は記録時点のコピー**: `enrich`(抜粋の充填)は差分検出の前に走るため、
+  イベント内の `NotificationItem` には投稿者・抜粋・アンカーURLが既に載っている
+- **重複は許容**: 通知タブとの重複、レビュー依頼フィルタの「追加」との同時記録は別ソースの
+  事実として両方残す。うるさければ後続で抑制を検討
+- **reasonは文字列のまま保持**: Kindは `.notification` の1caseに集約し、ラベル・アイコンの
+  出し分け(表示関心)はApp層でreasonから行う。通知行と同じ `reasonSymbol` の図像を灰で使う
+
+### 主要コントラクト(TimelineEvent の変更)
+
+```swift
+public enum Kind: String { case newMatch, ciFailed, ciRecovered,
+    reviewApproved, changesRequested, notification /* 新設 */ }
+public let sectionName: String?        // String→String?(通知はフィルタに属さない)
+public let sectionSymbolName: String?  // 同上
+public let number: Int?                // Int→Int?(通知は番号を持たない)
+public let reason: String?             // 通知由来のみ。mention / review_requested 等
+public let commentAuthor: String?      // 記録時点で取得済みだった抜粋(通知由来のみ)
+public let commentExcerpt: String?
+// make(from: .newNotification): url = commentWebURL ?? webURL。両方nilなら記録しない
+// 旧保存データ(新フィールドなし)はdecodeIfPresentでそのまま読める。保存キーはtimeline.v1のまま
+```
+
 ## Phase 14 設計メモ: ペイン切り替えのサイドバー統合(2026-07-21追加)
 
 SPEC.md「表示」の変更に対応する。右端のアイコンレール(ベル・時計)を撤去し、タイムライン・通知ペインの開閉トグルを左サイドバー下部のラベル付き行に移す。App層のみ(Core変更なし)。

@@ -1069,30 +1069,39 @@ struct PopoverView: View {
     }
 
     /// タイムライン行: クリックで該当PR/issueをブラウザで開く。
+    /// 通知由来の行は番号・フィルタ名を持たず、取得済みのコメント抜粋を1行で添える。
     private func timelineRow(_ event: TimelineEvent) -> some View {
-        ItemRow(url: event.url) { _ in
+        var metaParts = [meta(event.number.map { "\(event.repository)#\($0)" } ?? event.repository)]
+        if let sectionName = event.sectionName {
+            metaParts.append(meta(sectionName))
+        }
+        metaParts.append(relativeTime(event.occurredAt))
+        return ItemRow(url: event.url) { _ in
             HStack(alignment: .top, spacing: 10) {
-                timelineGlyph(event.kind)
+                timelineGlyph(event)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(Self.timelineKindLabel(event.kind))
+                    Text(Self.timelineKindLabel(event))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                     titleText(event.title)
-                    metaLine([
-                        meta("\(event.repository)#\(event.number)"),
-                        meta(event.sectionName),
-                        relativeTime(event.occurredAt),
-                    ])
+                    if let excerpt = event.commentExcerpt, !excerpt.isEmpty {
+                        Text("\(event.commentAuthor.map { "\($0): " } ?? "")\(excerpt)")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                    }
+                    metaLine(metaParts)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
-    /// 彩色は既存方針(色=要行動)に従う: CI失敗=赤、要修正=橙、承認=緑、他は灰
+    /// 彩色は既存方針(色=要行動)に従う: CI失敗=赤、要修正=橙、承認=緑、他は灰。
+    /// 通知由来はreasonごとのアイコン(通知行と同じ図像)を灰で出す
     @ViewBuilder
-    private func timelineGlyph(_ kind: TimelineEvent.Kind) -> some View {
-        switch kind {
+    private func timelineGlyph(_ event: TimelineEvent) -> some View {
+        switch event.kind {
         case .newMatch:
             glyph("plus.circle", style: AnyShapeStyle(.tertiary))
         case .ciFailed:
@@ -1103,17 +1112,28 @@ struct PopoverView: View {
             glyph("checkmark.seal", style: AnyShapeStyle(.green))
         case .changesRequested:
             glyph("exclamationmark.bubble", style: AnyShapeStyle(.orange))
+        case .notification:
+            glyph(Self.reasonSymbol(event.reason ?? ""), style: AnyShapeStyle(.tertiary))
         }
     }
 
-    /// macOS通知(Notifier)の文言と揃える(「承認されました」は行ラベルには長いので短縮)
-    static func timelineKindLabel(_ kind: TimelineEvent.Kind) -> String {
-        switch kind {
+    /// macOS通知(Notifier)の文言と揃える(「承認されました」は行ラベルには長いので短縮)。
+    /// 通知由来は主要reasonに専用ラベル、その他は「通知」
+    static func timelineKindLabel(_ event: TimelineEvent) -> String {
+        switch event.kind {
         case .newMatch: "追加"
         case .ciFailed: "CI失敗"
         case .ciRecovered: "CI回復"
         case .reviewApproved: "承認"
         case .changesRequested: "修正リクエスト"
+        case .notification:
+            switch event.reason {
+            case "mention", "team_mention": "メンション"
+            case "review_requested": "レビュアー登録"
+            case "assign": "アサイン"
+            case "comment": "コメント"
+            default: "通知"
+            }
         }
     }
 

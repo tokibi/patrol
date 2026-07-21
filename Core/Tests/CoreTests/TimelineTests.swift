@@ -52,10 +52,47 @@ final class TimelineEventTests: XCTestCase {
         }
     }
 
-    func testMakeFromNewNotificationReturnsNil() {
-        let event = TimelineEvent.make(from: .newNotification(TestData.notification()), at: date)
+    func testMakeFromNewNotification() {
+        let item = TestData.notification(
+            id: "N_7", title: "You were mentioned", repository: "octocat/hello", reason: "mention"
+        )
 
-        XCTAssertNil(event, "新規通知は通知ペインと重複するためタイムライン対象外")
+        let event = TimelineEvent.make(from: .newNotification(item), at: date)
+
+        XCTAssertEqual(event?.kind, .notification)
+        XCTAssertEqual(event?.occurredAt, date)
+        XCTAssertEqual(event?.reason, "mention")
+        XCTAssertNil(event?.sectionName, "通知はフィルタに属さない")
+        XCTAssertNil(event?.sectionSymbolName)
+        XCTAssertNil(event?.number)
+        XCTAssertEqual(event?.title, "You were mentioned")
+        XCTAssertEqual(event?.repository, "octocat/hello")
+        XCTAssertEqual(event?.url, item.webURL)
+        XCTAssertNil(event?.commentAuthor)
+        XCTAssertNil(event?.commentExcerpt)
+    }
+
+    func testMakeFromNewNotificationCopiesCommentDetailAndPrefersCommentURL() {
+        var item = TestData.notification(reason: "review_requested")
+        item.commentAuthor = "octocat"
+        item.commentExcerpt = "LGTM 👍"
+        item.commentWebURL = URL(string: "https://github.com/octocat/hello/pull/12#issuecomment-1")
+
+        let event = TimelineEvent.make(from: .newNotification(item), at: date)
+
+        XCTAssertEqual(event?.reason, "review_requested")
+        XCTAssertEqual(event?.commentAuthor, "octocat")
+        XCTAssertEqual(event?.commentExcerpt, "LGTM 👍")
+        XCTAssertEqual(event?.url, item.commentWebURL, "コメントアンカー付きURLを優先する")
+    }
+
+    func testMakeFromNewNotificationWithoutURLReturnsNil() {
+        let item = TestData.notification(webURL: nil)
+
+        XCTAssertNil(
+            TimelineEvent.make(from: .newNotification(item), at: date),
+            "開き先URLを導出できない通知は記録しない"
+        )
     }
 }
 
@@ -84,6 +121,24 @@ final class TimelineStoreTests: XCTestCase {
         defaults.set(Data("not json".utf8), forKey: "timeline.v1")
 
         XCTAssertEqual(TimelineStore(defaults: defaults).load(), [])
+    }
+
+    func testLoadDecodesLegacyFormatWithoutNotificationFields() {
+        // 通知統合(reason等の追加・sectionName等のオプショナル化)前に保存された形式
+        let legacy = """
+        [{"id":"11111111-1111-1111-1111-111111111111","occurredAt":700000000,\
+        "kind":"newMatch","sectionName":"旧フィルタ","sectionSymbolName":"tray.full",\
+        "title":"t","repository":"o/r","number":1,"url":"https://github.com/o/r/pull/1"}]
+        """
+        defaults.set(Data(legacy.utf8), forKey: "timeline.v1")
+
+        let events = TimelineStore(defaults: defaults).load()
+
+        XCTAssertEqual(events.count, 1)
+        XCTAssertEqual(events.first?.sectionName, "旧フィルタ")
+        XCTAssertEqual(events.first?.number, 1)
+        XCTAssertNil(events.first?.reason)
+        XCTAssertNil(events.first?.commentExcerpt)
     }
 
     func testAppendPrependsAndPersistsAcrossInstances() {

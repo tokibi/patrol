@@ -1244,7 +1244,36 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 - [x] 完了 → コミット: `feat: merge activity and notifications into a tabbed right pane`
 
-## Checkpoint 12: サイドバー統合完成
+## Checkpoint 12: サイドバー統合完成(→ Task 71で3列レイアウトに改訂)
 
 - [x] `cd Core && swift test` 全件パス(134テスト。App層のみの変更で影響なし)
 - [ ] SPEC.mdの新Success Criteria(右ペインの開閉・タブ切り替え・未読バッジ・旧設定の引き継ぎ・フィルタのインデント表示)を両表示モードで確認(ユーザー確認)
+
+## Phase 15: 通知のアクティビティ統合(2026-07-21追加)
+
+設計は `tasks/plan.md` の「Phase 15 設計メモ」を正とする。
+
+### Task 72: 通知をアクティビティに記録(Core + App)
+
+**Description:** `TimelineEvent` に `.notification` Kindと `reason` / `commentAuthor` / `commentExcerpt` を追加し、`sectionName` / `sectionSymbolName` / `number` をオプショナル化する。`make(from: .newNotification)` はreason・コメント詳細を写して変換(URL不明はnil)。App側はアクティビティ行にreason別ラベル(メンション/レビュアー登録/アサイン/コメント/通知)と `reasonSymbol` の灰グリフ、投稿者+抜粋1行を追加。番号・フィルタ名なしのメタ行に対応。
+
+**Acceptance criteria:**
+- [x] 新しく未読になった通知がアクティビティに記録される(kind=.notification、reason保持)
+- [x] コメントアンカーURL優先で開き先を持ち、URL不明の通知は記録しない
+- [x] 記録時点のコメント投稿者・抜粋が写され、行に1行で表示される
+- [x] 主要reason(mention/team_mention・review_requested・assign・comment)に専用ラベル、他は「通知」
+- [x] 旧形式の保存済み履歴(新フィールドなし)がそのまま読める
+- [x] PR/issue系イベントの表示・記録は無変化
+
+**Verification:**
+- [x] `cd Core && swift test` 全件パス(137テスト。新規3件: 通知変換・抜粋コピー・URL不明・旧形式decode)+ ビルド成功
+
+**Dependencies:** Task 71 / **Files:** `Core/Sources/Core/Timeline.swift`, `Core/Tests/CoreTests/TimelineTests.swift`, `App/PopoverView.swift`, `SPEC.md` / **Scope:** M
+
+- [x] 完了 → コミット: `feat: record new notifications in the activity history`
+
+## Checkpoint 13: 通知のアクティビティ統合完成
+
+- [x] `cd Core && swift test` 全件パス(137テスト)
+- [ ] 実通知(例: メンションやコメント)がアクティビティに種別ラベル+抜粋付きで記録され、既読化後も残る(ユーザー確認)
+- [ ] 保存済みのアクティビティ履歴が更新後もそのまま表示される(ユーザー確認)
