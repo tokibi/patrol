@@ -1113,3 +1113,48 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Estimated scope:** S
 
 - [x] 完了(手動チェックリスト全消化・修正不要)→ コミット: `docs: check off centered display-mode verification`
+
+## Phase 14: ペイン切り替えのサイドバー統合(2026-07-21追加)
+
+設計は `tasks/plan.md` の「Phase 14 設計メモ」を正とする。App層のみ(Core変更なし)。
+
+### Task 65: サイドバー下部のペイン切り替え行(App)
+
+**Description:** `SidebarPaneToggleRow` を新設し、サイドバーの設定ナビの上に区切り線で分けたゾーンとして「タイムライン」「通知」の2行(この順。ペインの左右順と一致)を置く。行アナトミーは `SidebarNavRow` と同一で、ON時は持続背景(0.09)、通知行はペインを閉じているときだけ未読バッジ(赤カプセル+capped count)を行末に表示する。アクション・永続化は現行レールのトグルと同一(withAnimation + UserDefaults書き込み)。この時点ではレールは残す(両方から開閉できる過渡状態で動作比較する)。
+
+**Acceptance criteria:**
+- [x] サイドバー下部に「タイムライン」「通知」行が出て、クリックで各ペインが独立に開閉する(アニメーション・永続化はレールと同一)
+- [x] 表示中の行に持続背景が付き、非表示の行はホバーでのみ薄い背景が付く
+- [x] 通知ペインが閉じていて未読があるときだけ「通知」行の行末に赤バッジが出る(表示はレールと同じcapped形式)。ペインを開くと消える
+- [x] タイムライン行にバッジは付かない
+- [x] サイドバー最小幅(160)でもラベル・バッジが崩れない(lineLimit(1))
+- [x] `.help` ツールチップ(「通知を表示/隠す」等)がレールと同等に出る
+- [x] 設定画面表示中も行は操作でき、メインに戻ると反映されている
+
+**Verification:**
+- [x] ビルド成功。実機確認はCheckpoint 12
+
+**Dependencies:** None / **Files:** `App/PopoverView.swift` / **Scope:** S
+
+- [x] 完了 → コミット: `feat: add pane toggle rows to the sidebar bottom zone`
+
+### Task 66: アイコンレールの撤去(App)
+
+**Description:** `notificationRail` / `NotificationRailToggle` / `TimelineRailToggle` / `railWidth` を削除し、`derivedPopoverWidth` からレール分(`+ 1 + Self.railWidth`)とルートHStackのレール直前の `Divider` を除去する。各ペインの保存幅・DefaultsKeyは変更しない。
+
+**Acceptance criteria:**
+- [ ] 右端のレールが消え、ウィンドウ右端は通知列(通知非表示ならタイムライン列/一覧)で自然に終わる
+- [ ] 全体幅が41px減るだけで、各ペインの保存幅は変わらない(再起動後も従来の幅)
+- [ ] ウィンドウ右端のドラッグ(一覧幅の増減)が従来通り動く
+- [ ] 中央表示モードでペイン開閉により幅が変わったとき、横中央の再センタリングが従来通り動く
+
+**Verification:** ビルド成功 + 上記の手動確認
+
+**Dependencies:** Task 65 / **Files:** `App/PopoverView.swift` / **Scope:** S
+
+- [ ] 完了 → コミット
+
+## Checkpoint 12: サイドバー統合完成
+
+- [ ] `cd Core && swift test` 全件パス(App層のみの変更で影響がないこと)
+- [ ] SPEC.mdの新Success Criteria(サイドバー下部の開閉・ハイライト・未読バッジ・状態記憶)を両表示モードで確認(ユーザー確認)

@@ -377,6 +377,53 @@ Phase 10で見送った `effectiveInterval` のホスト別スケジューリン
 - [ ] 2ホスト以上で通知欄がグループ表示され、折りたたみが再起動後も維持される(ユーザー確認)
 - [ ] ホスト別間隔(例: github.com 1分、GHES 5分)がそれぞれ独立に効く(ユーザー確認)
 
+## Phase 14 設計メモ: ペイン切り替えのサイドバー統合(2026-07-21追加)
+
+SPEC.md「表示」の変更に対応する。右端のアイコンレール(ベル・時計)を撤去し、タイムライン・通知ペインの開閉トグルを左サイドバー下部のラベル付き行に移す。App層のみ(Core変更なし)。
+
+### Design Decisions
+
+- **配置は下部ナビゾーン**: サイドバーは既に「上=見る対象(セクション一覧)/ 下=アプリ操作(設定ナビ)」の2層構造を持つ。ペインの開閉は後者の意味領域なので、設定ナビの上に区切り線で分けたペイン切り替えゾーンを作る。却下した代替案: ヘッダーへのアイコン追加(+ボタンと混ざる)/ グループ見出し付き(項目2つに見出し1行は縦スペースに見合わない。ゾーン分離はDividerで足りる)/ 最下部アイコン横並び(ラベルがなく初見で意味が伝わらない)
+- **セクション行との区別**は3点で担保する: (1) スクロール領域の外の固定ゾーン(Divider区切り) (2) 件数表示なし(通知の未読バッジのみ) (3) ホバー時のアクションボタン(⚙/👁)なし。「クリック=ジャンプ」と「クリック=開閉」という動詞の違いを見た目の違いに対応させる
+- **ON状態の表現**: `SidebarNavRow` の選択状態と同じ `Color.primary.opacity(0.09)` の持続背景(ホバーは0.06)。「色=要アクション」の規約により、アクセント色やfillアイコンは使わない
+- **行の並びはペインの左右順**: タイムライン(時計)→ 通知(ベル)。レールの縦順(ベルが上)ではなく、ペインが画面に並ぶ順と一致させる
+- **未読バッジ**はレールの意味論を維持: ペインを閉じているときだけ表示(開いていれば内容が見えており重複警告になる)。赤カプセル+capped countを行末(Spacerの後)に置く
+
+### 主要コントラクト
+
+```swift
+// App/PopoverView.swift
+/// サイドバー下部のペイン開閉トグル行。SidebarNavRowと同じ行アナトミー
+/// (12ptアイコン18pt幅 + 14ptラベル + Spacer、padding h8/v6、角丸6)。
+/// isOn時は持続背景0.09。badgeCount > 0 かつ !isOn のとき行末に赤バッジ。
+private struct SidebarPaneToggleRow: View {
+    let title: String        // "タイムライン" / "通知"
+    let symbol: String       // "clock.arrow.circlepath" / "bell"
+    let isOn: Bool
+    var badgeCount: Int = 0  // 通知行のみ使用。タイムラインには付けない(履歴件数は行動を促す情報ではない)
+    let action: () -> Void   // 現行レールと同一: withAnimation(.easeOut(0.15))でトグル + UserDefaults保存
+}
+
+// sidebar の下部構造(現行: Divider + 設定行):
+//   Divider
+//   VStack(spacing: 1) { タイムライン行 / 通知行 }.padding(6)
+//   Divider
+//   SidebarNavRow(設定).padding(6)
+// 削除: notificationRail / NotificationRailToggle / TimelineRailToggle / railWidth(40)
+// derivedPopoverWidth: 「+ 1 + Self.railWidth」とレール直前のDividerを除去
+// (全体幅は41px減るだけ。各ペインの保存幅・DefaultsKeyは一切変更しない)
+```
+
+- 設定画面表示中もトグル行は操作可能(状態は保存され、メインに戻ると反映される)。セクション行が設定中も見えているのと同じ扱い
+- 中央表示モードの再センタリング(幅変化への追従)は既存の `PanelRoot` の挙動のままで変更不要
+
+### Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| サイドバー最小幅(160)でラベルが窮屈 | Low | `lineLimit(1)` + 固定短ラベル(最長5文字)で収まる。手動確認項目に含める |
+| レール前提の操作習慣(右端クリック)が失われる | Low | 開閉状態は引き継がれるため実害なし。SPECのSuccess Criteriaで新導線を確認 |
+
 ## Phase 13 設計メモ: 表示モード — 画面中央パネル(2026-07-21追加)
 
 SPEC.md「表示モード」を実装する。中央モードはSpotlight風の自前NSPanelで、メニューバーモード(従来のMenuBarExtraポップオーバー)と一般設定で切り替える。

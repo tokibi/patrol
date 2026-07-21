@@ -281,6 +281,37 @@ struct PopoverView: View {
                 )
             }
             Divider()
+            VStack(spacing: 1) {
+                SidebarPaneToggleRow(
+                    title: "タイムライン",
+                    symbol: "clock.arrow.circlepath",
+                    isOn: timelinePaneVisible
+                ) {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        timelinePaneVisible.toggle()
+                    }
+                    UserDefaults.standard.set(
+                        timelinePaneVisible,
+                        forKey: AppController.DefaultsKey.timelinePaneVisible
+                    )
+                }
+                SidebarPaneToggleRow(
+                    title: "通知",
+                    symbol: "bell",
+                    isOn: notificationsPaneVisible,
+                    badgeCount: state.unreadNotificationCount
+                ) {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        notificationsPaneVisible.toggle()
+                    }
+                    UserDefaults.standard.set(
+                        notificationsPaneVisible,
+                        forKey: AppController.DefaultsKey.notificationsPaneVisible
+                    )
+                }
+            }
+            .padding(6)
+            Divider()
             SidebarNavRow(
                 title: "設定",
                 symbol: "gearshape",
@@ -1675,6 +1706,58 @@ private struct FooterIconButton: View {
         )
         .onHover { isHovering = $0 }
         .help(help)
+    }
+}
+
+/// サイドバー下部のペイン開閉トグル行(タイムライン・通知)。表示中は持続背景が付く。
+/// セクション行との区別: スクロール外の固定ゾーンに置き、件数を常時表示せず、
+/// ホバーアクションも持たない(ジャンプではなく開閉という動詞の違いを見た目に対応させる)。
+/// badgeCountはペインを閉じているときだけ未読バッジとして出す
+/// (開いていれば内容が見えており重複警告になる)。
+private struct SidebarPaneToggleRow: View {
+    let title: String
+    let symbol: String
+    let isOn: Bool
+    var badgeCount: Int = 0
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 18)
+                Text(title)
+                    .font(.system(size: 14))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Spacer()
+                if !isOn, badgeCount > 0 {
+                    Text(PopoverView.cappedCountText(badgeCount))
+                        .font(.system(size: 9, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(.red))
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .contentShape(RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+        .background(
+            isOn
+                ? Color.primary.opacity(0.09)
+                : (isHovering ? Color.primary.opacity(0.06) : Color.clear),
+            in: RoundedRectangle(cornerRadius: 6)
+        )
+        .onHover { isHovering = $0 }
+        .help(isOn ? "\(title)を隠す" : "\(title)を表示")
     }
 }
 
