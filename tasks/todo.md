@@ -1155,7 +1155,25 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 - [x] 完了 → コミット: `feat: remove the right icon rail`
 
+### Task 67: サイドバーの3ペイン木構造と状態表現の統一(App)
+
+**Description:** 初版へのフィードバック反映(設計は plan.md「デザイン改訂」を正とする)。(1) 旧「セクション」ヘッダーを「PR / Issue」のペイン見出し行(12ptアイコン18pt幅 + 14ptラベル + 行末に+ボタン)に置き換え、セクション一覧を+12pxインデントして中身であることを示す。(2) `SidebarPaneToggleRow` の持続背景を廃止し、表示状態を文字の濃淡(表示中=タイトルprimary/アイコンsecondary、非表示=両方tertiary)で示す。背景はホバーのみ。
+
+**Acceptance criteria:**
+- [x] サイドバー先頭に「PR / Issue」行が出て、旧「セクション」見出しは消えている。+ボタン(追加・上限で無効化)は行末で従来通り動く
+- [x] セクション行・ホスト見出しがペイン行よりインデントされ、内包関係が見える。D&D並び替え・ドロップインジケータは従来通り動く
+- [x] 3つのペイン行(PR / Issue・タイムライン・通知)が同じアナトミー・同じインデント深度で並ぶ
+- [x] タイムライン・通知行の持続背景がなくなり、表示中=濃い文字、非表示=薄い文字で示される。ホバー背景・未読バッジ・開閉動作は従来通り
+- [x] 設定行の選択背景は従来通り(背景=選択の言語は維持)
+
+**Verification:**
+- [x] ビルド成功 + `swift test` 134件パス。実機確認はCheckpoint 12
+
+**Dependencies:** Task 66 / **Files:** `App/PopoverView.swift` / **Scope:** S
+
+- [x] 完了 → コミット: `feat: restructure the sidebar as a three-pane tree`
+
 ## Checkpoint 12: サイドバー統合完成
 
 - [x] `cd Core && swift test` 全件パス(134テスト。App層のみの変更で影響なし)
-- [ ] SPEC.mdの新Success Criteria(サイドバー下部の開閉・ハイライト・未読バッジ・状態記憶)を両表示モードで確認(ユーザー確認)
+- [ ] SPEC.mdの新Success Criteria(3ペインの同列表示・セクションのインデント・濃淡による状態表示・未読バッジ・状態記憶)を両表示モードで確認(ユーザー確認)

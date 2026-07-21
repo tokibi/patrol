@@ -196,10 +196,18 @@ struct PopoverView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("セクション")
-                    .font(.system(size: 12, weight: .semibold))
+            // 最上位3ペイン(PR / Issue・タイムライン・通知)の先頭行。常時表示のアンカーペインなので
+            // 開閉トグルは持たず、ペイン名の見出しとして機能する(同列性は下部のトグル行と
+            // 同じ行アナトミー・同じインデント深度で示す)
+            HStack(spacing: 6) {
+                Image(systemName: "list.bullet")
+                    .font(.system(size: 12))
                     .foregroundStyle(.secondary)
+                    .frame(width: 18)
+                Text("PR / Issue")
+                    .font(.system(size: 14))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
                 Spacer()
                 Button {
                     addSection()
@@ -214,10 +222,10 @@ struct PopoverView: View {
                 .help("セクションを追加")
                 .disabled(state.configs.count >= SectionConfig.maxSections)
             }
-            .padding(.leading, 14)
-            .padding(.trailing, 8)
-            .padding(.top, 10)
-            .padding(.bottom, 2)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 6)
+            .padding(.top, 6)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 1) {
                     let groups = hostGroups(state.configs)
@@ -258,6 +266,8 @@ struct PopoverView: View {
                     }
                 }
                 .padding(6)
+                // セクションは「PR / Issue」ペインの中身。ペイン行よりひと段深くして内包関係を示す
+                .padding(.leading, 12)
             }
             .coordinateSpace(name: "sidebarDrop")
             .onPreferenceChange(SidebarRowFramePreference.self) { sidebarRowFrames = $0 }
@@ -1607,9 +1617,11 @@ private struct FooterIconButton: View {
     }
 }
 
-/// サイドバー下部のペイン開閉トグル行(タイムライン・通知)。表示中は持続背景が付く。
-/// セクション行との区別: スクロール外の固定ゾーンに置き、件数を常時表示せず、
-/// ホバーアクションも持たない(ジャンプではなく開閉という動詞の違いを見た目に対応させる)。
+/// サイドバー下部のペイン開閉トグル行(タイムライン・通知)。
+/// 表示状態は文字の濃淡で示す(表示中=濃、非表示=淡。非表示セクションと同じ言語)。
+/// 背景は選択とホバーの言語なので、表示状態には使わない。
+/// セクション行との区別: スクロール外の固定ゾーン・浅いインデント・件数の常時表示なし・
+/// ホバーアクションなし(ジャンプではなく開閉という動詞の違いを見た目に対応させる)。
 /// badgeCountはペインを閉じているときだけ未読バッジとして出す
 /// (開いていれば内容が見えており重複警告になる)。
 private struct SidebarPaneToggleRow: View {
@@ -1626,11 +1638,11 @@ private struct SidebarPaneToggleRow: View {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(isOn ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
                     .frame(width: 18)
                 Text(title)
                     .font(.system(size: 14))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(isOn ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
                     .lineLimit(1)
                 Spacer()
                 if !isOn, badgeCount > 0 {
@@ -1649,9 +1661,7 @@ private struct SidebarPaneToggleRow: View {
         }
         .buttonStyle(.plain)
         .background(
-            isOn
-                ? Color.primary.opacity(0.09)
-                : (isHovering ? Color.primary.opacity(0.06) : Color.clear),
+            isHovering ? Color.primary.opacity(0.06) : Color.clear,
             in: RoundedRectangle(cornerRadius: 6)
         )
         .onHover { isHovering = $0 }
