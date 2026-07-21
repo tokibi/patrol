@@ -8,6 +8,7 @@ struct GeneralSettingsView: View {
     let controller: AppController
 
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var displayMode = DisplayMode.load()
 
     private let hostStore = HostStore()
     @State private var hosts: [GitHubHost] = []
@@ -19,6 +20,13 @@ struct GeneralSettingsView: View {
     var body: some View {
         Form {
             Section {
+                Picker("表示位置", selection: $displayMode) {
+                    Text("メニューバーに吸着").tag(DisplayMode.menuBar)
+                    Text("画面中央").tag(DisplayMode.centered)
+                }
+                .onChange(of: displayMode) { _, mode in
+                    mode.save()
+                }
                 Toggle("ログイン時に自動起動", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, enabled in
                         updateLaunchAtLogin(enabled)

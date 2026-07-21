@@ -1034,12 +1034,12 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `AppController.DefaultsKey.displayMode`("menuBar" / "centered"、未保存はmenuBar)を追加し、一般設定の先頭Sectionに表示位置のPicker(「メニューバーに吸着」/「画面中央」)を置く。値の読み書きだけで、表示の切り替え自体はTask 63。
 
 **Acceptance criteria:**
-- [ ] 一般設定に「表示位置」Pickerが出て、選択がUserDefaultsに保存される
-- [ ] 未設定時のデフォルトは「メニューバーに吸着」(従来挙動)
-- [ ] Pickerを切り替えてもこの時点では表示挙動は変わらない(結線前)
+- [x] 一般設定に「表示位置」Pickerが出て、選択がUserDefaultsに保存される
+- [x] 未設定時のデフォルトは「メニューバーに吸着」(従来挙動)
+- [x] Pickerを切り替えてもこの時点では表示挙動は変わらない(結線前)
 
 **Verification:**
-- [ ] `xcodebuild ... build` が成功し、設定画面で選択・再起動後も値が保持されることを手動確認
+- [x] `xcodebuild ... build` が成功し、設定画面で選択・再起動後も値が保持されることを手動確認
 
 **Dependencies:** None
 
@@ -1047,7 +1047,7 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 **Estimated scope:** S
 
-- [ ] 完了 → コミット: `feat: add display-mode setting with a location picker`
+- [x] 完了 → コミット: `feat: add display-mode setting with a location picker`
 
 ### Task 62: CenteredPanelController — パネル生成と閉じる挙動(App)
 

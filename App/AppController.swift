@@ -9,6 +9,23 @@ extension KeyboardShortcuts.Name {
     static let togglePopover = Self("togglePopover")
 }
 
+/// ポップオーバーの表示モード(SPEC「表示モード」)。
+enum DisplayMode: String {
+    /// 従来: メニューバーアイコンに吸着するMenuBarExtraのポップオーバー
+    case menuBar
+    /// Spotlight風: マウスのある画面の中央に浮遊パネルで表示
+    case centered
+
+    static func load() -> DisplayMode {
+        UserDefaults.standard.string(forKey: AppController.DefaultsKey.displayMode)
+            .flatMap(DisplayMode.init(rawValue:)) ?? .menuBar
+    }
+
+    func save() {
+        UserDefaults.standard.set(rawValue, forKey: AppController.DefaultsKey.displayMode)
+    }
+}
+
 /// Coreの部品を結線し、起動処理とポーリングループを回す。
 @MainActor
 final class AppController {
@@ -25,6 +42,7 @@ final class AppController {
         static let timelineColumnWidth = "timelineColumnWidth"      // Double、デフォルト320
         static let popoverWidth = "popoverWidth"                    // Double。旧モデルの全体幅(workColumnWidthへの初回移行にのみ読む)
         static let sidebarWidth = "sidebarWidth"                    // Double、デフォルト200
+        static let displayMode = "displayMode"                      // String(DisplayMode.rawValue)、デフォルトmenuBar
         static let workColumnWidth = "workColumnWidth"              // Double、デフォルト390(未保存なら旧popoverWidthから逆算)
         static let notificationColumnWidth = "notificationColumnWidth"  // Double、デフォルト390
         // セクションごとの通知トグルは SectionConfig(sections.v1)に移行済み
