@@ -1207,6 +1207,22 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 - [x] 完了 → コミット: `feat: add a pane header to the feed column`
 
+### Task 70: 命名の変更 — タイムライン → アクティビティ(App + docs)
+
+**Description:** UI文言の「タイムライン」を「アクティビティ」に置き換える(選定理由は plan.md「デザイン改訂」の命名の追補を正とする)。対象はサイドバーのトグル行タイトルと列のzoneHeaderタイトル(ツールチップはtitle連動、消去まわりは「履歴」表記のため変更なし)。SPEC.md も用語を統一し、コード識別子(`TimelineEvent` 等)・保存キー(`timeline.v1`)は据え置く。
+
+**Acceptance criteria:**
+- [x] サイドバーのトグル行と列ヘッダが「アクティビティ」と表示される(ツールチップも「アクティビティを表示/隠す」)
+- [x] コード識別子・UserDefaultsキーは無変更で、既存のイベント履歴・開閉状態がそのまま読める
+- [x] SPEC.md の表記が「アクティビティ」に統一され、旧称とコード識別子の対応が明記されている
+
+**Verification:**
+- [x] ビルド成功 + `swift test` 134件パス。実機確認はCheckpoint 12
+
+**Dependencies:** Task 69 / **Files:** `App/PopoverView.swift`, `SPEC.md` / **Scope:** S
+
+- [x] 完了 → コミット: `feat: rename the timeline pane to activity`
+
 ## Checkpoint 12: サイドバー統合完成
 
 - [x] `cd Core && swift test` 全件パス(134テスト。App層のみの変更で影響なし)

@@ -428,6 +428,7 @@ private struct SidebarPaneToggleRow: View {
 - **表示状態は文字の濃淡に統一**: 表示中=濃(タイトルprimary・アイコンsecondary)、非表示=淡(両方tertiary)。非表示セクションの表現と同じ言語。ペイン行の持続背景は廃止
 - **意味体系**: 背景=選択(設定行の選択状態)とホバー / 濃淡=表示状態 / 色(赤バッジ)=要アクション。1つの視覚チャネルに1つの意味
 - **命名(2026-07-21 ユーザー確認済み)**: ペイン1=「フィード」、セクション=「フィルタ」に改称。英語化耐性を基準に含めて選定した — Feed はGitHubホームの公式名称、Filters はGitHub通知の Custom filters と同一概念で日英とも自然。「購読(Subscription)」はGitHubのsubscribed・課金の連想と、「ウォッチ(Watch)」はリポジトリWatchと衝突するため却下。**コード識別子(`SectionConfig` 等)と保存キー(`sections.v1` / `collapsedSections` 等)は据え置き**(リネームは保存データ移行とCoreテスト全面改修に見合わない)。UI文言とドキュメントの表記のみ変更し、対応はSPEC.mdに明記
+- **命名の追補(2026-07-21 ユーザー確認済み)**: 「タイムライン」→「アクティビティ」に改称。理由: (1)「タイムライン」は提示形式の名前で「フィード」と時系列ストリームの系統がかぶる。「アクティビティ」は中身(起きたこと)の名前で、フィード=今見るべきもの/アクティビティ=起きたこと、と役割の違いが名前に出る (2) 英語 Activity はGitHub公式の語(リポジトリのActivityビュー)と意味が一致する。コード識別子(`TimelineEvent` / `TimelineStore` / `timelinePaneVisible` 等)と保存キー(`timeline.v1`)は同じ方針で据え置き
 
 ### Risks and Mitigations
 

@@ -196,7 +196,7 @@ struct PopoverView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // 最上位3ペイン(フィード・タイムライン・通知)の先頭行。常時表示のアンカーペインなので
+            // 最上位3ペイン(フィード・アクティビティ・通知)の先頭行。常時表示のアンカーペインなので
             // 開閉トグルは持たず、ペイン名の見出しとして機能する(同列性は下部のトグル行と
             // 同じ行アナトミー・同じインデント深度で示す)
             HStack(spacing: 6) {
@@ -291,7 +291,7 @@ struct PopoverView: View {
             Divider()
             VStack(spacing: 1) {
                 SidebarPaneToggleRow(
-                    title: "タイムライン",
+                    title: "アクティビティ",
                     symbol: "clock.arrow.circlepath",
                     isOn: timelinePaneVisible
                 ) {
@@ -1009,7 +1009,7 @@ struct PopoverView: View {
     private var timelineColumn: some View {
         let events = state.timelineEvents
         return zone(
-            title: "タイムライン",
+            title: "アクティビティ",
             symbolName: "clock.arrow.circlepath",
             countText: nil
         ) {
@@ -1633,7 +1633,7 @@ private struct FooterIconButton: View {
     }
 }
 
-/// サイドバー下部のペイン開閉トグル行(タイムライン・通知)。
+/// サイドバー下部のペイン開閉トグル行(アクティビティ・通知)。
 /// 表示状態は文字の濃淡で示す(表示中=濃、非表示=淡。非表示セクションと同じ言語)。
 /// 背景は選択とホバーの言語なので、表示状態には使わない。
 /// セクション行との区別: スクロール外の固定ゾーン・浅いインデント・件数の常時表示なし・
