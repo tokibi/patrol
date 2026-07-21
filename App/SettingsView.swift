@@ -44,7 +44,7 @@ struct GeneralSettingsView: View {
             } header: {
                 Text("APIホスト")
             } footer: {
-                Text("追加したホストはセクションの編集画面で選べます。トークンは gh auth login --hostname <ホスト名> で取得してください")
+                Text("追加したホストはフィルタの編集画面で選べます。トークンは gh auth login --hostname <ホスト名> で取得してください")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -83,7 +83,7 @@ struct GeneralSettingsView: View {
                         .font(.system(size: 12))
                 }
                 .buttonStyle(.borderless)
-                .help("このホストを削除(参照中のセクションはエラー表示になります)")
+                .help("このホストを削除(参照中のフィルタはエラー表示になります)")
             }
         }
         Group {

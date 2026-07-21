@@ -1173,6 +1173,23 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 - [x] 完了 → コミット: `feat: restructure the sidebar as a three-pane tree`
 
+### Task 68: 命名の変更 — フィード / フィルタ(App + docs)
+
+**Description:** UI文言を「PR / Issue」→「フィード」、「セクション」→「フィルタ」に置き換える(命名の選定理由は plan.md「デザイン改訂」の命名の項を正とする)。PopoverView(ペイン行ラベル・追加ツールチップ・エディタ見出し・新規デフォルト名・空状態・エラー文言・行の⚙ツールチップ)と SettingsView(ホスト説明・削除ツールチップ)が対象。SPEC.md も用語を統一し、コード識別子・保存キーは据え置く。
+
+**Acceptance criteria:**
+- [x] サイドバー先頭のペイン行が「フィード」と表示される
+- [x] 「フィルタを追加」「フィルタ設定」「新しいフィルタ」「表示中のフィルタがありません」等、UI文言が「フィルタ」表記に統一されている
+- [x] コード識別子・UserDefaultsキーは無変更で、既存の保存データがそのまま読める
+- [x] SPEC.md の表記が「フィード」「フィルタ」に統一され、旧称とコード識別子の対応が明記されている
+
+**Verification:**
+- [x] ビルド成功 + `swift test` 全件パス。実機確認はCheckpoint 12
+
+**Dependencies:** Task 67 / **Files:** `App/PopoverView.swift`, `App/SettingsView.swift`, `SPEC.md` / **Scope:** S
+
+- [x] 完了 → コミット: `feat: rename the panes to feed and sections to filters`
+
 ## Checkpoint 12: サイドバー統合完成
 
 - [x] `cd Core && swift test` 全件パス(134テスト。App層のみの変更で影響なし)

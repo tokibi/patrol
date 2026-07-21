@@ -143,7 +143,7 @@ struct PopoverView: View {
                 .onTapGesture { closeEditor() }
             VStack(spacing: 0) {
                 HStack {
-                    Text("セクション設定")
+                    Text("フィルタ設定")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -196,7 +196,7 @@ struct PopoverView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // 最上位3ペイン(PR / Issue・タイムライン・通知)の先頭行。常時表示のアンカーペインなので
+            // 最上位3ペイン(フィード・タイムライン・通知)の先頭行。常時表示のアンカーペインなので
             // 開閉トグルは持たず、ペイン名の見出しとして機能する(同列性は下部のトグル行と
             // 同じ行アナトミー・同じインデント深度で示す)
             HStack(spacing: 6) {
@@ -204,7 +204,7 @@ struct PopoverView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .frame(width: 18)
-                Text("PR / Issue")
+                Text("フィード")
                     .font(.system(size: 14))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -219,7 +219,7 @@ struct PopoverView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("セクションを追加")
+                .help("フィルタを追加")
                 .disabled(state.configs.count >= SectionConfig.maxSections)
             }
             .padding(.horizontal, 8)
@@ -266,7 +266,7 @@ struct PopoverView: View {
                     }
                 }
                 .padding(6)
-                // セクションは「PR / Issue」ペインの中身。ペイン行よりひと段深くして内包関係を示す
+                // フィルタは「フィード」ペインの中身。ペイン行よりひと段深くして内包関係を示す
                 .padding(.leading, 12)
             }
             .coordinateSpace(name: "sidebarDrop")
@@ -551,7 +551,7 @@ struct PopoverView: View {
         guard sections.count < SectionConfig.maxSections else { return }
         let new = SectionConfig(
             id: UUID(),
-            name: "新しいセクション",
+            name: "新しいフィルタ",
             query: SectionQueryForm().buildQuery(),
             notifyOnNewMatch: true,
             notifyOnCIChange: false,
@@ -574,7 +574,7 @@ struct PopoverView: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     let visibleConfigs = orderedConfigs.filter(\.isVisible)
                     if visibleConfigs.isEmpty {
-                        Text("表示中のセクションがありません(サイドバーから追加・表示できます)")
+                        Text("表示中のフィルタがありません(サイドバーから追加・表示できます)")
                             .font(.system(size: 12))
                             .foregroundStyle(.tertiary)
                             .padding(12)
@@ -1737,7 +1737,7 @@ private struct SidebarRow: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .help("セクション設定")
+                .help("フィルタ設定")
                 Button(action: onToggleVisibility) {
                     Image(systemName: config.isVisible ? "eye" : "eye.slash")
                         .font(.system(size: 12))
@@ -1788,7 +1788,7 @@ struct InlineSectionEditor: View {
                     }
                 )
             } else {
-                Text("セクションが見つかりません")
+                Text("フィルタが見つかりません")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
