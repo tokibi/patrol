@@ -65,7 +65,13 @@ final class AppController {
     private var pollingTask: Task<Void, Never>?
     private var sleepTask: Task<Void, Never>?
     private var rightClickMonitor: Any?
+    private var leftClickMonitor: Any?
     private var service: PollingService?
+    /// 中央表示モードのパネル。モードに関わらず常に持ち、表示はトリガー側で分岐する
+    private lazy var centeredPanel = CenteredPanelController(controller: self)
+
+    /// 表示モード変更の通知(MenuBarExtraコンテンツの世代更新に使う)
+    static let displayModeChangedNotification = Notification.Name("displayModeChanged")
 
     func start() {
         migrateLegacyEndpointIfNeeded()
@@ -75,6 +81,17 @@ final class AppController {
         state.timelineEvents = timelineStore.load()
         notificationPresenter.requestAuthorization()
         installStatusItemMenu()
+        installCenteredModeClickIntercept()
+        #if DEBUG
+        // 開発用: 分散通知でポップオーバー/パネルをトグルする(挙動の自動検証に使う)
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.tokibi.GHMenubar.debug.togglePopover"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.togglePopover() }
+        }
+        #endif
         KeyboardShortcuts.onKeyUp(for: .togglePopover) { [weak self] in
             self?.togglePopover()
         }
@@ -87,11 +104,60 @@ final class AppController {
     /// ステータスアイテムのボタンを探してperformClickする(右クリックメニューと同系統の回避策)。
     /// クリック自体がトグルなので開閉どちらもこれ1つで足り、ボタンが見つからなければ何もしない。
     private func togglePopover() {
+        if DisplayMode.load() == .centered {
+            centeredPanel.toggle()
+            return
+        }
+        clickStatusItem()
+    }
+
+    /// メニューバーモードのトグル実体: ステータスアイテムのボタンをprogrammaticにクリックする。
+    private func clickStatusItem() {
         guard let window = NSApp.windows.first(where: { $0.className.contains("NSStatusBarWindow") }),
               let button = Self.statusBarButton(in: window.contentView) else { return }
         // 開く方向ではポップオーバーにキーフォーカスを移す(閉じる方向では効果がないだけで無害)
         NSApp.activate()
         button.performClick(nil)
+    }
+
+    /// 中央モード時、ステータスアイコンへの左クリックを横取りしてパネルをトグルする。
+    /// down/up両方を消費してMenuBarExtraのウィンドウを開かせない(右クリックメニューと同系統)。
+    /// パネル表示中にアイコンをクリックした場合、モニタはキー喪失(windowDidResignKey)より
+    /// 先にイベントを受けるため、isVisible=trueのままclose()が選ばれる(閉→即再開を防ぐ)
+    private func installCenteredModeClickIntercept() {
+        leftClickMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .leftMouseUp]
+        ) { [weak self] event in
+            let handled = MainActor.assumeIsolated { () -> Bool in
+                guard DisplayMode.load() == .centered,
+                      let window = event.window,
+                      window.className.contains("NSStatusBarWindow") else { return false }
+                if event.type == .leftMouseDown {
+                    self?.centeredPanel.toggle()
+                }
+                return true
+            }
+            return handled ? nil : event
+        }
+    }
+
+    /// 表示モードの変更を反映する(設定画面から呼ばれる)。表示中のプレゼンテーションは
+    /// いったん閉じ、MenuBarExtra側は世代通知で@Stateを作り直す(SPEC「表示モード」)
+    func displayModeChanged() {
+        switch DisplayMode.load() {
+        case .menuBar:
+            centeredPanel.tearDown()
+        case .centered:
+            closeMenuBarPopoverIfOpen()
+        }
+        NotificationCenter.default.post(name: Self.displayModeChangedNotification, object: nil)
+    }
+
+    private func closeMenuBarPopoverIfOpen() {
+        guard NSApp.windows.contains(where: {
+            $0.className.contains("MenuBarExtraWindow") && $0.isVisible
+        }) else { return }
+        clickStatusItem()
     }
 
     private static func statusBarButton(in view: NSView?) -> NSStatusBarButton? {

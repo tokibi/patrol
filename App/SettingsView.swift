@@ -26,6 +26,7 @@ struct GeneralSettingsView: View {
                 }
                 .onChange(of: displayMode) { _, mode in
                     mode.save()
+                    controller.displayModeChanged()
                 }
                 Toggle("ログイン時に自動起動", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, enabled in

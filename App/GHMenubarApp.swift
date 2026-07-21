@@ -4,6 +4,9 @@ import Core
 @main
 struct GHMenubarApp: App {
     @State private var controller: AppController
+    /// 表示モード切替のたびに増やし、MenuBarExtraコンテンツの@State(ペイン幅等)を
+    /// UserDefaultsの最新値から作り直す(中央パネル側での変更を反映する)
+    @State private var menuBarContentGeneration = 0
 
     init() {
         // ログをファイルにリダイレクトしたとき即時に出るよう行バッファリングにする
@@ -19,6 +22,12 @@ struct GHMenubarApp: App {
     var body: some Scene {
         MenuBarExtra {
             PopoverView(controller: controller)
+                .id(menuBarContentGeneration)
+                .onReceive(
+                    NotificationCenter.default.publisher(for: AppController.displayModeChangedNotification)
+                ) { _ in
+                    menuBarContentGeneration += 1
+                }
         } label: {
             MenuBarLabel(state: controller.state)
         }

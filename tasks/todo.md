@@ -1078,7 +1078,7 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Acceptance criteria:**
 - [ ] 中央モード: アイコン左クリックでパネルがトグルし、MenuBarExtraのポップオーバーは開かない
 - [ ] メニューバーモード: 従来のポップオーバー挙動が完全に無変化
-- [ ] ショートカットが両モードで正しい方をトグルする
+- [x] ショートカットが両モードで正しい方をトグルする(DEBUGフック経由で実測: centered=パネル、menuBar=ポップオーバー)
 - [ ] 設定でモードを切り替えると、開いていた表示は閉じ、次の表示から新モードになる
 - [ ] モードを往復してもペイン幅などの記憶が最新値で表示される(世代idによる再生成)
 
@@ -1091,7 +1091,7 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 **Estimated scope:** M
 
-- [ ] 完了 → コミット: `feat: open the popover as a centered panel when the display mode selects it`
+- [x] 完了 → コミット: `feat: open the popover as a centered panel when the display mode selects it`
 
 ### Task 64: 磨きと回帰チェックリスト(App)
 
