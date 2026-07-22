@@ -26,6 +26,8 @@ struct PopoverView: View {
         UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSidebarChannels) ?? []
     )
     @State private var dropTargetID: String?
+    /// 行ターゲットの下半分にいる(= 対象の後ろに挿入する)
+    @State private var dropAfterTarget = false
     /// サイドバー行のビューポート座標フレーム(ドロップ先判定用)
     @State private var sidebarRowFrames: [String: CGRect] = [:]
     /// ドラッグ並び替え中のセクションid(uuidString)。ドラッグ中の行を薄く表示する
@@ -215,7 +217,7 @@ struct PopoverView: View {
                                 )
                             })
                             .overlay(alignment: .bottom) {
-                                // 見出しへのドロップ = グループ末尾への挿入なので、線は下辺に出す
+                                // 見出しへのドロップ = グループ先頭への挿入なので、線は下辺に出す
                                 if draggingSectionID != nil, dropTargetID == "header:\(key)" {
                                     RoundedRectangle(cornerRadius: 1)
                                         .fill(Color.accentColor)
@@ -264,15 +266,23 @@ struct PopoverView: View {
                 SidebarReorderHandle(
                     rowFrames: sidebarRowFrames,
                     onBegin: { draggingSectionID = $0 },
-                    onUpdate: { y in dropTargetID = sidebarDropTarget(atY: y) },
-                    onEnd: { y in
-                        defer {
-                            draggingSectionID = nil
-                            dropTargetID = nil
+                    onUpdate: { y in
+                        dropTargetID = sidebarDropTarget(atY: y)
+                        if let id = dropTargetID, let frame = sidebarRowFrames[id] {
+                            dropAfterTarget = y >= frame.midY
                         }
-                        guard let dragged = draggingSectionID,
-                              let target = sidebarDropTarget(atY: y) else { return }
-                        moveFilter(draggedID: dragged, target: target)
+                    },
+                    onEnd: { y in
+                        let dragged = draggingSectionID
+                        draggingSectionID = nil
+                        dropTargetID = nil
+                        guard let dragged, let target = sidebarDropTarget(atY: y) else { return }
+                        // 薄表示の解除を先に単独の描画パスでコミットしてから移動する。
+                        // 同一パスに「グループ間の行移動」と「opacityの変更」が同居すると、
+                        // LazyVStackが移動だけ適用して属性更新を落とすことがある(2026-07-23実測)
+                        Task { @MainActor in
+                            moveFilter(draggedID: dragged, target: target)
+                        }
                     }
                 )
             }
@@ -707,22 +717,20 @@ struct PopoverView: View {
             ?? ordered.min { abs($0.value.midY - y) < abs($1.value.midY - y) }?.key
     }
 
-    /// 挿入線を出す辺。moveFilterの挿入位置(下方向ドラッグ=対象の後ろ、上方向=前)と
+    /// 挿入線を出す辺。moveFilterの挿入位置(対象行の上半分=前、下半分=後ろ)と
     /// 一致させる。ドラッグ中の行自身の上では出さない(ドロップしても動かないため)
     private func dropIndicatorEdge(for config: SectionConfig) -> Edge? {
         guard dropTargetID == config.id.uuidString,
               let dragging = draggingSectionID,
               dragging != dropTargetID else { return nil }
-        let order = orderedConfigs.map(\.id.uuidString)
-        guard let from = order.firstIndex(of: dragging),
-              let to = order.firstIndex(of: config.id.uuidString) else { return nil }
-        return from < to ? .bottom : .top
+        return dropAfterTarget ? .bottom : .top
     }
 
-    /// ドロップ先へ移動する。行へのドロップは前後に挿入し(下方向へのドラッグは後ろ、上方向は前)、
+    /// ドロップ先へ移動する。行へのドロップは前後に挿入し(対象行の上半分=前、下半分=後ろ)、
     /// グループをまたぐ場合は所属チャンネルも付け替える。グループ見出しへのドロップは
-    /// そのグループの末尾に入れる。保存順は表示(チャンネルグループ)の平坦化順に揃え、
-    /// 一覧ペインも同じ順になる。保存先は設定画面と同じstoreなので双方向に同期する。
+    /// そのグループの先頭に入れる(挿入線が見出しの下辺に出るのと一致させる)。
+    /// 保存順は表示(チャンネルグループ)の平坦化順に揃え、一覧ペインも同じ順になる。
+    /// 保存先は設定画面と同じstoreなので双方向に同期する。
     private func moveFilter(draggedID: String, target: String) {
         guard target != draggedID else { return }
         var sections = SectionConfigStore().load()
@@ -735,15 +743,11 @@ struct PopoverView: View {
         if target.hasPrefix("header:") {
             let key = String(target.dropFirst("header:".count))
             moved.channelID = state.channels.first { $0.id.uuidString == key }?.id
-            insertionIndex = endIndex(ofGroup: key, in: sections)
+            insertionIndex = startIndex(ofGroup: key, in: sections)
         } else if let targetConfig = rest.first(where: { $0.id.uuidString == target }) {
             moved.channelID = resolvedChannelID(of: targetConfig)
-            // 方向は移動前の表示順で判定する(下方向へのドラッグ=対象の後ろに入る)
-            let displayBefore = orderedConfigs.map(\.id.uuidString)
-            let insertsAfter = (displayBefore.firstIndex(of: draggedID) ?? 0)
-                < (displayBefore.firstIndex(of: target) ?? 0)
             let targetIndex = rest.firstIndex { $0.id.uuidString == target }!
-            insertionIndex = insertsAfter ? targetIndex + 1 : targetIndex
+            insertionIndex = dropAfterTarget ? targetIndex + 1 : targetIndex
         } else {
             return
         }
@@ -753,15 +757,15 @@ struct PopoverView: View {
         state.configs = rest
     }
 
-    /// グループ末尾の挿入位置(= そのグループまでの件数の累計)。
+    /// グループ先頭の挿入位置(= 前方グループの件数の累計)。
     /// 見つからないグループ(空になった未所属など)は全体の末尾に落とす
-    private func endIndex(ofGroup key: String, in configs: [SectionConfig]) -> Int {
+    private func startIndex(ofGroup key: String, in configs: [SectionConfig]) -> Int {
         var position = 0
         for group in channelGroups(configs) {
-            position += group.configs.count
             if Self.groupKey(group.channel) == key {
                 return position
             }
+            position += group.configs.count
         }
         return position
     }
