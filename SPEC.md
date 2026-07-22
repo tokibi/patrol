@@ -3,6 +3,7 @@
 GitHubのPR・issue・通知をMacのメニューバーから監視する常駐アプリ。
 
 実装計画は `tasks/plan.md`、タスクリストは `tasks/todo.md` を参照。
+内部のデータ取得からイベント生成までの解説は `docs/event-pipeline.md` にある。
 
 ## Objective
 
@@ -96,6 +97,8 @@ gh-menubar/
 ├── tasks/                   # 実装計画とタスクリスト(どう作るか)
 │   ├── plan.md
 │   └── todo.md
+├── docs/                    # 開発者向け解説
+│   └── event-pipeline.md    # 取得データからイベント生成までのデータフロー
 ├── project.yml              # XcodeGen定義(xcodeprojは生成物)
 ├── Core/                    # ローカルSwift Package(ロジック全部)
 │   ├── Package.swift
