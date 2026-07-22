@@ -28,9 +28,6 @@ struct SectionEditorView: View {
             Form {
                 Section {
                     TextField("名前", text: $section.name)
-                    LabeledContent("アイコン") {
-                        SymbolPalettePicker(selection: $section.symbolName)
-                    }
                     // ホストが1つ(github.comのみ)なら選択の余地がないので出さない
                     if hosts.count > 1 {
                         Picker("ホスト", selection: $section.hostID) {

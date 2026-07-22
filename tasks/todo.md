@@ -1410,6 +1410,22 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 - [x] 完了 → コミット: `feat: replace filter toggles with channel picker`
 
+### Task 81: フィルタのアイコン廃止 — サイドバーは名前+件数(2026-07-23追加)
+
+**Description:** アイコンの役割がチャンネルに移ったため、フィルタからアイコン設定を撤廃する。`SectionConfig.symbolName` と `TimelineEvent.sectionSymbolName`(UI未使用)を削除し、エディタのアイコンパレット行を除去。サイドバー行とフィード見出しのアイコンを取り、フィルタ名+件数だけの表示にする。旧保存データの余分キーはデコードで無視される(移行なし)。
+
+**Acceptance criteria:**
+- [x] `SectionConfig` にsymbolNameがなく、旧JSON(symbolNameキーあり)がそのままデコードできる
+- [x] フィルタエディタにアイコンパレットが出ない(チャンネル編集には残る)
+- [x] サイドバー行・フィード見出しがフィルタ名+件数の表示になる
+
+**Verification:**
+- [x] `cd Core && swift test` がパス + ビルド成功
+
+**Dependencies:** Task 80 / **Files:** `Core/Sources/Core/Sections.swift`, `Core/Sources/Core/Channels.swift`, `Core/Sources/Core/Timeline.swift`, テスト2本, `App/SectionEditorView.swift`, `App/PopoverView.swift`, `SPEC.md`, `docs/filters-and-channels.md` / **Scope:** M
+
+- [x] 完了 → コミット: `feat: drop per-filter icons and show name with count in sidebar`
+
 ## Checkpoint 14: チャンネル完成
 
 - [x] `cd Core && swift test` 全件パス(142テスト)
@@ -1417,3 +1433,4 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 - [ ] 2フィルタを同一チャンネルに入れ、共通マッチがあるとき件数がユニーク合算になる(ユーザー確認)
 - [ ] 通知専用チャンネル(表示オフ)で、メニューバーに出ずmacOS通知だけ届く(ユーザー確認)
 - [ ] SPEC.md Success Criteriaのチャンネル3項目(管理UI・合算・不変条件)を確認(ユーザー確認)
+- [ ] サイドバーがフィルタ名+件数の表示になっている(ユーザー確認)

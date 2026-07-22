@@ -584,9 +584,6 @@ struct PopoverView: View {
                     .foregroundStyle(.tertiary)
                     .rotationEffect(isCollapsed ? .zero : .degrees(90))
                     .frame(width: 18)
-                Image(systemName: config.symbolName)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
                 Text(config.name)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.secondary)
@@ -1295,10 +1292,6 @@ private struct SidebarRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: config.symbolName)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .frame(width: 18)
             Text(config.name)
                 .font(.system(size: 14))
                 .foregroundStyle(config.isVisible ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))

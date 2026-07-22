@@ -5,8 +5,6 @@ import Foundation
 public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
     public var id: UUID
     public var name: String
-    /// セクションのアイコン(SF Symbol名)。一覧・ポップオーバーで使う(メニューバーはチャンネルのアイコン)
-    public var symbolName: String
     /// GitHub検索クエリ(保存形式はこれに統一。フォームUIはこれを生成する)
     public var query: String
     /// ポップオーバーの一覧に表示する(表示専用。ポーリング・ルーティングには影響しない)
@@ -16,12 +14,9 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
     /// 所属チャンネル(`ChannelConfig.id`)。nil = 未所属(ポップオーバー表示専用)
     public var channelID: UUID?
 
-    public static let defaultSymbolName = "tray.full"
-
     public init(
         id: UUID,
         name: String,
-        symbolName: String = SectionConfig.defaultSymbolName,
         query: String,
         isVisible: Bool = true,
         hostID: UUID? = nil,
@@ -29,7 +24,6 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
     ) {
         self.id = id
         self.name = name
-        self.symbolName = symbolName
         self.query = query
         self.isVisible = isVisible
         self.hostID = hostID
@@ -41,15 +35,13 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
         self.init(
             id: try container.decode(UUID.self, forKey: .id),
             name: try container.decode(String.self, forKey: .name),
-            // symbolName(Phase 6)/isVisible(Phase 7)導入以前の保存データはキーがないためデフォルト補完
-            symbolName: try container.decodeIfPresent(String.self, forKey: .symbolName)
-                ?? SectionConfig.defaultSymbolName,
             query: try container.decode(String.self, forKey: .query),
+            // isVisible(Phase 7)導入以前の保存データはキーがないためデフォルト補完
             isVisible: try container.decodeIfPresent(Bool.self, forKey: .isVisible) ?? true,
             // hostID(Phase 9)導入以前の保存データはキーがない → github.com(nil)
             hostID: try container.decodeIfPresent(UUID.self, forKey: .hostID),
             // channelID(Phase 16)導入以前の保存データはキーがない → 未所属(nil)。
-            // 同時に撤廃した旧通知・バッジトグルのキーは読まずに捨てる
+            // 撤廃済みの旧キー(通知・バッジトグル、symbolName)は読まずに捨てる
             channelID: try container.decodeIfPresent(UUID.self, forKey: .channelID)
         )
     }
@@ -87,20 +79,17 @@ public final class SectionConfigStore {
         SectionConfig(
             id: UUID(uuidString: "9DA9DE28-0000-4000-8000-000000000001")!,
             name: "レビュー依頼",
-            symbolName: "eye",
             query: "is:open is:pr review-requested:@me",
             channelID: ChannelConfig.defaultChannel.id
         ),
         SectionConfig(
             id: UUID(uuidString: "9DA9DE28-0000-4000-8000-000000000002")!,
             name: "自分のPR",
-            symbolName: "paperplane",
             query: "is:open is:pr author:@me"
         ),
         SectionConfig(
             id: UUID(uuidString: "9DA9DE28-0000-4000-8000-000000000003")!,
             name: "アサインissue",
-            symbolName: "smallcircle.filled.circle",
             query: "is:open is:issue assignee:@me"
         ),
     ]

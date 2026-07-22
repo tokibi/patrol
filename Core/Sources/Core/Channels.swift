@@ -16,10 +16,12 @@ public struct ChannelConfig: Equatable, Identifiable, Sendable, Codable {
     /// 承認・要修正で通知
     public var notifyOnReviewDecision: Bool
 
+    public static let defaultSymbolName = "tray.full"
+
     public init(
         id: UUID,
         name: String,
-        symbolName: String = SectionConfig.defaultSymbolName,
+        symbolName: String = ChannelConfig.defaultSymbolName,
         showsInMenuBar: Bool = true,
         notifyOnNewMatch: Bool = false,
         notifyOnCIChange: Bool = false,

@@ -47,7 +47,6 @@ final class SectionConfigStoreTests: XCTestCase {
 
     func testConfigCodableRoundTrip() throws {
         var section = TestData.section()
-        section.symbolName = "flag"
         section.isVisible = false
         section.hostID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000001")!
         section.channelID = UUID(uuidString: "CCCCCCCC-0000-4000-8000-000000000001")!
@@ -59,17 +58,16 @@ final class SectionConfigStoreTests: XCTestCase {
     }
 
     func testDecodingLegacyJSONFillsDefaults() throws {
-        // Phase 5時点の保存データにはsymbolName/isVisible/hostIDがない
+        // Phase 5時点の保存データにはisVisible/hostIDがなく、撤廃済みの旧キー(トグル・symbolName)が残っている
         let legacy = #"""
         {"id": "00000000-0000-0000-0000-000000000001", "name": "旧セクション",
-         "query": "is:open is:pr author:@me",
+         "query": "is:open is:pr author:@me", "symbolName": "flag",
          "notifyOnNewMatch": true, "notifyOnCIChange": false,
          "notifyOnReviewDecision": false, "includeInBadge": true}
         """#
 
         let decoded = try JSONDecoder().decode(SectionConfig.self, from: Data(legacy.utf8))
 
-        XCTAssertEqual(decoded.symbolName, "tray.full")
         XCTAssertTrue(decoded.isVisible)
         XCTAssertEqual(decoded.name, "旧セクション")
         XCTAssertNil(decoded.hostID, "hostIDなしの旧データはgithub.com(nil)扱い")
@@ -97,8 +95,4 @@ final class SectionConfigStoreTests: XCTestCase {
         XCTAssertNil(presets[2].channelID, "アサインissueは未所属")
     }
 
-    func testPresetsHaveDistinctSymbols() {
-        let symbols = SectionConfigStore.presets.map(\.symbolName)
-        XCTAssertEqual(symbols.count, Set(symbols).count, "プリセットのアイコンは重複しない")
-    }
 }

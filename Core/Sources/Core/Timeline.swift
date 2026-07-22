@@ -19,7 +19,6 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
     public let kind: Kind
     /// 通知由来のイベントはフィルタに属さないためnil
     public let sectionName: String?
-    public let sectionSymbolName: String?
     public let title: String
     /// "owner/name" 形式
     public let repository: String
@@ -37,7 +36,6 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         occurredAt: Date,
         kind: Kind,
         sectionName: String?,
-        sectionSymbolName: String?,
         title: String,
         repository: String,
         number: Int?,
@@ -50,7 +48,6 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         self.occurredAt = occurredAt
         self.kind = kind
         self.sectionName = sectionName
-        self.sectionSymbolName = sectionSymbolName
         self.title = title
         self.repository = repository
         self.number = number
@@ -74,7 +71,6 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
                     occurredAt: date,
                     kind: .newMatch,
                     sectionName: section.name,
-                    sectionSymbolName: section.symbolName,
                     title: issue.title,
                     repository: issue.repository,
                     number: issue.number,
@@ -96,7 +92,6 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
                 occurredAt: date,
                 kind: .notification,
                 sectionName: nil,
-                sectionSymbolName: nil,
                 title: item.title,
                 repository: item.repository,
                 number: nil,
@@ -116,7 +111,6 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
             occurredAt: date,
             kind: kind,
             sectionName: section.name,
-            sectionSymbolName: section.symbolName,
             title: pr.title,
             repository: pr.repository,
             number: pr.number,
