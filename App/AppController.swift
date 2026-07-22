@@ -35,6 +35,7 @@ final class AppController {
         static let restBaseURL = "restBaseURL"                      // String(同上)
         static let notifyNewNotification = "notifyNewNotification"  // Bool(旧全体設定。ホスト別notifyOnNewNotificationへ移行済み)
         static let collapsedSections = "collapsedSections"          // [String](折りたたみ中のセクションid)
+        static let collapsedSidebarChannels = "collapsedSidebarChannels"  // [String](折りたたみ中のサイドバーグループ。チャンネルid or "unaffiliated")
         static let collapsedNotificationHosts = "collapsedNotificationHosts"  // [String](旧通知タブのホスト折りたたみ。タブ廃止後は未使用)
         static let notificationGroupHeights = "notificationGroupHeights"  // [String: Double](旧通知タブのグループ高さ配分。タブ廃止後は未使用)
         static let notificationsPaneVisible = "notificationsPaneVisible"  // Bool(旧2ペイン開閉。rightPane*への初回移行にのみ読む)

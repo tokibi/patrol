@@ -21,6 +21,10 @@ struct PopoverView: View {
     @State private var collapsedSectionIDs: Set<String> = Set(
         UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSections) ?? []
     )
+    /// 折りたたみ中のサイドバーグループ(チャンネルのuuidStringまたは"unaffiliated")
+    @State private var collapsedSidebarGroupIDs: Set<String> = Set(
+        UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSidebarChannels) ?? []
+    )
     @State private var dropTargetID: String?
     /// サイドバー行のビューポート座標フレーム(ドロップ先判定用)
     @State private var sidebarRowFrames: [String: CGRect] = [:]
@@ -200,45 +204,60 @@ struct PopoverView: View {
             .padding(.top, 6)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 1) {
-                    let groups = hostGroups(state.configs)
-                    ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
-                        if let host = group.host {
-                            sidebarHostLabel(host, isFirst: index == 0)
-                        } else if groups.count > 1 {
-                            // 削除済みホストを参照するセクション。見出しなしだと直前のホストに紛れる
-                            sidebarHostLabel(nil, isFirst: index == 0)
-                        }
-                        ForEach(group.configs) { config in
-                            SidebarRow(
-                                config: config,
-                                count: sectionItems(config.id).count,
-                                onSelect: { jumpToSection(config) },
-                                onEdit: { openEditor(config.id) },
-                                onToggleVisibility: { toggleVisibility(config.id) }
-                            )
-                            .opacity(draggingSectionID == config.id.uuidString ? 0.5 : 1)
+                    hostIssueLines
+                    let groups = channelGroups(state.configs)
+                    ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+                        let key = Self.groupKey(group.channel)
+                        sidebarChannelHeader(group)
                             .background(GeometryReader { geometry in
                                 Color.clear.preference(
                                     key: SidebarRowFramePreference.self,
-                                    value: [config.id.uuidString: geometry.frame(in: .named("sidebarDrop"))]
+                                    value: ["header:\(key)": geometry.frame(in: .named("sidebarDrop"))]
                                 )
                             })
-                            .overlay {
-                                if let edge = dropIndicatorEdge(for: config) {
+                            .overlay(alignment: .bottom) {
+                                // 見出しへのドロップ = グループ末尾への挿入なので、線は下辺に出す
+                                if draggingSectionID != nil, dropTargetID == "header:\(key)" {
                                     RoundedRectangle(cornerRadius: 1)
                                         .fill(Color.accentColor)
                                         .frame(height: 2)
-                                        .frame(
-                                            maxHeight: .infinity,
-                                            alignment: edge == .bottom ? .bottom : .top
-                                        )
+                                }
+                            }
+                        if !collapsedSidebarGroupIDs.contains(key) {
+                            ForEach(group.configs) { config in
+                                SidebarRow(
+                                    config: config,
+                                    count: sectionItems(config.id).count,
+                                    onSelect: { jumpToSection(config) },
+                                    onEdit: { openEditor(config.id) },
+                                    onToggleVisibility: { toggleVisibility(config.id) }
+                                )
+                                // フィルタはチャンネルグループの中身。見出しよりひと段深くする
+                                .padding(.leading, 14)
+                                .opacity(draggingSectionID == config.id.uuidString ? 0.5 : 1)
+                                .background(GeometryReader { geometry in
+                                    Color.clear.preference(
+                                        key: SidebarRowFramePreference.self,
+                                        value: [config.id.uuidString: geometry.frame(in: .named("sidebarDrop"))]
+                                    )
+                                })
+                                .overlay {
+                                    if let edge = dropIndicatorEdge(for: config) {
+                                        RoundedRectangle(cornerRadius: 1)
+                                            .fill(Color.accentColor)
+                                            .frame(height: 2)
+                                            .frame(
+                                                maxHeight: .infinity,
+                                                alignment: edge == .bottom ? .bottom : .top
+                                            )
+                                    }
                                 }
                             }
                         }
                     }
                 }
                 .padding(6)
-                // フィルタは「フィード」ペインの中身。ペイン行よりひと段深くして内包関係を示す
+                // フィルタ一覧は「フィード」ペインの中身。ペイン行よりひと段深くして内包関係を示す
                 .padding(.leading, 12)
             }
             .coordinateSpace(name: "sidebarDrop")
@@ -254,9 +273,8 @@ struct PopoverView: View {
                             dropTargetID = nil
                         }
                         guard let dragged = draggingSectionID,
-                              let target = sidebarDropTarget(atY: y),
-                              let targetUUID = UUID(uuidString: target) else { return }
-                        moveSection(draggedID: dragged, targetID: targetUUID)
+                              let target = sidebarDropTarget(atY: y) else { return }
+                        moveFilter(draggedID: dragged, target: target)
                     }
                 )
             }
@@ -273,26 +291,73 @@ struct PopoverView: View {
         .frame(width: sidebarWidth)
     }
 
-    /// ホストのグループ見出し(2ホスト以上のときのみ)。障害中はグレーの注記を添える
-    /// (色は灯さない — アプリ内で行動できない継続状態のため)。
-    /// nilは削除済みホストを参照するセクションのグループ(「不明なホスト」)
-    private func sidebarHostLabel(_ host: GitHubHost?, isFirst: Bool) -> some View {
-        let issue = host.flatMap { host in state.snapshot?.hostIssues.first { $0.hostID == host.id } }
-        return HStack(spacing: 4) {
-            Text(host?.hostname ?? "不明なホスト")
-                .foregroundStyle(.tertiary)
-            if let issue {
-                Text("·")
-                    .foregroundStyle(.quaternary)
-                Text(issue.message)
-                    .foregroundStyle(.tertiary)
+    /// ホスト障害の注記(旧ホスト見出しから移設)。グレーのまま灯さない
+    /// (色は行動を促す合図に取ってあり、障害はアプリ内で行動できない継続状態のため)
+    @ViewBuilder
+    private var hostIssueLines: some View {
+        if let issues = state.snapshot?.hostIssues, !issues.isEmpty {
+            ForEach(issues) { issue in
+                HStack(spacing: 4) {
+                    Text(issue.hostname)
+                        .foregroundStyle(.tertiary)
+                    Text("·")
+                        .foregroundStyle(.quaternary)
+                    Text(issue.message)
+                        .foregroundStyle(.tertiary)
+                }
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+                .padding(.leading, 8)
+                .padding(.bottom, 3)
             }
         }
-        .font(.system(size: 11, weight: .medium))
-        .lineLimit(1)
-        .padding(.leading, 8)
-        .padding(.top, isFirst ? 4 : 12)
-        .padding(.bottom, 3)
+    }
+
+    /// チャンネルのグループ見出し。クリックで折りたたみ、件数はグループ内のユニークなアイテム数。
+    /// nilは「未所属」グループ(未所属フィルタがあるときだけ末尾に出る)
+    private func sidebarChannelHeader(
+        _ group: (channel: ChannelConfig?, configs: [SectionConfig])
+    ) -> some View {
+        let key = Self.groupKey(group.channel)
+        let isCollapsed = collapsedSidebarGroupIDs.contains(key)
+        let count = Set(group.configs.flatMap { sectionItems($0.id) }.map(\.id)).count
+        return HStack(spacing: 6) {
+            Image(systemName: "chevron.right")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.tertiary)
+                .rotationEffect(isCollapsed ? .zero : .degrees(90))
+                .frame(width: 14)
+            if let channel = group.channel {
+                Image(systemName: channel.symbolName)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+            Text(group.channel?.name ?? "未所属")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text("\(count)")
+                .font(.system(size: 11, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(.tertiary)
+            Spacer(minLength: 4)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .onTapGesture { toggleSidebarGroup(key) }
+    }
+
+    private func toggleSidebarGroup(_ key: String) {
+        withAnimation(.easeOut(duration: 0.15)) {
+            if !collapsedSidebarGroupIDs.insert(key).inserted {
+                collapsedSidebarGroupIDs.remove(key)
+            }
+        }
+        UserDefaults.standard.set(
+            Array(collapsedSidebarGroupIDs),
+            forKey: AppController.DefaultsKey.collapsedSidebarChannels
+        )
     }
 
     // MARK: - Pane resizing(各ペインが自分の幅を持ち、全体幅は導出する)
@@ -414,38 +479,36 @@ struct PopoverView: View {
         state.snapshot?.sections.first { $0.id == id }?.items ?? []
     }
 
-    // MARK: - Host grouping(ホスト2つ以上のときサイドバー・一覧をホスト別に表示する)
+    // MARK: - Channel grouping(サイドバーは所属チャンネルごとにフィルタをまとめる)
 
-    /// ホストごとの表示グループ。セクションの相対順は保存順を保つ。
-    /// ホスト1つならラベルなしの1グループ(従来と同じ見た目)。
-    /// セクションを持たないホストは出さない(サイドバーはあくまでセクションの一覧)。
-    /// 一覧にないホストを参照するセクションは「不明なホスト」として末尾にまとめる
-    private func hostGroups(_ configs: [SectionConfig]) -> [(host: GitHubHost?, configs: [SectionConfig])] {
-        let hosts = state.hosts
-        guard hosts.count > 1 else { return [(nil, configs)] }
-        var groups: [(host: GitHubHost?, configs: [SectionConfig])] = hosts
-            .map { host in
-                (host, configs.filter { ($0.hostID ?? GitHubHost.dotCom.id) == host.id })
-            }
-            .filter { !$0.configs.isEmpty }
-        let knownIDs = Set(hosts.map(\.id))
-        let orphans = configs.filter { config in
-            guard let hostID = config.hostID else { return false }
-            return !knownIDs.contains(hostID)
+    /// 未所属グループのUserDefaultsキー・ドロップ判定用の識別子
+    private static let unaffiliatedGroupKey = "unaffiliated"
+
+    private static func groupKey(_ channel: ChannelConfig?) -> String {
+        channel?.id.uuidString ?? unaffiliatedGroupKey
+    }
+
+    /// チャンネルごとの表示グループ。フィルタの相対順は保存順を保つ。
+    /// 空のチャンネルも出す(ドロップで所属させる先になる)。
+    /// 未所属(channelID nil、削除済みチャンネル参照)は末尾の「未所属」グループにまとめる
+    private func channelGroups(_ configs: [SectionConfig]) -> [(channel: ChannelConfig?, configs: [SectionConfig])] {
+        var groups: [(channel: ChannelConfig?, configs: [SectionConfig])] = state.channels.map { channel in
+            (channel, configs.filter { $0.channelID == channel.id })
         }
-        if !orphans.isEmpty {
-            groups.append((nil, orphans))
+        let knownIDs = Set(state.channels.map(\.id))
+        let unaffiliated = configs.filter { config in
+            guard let channelID = config.channelID else { return true }
+            return !knownIDs.contains(channelID)
         }
-        // セクションが1ホストに集中しているなら見出しは情報を持たない(従来と同じ見た目に)
-        if groups.count <= 1 {
-            return [(nil, groups.first?.configs ?? [])]
+        if !unaffiliated.isEmpty {
+            groups.append((nil, unaffiliated))
         }
         return groups
     }
 
-    /// ホスト別グループを平坦化した表示順(一覧ペインもサイドバーと同じ順で並べる)
+    /// チャンネルグループを平坦化した表示順(一覧ペインもサイドバーと同じ順で並べる)
     private var orderedConfigs: [SectionConfig] {
-        hostGroups(state.configs).flatMap(\.configs)
+        channelGroups(state.configs).flatMap(\.configs)
     }
 
     /// サイドバー行クリック: 対象セクションを展開して一覧の該当位置へスクロールする。
@@ -661,7 +724,7 @@ struct PopoverView: View {
             ?? ordered.min { abs($0.value.midY - y) < abs($1.value.midY - y) }?.key
     }
 
-    /// 挿入線を出す辺。moveSectionの挿入位置(下方向ドラッグ=対象の後ろ、上方向=前)と
+    /// 挿入線を出す辺。moveFilterの挿入位置(下方向ドラッグ=対象の後ろ、上方向=前)と
     /// 一致させる。ドラッグ中の行自身の上では出さない(ドロップしても動かないため)
     private func dropIndicatorEdge(for config: SectionConfig) -> Edge? {
         guard dropTargetID == config.id.uuidString,
@@ -673,21 +736,58 @@ struct PopoverView: View {
         return from < to ? .bottom : .top
     }
 
-    /// ドロップ先のセクションの位置へ移動する(下方向へのドラッグは後ろに、上方向は前に入る)。
-    /// 保存先は設定画面と同じstoreなので双方向に同期し、表示は即時反映する。
-    private func moveSection(draggedID: String, targetID: UUID) {
-        guard draggedID != targetID.uuidString else { return }
+    /// ドロップ先へ移動する。行へのドロップは前後に挿入し(下方向へのドラッグは後ろ、上方向は前)、
+    /// グループをまたぐ場合は所属チャンネルも付け替える。グループ見出しへのドロップは
+    /// そのグループの末尾に入れる。保存順は表示(チャンネルグループ)の平坦化順に揃え、
+    /// 一覧ペインも同じ順になる。保存先は設定画面と同じstoreなので双方向に同期する。
+    private func moveFilter(draggedID: String, target: String) {
+        guard target != draggedID else { return }
         var sections = SectionConfigStore().load()
-        guard let from = sections.firstIndex(where: { $0.id.uuidString == draggedID }),
-              let target = sections.firstIndex(where: { $0.id == targetID }),
-              from != target else { return }
-        // 表示はホスト別グループなので、ホストをまたぐ移動は意味を持たない(見た目が動かず混乱する)
-        guard (sections[from].hostID ?? GitHubHost.dotCom.id) == (sections[target].hostID ?? GitHubHost.dotCom.id)
-        else { return }
-        let moved = sections.remove(at: from)
-        sections.insert(moved, at: target)
-        SectionConfigStore().save(sections)
-        state.configs = sections
+        guard let fromIndex = sections.firstIndex(where: { $0.id.uuidString == draggedID }) else { return }
+        var moved = sections.remove(at: fromIndex)
+
+        // ドラッグ対象を除いた表示順。この並びに挿入して保存順を表示順に揃える
+        var rest = channelGroups(sections).flatMap(\.configs)
+        let insertionIndex: Int
+        if target.hasPrefix("header:") {
+            let key = String(target.dropFirst("header:".count))
+            moved.channelID = state.channels.first { $0.id.uuidString == key }?.id
+            insertionIndex = endIndex(ofGroup: key, in: sections)
+        } else if let targetConfig = rest.first(where: { $0.id.uuidString == target }) {
+            moved.channelID = resolvedChannelID(of: targetConfig)
+            // 方向は移動前の表示順で判定する(下方向へのドラッグ=対象の後ろに入る)
+            let displayBefore = orderedConfigs.map(\.id.uuidString)
+            let insertsAfter = (displayBefore.firstIndex(of: draggedID) ?? 0)
+                < (displayBefore.firstIndex(of: target) ?? 0)
+            let targetIndex = rest.firstIndex { $0.id.uuidString == target }!
+            insertionIndex = insertsAfter ? targetIndex + 1 : targetIndex
+        } else {
+            return
+        }
+
+        rest.insert(moved, at: insertionIndex)
+        SectionConfigStore().save(rest)
+        state.configs = rest
+    }
+
+    /// グループ末尾の挿入位置(= そのグループまでの件数の累計)。
+    /// 見つからないグループ(空になった未所属など)は全体の末尾に落とす
+    private func endIndex(ofGroup key: String, in configs: [SectionConfig]) -> Int {
+        var position = 0
+        for group in channelGroups(configs) {
+            position += group.configs.count
+            if Self.groupKey(group.channel) == key {
+                return position
+            }
+        }
+        return position
+    }
+
+    /// フィルタの実効的な所属チャンネルid。削除済みチャンネルへの参照は未所属(nil)に読み替える
+    private func resolvedChannelID(of config: SectionConfig) -> UUID? {
+        guard let channelID = config.channelID,
+              state.channels.contains(where: { $0.id == channelID }) else { return nil }
+        return channelID
     }
 
     @ViewBuilder
