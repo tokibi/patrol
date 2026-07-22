@@ -1336,16 +1336,16 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `AppState` に `channels: [ChannelConfig]` を追加し、`badgeSegments` を「showsInMenuBarのチャンネルを並び順に、count = 所属フィルタのitemsのユニークなWorkItem.id数」に再定義する。`hasCIFailure` は「notifyOnCIChangeがオンのチャンネルに所属するフィルタ内にCI失敗PR」に変更する。
 
 **Acceptance criteria:**
-- [ ] 2フィルタを同一チャンネルに所属させ、共通の1アイテムを両方が持つときcountがユニーク数になる(2+2で共通1件なら3)
-- [ ] 表示オフのチャンネルはセグメントに出ない。表示オンで0件のチャンネルはcount 0で出る
-- [ ] hasCIFailureがCI通知オンのチャンネルの所属フィルタだけを見る(未所属フィルタの失敗PRでは立たない)
+- [x] 2フィルタを同一チャンネルに所属させ、共通の1アイテムを両方が持つときcountがユニーク数になる(2+2で共通1件なら3)
+- [x] 表示オフのチャンネルはセグメントに出ない。表示オンで0件のチャンネルはcount 0で出る
+- [x] hasCIFailureがCI通知オンのチャンネルの所属フィルタだけを見る(未所属フィルタの失敗PRでは立たない)
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス
+- [x] `cd Core && swift test` がパス
 
 **Dependencies:** Task 74 / **Files:** `Core/Sources/Core/AppState.swift`, `Core/Tests/CoreTests/AppStateTests.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: derive menu bar segments from channels`
+- [x] 完了 → コミット: `feat: derive menu bar segments from channels`
 
 ### Task 77: SectionConfig — 旧通知・バッジ設定の撤廃(Core)
 
