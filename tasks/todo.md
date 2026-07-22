@@ -1319,17 +1319,17 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `Notifier.contents` を `contents(for:channels:newNotificationEnabledHostIDs:)` に変更する。PR/issue系イベントは `section.channelID` でチャンネルを解決し、チャンネルの通知トグルで絞り込む(未所属・一覧に無いIDは出さない)。同一チャンネル×同一アイテム×同一イベント種別は最初の1件だけに間引く。newMatchのタイトルは「\(channel.name)に追加」に変更。newNotificationのホストトグル制御は従来通り。
 
 **Acceptance criteria:**
-- [ ] 各イベント種別が所属チャンネルのトグルでフィルタされる(newMatch→notifyOnNewMatch / CI系→notifyOnCIChange / レビュー系→notifyOnReviewDecision)
-- [ ] 未所属フィルタ・存在しないchannelIDのイベントは通知にならない
-- [ ] 同一チャンネル内の2フィルタが同じアイテムのnewMatchを出したとき通知は1件。チャンネルが違えば2件
-- [ ] newMatchのタイトルがチャンネル名になり、newNotificationは従来通りホストトグルで制御される
+- [x] 各イベント種別が所属チャンネルのトグルでフィルタされる(newMatch→notifyOnNewMatch / CI系→notifyOnCIChange / レビュー系→notifyOnReviewDecision)
+- [x] 未所属フィルタ・存在しないchannelIDのイベントは通知にならない
+- [x] 同一チャンネル内の2フィルタが同じアイテムのnewMatchを出したとき通知は1件。チャンネルが違えば2件
+- [x] newMatchのタイトルがチャンネル名になり、newNotificationは従来通りホストトグルで制御される
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス
+- [x] `cd Core && swift test` がパス
 
 **Dependencies:** Task 74 / **Files:** `Core/Sources/Core/Notifier.swift`, `Core/Tests/CoreTests/NotifierTests.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: route notifications through channels with dedup`
+- [x] 完了 → コミット: `feat: route notifications through channels with dedup`
 
 ### Task 76: AppState — チャンネル別セグメントとCI警告(Core)
 

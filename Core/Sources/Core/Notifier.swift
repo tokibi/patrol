@@ -13,34 +13,67 @@ public struct NotificationContent: Equatable, Sendable {
 }
 
 public enum Notifier {
-    /// イベントに内包されたセクション設定のトグルでフィルタし、macOS通知向けの内容に変換する。
-    /// 未読通知の新着はセクション外なので、通知を出すホストのid集合で制御する。
+    /// PR/issue系イベントを発生元フィルタの所属チャンネルへルーティングし、
+    /// チャンネルのトグルでフィルタしてmacOS通知向けの内容に変換する。
+    /// 未所属・一覧に無いチャンネルidのイベントは通知しない。
+    /// 同一チャンネル×同一アイテム×同種イベントは最初の1件だけ残す(複数フィルタの重複マッチ対策)。
+    /// 未読通知の新着はチャンネル外なので、通知を出すホストのid集合で制御する。
     public static func contents(
         for events: [Event],
+        channels: [ChannelConfig],
         newNotificationEnabledHostIDs: Set<UUID>
     ) -> [NotificationContent] {
-        events.compactMap { event in
+        let channelByID = Dictionary(channels.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var emitted = Set<EmissionKey>()
+
+        func channel(for section: SectionConfig) -> ChannelConfig? {
+            guard let channelID = section.channelID else { return nil }
+            return channelByID[channelID]
+        }
+        func isFirstEmission(_ channel: ChannelConfig, _ kind: EmissionKey.Kind, _ itemID: String) -> Bool {
+            emitted.insert(EmissionKey(channelID: channel.id, kind: kind, itemID: itemID)).inserted
+        }
+
+        return events.compactMap { event in
             switch event {
-            case let .newMatch(section, item) where section.notifyOnNewMatch:
-                return NotificationContent(title: "\(section.name)に追加", body: body(of: item), url: url(of: item))
-            case let .ciFailed(section, pr) where section.notifyOnCIChange:
+            case let .newMatch(section, item):
+                guard let channel = channel(for: section), channel.notifyOnNewMatch,
+                      isFirstEmission(channel, .newMatch, item.id) else { return nil }
+                return NotificationContent(title: "\(channel.name)に追加", body: body(of: item), url: url(of: item))
+            case let .ciFailed(section, pr):
+                guard let channel = channel(for: section), channel.notifyOnCIChange,
+                      isFirstEmission(channel, .ciFailed, pr.id) else { return nil }
                 return content(title: "CI失敗", pr: pr)
-            case let .ciRecovered(section, pr) where section.notifyOnCIChange:
+            case let .ciRecovered(section, pr):
+                guard let channel = channel(for: section), channel.notifyOnCIChange,
+                      isFirstEmission(channel, .ciRecovered, pr.id) else { return nil }
                 return content(title: "CI回復", pr: pr)
-            case let .reviewApproved(section, pr) where section.notifyOnReviewDecision:
+            case let .reviewApproved(section, pr):
+                guard let channel = channel(for: section), channel.notifyOnReviewDecision,
+                      isFirstEmission(channel, .reviewApproved, pr.id) else { return nil }
                 return content(title: "承認されました", pr: pr)
-            case let .changesRequested(section, pr) where section.notifyOnReviewDecision:
+            case let .changesRequested(section, pr):
+                guard let channel = channel(for: section), channel.notifyOnReviewDecision,
+                      isFirstEmission(channel, .changesRequested, pr.id) else { return nil }
                 return content(title: "修正リクエスト", pr: pr)
-            case let .newNotification(item) where newNotificationEnabledHostIDs.contains(item.hostID):
+            case let .newNotification(item):
+                guard newNotificationEnabledHostIDs.contains(item.hostID) else { return nil }
                 return NotificationContent(
                     title: "新着通知",
                     body: "\(item.repository) \(item.title)",
                     url: item.webURL
                 )
-            default:
-                return nil
             }
         }
+    }
+
+    private struct EmissionKey: Hashable {
+        enum Kind: Hashable {
+            case newMatch, ciFailed, ciRecovered, reviewApproved, changesRequested
+        }
+        let channelID: UUID
+        let kind: Kind
+        let itemID: String
     }
 
     private static func content(title: String, pr: PullRequest) -> NotificationContent {

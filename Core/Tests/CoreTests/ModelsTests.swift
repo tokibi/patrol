@@ -72,7 +72,8 @@ enum TestData {
         notifyCI: Bool = true,
         notifyReview: Bool = true,
         badge: Bool = true,
-        hostID: UUID? = nil
+        hostID: UUID? = nil,
+        channelID: UUID? = nil
     ) -> SectionConfig {
         SectionConfig(
             id: id,
@@ -82,7 +83,8 @@ enum TestData {
             notifyOnCIChange: notifyCI,
             notifyOnReviewDecision: notifyReview,
             includeInBadge: badge,
-            hostID: hostID
+            hostID: hostID,
+            channelID: channelID
         )
     }
 

@@ -3,7 +3,10 @@ import XCTest
 import Core
 
 final class NotifierTests: XCTestCase {
-    private let sec = TestData.section(name: "レビュー待ち")
+    private let channel = TestData.channel(name: "レビュー")
+    private var sec: SectionConfig {
+        TestData.section(name: "レビュー待ち", channelID: channel.id)
+    }
 
     func testMapsEventsToNotificationContents() {
         let pr = TestData.pr(id: "A", title: "Fix bug", repository: "o/r", number: 12)
@@ -16,10 +19,13 @@ final class NotifierTests: XCTestCase {
             .newNotification(notif),
         ]
 
-        let contents = Notifier.contents(for: events, newNotificationEnabledHostIDs: [GitHubHost.dotCom.id])
+        let contents = Notifier.contents(
+            for: events, channels: [channel],
+            newNotificationEnabledHostIDs: [GitHubHost.dotCom.id]
+        )
 
         XCTAssertEqual(contents.count, 4)
-        XCTAssertEqual(contents[0].title, "レビュー待ちに追加")
+        XCTAssertEqual(contents[0].title, "レビューに追加", "newMatchのタイトルはチャンネル名")
         XCTAssertEqual(contents[0].body, "o/r#12 Fix bug")
         XCTAssertEqual(contents[0].url, pr.url)
         XCTAssertEqual(contents[1].body, "o/r#34 Broken")
@@ -38,27 +44,83 @@ final class NotifierTests: XCTestCase {
             .changesRequested(section: sec, pr: pr),
         ]
 
-        let contents = Notifier.contents(for: events, newNotificationEnabledHostIDs: [])
+        let contents = Notifier.contents(for: events, channels: [channel], newNotificationEnabledHostIDs: [])
 
         XCTAssertEqual(contents.map(\.title), ["CI回復", "承認されました", "修正リクエスト"])
     }
 
-    func testSectionTogglesFilterEachEventKind() {
+    func testChannelTogglesFilterEachEventKind() {
         let pr = TestData.pr(id: "A")
-        let muted = TestData.section(notifyNew: false, notifyCI: false, notifyReview: false)
+        let mutedChannel = TestData.channel(
+            id: UUID(uuidString: "CCCCCCCC-0000-4000-8000-000000000002")!,
+            name: "ミュート", notifyNew: false, notifyCI: false, notifyReview: false
+        )
+        let mutedSec = TestData.section(channelID: mutedChannel.id)
         let events: [Event] = [
-            .newMatch(section: muted, item: .pullRequest(pr)),
-            .ciFailed(section: muted, pr: pr),
-            .ciRecovered(section: muted, pr: pr),
-            .reviewApproved(section: muted, pr: pr),
-            .changesRequested(section: muted, pr: pr),
+            .newMatch(section: mutedSec, item: .pullRequest(pr)),
+            .ciFailed(section: mutedSec, pr: pr),
+            .ciRecovered(section: mutedSec, pr: pr),
+            .reviewApproved(section: mutedSec, pr: pr),
+            .changesRequested(section: mutedSec, pr: pr),
             .newMatch(section: sec, item: .pullRequest(pr)),
         ]
 
-        let contents = Notifier.contents(for: events, newNotificationEnabledHostIDs: [])
+        let contents = Notifier.contents(
+            for: events, channels: [channel, mutedChannel],
+            newNotificationEnabledHostIDs: []
+        )
 
-        XCTAssertEqual(contents.map(\.title), ["レビュー待ちに追加"],
-                       "OFFのセクションのイベントは全て落ちる")
+        XCTAssertEqual(contents.map(\.title), ["レビューに追加"],
+                       "全トグルOFFのチャンネルのイベントは全て落ちる")
+    }
+
+    func testUnaffiliatedAndUnknownChannelEventsAreDropped() {
+        let pr = TestData.pr(id: "A")
+        let unaffiliated = TestData.section(name: "未所属")
+        let dangling = TestData.section(name: "宙ぶらりん", channelID: UUID())
+        let events: [Event] = [
+            .newMatch(section: unaffiliated, item: .pullRequest(pr)),
+            .ciFailed(section: dangling, pr: pr),
+        ]
+
+        let contents = Notifier.contents(for: events, channels: [channel], newNotificationEnabledHostIDs: [])
+
+        XCTAssertTrue(contents.isEmpty, "未所属・チャンネル一覧に無いIDのイベントは通知しない")
+    }
+
+    func testDedupesSameItemSameKindWithinChannel() {
+        let pr = TestData.pr(id: "A")
+        let secA = TestData.section(id: UUID(), name: "レビュー依頼", channelID: channel.id)
+        let secB = TestData.section(id: UUID(), name: "メンション", channelID: channel.id)
+        let events: [Event] = [
+            .newMatch(section: secA, item: .pullRequest(pr)),
+            .newMatch(section: secB, item: .pullRequest(pr)),
+        ]
+
+        let contents = Notifier.contents(for: events, channels: [channel], newNotificationEnabledHostIDs: [])
+
+        XCTAssertEqual(contents.count, 1, "同一チャンネル内の同一アイテム同種イベントは1件にまとめる")
+    }
+
+    func testDoesNotDedupeAcrossChannelsOrKinds() {
+        let pr = TestData.pr(id: "A")
+        let other = TestData.channel(
+            id: UUID(uuidString: "CCCCCCCC-0000-4000-8000-000000000003")!, name: "別枠"
+        )
+        let secB = TestData.section(id: UUID(), name: "メンション", channelID: other.id)
+        let events: [Event] = [
+            .newMatch(section: sec, item: .pullRequest(pr)),
+            .newMatch(section: secB, item: .pullRequest(pr)),
+            .ciFailed(section: sec, pr: pr),
+        ]
+
+        let contents = Notifier.contents(
+            for: events, channels: [channel, other],
+            newNotificationEnabledHostIDs: []
+        )
+
+        XCTAssertEqual(contents.map(\.title), ["レビューに追加", "別枠に追加", "CI失敗"],
+                       "チャンネルやイベント種別が違えば間引かない")
     }
 
     func testNewNotificationIsFilteredPerHost() {
@@ -68,7 +130,7 @@ final class NotifierTests: XCTestCase {
             .newNotification(TestData.notification(id: "G1", hostID: ghesID, title: "GHES side")),
         ]
 
-        let contents = Notifier.contents(for: events, newNotificationEnabledHostIDs: [ghesID])
+        let contents = Notifier.contents(for: events, channels: [], newNotificationEnabledHostIDs: [ghesID])
 
         XCTAssertEqual(contents.map(\.body), ["octocat/hello GHES side"],
                        "通知ONのホストの新着だけがmacOS通知になる")
@@ -77,6 +139,7 @@ final class NotifierTests: XCTestCase {
     func testNewNotificationCanBeDisabledForAllHosts() {
         let contents = Notifier.contents(
             for: [.newNotification(TestData.notification())],
+            channels: [],
             newNotificationEnabledHostIDs: []
         )
 
