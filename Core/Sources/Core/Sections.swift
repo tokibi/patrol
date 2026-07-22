@@ -20,6 +20,8 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
     public var isVisible: Bool
     /// 取得先ホスト(`GitHubHost.id`)。nil = github.com
     public var hostID: UUID?
+    /// 所属チャンネル(`ChannelConfig.id`)。nil = 未所属(ポップオーバー表示専用)
+    public var channelID: UUID?
 
     public static let defaultSymbolName = "tray.full"
 
@@ -33,7 +35,8 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
         notifyOnReviewDecision: Bool,
         includeInBadge: Bool,
         isVisible: Bool = true,
-        hostID: UUID? = nil
+        hostID: UUID? = nil,
+        channelID: UUID? = nil
     ) {
         self.id = id
         self.name = name
@@ -45,6 +48,7 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
         self.includeInBadge = includeInBadge
         self.isVisible = isVisible
         self.hostID = hostID
+        self.channelID = channelID
     }
 
     public init(from decoder: any Decoder) throws {
@@ -62,7 +66,9 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
             includeInBadge: try container.decode(Bool.self, forKey: .includeInBadge),
             isVisible: try container.decodeIfPresent(Bool.self, forKey: .isVisible) ?? true,
             // hostID(Phase 9)導入以前の保存データはキーがない → github.com(nil)
-            hostID: try container.decodeIfPresent(UUID.self, forKey: .hostID)
+            hostID: try container.decodeIfPresent(UUID.self, forKey: .hostID),
+            // channelID(Phase 16)導入以前の保存データはキーがない → 未所属(nil)
+            channelID: try container.decodeIfPresent(UUID.self, forKey: .channelID)
         )
     }
 
@@ -104,7 +110,8 @@ public final class SectionConfigStore {
             notifyOnNewMatch: true,
             notifyOnCIChange: false,
             notifyOnReviewDecision: false,
-            includeInBadge: true
+            includeInBadge: true,
+            channelID: ChannelConfig.defaultChannel.id
         ),
         SectionConfig(
             id: UUID(uuidString: "9DA9DE28-0000-4000-8000-000000000002")!,

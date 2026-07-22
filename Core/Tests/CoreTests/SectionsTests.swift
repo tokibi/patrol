@@ -50,6 +50,7 @@ final class SectionConfigStoreTests: XCTestCase {
         section.symbolName = "flag"
         section.isVisible = false
         section.hostID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000001")!
+        section.channelID = UUID(uuidString: "CCCCCCCC-0000-4000-8000-000000000001")!
 
         let data = try JSONEncoder().encode(section)
         let decoded = try JSONDecoder().decode(SectionConfig.self, from: data)
@@ -72,6 +73,15 @@ final class SectionConfigStoreTests: XCTestCase {
         XCTAssertTrue(decoded.isVisible)
         XCTAssertEqual(decoded.name, "旧セクション")
         XCTAssertNil(decoded.hostID, "hostIDなしの旧データはgithub.com(nil)扱い")
+        XCTAssertNil(decoded.channelID, "channelIDなしの旧データは未所属扱い")
+    }
+
+    func testPresetsChannelAffiliation() {
+        let presets = SectionConfigStore.presets
+
+        XCTAssertEqual(presets[0].channelID, ChannelConfig.defaultChannel.id, "レビュー依頼はデフォルトチャンネル所属")
+        XCTAssertNil(presets[1].channelID, "自分のPRは未所属")
+        XCTAssertNil(presets[2].channelID, "アサインissueは未所属")
     }
 
     func testPresetsHaveDistinctSymbols() {

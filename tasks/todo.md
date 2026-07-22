@@ -1303,16 +1303,16 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `SectionConfig` に `channelID: UUID?`(nil = 未所属)を追加する。旧保存データはキーなし→nilにデコード補完する(hostIDと同じ方式)。プリセットは「レビュー依頼」のみ `ChannelConfig.defaultChannel.id` に所属させ、他2つは未所属にする。旧通知・バッジトグルはこの時点では残す(削除はTask 77)。
 
 **Acceptance criteria:**
-- [ ] channelIDキーのない旧JSONが `channelID == nil` でデコードできる(既存フィールドは従来通り)
-- [ ] encode→decodeでchannelIDがラウンドトリップする
-- [ ] プリセットの「レビュー依頼」だけがデフォルトチャンネル所属
+- [x] channelIDキーのない旧JSONが `channelID == nil` でデコードできる(既存フィールドは従来通り)
+- [x] encode→decodeでchannelIDがラウンドトリップする
+- [x] プリセットの「レビュー依頼」だけがデフォルトチャンネル所属
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス
+- [x] `cd Core && swift test` がパス
 
 **Dependencies:** Task 73 / **Files:** `Core/Sources/Core/Sections.swift`, `Core/Tests/CoreTests/SectionsTests.swift` / **Scope:** XS
 
-- [ ] 完了 → コミット: `feat: add channel affiliation to SectionConfig`
+- [x] 完了 → コミット: `feat: add channel affiliation to SectionConfig`
 
 ### Task 75: Notifier — チャンネルルーティングと重複排除(Core)
 
