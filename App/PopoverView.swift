@@ -204,7 +204,6 @@ struct PopoverView: View {
             .padding(.top, 6)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 1) {
-                    hostIssueLines
                     let groups = channelGroups(state.configs)
                     ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
                         let key = Self.groupKey(group.channel)
@@ -228,12 +227,13 @@ struct PopoverView: View {
                                 SidebarRow(
                                     config: config,
                                     count: sectionItems(config.id).count,
+                                    hostIssueMessage: hostIssueMessage(for: config),
                                     onSelect: { jumpToSection(config) },
                                     onEdit: { openEditor(config.id) },
                                     onToggleVisibility: { toggleVisibility(config.id) }
                                 )
-                                // フィルタはチャンネルグループの中身。見出しよりひと段深くする
-                                .padding(.leading, 14)
+                                // フィルタはチャンネルグループの中身。見出しの図像列より深くして内包を示す
+                                .padding(.leading, 20)
                                 .opacity(draggingSectionID == config.id.uuidString ? 0.5 : 1)
                                 .background(GeometryReader { geometry in
                                     Color.clear.preference(
@@ -257,8 +257,6 @@ struct PopoverView: View {
                     }
                 }
                 .padding(6)
-                // フィルタ一覧は「フィード」ペインの中身。ペイン行よりひと段深くして内包関係を示す
-                .padding(.leading, 12)
             }
             .coordinateSpace(name: "sidebarDrop")
             .onPreferenceChange(SidebarRowFramePreference.self) { sidebarRowFrames = $0 }
@@ -291,26 +289,11 @@ struct PopoverView: View {
         .frame(width: sidebarWidth)
     }
 
-    /// ホスト障害の注記(旧ホスト見出しから移設)。グレーのまま灯さない
-    /// (色は行動を促す合図に取ってあり、障害はアプリ内で行動できない継続状態のため)
-    @ViewBuilder
-    private var hostIssueLines: some View {
-        if let issues = state.snapshot?.hostIssues, !issues.isEmpty {
-            ForEach(issues) { issue in
-                HStack(spacing: 4) {
-                    Text(issue.hostname)
-                        .foregroundStyle(.tertiary)
-                    Text("·")
-                        .foregroundStyle(.quaternary)
-                    Text(issue.message)
-                        .foregroundStyle(.tertiary)
-                }
-                .font(.system(size: 11, weight: .medium))
-                .lineLimit(1)
-                .padding(.leading, 8)
-                .padding(.bottom, 3)
-            }
-        }
+    /// フィルタの取得元ホストに障害があれば、その注記メッセージを返す(行のアイコン表示用)
+    private func hostIssueMessage(for config: SectionConfig) -> String? {
+        state.snapshot?.hostIssues
+            .first { $0.hostID == (config.hostID ?? GitHubHost.dotCom.id) }?
+            .message
     }
 
     /// チャンネルのグループ見出し。クリックで折りたたみ、件数はグループ内のユニークなアイテム数。
@@ -1384,6 +1367,8 @@ private struct SidebarNavRow: View {
 private struct SidebarRow: View {
     let config: SectionConfig
     let count: Int
+    /// 取得元ホストの障害注記(例: 「接続エラー(host)」)。非nilで控えめなアイコンを出す
+    var hostIssueMessage: String?
     let onSelect: () -> Void
     let onEdit: () -> Void
     let onToggleVisibility: () -> Void
@@ -1398,6 +1383,13 @@ private struct SidebarRow: View {
                 .lineLimit(1)
                 // 幅200で切れる長い名前はツールチップで全文を示す
                 .help(config.name)
+            if let hostIssueMessage {
+                // 障害は行動できない継続状態なので灯さない(色=要行動)。詳細はホバーで示す
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+                    .help(hostIssueMessage)
+            }
             Spacer(minLength: 4)
             if isHovering {
                 Button(action: onEdit) {
