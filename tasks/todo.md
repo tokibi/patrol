@@ -1287,16 +1287,16 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** チャンネル定義 `ChannelConfig`(名前+アイコン+メニューバー表示トグル+通知3トグル)と、UserDefaults(`channels.v1`)への永続化 `ChannelConfigStore` を新設する。`ChannelConfig.defaultChannel` はid固定(名前「デフォルト」、表示オン、新規マッチ通知のみオン)。`load()` は不変条件を正規化で保証する: デフォルトチャンネルが無ければ先頭に補完し、表示オンが1つも無ければデフォルトチャンネルをオンに直す。
 
 **Acceptance criteria:**
-- [ ] `load()` が未保存時に `[.defaultChannel]` を返し、save→loadで並び順込みでラウンドトリップする
-- [ ] デフォルトチャンネルを含まない保存データのloadで先頭に補完される
-- [ ] 全チャンネル表示オフの保存データのloadでデフォルトチャンネルの表示がオンに直る
+- [x] `load()` が未保存時に `[.defaultChannel]` を返し、save→loadで並び順込みでラウンドトリップする
+- [x] デフォルトチャンネルを含まない保存データのloadで先頭に補完される
+- [x] 全チャンネル表示オフの保存データのloadでデフォルトチャンネルの表示がオンに直る
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス
+- [x] `cd Core && swift test` がパス
 
 **Dependencies:** None / **Files:** `Core/Sources/Core/Channels.swift`, `Core/Tests/CoreTests/ChannelsTests.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: add channel config model and persistent store`
+- [x] 完了 → コミット: `feat: add channel config model and persistent store`
 
 ### Task 74: SectionConfig.channelID とプリセットの所属(Core)
 
