@@ -46,7 +46,7 @@ final class SectionConfigStoreTests: XCTestCase {
     }
 
     func testConfigCodableRoundTrip() throws {
-        var section = TestData.section(notifyCI: false, badge: false)
+        var section = TestData.section()
         section.symbolName = "flag"
         section.isVisible = false
         section.hostID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000001")!
@@ -74,6 +74,19 @@ final class SectionConfigStoreTests: XCTestCase {
         XCTAssertEqual(decoded.name, "旧セクション")
         XCTAssertNil(decoded.hostID, "hostIDなしの旧データはgithub.com(nil)扱い")
         XCTAssertNil(decoded.channelID, "channelIDなしの旧データは未所属扱い")
+    }
+
+    func testDecodingJSONWithoutRetiredToggleKeys() throws {
+        // Phase 16以降の保存データには通知3トグル・バッジトグルのキーがない
+        let json = #"""
+        {"id": "00000000-0000-0000-0000-000000000001", "name": "新形式",
+         "query": "is:open is:pr author:@me"}
+        """#
+
+        let decoded = try JSONDecoder().decode(SectionConfig.self, from: Data(json.utf8))
+
+        XCTAssertEqual(decoded.name, "新形式")
+        XCTAssertNil(decoded.channelID)
     }
 
     func testPresetsChannelAffiliation() {

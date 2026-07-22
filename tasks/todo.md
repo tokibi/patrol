@@ -1352,16 +1352,16 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `SectionConfig` から `notifyOnNewMatch` / `notifyOnCIChange` / `notifyOnReviewDecision` / `includeInBadge` を削除し、init・Codable・プリセット・TestDataヘルパー・全テストを追随させる(参照はTask 75-76でチャンネル版に移行済みのため、残るのは定義とテストデータのみ)。
 
 **Acceptance criteria:**
-- [ ] 4フィールドが削除されCoreがコンパイルできる(App層のビルドはTask 78で修正)
-- [ ] 旧キーを含む保存済みJSONがそのままデコードできる(余分なキーは無視される)
-- [ ] 全テストがパスする
+- [x] 4フィールドが削除されCoreがコンパイルできる(App層のビルドはTask 78で修正)
+- [x] 旧キーを含む保存済みJSONがそのままデコードできる(余分なキーは無視される)
+- [x] 全テストがパスする
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス
+- [x] `cd Core && swift test` がパス
 
 **Dependencies:** Task 75, 76 / **Files:** `Core/Sources/Core/Sections.swift`, `Core/Tests/CoreTests/`(TestData・追随テスト) / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: drop per-filter notification and badge settings`
+- [x] 完了 → コミット: `feat: drop per-filter notification and badge settings`
 
 ### Task 78: AppController — チャンネルの結線(App)
 

@@ -1,22 +1,15 @@
 import Foundation
 
-/// ユーザー定義セクション。表示・通知・バッジの単位。
+/// ユーザー定義セクション。表示とチャンネルへのルーティングの単位。
+/// 出口(メニューバー表示・macOS通知)の設定は所属チャンネル側が持つ。
 public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
     public var id: UUID
     public var name: String
-    /// セクションのアイコン(SF Symbol名)。一覧・ポップオーバー・メニューバーで使う
+    /// セクションのアイコン(SF Symbol名)。一覧・ポップオーバーで使う(メニューバーはチャンネルのアイコン)
     public var symbolName: String
     /// GitHub検索クエリ(保存形式はこれに統一。フォームUIはこれを生成する)
     public var query: String
-    /// 新しくセクションにマッチしたら通知
-    public var notifyOnNewMatch: Bool
-    /// セクション内PRのCI失敗・回復で通知
-    public var notifyOnCIChange: Bool
-    /// セクション内PRの承認・要修正で通知
-    public var notifyOnReviewDecision: Bool
-    /// メニューバーの件数に含める
-    public var includeInBadge: Bool
-    /// ポップオーバーの一覧に表示する(表示専用。ポーリング・通知・バッジには影響しない)
+    /// ポップオーバーの一覧に表示する(表示専用。ポーリング・ルーティングには影響しない)
     public var isVisible: Bool
     /// 取得先ホスト(`GitHubHost.id`)。nil = github.com
     public var hostID: UUID?
@@ -30,10 +23,6 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
         name: String,
         symbolName: String = SectionConfig.defaultSymbolName,
         query: String,
-        notifyOnNewMatch: Bool,
-        notifyOnCIChange: Bool,
-        notifyOnReviewDecision: Bool,
-        includeInBadge: Bool,
         isVisible: Bool = true,
         hostID: UUID? = nil,
         channelID: UUID? = nil
@@ -42,10 +31,6 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
         self.name = name
         self.symbolName = symbolName
         self.query = query
-        self.notifyOnNewMatch = notifyOnNewMatch
-        self.notifyOnCIChange = notifyOnCIChange
-        self.notifyOnReviewDecision = notifyOnReviewDecision
-        self.includeInBadge = includeInBadge
         self.isVisible = isVisible
         self.hostID = hostID
         self.channelID = channelID
@@ -60,14 +45,11 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
             symbolName: try container.decodeIfPresent(String.self, forKey: .symbolName)
                 ?? SectionConfig.defaultSymbolName,
             query: try container.decode(String.self, forKey: .query),
-            notifyOnNewMatch: try container.decode(Bool.self, forKey: .notifyOnNewMatch),
-            notifyOnCIChange: try container.decode(Bool.self, forKey: .notifyOnCIChange),
-            notifyOnReviewDecision: try container.decode(Bool.self, forKey: .notifyOnReviewDecision),
-            includeInBadge: try container.decode(Bool.self, forKey: .includeInBadge),
             isVisible: try container.decodeIfPresent(Bool.self, forKey: .isVisible) ?? true,
             // hostID(Phase 9)導入以前の保存データはキーがない → github.com(nil)
             hostID: try container.decodeIfPresent(UUID.self, forKey: .hostID),
-            // channelID(Phase 16)導入以前の保存データはキーがない → 未所属(nil)
+            // channelID(Phase 16)導入以前の保存データはキーがない → 未所属(nil)。
+            // 同時に撤廃した旧通知・バッジトグルのキーは読まずに捨てる
             channelID: try container.decodeIfPresent(UUID.self, forKey: .channelID)
         )
     }
@@ -107,31 +89,19 @@ public final class SectionConfigStore {
             name: "レビュー依頼",
             symbolName: "eye",
             query: "is:open is:pr review-requested:@me",
-            notifyOnNewMatch: true,
-            notifyOnCIChange: false,
-            notifyOnReviewDecision: false,
-            includeInBadge: true,
             channelID: ChannelConfig.defaultChannel.id
         ),
         SectionConfig(
             id: UUID(uuidString: "9DA9DE28-0000-4000-8000-000000000002")!,
             name: "自分のPR",
             symbolName: "paperplane",
-            query: "is:open is:pr author:@me",
-            notifyOnNewMatch: false,
-            notifyOnCIChange: true,
-            notifyOnReviewDecision: true,
-            includeInBadge: false
+            query: "is:open is:pr author:@me"
         ),
         SectionConfig(
             id: UUID(uuidString: "9DA9DE28-0000-4000-8000-000000000003")!,
             name: "アサインissue",
             symbolName: "smallcircle.filled.circle",
-            query: "is:open is:issue assignee:@me",
-            notifyOnNewMatch: false,
-            notifyOnCIChange: false,
-            notifyOnReviewDecision: false,
-            includeInBadge: false
+            query: "is:open is:issue assignee:@me"
         ),
     ]
 }

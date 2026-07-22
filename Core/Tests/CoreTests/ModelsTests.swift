@@ -68,10 +68,6 @@ enum TestData {
         id: UUID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
         name: String = "レビュー待ち",
         query: String = "is:open is:pr review-requested:@me",
-        notifyNew: Bool = true,
-        notifyCI: Bool = true,
-        notifyReview: Bool = true,
-        badge: Bool = true,
         hostID: UUID? = nil,
         channelID: UUID? = nil
     ) -> SectionConfig {
@@ -79,10 +75,6 @@ enum TestData {
             id: id,
             name: name,
             query: query,
-            notifyOnNewMatch: notifyNew,
-            notifyOnCIChange: notifyCI,
-            notifyOnReviewDecision: notifyReview,
-            includeInBadge: badge,
             hostID: hostID,
             channelID: channelID
         )
