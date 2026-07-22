@@ -1399,20 +1399,20 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `SectionEditorView` から通知3トグルとバッジトグルの行を撤去し、チャンネルPicker(「なし」+チャンネル一覧、バインディングは `$section.channelID`)を追加する。
 
 **Acceptance criteria:**
-- [ ] エディタに通知・バッジのトグルが残っていない
-- [ ] チャンネルの選択が保存・復元される(「なし」= 未所属)
-- [ ] 未所属フィルタがポップオーバーには表示され、メニューバー件数・macOS通知には現れない
+- [x] エディタに通知・バッジのトグルが残っていない
+- [x] チャンネルの選択が保存・復元される(「なし」= 未所属)
+- [x] 未所属フィルタがポップオーバーには表示され、メニューバー件数・macOS通知には現れない
 
 **Verification:**
-- [ ] ビルド成功 + 手動確認: 上記3点
+- [x] ビルド成功 + 手動確認: 上記3点
 
 **Dependencies:** Task 79 / **Files:** `App/SectionEditorView.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: replace filter toggles with channel picker`
+- [x] 完了 → コミット: `feat: replace filter toggles with channel picker`
 
 ## Checkpoint 14: チャンネル完成
 
-- [ ] `cd Core && swift test` 全件パス
+- [x] `cd Core && swift test` 全件パス(142テスト)
 - [ ] 更新直後は既存フィルタが全て未所属(メニューバーは「デフォルト 0」のみ)になるため、フィルタを所属させ直す(ユーザー実施)
 - [ ] 2フィルタを同一チャンネルに入れ、共通マッチがあるとき件数がユニーク合算になる(ユーザー確認)
 - [ ] 通知専用チャンネル(表示オフ)で、メニューバーに出ずmacOS通知だけ届く(ユーザー確認)

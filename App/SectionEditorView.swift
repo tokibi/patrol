@@ -13,6 +13,8 @@ struct SectionEditorView: View {
 
     private let hostStore = HostStore()
     @State private var hosts: [GitHubHost] = []
+    private let channelStore = ChannelConfigStore()
+    @State private var channels: [ChannelConfig] = []
     @State private var confirmingDelete = false
     @State private var useForm = true
     /// フォームに切り替えようとしてパースに失敗したときの説明表示
@@ -36,6 +38,12 @@ struct SectionEditorView: View {
                                 Text(host.hostname)
                                     .tag(host.id == GitHubHost.dotCom.id ? UUID?.none : UUID?.some(host.id))
                             }
+                        }
+                    }
+                    Picker("チャンネル", selection: $section.channelID) {
+                        Text("なし(表示のみ)").tag(UUID?.none)
+                        ForEach(channels) { channel in
+                            Text(channel.name).tag(UUID?.some(channel.id))
                         }
                     }
                     Picker("条件", selection: $useForm) {
@@ -108,6 +116,7 @@ struct SectionEditorView: View {
         }
         .onAppear {
             hosts = hostStore.load()
+            channels = channelStore.load()
             loadFormFromQuery()
         }
         .onChange(of: form) { _, _ in
