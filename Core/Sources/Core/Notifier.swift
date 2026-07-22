@@ -33,6 +33,15 @@ public enum Notifier {
         func isFirstEmission(_ channel: ChannelConfig, _ kind: EmissionKey.Kind, _ itemID: String) -> Bool {
             emitted.insert(EmissionKey(channelID: channel.id, kind: kind, itemID: itemID)).inserted
         }
+        /// PR系イベント共通の絞り込み: チャンネル解決 → トグル → 重複排除
+        func prContent(
+            _ section: SectionConfig, _ pr: PullRequest,
+            kind: EmissionKey.Kind, isEnabled: (ChannelConfig) -> Bool, title: String
+        ) -> NotificationContent? {
+            guard let channel = channel(for: section), isEnabled(channel),
+                  isFirstEmission(channel, kind, pr.id) else { return nil }
+            return content(title: title, pr: pr)
+        }
 
         return events.compactMap { event in
             switch event {
@@ -41,21 +50,13 @@ public enum Notifier {
                       isFirstEmission(channel, .newMatch, item.id) else { return nil }
                 return NotificationContent(title: "\(channel.name)に追加", body: body(of: item), url: url(of: item))
             case let .ciFailed(section, pr):
-                guard let channel = channel(for: section), channel.notifyOnCIChange,
-                      isFirstEmission(channel, .ciFailed, pr.id) else { return nil }
-                return content(title: "CI失敗", pr: pr)
+                return prContent(section, pr, kind: .ciFailed, isEnabled: \.notifyOnCIChange, title: "CI失敗")
             case let .ciRecovered(section, pr):
-                guard let channel = channel(for: section), channel.notifyOnCIChange,
-                      isFirstEmission(channel, .ciRecovered, pr.id) else { return nil }
-                return content(title: "CI回復", pr: pr)
+                return prContent(section, pr, kind: .ciRecovered, isEnabled: \.notifyOnCIChange, title: "CI回復")
             case let .reviewApproved(section, pr):
-                guard let channel = channel(for: section), channel.notifyOnReviewDecision,
-                      isFirstEmission(channel, .reviewApproved, pr.id) else { return nil }
-                return content(title: "承認されました", pr: pr)
+                return prContent(section, pr, kind: .reviewApproved, isEnabled: \.notifyOnReviewDecision, title: "承認されました")
             case let .changesRequested(section, pr):
-                guard let channel = channel(for: section), channel.notifyOnReviewDecision,
-                      isFirstEmission(channel, .changesRequested, pr.id) else { return nil }
-                return content(title: "修正リクエスト", pr: pr)
+                return prContent(section, pr, kind: .changesRequested, isEnabled: \.notifyOnReviewDecision, title: "修正リクエスト")
             case let .newNotification(item):
                 guard newNotificationEnabledHostIDs.contains(item.hostID) else { return nil }
                 return NotificationContent(

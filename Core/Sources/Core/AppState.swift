@@ -57,7 +57,10 @@ public final class AppState {
         guard let snapshot else { return false }
         let ciChannelIDs = Set(channels.filter(\.notifyOnCIChange).map(\.id))
         let watchedSectionIDs = Set(
-            configs.filter { $0.channelID.map(ciChannelIDs.contains) == true }.map(\.id)
+            configs.filter { config in
+                guard let channelID = config.channelID else { return false }
+                return ciChannelIDs.contains(channelID)
+            }.map(\.id)
         )
         return snapshot.sections.contains { section in
             watchedSectionIDs.contains(section.id)
