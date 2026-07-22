@@ -48,12 +48,13 @@ final class AppController {
         static let rightPaneVisible = "rightPaneVisible"            // Bool(未保存なら旧2ペインの開閉から移行)
         static let rightPaneTab = "rightPaneTab"                    // String(旧タブ選択。通知タブ廃止後は未使用)
         static let rightPaneWidth = "rightPaneWidth"                // Double(未保存なら旧通知列幅から移行、デフォルト390)
-        // セクションごとの通知トグルは SectionConfig(sections.v1)に移行済み
+        // フィルタ定義は SectionConfig(sections.v1)、チャンネル定義は ChannelConfig(channels.v1)
     }
 
     let state = AppState()
 
     private let sectionStore = SectionConfigStore()
+    private let channelStore = ChannelConfigStore()
     private let hostStore = HostStore()
     private let timelineStore = TimelineStore()
     private let notificationPresenter = UserNotificationPresenter()
@@ -81,6 +82,7 @@ final class AppController {
         migrateLegacyPollIntervalIfNeeded()
         migrateLegacyNewNotificationToggleIfNeeded()
         state.hosts = hostStore.load()
+        state.channels = channelStore.load()
         state.timelineEvents = timelineStore.load()
         notificationPresenter.requestAuthorization()
         installStatusItemMenu()
@@ -213,6 +215,12 @@ final class AppController {
         }
     }
 
+    /// チャンネル定義の変更を即時反映する(設定画面から呼ばれる)。
+    /// メニューバーのセグメントはstateの導出なので、これだけで次のtickを待たず反映される
+    func reloadChannels() {
+        state.channels = channelStore.load()
+    }
+
     /// タイムラインの履歴を全消去する(保存データと表示の両方)。
     func clearTimeline() {
         timelineStore.clear()
@@ -248,11 +256,12 @@ final class AppController {
         self.service = service
 
         while !Task.isCancelled {
-            // 毎tick読み直すことでセクション定義・ホスト一覧の変更を次のtickから反映する
+            // 毎tick読み直すことでセクション定義・ホスト一覧・チャンネル定義の変更を次のtickから反映する
             let configs = sectionStore.load()
             state.configs = configs
             let hosts = hostStore.load()
             state.hosts = hosts
+            state.channels = channelStore.load()
             let outcome = await service.tick(configs: configs, hosts: hosts)
             apply(outcome)
             if case .failed(.auth) = outcome {
@@ -279,9 +288,12 @@ final class AppController {
             if !timelineEvents.isEmpty {
                 state.timelineEvents = timelineStore.append(timelineEvents)
             }
-            // 新着通知のmacOS通知は「通知する」がONのホストの分だけ(state.hostsは同tickで更新済み)
+            // 新着通知のmacOS通知は「通知する」がONのホストの分だけ(state.hosts/channelsは同tickで更新済み)
             let notifyingHostIDs = Set(state.hosts.filter(\.notifyOnNewNotification).map(\.id))
-            for content in Notifier.contents(for: events, newNotificationEnabledHostIDs: notifyingHostIDs) {
+            for content in Notifier.contents(
+                for: events, channels: state.channels,
+                newNotificationEnabledHostIDs: notifyingHostIDs
+            ) {
                 print("notification: [\(content.title)] \(content.body)")
                 notificationPresenter.present(content)
             }

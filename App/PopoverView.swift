@@ -483,11 +483,7 @@ struct PopoverView: View {
         let new = SectionConfig(
             id: UUID(),
             name: "新しいフィルタ",
-            query: SectionQueryForm().buildQuery(),
-            notifyOnNewMatch: true,
-            notifyOnCIChange: false,
-            notifyOnReviewDecision: false,
-            includeInBadge: false
+            query: SectionQueryForm().buildQuery()
         )
         sections.append(new)
         SectionConfigStore().save(sections)

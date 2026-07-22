@@ -104,13 +104,7 @@ struct SectionEditorView: View {
                         }
                     }
                 }
-                Section("通知") {
-                    Toggle("新しくマッチしたら通知", isOn: $section.notifyOnNewMatch)
-                    Toggle("CI失敗・回復で通知", isOn: $section.notifyOnCIChange)
-                    Toggle("承認・要修正で通知", isOn: $section.notifyOnReviewDecision)
-                }
                 Section {
-                    Toggle("メニューバーの件数に含める", isOn: $section.includeInBadge)
                     Toggle("ポップオーバーの一覧に表示", isOn: $section.isVisible)
                 }
             }

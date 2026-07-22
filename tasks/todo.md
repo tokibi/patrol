@@ -1368,15 +1368,15 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `AppController` が `ChannelConfigStore` を起動時・毎tickに読み直して `state.channels` を更新し、`Notifier.contents(for:channels:newNotificationEnabledHostIDs:)` に渡すよう変更する。旧フィールド参照が残っていればチャンネル版に置き換え、App層のビルドを回復する。
 
 **Acceptance criteria:**
-- [ ] 起動→ポーリングで、デフォルトチャンネルのセグメント(0件なら「0」)がメニューバーに出る
-- [ ] チャンネル設定の変更(保存)が次のtickを待たずメニューバーへ反映される
+- [x] 起動→ポーリングで、デフォルトチャンネルのセグメント(0件なら「0」)がメニューバーに出る
+- [x] チャンネル設定の変更(保存)が次のtickを待たずメニューバーへ反映される
 
 **Verification:**
-- [ ] `xcodegen generate` → `xcodebuild build` 成功 + スモーク実行(起動・ポーリング継続)
+- [x] `xcodegen generate` → `xcodebuild build` 成功 + スモーク実行(起動・ポーリング継続)
 
 **Dependencies:** Task 77 / **Files:** `App/AppController.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: wire channels into the app controller`
+- [x] 完了 → コミット: `feat: wire channels into the app controller`
 
 ### Task 79: 設定画面 — チャンネル管理UI(App)
 
