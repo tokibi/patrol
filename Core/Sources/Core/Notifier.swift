@@ -14,7 +14,7 @@ public struct NotificationContent: Equatable, Sendable {
 
 public enum Notifier {
     /// イベントに内包されたセクション設定のトグルでフィルタし、macOS通知向けの内容に変換する。
-    /// 通知列(未読通知)の新着はセクション外なので、通知を出すホストのid集合で制御する。
+    /// 未読通知の新着はセクション外なので、通知を出すホストのid集合で制御する。
     public static func contents(
         for events: [Event],
         newNotificationEnabledHostIDs: Set<UUID>

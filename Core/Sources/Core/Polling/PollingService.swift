@@ -226,19 +226,6 @@ public actor PollingService {
         return due
     }
 
-    /// 既読化した通知をローカル状態から取り除く。
-    /// 該当ホストの条件付きリクエストもリセットし、次のtickで必ずサーバの最新状態を取り直す
-    /// (304の前回値補完で既読分が復活しないようにするため)。他ホストには影響しない。
-    public func markNotificationsRead(_ ids: Set<String>) {
-        let affectedHosts = Set(
-            (previousSnapshot?.notifications ?? []).filter { ids.contains($0.id) }.map(\.hostID)
-        )
-        previousSnapshot?.notifications.removeAll { ids.contains($0.id) }
-        for hostID in affectedHosts {
-            lastModified[hostID] = nil
-        }
-    }
-
     // MARK: - Private
 
     private static func clientKey(_ host: GitHubHost) -> String {

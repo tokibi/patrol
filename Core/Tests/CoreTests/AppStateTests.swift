@@ -19,7 +19,6 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(state.status, .settingUp)
         XCTAssertNil(state.snapshot)
         XCTAssertEqual(state.badgeSegments, [])
-        XCTAssertEqual(state.unreadNotificationCount, 0)
         XCTAssertFalse(state.hasCIFailure)
     }
 
@@ -46,7 +45,6 @@ final class AppStateTests: XCTestCase {
             [AppState.BadgeSegment(symbolName: "eye", count: 2)],
             "includeInBadgeのセクションだけがそれぞれの件数で並ぶ"
         )
-        XCTAssertEqual(state.unreadNotificationCount, 1)
     }
 
     func testMenuBarNotificationCountSumsOnlyIncludedHosts() {
@@ -63,7 +61,6 @@ final class AppStateTests: XCTestCase {
 
         XCTAssertEqual(state.menuBarNotificationCount, 2,
                        "含めるがONのホストの通知だけを数える(一覧にないホストの通知も数えない)")
-        XCTAssertEqual(state.unreadNotificationCount, 4, "レール用の未読数は全件のまま")
     }
 
     func testMenuBarNotificationCountIsNilWhenNoHostIsIncluded() {

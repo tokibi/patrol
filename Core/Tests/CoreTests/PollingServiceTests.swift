@@ -341,30 +341,6 @@ final class PollingServiceTests: XCTestCase {
         XCTAssertEqual(fetchCount, 1, "失敗したURLはリトライしない")
     }
 
-    func testMarkNotificationsReadRemovesLocallyAndForcesFullRefetch() async {
-        let n1 = TestData.notification(id: "N1")
-        let n2 = TestData.notification(id: "N2")
-        let client = MockClient()
-        await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(.updated(items: [n1, n2], lastModified: "LM1", pollInterval: nil)))
-        await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(.notModified(pollInterval: nil)))
-        let service = PollingService(client: client)
-
-        _ = await service.tick(configs: configs)
-        await service.markNotificationsRead([n1.id])
-        let second = await service.tick(configs: configs)
-
-        guard case let .updated(snapshot, events) = second else {
-            XCTFail("expected .updated")
-            return
-        }
-        XCTAssertEqual(snapshot.notifications, [n2], "既読分は304の前回値補完でも復活しない")
-        XCTAssertEqual(events, [])
-        let received = await client.receivedIfModifiedSince
-        XCTAssertEqual(received, [nil, nil], "既読化後はIf-Modified-Sinceをリセットしてサーバ状態と同期する")
-    }
-
     func testNextTickDelayRespectsServerPollInterval() async {
         let t0 = Date(timeIntervalSince1970: 1_800_000_000)
         let client = MockClient()
@@ -903,31 +879,6 @@ final class MultiHostPollingServiceTests: XCTestCase {
         XCTAssertEqual(dotComReceived, [nil, "LMC1"], "Last-Modifiedはホスト別に管理する")
         let ghesReceived = await ghes.receivedIfModifiedSince
         XCTAssertEqual(ghesReceived, [nil, "LMG1"])
-    }
-
-    func testMarkReadResetsLastModifiedOnlyForAffectedHost() async {
-        let nGhes = TestData.notification(id: "G1")
-        let dotCom = MockClient()
-        let ghes = MockClient()
-        await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.updated(items: [], lastModified: "LMC1", pollInterval: nil)))
-        await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.notModified(pollInterval: nil)))
-        await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(.updated(items: [nGhes], lastModified: "LMG1", pollInterval: nil)))
-        await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(noNotifications))
-        let service = makeService(dotCom: dotCom, ghes: ghes)
-
-        _ = await service.tick(configs: [], hosts: hosts)
-        let taggedID = TestData.notification(id: "G1", hostID: ghesHost.id).id
-        await service.markNotificationsRead([taggedID])
-        _ = await service.tick(configs: [], hosts: hosts)
-
-        let ghesReceived = await ghes.receivedIfModifiedSince
-        XCTAssertEqual(ghesReceived, [nil, nil], "既読化したホストは全件取り直す")
-        let dotComReceived = await dotCom.receivedIfModifiedSince
-        XCTAssertEqual(dotComReceived, [nil, "LMC1"], "無関係なホストは条件付きリクエスト継続")
     }
 
     func testNextTickDelayUsesEarliestDueAcrossHosts() async {

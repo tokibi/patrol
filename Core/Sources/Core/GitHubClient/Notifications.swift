@@ -77,28 +77,6 @@ extension GitHubClient {
         )
     }
 
-    /// 通知スレッド1件を既読にする(`PATCH /notifications/threads/{id}`)。
-    public func markNotificationRead(threadID: String) async throws {
-        var request = try await authorizedRequest(
-            url: endpoint.restBaseURL.appending(path: "notifications/threads/\(threadID)")
-        )
-        request.httpMethod = "PATCH"
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        let (_, response) = try await session.data(for: request)
-        try Self.checkStatus(response)
-    }
-
-    /// 全通知を既読にする(`PUT /notifications`)。
-    public func markAllNotificationsRead() async throws {
-        var request = try await authorizedRequest(url: endpoint.restBaseURL.appending(path: "notifications"))
-        request.httpMethod = "PUT"
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Data("{}".utf8)
-        let (_, response) = try await session.data(for: request)
-        try Self.checkStatus(response)
-    }
-
     static let restDecoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase

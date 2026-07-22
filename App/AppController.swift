@@ -35,8 +35,8 @@ final class AppController {
         static let restBaseURL = "restBaseURL"                      // String(同上)
         static let notifyNewNotification = "notifyNewNotification"  // Bool(旧全体設定。ホスト別notifyOnNewNotificationへ移行済み)
         static let collapsedSections = "collapsedSections"          // [String](折りたたみ中のセクションid)
-        static let collapsedNotificationHosts = "collapsedNotificationHosts"  // [String](通知欄で折りたたみ中のホストid)
-        static let notificationGroupHeights = "notificationGroupHeights"  // [String: Double](通知欄グループの高さ配分)
+        static let collapsedNotificationHosts = "collapsedNotificationHosts"  // [String](旧通知タブのホスト折りたたみ。タブ廃止後は未使用)
+        static let notificationGroupHeights = "notificationGroupHeights"  // [String: Double](旧通知タブのグループ高さ配分。タブ廃止後は未使用)
         static let notificationsPaneVisible = "notificationsPaneVisible"  // Bool(旧2ペイン開閉。rightPane*への初回移行にのみ読む)
         static let timelinePaneVisible = "timelinePaneVisible"      // Bool(同上)
         static let timelineColumnWidth = "timelineColumnWidth"      // Double(旧タイムライン列幅。移行後は未使用)
@@ -46,7 +46,7 @@ final class AppController {
         static let workColumnWidth = "workColumnWidth"              // Double、デフォルト390(未保存なら旧popoverWidthから逆算)
         static let notificationColumnWidth = "notificationColumnWidth"  // Double(旧通知列幅。rightPaneWidthへの初回移行にのみ読む)
         static let rightPaneVisible = "rightPaneVisible"            // Bool(未保存なら旧2ペインの開閉から移行)
-        static let rightPaneTab = "rightPaneTab"                    // String("activity" | "notifications")
+        static let rightPaneTab = "rightPaneTab"                    // String(旧タブ選択。通知タブ廃止後は未使用)
         static let rightPaneWidth = "rightPaneWidth"                // Double(未保存なら旧通知列幅から移行、デフォルト390)
         // セクションごとの通知トグルは SectionConfig(sections.v1)に移行済み
     }
@@ -219,58 +219,6 @@ final class AppController {
         state.timelineEvents = []
     }
 
-    /// 通知1件を既読にする。帰属ホストのクライアントに送り、成功したらローカルからも即時除去する。
-    func markNotificationRead(_ id: String) {
-        guard let service,
-              let item = state.snapshot?.notifications.first(where: { $0.id == id }),
-              let host = hostStore.load().first(where: { $0.id == item.hostID }) else { return }
-        let client = makeClient(for: host)
-        Task {
-            do {
-                try await client.markNotificationRead(threadID: item.threadID)
-                await service.markNotificationsRead([id])
-                state.snapshot?.notifications.removeAll { $0.id == id }
-            } catch {
-                print("mark read failed: \(error)")
-            }
-        }
-    }
-
-    /// 全通知を既読にする(通知を持つホストごとにAPIを呼ぶ)。
-    /// ホストごとに独立して実行し、成功したホストの分だけローカルからも除去する
-    /// (到達不能なホストが他ホストの既読化を巻き込まない。失敗ホストの通知は残る)。
-    func markAllNotificationsRead() {
-        guard let service,
-              let items = state.snapshot?.notifications, !items.isEmpty else { return }
-        let hostsByID = Dictionary(hostStore.load().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let targetHosts = Set(items.map(\.hostID)).compactMap { hostsByID[$0] }
-        let clients = targetHosts.map { host in (host, makeClient(for: host)) }
-        Task {
-            let succeededHostIDs = await withTaskGroup(of: UUID?.self) { group in
-                for (host, client) in clients {
-                    group.addTask {
-                        do {
-                            try await client.markAllNotificationsRead()
-                            return host.id
-                        } catch {
-                            print("mark all read failed for \(host.hostname): \(error)")
-                            return nil
-                        }
-                    }
-                }
-                var ids = Set<UUID>()
-                for await id in group {
-                    if let id { ids.insert(id) }
-                }
-                return ids
-            }
-            let readIDs = Set(items.filter { succeededHostIDs.contains($0.hostID) }.map(\.id))
-            guard !readIDs.isEmpty else { return }
-            await service.markNotificationsRead(readIDs)
-            state.snapshot?.notifications.removeAll { readIDs.contains($0.id) }
-        }
-    }
-
     // MARK: - Private
 
     private func run() async {
@@ -316,15 +264,6 @@ final class AppController {
             sleepTask = sleep
             await sleep.value
         }
-    }
-
-    /// 既読化API用のホスト別クライアント(軽量structなので都度生成でよい)。
-    private func makeClient(for host: GitHubHost) -> GitHubClient {
-        GitHubClient(
-            endpoint: host.endpoint,
-            session: session,
-            token: { [tokenProvider] in try await tokenProvider.token(hostname: host.hostname) }
-        )
     }
 
     private func apply(_ outcome: TickOutcome) {

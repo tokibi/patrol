@@ -19,8 +19,6 @@ import SwiftUI
 struct WidthDragHandle: NSViewRepresentable {
     let onDrag: (CGFloat) -> Void
     let onCommit: () -> Void
-    /// 縦リサイズ(下方向が正)にする。デフォルトは横(右方向が正)
-    var axis: Axis = .horizontal
 
     func makeNSView(context: Context) -> HandleView {
         HandleView()
@@ -29,13 +27,11 @@ struct WidthDragHandle: NSViewRepresentable {
     func updateNSView(_ view: HandleView, context: Context) {
         view.onDrag = onDrag
         view.onCommit = onCommit
-        view.axis = axis
     }
 
     final class HandleView: NSView {
         var onDrag: ((CGFloat) -> Void)?
         var onCommit: (() -> Void)?
-        var axis: Axis = .horizontal
 
         private var baseMousePosition: CGFloat?
         private var trackingArea: NSTrackingArea?
@@ -64,14 +60,12 @@ struct WidthDragHandle: NSViewRepresentable {
             }
         }
 
-        /// 軸に沿ったマウス位置(スクリーン座標)。縦はYが上向きなので符号は使用側で反転する
+        /// マウスのX位置(スクリーン座標)
         private var mousePosition: CGFloat {
-            axis == .horizontal ? NSEvent.mouseLocation.x : NSEvent.mouseLocation.y
+            NSEvent.mouseLocation.x
         }
 
-        private var resizeCursor: NSCursor {
-            axis == .horizontal ? .resizeLeftRight : .resizeUpDown
-        }
+        private var resizeCursor: NSCursor { .resizeLeftRight }
 
         /// trueを返したイベントは消費され、SwiftUI側のジェスチャ認識に渡らない
         private func consume(_ event: NSEvent) -> Bool {
@@ -83,9 +77,7 @@ struct WidthDragHandle: NSViewRepresentable {
                 return true
             case .leftMouseDragged:
                 guard let baseMousePosition else { return false }
-                // 横は右が正。縦はスクリーンYが上向きなので反転し、下が正になるようにする
-                let delta = mousePosition - baseMousePosition
-                onDrag?(axis == .horizontal ? delta : -delta)
+                onDrag?(mousePosition - baseMousePosition)
                 // ドラッグがハンドルの外に出てもリサイズカーソルを維持する
                 resizeCursor.set()
                 return true
@@ -142,21 +134,6 @@ struct ResizableDivider: View {
             .overlay {
                 WidthDragHandle(onDrag: onDrag, onCommit: onCommit)
                     .frame(width: 11)
-            }
-    }
-}
-
-/// リサイズ可能な水平境界(縦方向のドラッグで上下の高さ配分を調整する)。
-/// 見た目は標準Dividerの1pxのまま、±5pxの不可視ハンドルをオーバーレイで重ねる。
-struct ResizableHorizontalDivider: View {
-    let onDrag: (CGFloat) -> Void
-    let onCommit: () -> Void
-
-    var body: some View {
-        Divider()
-            .overlay {
-                WidthDragHandle(onDrag: onDrag, onCommit: onCommit, axis: .vertical)
-                    .frame(height: 11)
             }
     }
 }

@@ -21,32 +21,14 @@ struct PopoverView: View {
     @State private var collapsedSectionIDs: Set<String> = Set(
         UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSections) ?? []
     )
-    @State private var collapsedNotificationHostKeys: Set<String> = Set(
-        UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedNotificationHosts) ?? []
-    )
-    /// 通知欄グループの希望高さ(比率のもと)。ドラッグ確定時に保存する
-    @State private var notificationGroupPreferredHeights: [String: Double] =
-        UserDefaults.standard.dictionary(forKey: AppController.DefaultsKey.notificationGroupHeights)?
-            .compactMapValues { $0 as? Double } ?? [:]
-    /// グループ境界ドラッグ開始時点の上下グループ高さのペア(転送の基準値)。確定でnilに戻す
-    @State private var dragBaseGroupHeights: (CGFloat, CGFloat)?
     @State private var dropTargetID: String?
     /// サイドバー行のビューポート座標フレーム(ドロップ先判定用)
     @State private var sidebarRowFrames: [String: CGRect] = [:]
     /// ドラッグ並び替え中のセクションid(uuidString)。ドラッグ中の行を薄く表示する
     @State private var draggingSectionID: String?
     @State private var jumpTargetID: String?
-    @State private var confirmingMarkAll = false
     @State private var confirmingClearTimeline = false
-    @State private var expandedNotificationIDs: Set<String> = []
-    /// 右ペイン(アクティビティ・通知のタブ切り替え)の表示タブ
-    enum RightPaneTab: String {
-        case activity
-        case notifications
-    }
-
     @State private var rightPaneVisible: Bool = Self.initialRightPaneVisible()
-    @State private var rightPaneTab: RightPaneTab = Self.initialRightPaneTab()
     @State private var sidebarWidth: CGFloat = Self.storedWidth(
         forKey: AppController.DefaultsKey.sidebarWidth, default: 200
     )
@@ -346,19 +328,6 @@ struct PopoverView: View {
         return notifications || defaults.bool(forKey: AppController.DefaultsKey.timelinePaneVisible)
     }
 
-    /// 未保存時の初期タブ: 旧状態でタイムラインだけを開いていた人はアクティビティ、それ以外は通知
-    private static func initialRightPaneTab() -> RightPaneTab {
-        let defaults = UserDefaults.standard
-        if let raw = defaults.string(forKey: AppController.DefaultsKey.rightPaneTab),
-           let tab = RightPaneTab(rawValue: raw) {
-            return tab
-        }
-        let notifications = defaults.object(
-            forKey: AppController.DefaultsKey.notificationsPaneVisible) as? Bool ?? true
-        let timeline = defaults.bool(forKey: AppController.DefaultsKey.timelinePaneVisible)
-        return (timeline && !notifications) ? .activity : .notifications
-    }
-
     /// 未保存なら旧通知列(旧デフォルトの表示ペイン)の幅を引き継ぐ
     private static func initialRightPaneWidth() -> CGFloat {
         let stored = UserDefaults.standard.double(forKey: AppController.DefaultsKey.rightPaneWidth)
@@ -532,7 +501,7 @@ struct PopoverView: View {
     /// 見出しクリックで折りたたみでき、状態はUserDefaultsに記憶される。
     /// 件数は出さない — 各フィルタ見出しに件数があり、複数フィルタに重複マッチした
     /// アイテムを含む合計は誤解を招くため。
-    /// ヘッダ右端に右ペイン(アクティビティ・通知)の開閉ボタンを置く。
+    /// ヘッダ右端に右ペイン(アクティビティ)の開閉ボタンを置く。
     private var workColumn: some View {
         VStack(spacing: 0) {
             zoneHeader(
@@ -540,10 +509,7 @@ struct PopoverView: View {
                 symbolName: "list.bullet",
                 countText: nil
             ) {
-                RightPaneToggleButton(
-                    isOn: rightPaneVisible,
-                    badgeCount: rightPaneVisible ? 0 : state.unreadNotificationCount
-                ) {
+                RightPaneToggleButton(isOn: rightPaneVisible) {
                     withAnimation(.easeOut(duration: 0.15)) {
                         rightPaneVisible.toggle()
                     }
@@ -755,275 +721,21 @@ struct PopoverView: View {
         }
     }
 
-    /// 右ペイン: アクティビティと通知をタブで切り替える。
-    /// タブの選択は背景で示す(背景=選択の言語)。開閉はフィード列ヘッダのボタンから。
+    /// 右ペイン: アクティビティ(検知イベントの履歴)。開閉はフィード列ヘッダのボタンから。
     private var rightPane: some View {
         VStack(spacing: 0) {
-            rightPaneHeader
-            if rightPaneTab == .activity {
-                activityList
-            } else {
-                notificationList
+            zoneHeader(
+                title: "アクティビティ",
+                countText: nil
+            ) {
+                clearTimelineAccessory(count: state.timelineEvents.count)
             }
+            activityList
         }
         .frame(width: rightPaneWidth)
     }
 
-    /// タブ+アクティブなタブに応じたアクセサリ(履歴消去 / 全既読)。
-    /// 通知タブの件数は選択中=グレー、非選択=赤バッジ(内容が見えていないときだけ色で警告する)
-    private var rightPaneHeader: some View {
-        let notificationCount = state.snapshot?.notifications.count ?? 0
-        return HStack(spacing: 4) {
-            RightPaneTabButton(
-                title: "アクティビティ",
-                isSelected: rightPaneTab == .activity
-            ) {
-                selectRightPaneTab(.activity)
-            }
-            RightPaneTabButton(
-                title: "通知",
-                isSelected: rightPaneTab == .notifications,
-                count: state.snapshot == nil ? nil : notificationCount
-            ) {
-                selectRightPaneTab(.notifications)
-            }
-            Spacer()
-            if rightPaneTab == .activity {
-                clearTimelineAccessory(count: state.timelineEvents.count)
-            } else {
-                markAllReadAccessory(count: notificationCount)
-            }
-        }
-        // タブ自体の余白と合わせて、他列のzoneHeader(h14 / top14 / bottom8)と文字位置を揃える
-        .padding(.horizontal, 8)
-        .padding(.top, 11)
-        .padding(.bottom, 5)
-    }
-
-    private func selectRightPaneTab(_ tab: RightPaneTab) {
-        rightPaneTab = tab
-        // 2段階確認は仕切り直す(別タブの確定ボタンが残らないように)
-        confirmingMarkAll = false
-        confirmingClearTimeline = false
-        UserDefaults.standard.set(tab.rawValue, forKey: AppController.DefaultsKey.rightPaneTab)
-    }
-
-    /// 通知タブの中身。2ホスト以上のときだけホスト別グループ(サイドバーと同じルール)。
-    /// 通知0件のホストも見出しを出す(取得できていることが分かる)
-    @ViewBuilder
-    private var notificationList: some View {
-        let items = state.snapshot?.notifications ?? []
-        if state.hosts.count > 1 {
-            groupedNotificationList(items)
-        } else {
-            notificationScrollView(items, emptyText: "なし")
-        }
-    }
-
-    /// 通知行のスクロール領域(フラット表示とグループ内容の共用)。
-    private func notificationScrollView(_ items: [NotificationItem], emptyText: String? = nil) -> some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                rows(of: items, emptyText: emptyText) { item in
-                    notificationRow(item)
-                }
-            }
-            .padding(.horizontal, 6)
-            .padding(.bottom, 12)
-        }
-    }
-
-    // MARK: - Notification host groups(多段ペイン: 固定見出し+個別スクロール+高さ調整)
-
-    private static let notificationGroupHeaderHeight: CGFloat = 34
-    private static let minNotificationGroupHeight: CGFloat = 60
-
-    /// ホスト順のグループ。一覧にないホストの通知(削除直後の過渡状態)は「不明なホスト」で末尾。
-    private func notificationGroups(_ items: [NotificationItem]) -> [(key: String, label: String, items: [NotificationItem])] {
-        let byHost = Dictionary(grouping: items, by: \.hostID)
-        var groups: [(key: String, label: String, items: [NotificationItem])] = state.hosts.map { host in
-            (host.id.uuidString, host.hostname, byHost[host.id] ?? [])
-        }
-        let knownIDs = Set(state.hosts.map(\.id))
-        let orphans = items.filter { !knownIDs.contains($0.hostID) }
-        if !orphans.isEmpty {
-            groups.append(("unknown-host", "不明なホスト", orphans))
-        }
-        return groups
-    }
-
-    /// 各グループが固定見出し+個別スクロール領域を持つ多段ペイン。見出しは常に見え、
-    /// 展開中グループが列の残り高さを保存済みの比率で分け合う。
-    /// 最後の展開中グループだけは固定高さにせず残り全高を吸収する: 展開中が1つのときに
-    /// 保存値へ縮まず常に最大まで広がり、区切り線の実高さや端数のズレも溜まらない
-    private func groupedNotificationList(_ items: [NotificationItem]) -> some View {
-        let groups = notificationGroups(items)
-        let lastExpandedKey = groups.last { !collapsedNotificationHostKeys.contains($0.key) }?.key
-        return GeometryReader { geo in
-            let heights = resolvedNotificationGroupHeights(for: groups, totalHeight: geo.size.height)
-            VStack(spacing: 0) {
-                ForEach(Array(groups.enumerated()), id: \.element.key) { index, group in
-                    if index > 0 {
-                        notificationGroupBoundary(groups: groups, boundary: index, heights: heights)
-                    }
-                    notificationGroupHeader(key: group.key, label: group.label, count: group.items.count)
-                    if let height = heights[group.key] {
-                        // 0件は見出しの件数表示で十分なので空文言は出さない(セクション一覧と同じ流儀)
-                        if group.key == lastExpandedKey {
-                            notificationScrollView(group.items)
-                                .frame(maxHeight: .infinity)
-                        } else {
-                            notificationScrollView(group.items)
-                                .frame(height: height)
-                        }
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-        }
-    }
-
-    /// グループ見出し(固定高さ)。クリックで折りたたみ、状態は記憶される。
-    private func notificationGroupHeader(key: String, label: String, count: Int) -> some View {
-        let isCollapsed = collapsedNotificationHostKeys.contains(key)
-        return HStack(spacing: 6) {
-            Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.tertiary)
-                .rotationEffect(isCollapsed ? .zero : .degrees(90))
-                .frame(width: 18)
-            Text(label)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Text(Self.cappedCountText(count))
-                .font(.system(size: 12, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(.tertiary)
-            Spacer()
-        }
-        .padding(.horizontal, 10)
-        .frame(height: Self.notificationGroupHeaderHeight)
-        .contentShape(Rectangle())
-        .onTapGesture { toggleNotificationHostCollapsed(key) }
-    }
-
-    /// 展開中グループへの高さ配分。保存済みの希望高さの比で残り高さを分ける
-    /// (列の高さやグループ数が変わっても比率が保たれる)。折りたたみ中のグループには配らない
-    private func resolvedNotificationGroupHeights(
-        for groups: [(key: String, label: String, items: [NotificationItem])],
-        totalHeight: CGFloat
-    ) -> [String: CGFloat] {
-        let expandedKeys = groups.map(\.key).filter { !collapsedNotificationHostKeys.contains($0) }
-        guard !expandedKeys.isEmpty else { return [:] }
-        let fixed = CGFloat(groups.count) * Self.notificationGroupHeaderHeight + CGFloat(groups.count - 1)
-        let available = max(0, totalHeight - fixed)
-        let preferred = expandedKeys.map {
-            max(Self.minNotificationGroupHeight, CGFloat(notificationGroupPreferredHeights[$0] ?? 300))
-        }
-        let sum = preferred.reduce(0, +)
-        var heights: [String: CGFloat] = [:]
-        for (key, value) in zip(expandedKeys, preferred) {
-            heights[key] = available * value / sum
-        }
-        return heights
-    }
-
-    /// グループ境界。上下に展開中のグループがあるときだけドラッグで高さ配分を調整できる。
-    @ViewBuilder
-    private func notificationGroupBoundary(
-        groups: [(key: String, label: String, items: [NotificationItem])],
-        boundary index: Int,
-        heights: [String: CGFloat]
-    ) -> some View {
-        let above = groups[..<index].last { heights[$0.key] != nil }?.key
-        let below = groups[index...].first { heights[$0.key] != nil }?.key
-        if let above, let below {
-            ResizableHorizontalDivider(
-                onDrag: { resizeNotificationGroup(above: above, below: below, by: $0, heights: heights) },
-                onCommit: endNotificationGroupDrag
-            )
-        } else {
-            Divider()
-        }
-    }
-
-    /// 境界ドラッグ: 上下の展開中グループ間で高さを転送する。ドラッグ開始時に全展開グループの
-    /// 現在高さを希望高さとして固定してから転送する(比率配分による他グループへの波及を防ぐ)
-    private func resizeNotificationGroup(above: String, below: String, by dy: CGFloat, heights: [String: CGFloat]) {
-        if dragBaseGroupHeights == nil {
-            for (key, height) in heights {
-                notificationGroupPreferredHeights[key] = Double(height)
-            }
-        }
-        let base = dragBaseGroupHeights ?? (heights[above] ?? 0, heights[below] ?? 0)
-        dragBaseGroupHeights = base
-        let delta = clamp(
-            dy,
-            min: Self.minNotificationGroupHeight - base.0,
-            max: base.1 - Self.minNotificationGroupHeight
-        )
-        notificationGroupPreferredHeights[above] = Double(base.0 + delta)
-        notificationGroupPreferredHeights[below] = Double(base.1 - delta)
-    }
-
-    private func endNotificationGroupDrag() {
-        dragBaseGroupHeights = nil
-        UserDefaults.standard.set(
-            notificationGroupPreferredHeights,
-            forKey: AppController.DefaultsKey.notificationGroupHeights
-        )
-    }
-
-    private func toggleNotificationHostCollapsed(_ key: String) {
-        withAnimation(.easeOut(duration: 0.15)) {
-            if !collapsedNotificationHostKeys.insert(key).inserted {
-                collapsedNotificationHostKeys.remove(key)
-            }
-        }
-        UserDefaults.standard.set(
-            Array(collapsedNotificationHostKeys),
-            forKey: AppController.DefaultsKey.collapsedNotificationHosts
-        )
-    }
-
-    /// 通知APIはページングしていない(1ページ=最大50件)ため、50件は「50以上」を意味する
-    static func cappedCountText(_ count: Int) -> String {
-        count >= 50 ? "50+" : "\(count)"
-    }
-
-    /// 全既読は50件を巻き込む取り消せない操作なので、2段階クリックで確定する。
-    /// 確認状態は4秒で自動キャンセル。
-    @ViewBuilder
-    private func markAllReadAccessory(count: Int) -> some View {
-        if count > 0 {
-            if confirmingMarkAll {
-                Button {
-                    confirmingMarkAll = false
-                    controller.markAllNotificationsRead()
-                } label: {
-                    Text("\(Self.cappedCountText(count))件を既読にする")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Color.primary.opacity(0.08), in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .help("もう一度クリックで確定")
-                .task {
-                    try? await Task.sleep(for: .seconds(4))
-                    confirmingMarkAll = false
-                }
-            } else {
-                RowIconButton(symbol: "envelope.open", help: "すべて既読にする") {
-                    confirmingMarkAll = true
-                }
-            }
-        }
-    }
-
-    /// アクティビティタブの中身
+    /// アクティビティの一覧
     private var activityList: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -1036,7 +748,7 @@ struct PopoverView: View {
         }
     }
 
-    /// 履歴の全消去は取り消せない操作なので、2段階クリックで確定する(全既読と同じパターン)。
+    /// 履歴の全消去は取り消せない操作なので、2段階クリックで確定する。
     /// 確認状態は4秒で自動キャンセル。
     @ViewBuilder
     private func clearTimelineAccessory(count: Int) -> some View {
@@ -1137,63 +849,6 @@ struct PopoverView: View {
         }
     }
 
-
-    /// 通知行: クリックでコメント全文の展開をトグル、GitHubへはリンクアイコン(↗)から。
-    private func notificationRow(_ item: NotificationItem) -> some View {
-        let isExpanded = expandedNotificationIDs.contains(item.id)
-        return HoverRow {
-            if item.commentExcerpt?.isEmpty == false {
-                withAnimation(.easeOut(duration: 0.15)) {
-                    if !expandedNotificationIDs.insert(item.id).inserted {
-                        expandedNotificationIDs.remove(item.id)
-                    }
-                }
-            }
-        } content: { hovering in
-            HStack(alignment: .top, spacing: 10) {
-                glyph(Self.reasonSymbol(item.reason), style: AnyShapeStyle(.secondary))
-                VStack(alignment: .leading, spacing: 3) {
-                    titleText(item.title)
-                    if let excerpt = item.commentExcerpt, !excerpt.isEmpty {
-                        CommentExcerptView(
-                            author: item.commentAuthor,
-                            commentBody: excerpt,
-                            isExpanded: isExpanded
-                        )
-                    }
-                    metaLine([
-                        meta(item.repository),
-                        meta(Self.localizedReason(item.reason)),
-                        relativeTime(item.updatedAt),
-                    ])
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            // 操作はホバー時だけ右上にオーバーレイで見せる(テキストは常に全幅を使える)。
-            // 下敷きは行のhover背景と同じ合成色にして、重なった文字が透けないようにする
-            .overlay(alignment: .topTrailing) {
-                if hovering {
-                    HStack(spacing: 2) {
-                        RowIconButton(symbol: "envelope.open", help: "既読にする") {
-                            controller.markNotificationRead(item.id)
-                        }
-                        // コメントがある通知はアンカー付きURL(該当コメント位置)を優先する
-                        if let url = item.commentWebURL ?? item.webURL {
-                            RowIconButton(symbol: "arrow.up.right", help: "GitHubで開く") {
-                                NSWorkspace.shared.open(url)
-                            }
-                        }
-                    }
-                    .padding(2)
-                    .background {
-                        RoundedRectangle(cornerRadius: 7)
-                            .fill(Color(nsColor: .windowBackgroundColor))
-                            .overlay(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.06)))
-                    }
-                }
-            }
-        }
-    }
 
     // MARK: - Zone(固定ヘッダ + スクロール領域)
 
@@ -1341,7 +996,7 @@ struct PopoverView: View {
             .foregroundStyle(.tertiary)
     }
 
-    /// 通知の種類を示すアイコン(未読はカラムの性質上自明なので、色ではなく形で種類を伝える)
+    /// 通知の種類を示すアイコン(色ではなく形で種類を伝える)
     static func reasonSymbol(_ reason: String) -> String {
         switch reason {
         case "mention", "team_mention": "at"
@@ -1353,21 +1008,6 @@ struct PopoverView: View {
         case "state_change": "arrow.triangle.branch"
         case "subscribed": "bell"
         default: "bell"
-        }
-    }
-
-    static func localizedReason(_ reason: String) -> String {
-        switch reason {
-        case "mention": "メンション"
-        case "team_mention": "チームメンション"
-        case "review_requested": "レビュー依頼"
-        case "comment": "コメント"
-        case "author": "自分のスレッド"
-        case "assign": "アサイン"
-        case "ci_activity": "CI"
-        case "state_change": "状態変更"
-        case "subscribed": "購読"
-        default: reason
         }
     }
 
@@ -1406,47 +1046,6 @@ private struct SidebarRowFramePreference: PreferenceKey {
     static let defaultValue: [String: CGRect] = [:]
     static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
         value.merge(nextValue()) { _, new in new }
-    }
-}
-
-/// 通知の最新コメント抜粋。通常は2行、行クリック(親がトグル)で全文へ行内展開する。
-/// 本文はMarkdownのインライン記法(太字・コード・リンク等)をレンダリングし、改行を保持する。
-private struct CommentExcerptView: View {
-    let author: String?
-    let commentBody: String
-    let isExpanded: Bool
-
-    var body: some View {
-        composedText
-            .lineLimit(isExpanded ? nil : 2)
-            .padding(isExpanded ? 6 : 0)
-            .background(
-                isExpanded ? Color.primary.opacity(0.05) : Color.clear,
-                in: RoundedRectangle(cornerRadius: 5)
-            )
-    }
-
-    private var composedText: Text {
-        let bodyText = markdownText(commentBody)
-            .font(.system(size: 13))
-            .foregroundStyle(.secondary)
-        guard let author, !author.isEmpty else { return bodyText }
-        return Text("\(author)  ")
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(.secondary)
-            + bodyText
-    }
-
-    private func markdownText(_ string: String) -> Text {
-        guard let attributed = try? AttributedString(
-            markdown: string,
-            options: AttributedString.MarkdownParsingOptions(
-                interpretedSyntax: .inlineOnlyPreservingWhitespace
-            )
-        ) else {
-            return Text(string)
-        }
-        return Text(attributed)
     }
 }
 
@@ -1573,30 +1172,7 @@ private struct ReviewerAvatar: View {
     }
 }
 
-/// クリックアクションを持つhover行(Buttonでないコンテナ)。内側のButtonが優先される。
-/// contentにはホバー状態を渡す(ホバー時だけ操作アイコンを見せる等に使う)。
-private struct HoverRow<Content: View>: View {
-    let onTap: () -> Void
-    @ViewBuilder let content: (Bool) -> Content
-
-    @State private var isHovering = false
-
-    var body: some View {
-        content(isHovering)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 10)
-            .contentShape(RoundedRectangle(cornerRadius: 6))
-            .background(
-                isHovering ? Color.primary.opacity(0.06) : Color.clear,
-                in: RoundedRectangle(cornerRadius: 6)
-            )
-            .onHover { isHovering = $0 }
-            .onTapGesture(perform: onTap)
-    }
-}
-
-/// 行内の小さな操作アイコン(既読✓・GitHubで開く↗など)。
+/// 行内の小さな操作アイコン。
 private struct RowIconButton: View {
     let symbol: String
     let help: String
@@ -1649,10 +1225,8 @@ private struct FooterIconButton: View {
 }
 
 /// フィード列ヘッダの右ペイン開閉ボタン。表示状態は濃淡で示す(表示中=濃、非表示=淡)。
-/// 未読バッジはペインを閉じているときだけ出す(開いていれば通知タブ側に出るため)。
 private struct RightPaneToggleButton: View {
     let isOn: Bool
-    let badgeCount: Int
     let action: () -> Void
 
     @State private var isHovering = false
@@ -1662,18 +1236,6 @@ private struct RightPaneToggleButton: View {
             Image(systemName: "sidebar.right")
                 .font(.system(size: 13))
                 .foregroundStyle(isOn ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
-                .overlay(alignment: .topTrailing) {
-                    if badgeCount > 0 {
-                        Text(PopoverView.cappedCountText(badgeCount))
-                            .font(.system(size: 9, weight: .bold))
-                            .monospacedDigit()
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 1.5)
-                            .background(Capsule().fill(.red))
-                            .offset(x: 10, y: -8)
-                    }
-                }
                 .frame(width: 22, height: 22)
                 .contentShape(RoundedRectangle(cornerRadius: 5))
         }
@@ -1683,56 +1245,7 @@ private struct RightPaneToggleButton: View {
             in: RoundedRectangle(cornerRadius: 5)
         )
         .onHover { isHovering = $0 }
-        .help(isOn ? "アクティビティ/通知を隠す" : "アクティビティ/通知を表示")
-    }
-}
-
-/// 右ペインのタブ(アクティビティ / 通知)。選択中は背景が付く(背景=選択の言語)。
-/// countは通知タブ用: 選択中はグレーの件数、非選択は赤バッジ
-/// (内容が見えていないときだけ色で警告する)。
-private struct RightPaneTabButton: View {
-    let title: String
-    let isSelected: Bool
-    var count: Int?
-    let action: () -> Void
-
-    @State private var isHovering = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Text(title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
-                if let count, count > 0 {
-                    if isSelected {
-                        Text(PopoverView.cappedCountText(count))
-                            .font(.system(size: 12, weight: .medium))
-                            .monospacedDigit()
-                            .foregroundStyle(.tertiary)
-                    } else {
-                        Text(PopoverView.cappedCountText(count))
-                            .font(.system(size: 9, weight: .bold))
-                            .monospacedDigit()
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 1.5)
-                            .background(Capsule().fill(.red))
-                    }
-                }
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .contentShape(RoundedRectangle(cornerRadius: 5))
-        }
-        .buttonStyle(.plain)
-        .background(
-            isSelected
-                ? Color.primary.opacity(0.09)
-                : (isHovering ? Color.primary.opacity(0.06) : Color.clear),
-            in: RoundedRectangle(cornerRadius: 5)
-        )
-        .onHover { isHovering = $0 }
+        .help(isOn ? "アクティビティを隠す" : "アクティビティを表示")
     }
 }
 
