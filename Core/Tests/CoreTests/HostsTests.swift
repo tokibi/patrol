@@ -67,13 +67,12 @@ final class GitHubHostTests: XCTestCase {
     }
 
     func testDecodeLegacyDataWithoutPerHostSettingsUsesDefaults() throws {
-        // pollInterval / includeInBadge / notifyOnNewNotification(Phase 12)導入以前の保存データ
+        // pollInterval / notifyOnNewNotification(Phase 12)導入以前の保存データ
         let json = #"{"id":"11111111-0000-4000-8000-000000000001","hostname":"ghes.example.com"}"#
 
         let host = try JSONDecoder().decode(GitHubHost.self, from: Data(json.utf8))
 
         XCTAssertEqual(host.pollInterval, 60)
-        XCTAssertTrue(host.includeInBadge)
         XCTAssertTrue(host.notifyOnNewNotification)
     }
 }
@@ -154,7 +153,6 @@ final class HostStoreTests: XCTestCase {
         let store = HostStore(defaults: defaults)
         var dotCom = GitHubHost.dotCom
         dotCom.pollInterval = 300
-        dotCom.includeInBadge = false
         dotCom.notifyOnNewNotification = false
         let ghes = GitHubHost(id: UUID(), hostname: "ghes.example.com", pollInterval: 30)
 
@@ -163,7 +161,6 @@ final class HostStoreTests: XCTestCase {
 
         XCTAssertEqual(loaded.first?.id, GitHubHost.dotCom.id)
         XCTAssertEqual(loaded.first?.pollInterval, 300)
-        XCTAssertEqual(loaded.first?.includeInBadge, false)
         XCTAssertEqual(loaded.first?.notifyOnNewNotification, false)
         XCTAssertEqual(loaded.dropFirst().first?.pollInterval, 30)
     }

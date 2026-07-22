@@ -92,7 +92,6 @@ struct GeneralSettingsView: View {
                 Text("1分").tag(60.0)
                 Text("5分").tag(300.0)
             }
-            Toggle("メニューバーに通知件数を含める", isOn: host.includeInBadge)
             Toggle("新着通知(GitHub Notifications)を通知", isOn: host.notifyOnNewNotification)
         }
         // ホスト名(primary/semibold)に対し設定項目はsecondary+インデントで従属を示す

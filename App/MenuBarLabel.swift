@@ -1,7 +1,7 @@
 import SwiftUI
 import Core
 
-/// メニューバーのセクション別表示: バッジ対象セクションと通知をアイコン+数値で、
+/// メニューバーのセクション別表示: バッジ対象セクションをアイコン+数値で、
 /// CI失敗があるときは警告アイコンを先頭に出す。件数は0でも表示する。
 /// MenuBarExtraのlabelは複数のImage/Textを並べると描画されないため、
 /// ImageRendererで1枚のテンプレート画像に焼いて単一Imageとして渡す。
@@ -26,13 +26,9 @@ struct MenuBarLabel: View {
             if state.hasCIFailure {
                 Image(systemName: "exclamationmark.triangle.fill")
             }
-            // バッジ対象セクションをそれぞれのアイコン+件数で並べ、最後に未読通知数
-            // (「含める」がONのホストの分だけ。全ホストOFFならベルごと出さない)
+            // バッジ対象セクションをそれぞれのアイコン+件数で並べる
             ForEach(Array(state.badgeSegments.enumerated()), id: \.offset) { _, badge in
                 segment(icon: badge.symbolName, count: badge.count)
-            }
-            if let count = state.menuBarNotificationCount {
-                segment(icon: "bell", count: count)
             }
         }
         .font(.system(size: 13, weight: .medium))

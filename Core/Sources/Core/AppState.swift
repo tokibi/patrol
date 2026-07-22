@@ -56,13 +56,5 @@ public final class AppState {
         }
     }
 
-    /// メニューバーに出す未読通知数。「メニューバーの通知件数に含める」がONのホストの通知だけを
-    /// 合算する。ONのホストが1つもなければnil(ベルアイコンごと非表示)
-    public var menuBarNotificationCount: Int? {
-        let includedHostIDs = Set(hosts.filter(\.includeInBadge).map(\.id))
-        guard !includedHostIDs.isEmpty else { return nil }
-        return snapshot?.notifications.count { includedHostIDs.contains($0.hostID) } ?? 0
-    }
-
     public init() {}
 }
