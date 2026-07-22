@@ -27,29 +27,7 @@ struct SectionEditorView: View {
                 Section {
                     TextField("名前", text: $section.name)
                     LabeledContent("アイコン") {
-                        LazyVGrid(
-                            columns: Array(repeating: GridItem(.fixed(30), spacing: 4), count: 8),
-                            alignment: .leading,
-                            spacing: 4
-                        ) {
-                            ForEach(Self.symbolPalette, id: \.self) { symbol in
-                                Button {
-                                    section.symbolName = symbol
-                                } label: {
-                                    Image(systemName: symbol)
-                                        .font(.system(size: 13))
-                                        .frame(width: 28, height: 28)
-                                        .background(
-                                            section.symbolName == symbol
-                                                ? Color.accentColor.opacity(0.25)
-                                                : Color.clear,
-                                            in: RoundedRectangle(cornerRadius: 6)
-                                        )
-                                }
-                                .buttonStyle(.plain)
-                                .help(symbol)
-                            }
-                        }
+                        SymbolPalettePicker(selection: $section.symbolName)
                     }
                     // ホストが1つ(github.comのみ)なら選択の余地がないので出さない
                     if hosts.count > 1 {
@@ -178,16 +156,4 @@ struct SectionEditorView: View {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
     }
-
-    /// メニューバーでも判別しやすい、塗りの少ないシンプルなSF Symbolに絞ったパレット
-    private static let symbolPalette = [
-        "tray.full", "eye", "paperplane", "smallcircle.filled.circle",
-        "checkmark.circle", "exclamationmark.circle", "flag", "star",
-        "tag", "bookmark", "bolt", "flame",
-        "person.2", "bubble.left", "shippingbox", "hammer",
-        "ladybug", "curlybraces", "terminal", "wrench.adjustable",
-        "arrow.triangle.branch", "clock", "calendar", "folder",
-        "doc.text", "envelope", "lock", "key",
-        "server.rack", "cpu", "leaf", "sparkles",
-    ]
 }
