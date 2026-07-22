@@ -1277,3 +1277,143 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 - [x] `cd Core && swift test` 全件パス(137テスト)
 - [ ] 実通知(例: メンションやコメント)がアクティビティに種別ラベル+抜粋付きで記録され、既読化後も残る(ユーザー確認)
 - [ ] 保存済みのアクティビティ履歴が更新後もそのまま表示される(ユーザー確認)
+
+## Phase 16: チャンネル — 表示と通知の出口の分離(2026-07-22追加)
+
+設計・コントラクトは `tasks/plan.md` の「Phase 16 設計メモ」を、概念は `docs/filters-and-channels.md` を正とする。
+
+### Task 73: ChannelConfig + ChannelConfigStore(Core)
+
+**Description:** チャンネル定義 `ChannelConfig`(名前+アイコン+メニューバー表示トグル+通知3トグル)と、UserDefaults(`channels.v1`)への永続化 `ChannelConfigStore` を新設する。`ChannelConfig.defaultChannel` はid固定(名前「デフォルト」、表示オン、新規マッチ通知のみオン)。`load()` は不変条件を正規化で保証する: デフォルトチャンネルが無ければ先頭に補完し、表示オンが1つも無ければデフォルトチャンネルをオンに直す。
+
+**Acceptance criteria:**
+- [ ] `load()` が未保存時に `[.defaultChannel]` を返し、save→loadで並び順込みでラウンドトリップする
+- [ ] デフォルトチャンネルを含まない保存データのloadで先頭に補完される
+- [ ] 全チャンネル表示オフの保存データのloadでデフォルトチャンネルの表示がオンに直る
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス
+
+**Dependencies:** None / **Files:** `Core/Sources/Core/Channels.swift`, `Core/Tests/CoreTests/ChannelsTests.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: add channel config model and persistent store`
+
+### Task 74: SectionConfig.channelID とプリセットの所属(Core)
+
+**Description:** `SectionConfig` に `channelID: UUID?`(nil = 未所属)を追加する。旧保存データはキーなし→nilにデコード補完する(hostIDと同じ方式)。プリセットは「レビュー依頼」のみ `ChannelConfig.defaultChannel.id` に所属させ、他2つは未所属にする。旧通知・バッジトグルはこの時点では残す(削除はTask 77)。
+
+**Acceptance criteria:**
+- [ ] channelIDキーのない旧JSONが `channelID == nil` でデコードできる(既存フィールドは従来通り)
+- [ ] encode→decodeでchannelIDがラウンドトリップする
+- [ ] プリセットの「レビュー依頼」だけがデフォルトチャンネル所属
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス
+
+**Dependencies:** Task 73 / **Files:** `Core/Sources/Core/Sections.swift`, `Core/Tests/CoreTests/SectionsTests.swift` / **Scope:** XS
+
+- [ ] 完了 → コミット: `feat: add channel affiliation to SectionConfig`
+
+### Task 75: Notifier — チャンネルルーティングと重複排除(Core)
+
+**Description:** `Notifier.contents` を `contents(for:channels:newNotificationEnabledHostIDs:)` に変更する。PR/issue系イベントは `section.channelID` でチャンネルを解決し、チャンネルの通知トグルで絞り込む(未所属・一覧に無いIDは出さない)。同一チャンネル×同一アイテム×同一イベント種別は最初の1件だけに間引く。newMatchのタイトルは「\(channel.name)に追加」に変更。newNotificationのホストトグル制御は従来通り。
+
+**Acceptance criteria:**
+- [ ] 各イベント種別が所属チャンネルのトグルでフィルタされる(newMatch→notifyOnNewMatch / CI系→notifyOnCIChange / レビュー系→notifyOnReviewDecision)
+- [ ] 未所属フィルタ・存在しないchannelIDのイベントは通知にならない
+- [ ] 同一チャンネル内の2フィルタが同じアイテムのnewMatchを出したとき通知は1件。チャンネルが違えば2件
+- [ ] newMatchのタイトルがチャンネル名になり、newNotificationは従来通りホストトグルで制御される
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス
+
+**Dependencies:** Task 74 / **Files:** `Core/Sources/Core/Notifier.swift`, `Core/Tests/CoreTests/NotifierTests.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: route notifications through channels with dedup`
+
+### Task 76: AppState — チャンネル別セグメントとCI警告(Core)
+
+**Description:** `AppState` に `channels: [ChannelConfig]` を追加し、`badgeSegments` を「showsInMenuBarのチャンネルを並び順に、count = 所属フィルタのitemsのユニークなWorkItem.id数」に再定義する。`hasCIFailure` は「notifyOnCIChangeがオンのチャンネルに所属するフィルタ内にCI失敗PR」に変更する。
+
+**Acceptance criteria:**
+- [ ] 2フィルタを同一チャンネルに所属させ、共通の1アイテムを両方が持つときcountがユニーク数になる(2+2で共通1件なら3)
+- [ ] 表示オフのチャンネルはセグメントに出ない。表示オンで0件のチャンネルはcount 0で出る
+- [ ] hasCIFailureがCI通知オンのチャンネルの所属フィルタだけを見る(未所属フィルタの失敗PRでは立たない)
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス
+
+**Dependencies:** Task 74 / **Files:** `Core/Sources/Core/AppState.swift`, `Core/Tests/CoreTests/AppStateTests.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: derive menu bar segments from channels`
+
+### Task 77: SectionConfig — 旧通知・バッジ設定の撤廃(Core)
+
+**Description:** `SectionConfig` から `notifyOnNewMatch` / `notifyOnCIChange` / `notifyOnReviewDecision` / `includeInBadge` を削除し、init・Codable・プリセット・TestDataヘルパー・全テストを追随させる(参照はTask 75-76でチャンネル版に移行済みのため、残るのは定義とテストデータのみ)。
+
+**Acceptance criteria:**
+- [ ] 4フィールドが削除されCoreがコンパイルできる(App層のビルドはTask 78で修正)
+- [ ] 旧キーを含む保存済みJSONがそのままデコードできる(余分なキーは無視される)
+- [ ] 全テストがパスする
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス
+
+**Dependencies:** Task 75, 76 / **Files:** `Core/Sources/Core/Sections.swift`, `Core/Tests/CoreTests/`(TestData・追随テスト) / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: drop per-filter notification and badge settings`
+
+### Task 78: AppController — チャンネルの結線(App)
+
+**Description:** `AppController` が `ChannelConfigStore` を起動時・毎tickに読み直して `state.channels` を更新し、`Notifier.contents(for:channels:newNotificationEnabledHostIDs:)` に渡すよう変更する。旧フィールド参照が残っていればチャンネル版に置き換え、App層のビルドを回復する。
+
+**Acceptance criteria:**
+- [ ] 起動→ポーリングで、デフォルトチャンネルのセグメント(0件なら「0」)がメニューバーに出る
+- [ ] チャンネル設定の変更(保存)が次のtickを待たずメニューバーへ反映される
+
+**Verification:**
+- [ ] `xcodegen generate` → `xcodebuild build` 成功 + スモーク実行(起動・ポーリング継続)
+
+**Dependencies:** Task 77 / **Files:** `App/AppController.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: wire channels into the app controller`
+
+### Task 79: 設定画面 — チャンネル管理UI(App)
+
+**Description:** 一般設定に「チャンネル」グループを新設する(表示モードとAPIホストの間)。一覧行はアイコン+名前(表示オフなら「通知のみ」注記)+編集・削除ボタン、並び替え、追加ボタン。編集ダイアログは名前 / アイコンパレット(SectionEditorと共用)/ メニューバー表示トグル / 通知3トグル。デフォルトチャンネルは削除ボタン非表示、最後の表示オンチャンネルの表示トグルはdisabledにする。
+
+**Acceptance criteria:**
+- [ ] チャンネルの追加・編集・削除・並び替えができ、並び順がメニューバーのセグメント順に反映される
+- [ ] デフォルトチャンネルに削除ボタンが出ず、最後の表示オンチャンネルの表示トグルが無効化される
+- [ ] 表示オフにしたチャンネルのセグメントがメニューバーから消え、通知は届き続ける(通知専用)
+
+**Verification:**
+- [ ] ビルド成功 + 手動確認: 上記3点
+
+**Dependencies:** Task 78 / **Files:** `App/SettingsView.swift`(+必要なら `App/ChannelEditorView.swift` 新規) / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: add channel management to settings`
+
+### Task 80: フィルタエディタ — トグル撤廃とチャンネル選択(App)
+
+**Description:** `SectionEditorView` から通知3トグルとバッジトグルの行を撤去し、チャンネルPicker(「なし」+チャンネル一覧、バインディングは `$section.channelID`)を追加する。
+
+**Acceptance criteria:**
+- [ ] エディタに通知・バッジのトグルが残っていない
+- [ ] チャンネルの選択が保存・復元される(「なし」= 未所属)
+- [ ] 未所属フィルタがポップオーバーには表示され、メニューバー件数・macOS通知には現れない
+
+**Verification:**
+- [ ] ビルド成功 + 手動確認: 上記3点
+
+**Dependencies:** Task 79 / **Files:** `App/SectionEditorView.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: replace filter toggles with channel picker`
+
+## Checkpoint 14: チャンネル完成
+
+- [ ] `cd Core && swift test` 全件パス
+- [ ] 更新直後は既存フィルタが全て未所属(メニューバーは「デフォルト 0」のみ)になるため、フィルタを所属させ直す(ユーザー実施)
+- [ ] 2フィルタを同一チャンネルに入れ、共通マッチがあるとき件数がユニーク合算になる(ユーザー確認)
+- [ ] 通知専用チャンネル(表示オフ)で、メニューバーに出ずmacOS通知だけ届く(ユーザー確認)
+- [ ] SPEC.md Success Criteriaのチャンネル3項目(管理UI・合算・不変条件)を確認(ユーザー確認)

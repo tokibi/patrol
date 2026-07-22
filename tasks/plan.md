@@ -377,6 +377,103 @@ Phase 10で見送った `effectiveInterval` のホスト別スケジューリン
 - [ ] 2ホスト以上で通知欄がグループ表示され、折りたたみが再起動後も維持される(ユーザー確認)
 - [ ] ホスト別間隔(例: github.com 1分、GHES 5分)がそれぞれ独立に効く(ユーザー確認)
 
+## Phase 16 設計メモ: チャンネル — 表示と通知の出口の分離(2026-07-22追加)
+
+SPEC.md「チャンネル」に対応する。フィルタごとの通知3トグル+バッジトグルを撤廃し、
+出口(メニューバー表示・macOS通知)を**チャンネル**に集約する。フィルタは0または1チャンネルに
+所属し、マッチしたアイテム・差分イベントは所属チャンネルへルーティングされる。
+概念の解説は `docs/filters-and-channels.md` を正とする。
+
+### Architecture Decisions
+
+- **旧トグルは削除し、移行しない**(ユーザー確認済み): 利用者は作者のみで設定は作り直す。
+  旧JSONの余分なキーはデコードで無視されるだけなので、保存キー `sections.v1` のまま
+  フィールド構成を置き換えられる。`channelID` はキーなし→nil(未所属)
+- **段階的な置き換え順**: `channelID` 追加(旧トグルと共存)→ Notifier/AppStateのチャンネル化 →
+  旧トグル削除、の順で各タスク完了時点のコンパイル可能性を保つ(Phase 5でSnapshot再定義が
+  3タスク1コミットに統合された反省から、今回は共存期間を作る)
+- **ルーティングは参照解決のみ**: Eventは発生元 `SectionConfig` を内包済みで、
+  `section.channelID` からチャンネルを引くだけ。SnapshotDiff / PollingService / TimelineEventは
+  無変更(アクティビティはチャンネルと独立に生イベントを記録する)
+- **重複排除はNotifier内で完結**: 同一チャンネル×同一アイテム×同一イベント種別を同一tick内で
+  1件に間引く。tickをまたぐ重複は間引かない(発火済みアイテムの記憶が必要になり、
+  差分検出の純粋性が崩れる)
+- **newMatchの通知タイトルはチャンネル名**(「\(channel.name)に追加」): 複数フィルタ由来の
+  重複を1件にまとめるため、どのフィルタ名を使うか決められない
+- **不変条件はstore正規化+UIガードの二重**: `ChannelConfigStore.load()` がデフォルトチャンネルの
+  補完と「表示オン1つ以上」を保証し、UIはデフォルトチャンネルの削除ボタン非表示・
+  最後の表示オンチャンネルの表示トグル無効化で操作自体を塞ぐ
+
+### 主要コントラクト
+
+```swift
+// Channels.swift(新規)
+public struct ChannelConfig: Equatable, Identifiable, Sendable, Codable {
+    public var id: UUID
+    public var name: String
+    public var symbolName: String        // デフォルト "tray.full"
+    public var showsInMenuBar: Bool      // メニューバーにセグメント(アイコン+件数)を出す
+    public var notifyOnNewMatch: Bool
+    public var notifyOnCIChange: Bool
+    public var notifyOnReviewDecision: Bool
+    /// id固定(UUID直書き)。名前「デフォルト」、表示オン、新規マッチ通知のみオン
+    public static let defaultChannel: ChannelConfig
+}
+@MainActor public final class ChannelConfigStore {
+    // UserDefaults "channels.v1"。並び順 = メニューバーのセグメント順
+    public init(defaults: UserDefaults = .standard)
+    public func load() -> [ChannelConfig]
+    // load()の正規化: デフォルトチャンネルが無ければ先頭に補完 /
+    //                 表示オンが1つも無ければデフォルトチャンネルをオンに直す
+    public func save(_ channels: [ChannelConfig])
+}
+
+// SectionConfig 変更
+public var channelID: UUID?   // nil = 未所属。旧保存データはキーなし→nil
+// 撤廃: notifyOnNewMatch / notifyOnCIChange / notifyOnReviewDecision / includeInBadge
+// presets: 「レビュー依頼」のみ channelID = ChannelConfig.defaultChannel.id、他2つは未所属
+
+// Notifier 変更
+public static func contents(
+    for events: [Event],
+    channels: [ChannelConfig],
+    newNotificationEnabledHostIDs: Set<UUID>
+) -> [NotificationContent]
+// PR/issue系: section.channelID → チャンネル解決。未所属・一覧に無いIDは出さない
+// トグル対応: newMatch → notifyOnNewMatch / ciFailed・ciRecovered → notifyOnCIChange /
+//             reviewApproved・changesRequested → notifyOnReviewDecision
+// 重複排除: (channel.id, イベント種別, アイテムid) が同じものは最初の1件だけ
+// newNotificationは従来通りホストトグルで制御(チャンネルの対象外)
+
+// AppState 変更
+public var channels: [ChannelConfig] = []   // AppControllerが起動時・毎tick・設定変更時に更新
+public var badgeSegments: [BadgeSegment] {
+    // showsInMenuBarのチャンネルを並び順に。
+    // count = 所属フィルタのitemsのユニークなWorkItem.id数(複数フィルタの同一アイテムは1件)
+}
+public var hasCIFailure: Bool {
+    // notifyOnCIChangeがオンのチャンネルに所属するフィルタ内にisCIFailingなPR
+}
+```
+
+### App層
+
+- AppController: `ChannelConfigStore` を起動時・毎tickに読み直して `state.channels` を更新し、
+  `Notifier.contents(for:channels:newNotificationEnabledHostIDs:)` に渡す。チャンネル編集の保存時は
+  `state.channels` を即時更新する(取得内容は変わらないため `refreshNow()` は不要)
+- 設定画面: 一般設定に「チャンネル」グループを新設(表示モードとAPIホストの間)。
+  一覧行 = アイコン+名前(+表示オフなら「通知のみ」注記)+編集・削除ボタン、並び替え、追加。
+  編集ダイアログ = 名前 / アイコンパレット(SectionEditorと共用)/ メニューバー表示トグル / 通知3トグル
+- SectionEditorView: 通知3トグル+バッジトグルの行を撤去し、チャンネルPicker
+  (「なし」+チャンネル一覧)を追加
+
+### Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| 更新直後は既存フィルタが全て未所属になり、メニューバーが「デフォルト 0」だけになる | Low | 意図した挙動(移行なしはユーザー決定)。Checkpoint 14の手順に所属の設定し直しを含める |
+| 旧フィールド削除でCoreテストの追随箇所が多い(TestData・Notifier・AppState) | Med | Task 75-76でチャンネル版に書き換えてから Task 77で削除する段階順にして、一括改修を避ける |
+
 ## Phase 15 設計メモ: 通知のアクティビティ統合(2026-07-21追加)
 
 SPEC.md「アクティビティ」の変更に対応する。新しく未読になった通知(メンション・レビュアー登録・
