@@ -1,0 +1,33 @@
+APP_NAME := GHMenubar
+APP_PATH := build/Build/Products/Debug/$(APP_NAME).app
+
+.PHONY: help gen build test run stop restart clean monitor
+
+help: ## この一覧を表示
+	@awk 'BEGIN { FS = ":.*## " } /^[a-zA-Z_-]+:.*## / { printf "  %-8s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+gen: ## project.yml から Xcode プロジェクトを生成
+	xcodegen generate
+
+build: ## Debug ビルド
+	xcodebuild -project $(APP_NAME).xcodeproj -scheme $(APP_NAME) \
+	  -configuration Debug -derivedDataPath build build
+
+test: ## Core モジュールのユニットテスト
+	cd Core && swift test
+
+run: ## アプリを起動
+	@open $(APP_PATH)
+	@sleep 1
+	@pgrep -x $(APP_NAME) > /dev/null && echo "$(APP_NAME) running (pid $$(pgrep -x $(APP_NAME)))" || (echo "failed to start"; exit 1)
+
+stop: ## 起動中のアプリを終了
+	@pkill -x $(APP_NAME) 2>/dev/null || true
+
+restart: stop run ## 終了→起動(コード変更の反映)
+
+clean: ## build ディレクトリを削除
+	rm -rf build
+
+monitor: ## CPU 張り付きを監視して sample を採取
+	./scripts/freeze-monitor.sh
