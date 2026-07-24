@@ -319,7 +319,6 @@ struct PopoverView: View {
     ) -> some View {
         let key = Self.groupKey(group.channel)
         let isCollapsed = collapsedSidebarGroupIDs.contains(key)
-        let count = Set(group.configs.flatMap { sectionItems($0.id) }.map(\.id)).count
         return HStack(spacing: 6) {
             Image(systemName: "chevron.right")
                 .font(.system(size: 10, weight: .semibold))
@@ -331,14 +330,10 @@ struct PopoverView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
-            Text(group.channel?.name ?? "未所属")
+            Text(group.channel?.name ?? "通知なし")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-            Text("\(count)")
-                .font(.system(size: 11, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(.tertiary)
             Spacer(minLength: 4)
         }
         .padding(.horizontal, 8)
@@ -1439,7 +1434,7 @@ private struct SidebarRow: View {
                 Image(systemName: "eye.slash")
                     .font(.system(size: 12))
                     .foregroundStyle(.tertiary)
-            } else {
+            } else if count > 0 {
                 Text("\(count)")
                     .font(.system(size: 12, weight: .medium))
                     .monospacedDigit()
