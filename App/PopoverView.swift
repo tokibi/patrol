@@ -69,7 +69,8 @@ struct PopoverView: View {
                         }
                     }
                 }
-                // MenuBarExtra(.window)ではScrollViewの理想高さが0になるため固定高さが必要
+                // ScrollViewの理想高さは0になるため固定高さが必要
+                // (コンテンツが自己サイズを決め、パネルのフレームがそれに追従する)
                 .frame(height: 600)
             }
             if let sectionID = editingSectionID {
@@ -83,8 +84,9 @@ struct PopoverView: View {
                 .accessibilityHidden(true)
         }
         .frame(width: derivedPopoverWidth)
-        // ウィンドウ左右端の不可視ハンドルで一覧の幅を増減する(MenuBarExtraのウィンドウは
-        // コンテンツサイズに追従するため、ルートの幅を変えればウィンドウごと変わる)
+        // ウィンドウ左右端の不可視ハンドルで一覧の幅を増減する(パネルのフレームは
+        // onGeometryChange経由でコンテンツサイズに追従するため、ルートの幅を変えれば
+        // ウィンドウごと変わる)
         .overlay(alignment: .leading) {
             WidthDragHandle(onDrag: { resizeWorkColumn(by: -$0) }, onCommit: endPaneDrag)
                 .frame(width: 8)
@@ -93,7 +95,7 @@ struct PopoverView: View {
             WidthDragHandle(onDrag: { resizeWorkColumn(by: $0) }, onCommit: endPaneDrag)
                 .frame(width: 8)
         }
-        // MenuBarExtraのデフォルトは壁紙が透けるマテリアル。不透明にして読みやすさを優先する
+        // 枠なしパネルは背景を持たないので、コンテンツ側で不透明な背景を敷いて読みやすくする
         .background(Color(nsColor: .windowBackgroundColor))
         // UI文言は日本語ハードコードなので、相対時刻などのロケール依存文字列も日本語に固定する
         .environment(\.locale, Locale(identifier: "ja_JP"))
@@ -205,7 +207,11 @@ struct PopoverView: View {
             .padding(.horizontal, 6)
             .padding(.top, 6)
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 1) {
+                // 通常のVStack。LazyVStackは macOS 26.5 でスクロールバーのknobドラッグ中に
+                // LazyLayoutViewCache.updateItemPhasesがpropagate_dirtyの連鎖から収束せず、
+                // メインスレッドがGraphHost.flushTransactions()に張り付くlivelockを起こす
+                // (docs/freeze-diagnostics.md)。項目数は最大でも数十のためVStackで十分
+                VStack(alignment: .leading, spacing: 1) {
                     let groups = channelGroups(state.configs)
                     ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
                         let key = Self.groupKey(group.channel)
@@ -278,8 +284,8 @@ struct PopoverView: View {
                         dropTargetID = nil
                         guard let dragged, let target = sidebarDropTarget(atY: y) else { return }
                         // 薄表示の解除を先に単独の描画パスでコミットしてから移動する。
-                        // 同一パスに「グループ間の行移動」と「opacityの変更」が同居すると、
-                        // LazyVStackが移動だけ適用して属性更新を落とすことがある(2026-07-23実測)
+                        // 元はLazyVStackの「移動と属性更新の同一パス落ち」対策だが、
+                        // VStack化後もSwiftUIの構造変更と属性変更の合流を分けておく方が安全
                         Task { @MainActor in
                             moveFilter(draggedID: dragged, target: target)
                         }
@@ -369,9 +375,21 @@ struct PopoverView: View {
             + (rightPaneVisible ? 1 + rightPaneWidth : 0)
     }
 
+    /// パネル起動時の初期サイズ。sizingOptionsを空にしたNSHostingViewはfittingSizeを
+    /// 返せないため、保存済みペイン幅から導出する(高さは本体の固定600。バナー分は
+    /// 表示後にonGeometryChangeで追従する)
+    static func initialPreferredSize() -> CGSize {
+        let sidebar = storedWidth(forKey: AppController.DefaultsKey.sidebarWidth, default: 200)
+        let work = initialWorkColumnWidth()
+        let right = initialRightPaneVisible() ? 1 + initialRightPaneWidth() : 0
+        return CGSize(width: sidebar + 1 + work + right, height: 600)
+    }
+
+    /// 保存値は丸めて読む。過去のバージョンが端数のまま永続化した幅を無害化する
+    /// (小数ピクセルのペイン境界はレイアウトループの誘発条件。docs/freeze-diagnostics.md)
     private static func storedWidth(forKey key: String, default defaultValue: CGFloat) -> CGFloat {
         let value = UserDefaults.standard.double(forKey: key)
-        return value > 0 ? value : defaultValue
+        return value > 0 ? value.rounded() : defaultValue
     }
 
     /// 未保存なら旧2ペイン(タイムライン・通知)の開閉状態から移行する。
@@ -389,7 +407,7 @@ struct PopoverView: View {
     /// 未保存なら旧通知列(旧デフォルトの表示ペイン)の幅を引き継ぐ
     private static func initialRightPaneWidth() -> CGFloat {
         let stored = UserDefaults.standard.double(forKey: AppController.DefaultsKey.rightPaneWidth)
-        if stored > 0 { return CGFloat(stored) }
+        if stored > 0 { return CGFloat(stored).rounded() }
         return storedWidth(forKey: AppController.DefaultsKey.notificationColumnWidth, default: 390)
     }
 
@@ -398,7 +416,7 @@ struct PopoverView: View {
     private static func initialWorkColumnWidth() -> CGFloat {
         let defaults = UserDefaults.standard
         let stored = defaults.double(forKey: AppController.DefaultsKey.workColumnWidth)
-        if stored > 0 { return CGFloat(stored) }
+        if stored > 0 { return CGFloat(stored).rounded() }
         let legacyTotal = defaults.double(forKey: AppController.DefaultsKey.popoverWidth)
         guard legacyTotal > 0 else { return 390 }
         let sidebar = storedWidth(forKey: AppController.DefaultsKey.sidebarWidth, default: 200)
@@ -409,7 +427,7 @@ struct PopoverView: View {
             : 0
         // 旧全体幅は右端のアイコンレール(40px + Divider)込みのレイアウトで保存されていた
         let work = CGFloat(legacyTotal) - sidebar - 1 - notification - 1 - 40
-        return Swift.max(minWorkColumnWidth, work)
+        return Swift.max(minWorkColumnWidth, work.rounded())
     }
 
     /// ドラッグ確定時にまとめて保存する(ドラッグ中の毎フレーム書き込みを避ける)
@@ -426,12 +444,15 @@ struct PopoverView: View {
     }
 
     /// サイドバー|一覧境界: 隣接2ペイン間で幅を転送する(ウィンドウ幅は不変)。
-    /// dxは両ペインの許容範囲の積集合に絞る
+    /// dxは両ペインの許容範囲の積集合に絞る。
+    /// ドラッグ量は整数ポイントに丸めてから適用する(基準値が整数なら結果も整数)。
+    /// 小数ピクセルのペイン境界はAppKitのバッキング整列とSwiftUIレイアウトの
+    /// 丸め不一致を生むため一般に避ける(docs/freeze-diagnostics.md)
     private func resizeSidebarBoundary(by dx: CGFloat) {
         let base = dragBaseWidths ?? (sidebarWidth, workColumnWidth)
         dragBaseWidths = base
         let delta = clamp(
-            dx,
+            dx.rounded(),
             min: Self.sidebarRange.lowerBound - base.0,
             max: Swift.min(Self.sidebarRange.upperBound - base.0, base.1 - Self.minWorkColumnWidth)
         )
@@ -444,7 +465,7 @@ struct PopoverView: View {
         let base = dragBaseWidths ?? (workColumnWidth, rightPaneWidth)
         dragBaseWidths = base
         let delta = clamp(
-            dx,
+            dx.rounded(),
             min: Swift.max(Self.minWorkColumnWidth - base.0, base.1 - Self.rightPaneRange.upperBound),
             max: base.1 - Self.rightPaneRange.lowerBound
         )
@@ -458,7 +479,7 @@ struct PopoverView: View {
         dragBaseWidths = base
         let otherPanesWidth = derivedPopoverWidth - workColumnWidth
         workColumnWidth = clamp(
-            base.0 + dx,
+            base.0 + dx.rounded(),
             min: Self.minWorkColumnWidth,
             max: Self.maxPopoverWidth - otherPanesWidth
         )
@@ -579,7 +600,9 @@ struct PopoverView: View {
     private var workColumnScrollView: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
+                // 通常のVStack。理由はサイドバーと同じ(SwiftUIのlivelock回避)。
+                // 項目数はフィルタ×アイテムで多くて数百のためVStackで十分
+                VStack(alignment: .leading, spacing: 0) {
                     let visibleConfigs = orderedConfigs.filter(\.isVisible)
                     if visibleConfigs.isEmpty {
                         Text("表示中のフィルタがありません(サイドバーから追加・表示できます)")
@@ -600,10 +623,11 @@ struct PopoverView: View {
                 guard let target else { return }
                 // 折りたたみ展開・表示切り替えと同フレームだとレイアウト前なので1tick遅らせる
                 Task { @MainActor in
-                    // ヘッダの .id(String) はLazyVStackがそのセクションを描画するまで
-                    // ScrollViewReaderに登録されず、画面から遠いセクションへのscrollToは
-                    // 無反応になる。まずForEachのidentity(UUID)で飛ぶ(未描画でも解決
-                    // できるが、推定レイアウトのため着地はずれる)
+                    // 2段スクロール: まずForEachのidentity(UUID)で対象付近へ寄せ、その後
+                    // 目標の .id(String) で正確な位置へ寄せ直す。元はLazyVStackで未描画の
+                    // 子のnested idが解決不能だった対策(記憶: popoverview-scrollto-lazyvstack)。
+                    // VStack化後は不要だが、周辺の実レイアウト確定でズレる問題は残るため
+                    // 収束ループとして残している
                     withAnimation(.easeOut(duration: 0.2)) {
                         if let sectionID = UUID(uuidString: target) {
                             proxy.scrollTo(sectionID, anchor: .top)
@@ -664,8 +688,7 @@ struct PopoverView: View {
             }
             .contentShape(Rectangle())
             // クリック=折りたたみ(内側の警告ボタンが優先される)。
-            // 並び替えはサイドバーのドラッグで行う(MenuBarExtraのウィンドウは
-            // システムのドラッグ&ドロップが機能しないため、見出しのドラッグは廃止)
+            // 並び替えはサイドバーのドラッグ(SidebarReorderHandle)で行う
             .onTapGesture { toggleCollapsed(config.id) }
             // 行(padding 10)とインセットを揃える
             .padding(.horizontal, 10)
@@ -818,7 +841,9 @@ struct PopoverView: View {
     /// アクティビティの一覧
     private var activityList: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            // 通常のVStack。理由はサイドバー・フィードと同じ(SwiftUIのlivelock回避)。
+            // タイムラインは上限200件(TimelineStore.maxEvents)なのでVStackで十分
+            VStack(alignment: .leading, spacing: 0) {
                 rows(of: state.timelineEvents, emptyText: "なし") { event in
                     timelineRow(event)
                 }

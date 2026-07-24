@@ -1,27 +1,27 @@
-import SwiftUI
 import Core
+import SwiftUI
 
 /// メニューバーのセクション別表示: バッジ対象セクションをアイコン+数値で、
 /// CI失敗があるときは警告アイコンを先頭に出す。件数は0でも表示する。
-/// MenuBarExtraのlabelは複数のImage/Textを並べると描画されないため、
-/// ImageRendererで1枚のテンプレート画像に焼いて単一Imageとして渡す。
-struct MenuBarLabel: View {
-    let state: AppState
-
-    var body: some View {
-        Image(nsImage: renderedImage)
-    }
-
-    private var renderedImage: NSImage {
-        let renderer = ImageRenderer(content: labelContent)
+/// NSStatusItemのボタン画像としてImageRendererで1枚のテンプレート画像に焼く
+/// (テンプレート画像にすることでライト/ダーク・選択状態への追従をAppKitに任せる)。
+/// 状態変化への追従は呼び出し側(AppController)がwithObservationTrackingで行う。
+@MainActor
+enum MenuBarLabel {
+    static func render(state: AppState) -> NSImage {
+        let renderer = ImageRenderer(content: content(state: state))
         renderer.scale = 2
-        guard let image = renderer.nsImage else { return NSImage() }
-        // テンプレート画像にしてメニューバーのライト/ダーク・選択状態に追従させる
+        guard let image = renderer.nsImage, image.size.width > 0 else {
+            // 初回ポーリング前(snapshotなし)やバッジ対象チャンネルが無い場合。
+            // 空画像だとステータスアイテムが見えなくなるため既定アイコンを出す
+            return NSImage(systemSymbolName: "tray", accessibilityDescription: "GHMenubar")
+                ?? NSImage()
+        }
         image.isTemplate = true
         return image
     }
 
-    private var labelContent: some View {
+    private static func content(state: AppState) -> some View {
         HStack(spacing: 6) {
             if state.hasCIFailure {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -38,7 +38,7 @@ struct MenuBarLabel: View {
         .frame(height: 18)
     }
 
-    private func segment(icon: String, count: Int) -> some View {
+    private static func segment(icon: String, count: Int) -> some View {
         HStack(spacing: 2) {
             Image(systemName: icon)
             Text("\(count)")

@@ -2,8 +2,8 @@ import Core
 import SwiftUI
 
 /// 1セクションの編集。条件はフォーム/詳細(クエリ直書き)の2モード。
-/// シートではなくインラインで表示する(MenuBarExtraのウィンドウ内でシートを閉じると
-/// ポップオーバーごと閉じてしまうため)。
+/// シートではなくインラインで表示する(枠なしパネル内のシートは閉じたときに
+/// パネルごと落ちる挙動が過去にあり、モーダルダイアログを自前描画している)。
 struct SectionEditorView: View {
     @Binding var section: SectionConfig
     /// 完了時に呼ばれる(親が一覧へ戻す)
@@ -95,7 +95,7 @@ struct SectionEditorView: View {
 
             HStack {
                 if let onDelete {
-                    // 誤操作防止の2段階確認(confirmationDialogはMenuBarExtraウィンドウで不安定)
+                    // 誤操作防止の2段階確認(confirmationDialogは枠なしパネル内で不安定)
                     Button(confirmingDelete ? "本当に削除する" : "削除...", role: .destructive) {
                         if confirmingDelete {
                             onDelete()

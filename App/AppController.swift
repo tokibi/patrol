@@ -2,33 +2,19 @@ import AppKit
 import Core
 import Foundation
 import KeyboardShortcuts
+import Observation
 
 extension KeyboardShortcuts.Name {
-    /// ポップオーバーのトグル。デフォルトなし(設定の録画欄で登録して初めて有効)。
+    /// パネルのトグル。デフォルトなし(設定の録画欄で登録して初めて有効)。
     /// キーの保存はKeyboardShortcutsがUserDefaultsで管理する
+    /// (識別子は旧名のまま。変えると登録済みショートカットが失われる)
     static let togglePopover = Self("togglePopover")
 }
 
-/// ポップオーバーの表示モード(SPEC「表示モード」)。
-enum DisplayMode: String {
-    /// 従来: メニューバーアイコンに吸着するMenuBarExtraのポップオーバー
-    case menuBar
-    /// Spotlight風: マウスのある画面の中央に浮遊パネルで表示
-    case centered
-
-    static func load() -> DisplayMode {
-        UserDefaults.standard.string(forKey: AppController.DefaultsKey.displayMode)
-            .flatMap(DisplayMode.init(rawValue:)) ?? .menuBar
-    }
-
-    func save() {
-        UserDefaults.standard.set(rawValue, forKey: AppController.DefaultsKey.displayMode)
-    }
-}
-
 /// Coreの部品を結線し、起動処理とポーリングループを回す。
+/// メニューバーアイコン(NSStatusItem)と浮遊パネルの持ち主でもある。
 @MainActor
-final class AppController {
+final class AppController: NSObject {
     enum DefaultsKey {
         static let pollInterval = "pollInterval"                    // Double(旧全体設定。ホスト別pollIntervalへ移行済み)
         static let graphQLURL = "graphQLURL"                        // String(旧グローバルエンドポイント。ホスト一覧へ移行済み)
@@ -43,7 +29,6 @@ final class AppController {
         static let timelineColumnWidth = "timelineColumnWidth"      // Double(旧タイムライン列幅。移行後は未使用)
         static let popoverWidth = "popoverWidth"                    // Double。旧モデルの全体幅(workColumnWidthへの初回移行にのみ読む)
         static let sidebarWidth = "sidebarWidth"                    // Double、デフォルト200
-        static let displayMode = "displayMode"                      // String(DisplayMode.rawValue)、デフォルトmenuBar
         static let workColumnWidth = "workColumnWidth"              // Double、デフォルト390(未保存なら旧popoverWidthから逆算)
         static let notificationColumnWidth = "notificationColumnWidth"  // Double(旧通知列幅。rightPaneWidthへの初回移行にのみ読む)
         static let rightPaneVisible = "rightPaneVisible"            // Bool(未保存なら旧2ペインの開閉から移行)
@@ -54,6 +39,8 @@ final class AppController {
 
     let state = AppState()
 
+    /// メインスレッドのハングを検知してスタックを自動採取する(docs/freeze-diagnostics.md)
+    private let hangWatchdog = HangWatchdog()
     private let sectionStore = SectionConfigStore()
     private let channelStore = ChannelConfigStore()
     private let hostStore = HostStore()
@@ -69,16 +56,13 @@ final class AppController {
     }()
     private var pollingTask: Task<Void, Never>?
     private var sleepTask: Task<Void, Never>?
-    private var rightClickMonitor: Any?
-    private var leftClickMonitor: Any?
     private var service: PollingService?
-    /// 中央表示モードのパネル。モードに関わらず常に持ち、表示はトリガー側で分岐する
+    private var statusItem: NSStatusItem?
+    /// 浮遊パネル。初回表示時に作って使い回す(スクロール位置などのUI状態を保つ)
     private lazy var centeredPanel = CenteredPanelController(controller: self)
 
-    /// 表示モード変更の通知(MenuBarExtraコンテンツの世代更新に使う)
-    static let displayModeChangedNotification = Notification.Name("displayModeChanged")
-
     func start() {
+        hangWatchdog.start()
         migrateLegacyEndpointIfNeeded()
         migrateLegacyPollIntervalIfNeeded()
         migrateLegacyNewNotificationToggleIfNeeded()
@@ -86,123 +70,91 @@ final class AppController {
         state.channels = channelStore.load()
         state.timelineEvents = timelineStore.load()
         notificationPresenter.requestAuthorization()
-        installStatusItemMenu()
-        installCenteredModeClickIntercept()
+        installStatusItem()
         #if DEBUG
-        // 開発用: 分散通知でポップオーバー/パネルをトグルする(挙動の自動検証に使う)
+        // 開発用: 分散通知でパネルをトグルする(挙動の自動検証に使う)
         DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name("com.tokibi.GHMenubar.debug.togglePopover"),
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.togglePopover() }
+            MainActor.assumeIsolated { self?.togglePanel() }
+        }
+        // 開発用: メインスレッドを8秒間ビジーループで塞ぎ、HangWatchdogの検知〜採取を検証する。
+        // 検知閾値2秒+sample起動の約1秒を差し引いても採取窓に確実に入る長さにしている
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.tokibi.GHMenubar.debug.simulateHang"),
+            object: nil,
+            queue: .main
+        ) { _ in
+            let deadline = Date().addingTimeInterval(8)
+            while Date() < deadline {}
         }
         #endif
         KeyboardShortcuts.onKeyUp(for: .togglePopover) { [weak self] in
-            self?.togglePopover()
+            self?.togglePanel()
         }
         pollingTask?.cancel()
         pollingTask = Task { await run() }
     }
 
-    /// グローバルショートカットでポップオーバーをトグルする。
-    /// MenuBarExtraを開く公式APIがないため、自アプリのNSStatusBarWindowから
-    /// ステータスアイテムのボタンを探してperformClickする(右クリックメニューと同系統の回避策)。
-    /// クリック自体がトグルなので開閉どちらもこれ1つで足り、ボタンが見つからなければ何もしない。
-    private func togglePopover() {
-        if DisplayMode.load() == .centered {
-            centeredPanel.toggle()
-            return
+    /// パネルのトグル(アイコン左クリック・グローバルショートカット共通)。
+    func togglePanel() {
+        centeredPanel.toggle()
+    }
+
+    // MARK: - Status item
+
+    /// メニューバーのアイコン。ラベル(バッジ)はMenuBarLabelが焼いたテンプレート
+    /// 画像をボタンに設定する(NSHostingViewを重ねる方式はステータスバーの
+    /// ボタン幅がautolayoutに追従せず表示されない)。
+    private func installStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = item.button {
+            button.target = self
+            button.action = #selector(statusItemClicked)
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
-        clickStatusItem()
+        statusItem = item
+        updateStatusItemLabel()
     }
 
-    /// メニューバーモードのトグル実体: ステータスアイテムのボタンをprogrammaticにクリックする。
-    private func clickStatusItem() {
-        guard let window = NSApp.windows.first(where: { $0.className.contains("NSStatusBarWindow") }),
-              let button = Self.statusBarButton(in: window.contentView) else { return }
-        // 開く方向ではポップオーバーにキーフォーカスを移す(閉じる方向では効果がないだけで無害)
-        NSApp.activate()
-        button.performClick(nil)
-    }
-
-    /// 中央モード時、ステータスアイコンへの左クリックを横取りしてパネルをトグルする。
-    /// down/up両方を消費してMenuBarExtraのウィンドウを開かせない(右クリックメニューと同系統)。
-    /// パネル表示中にアイコンをクリックした場合、モニタはキー喪失(windowDidResignKey)より
-    /// 先にイベントを受けるため、isVisible=trueのままclose()が選ばれる(閉→即再開を防ぐ)
-    private func installCenteredModeClickIntercept() {
-        leftClickMonitor = NSEvent.addLocalMonitorForEvents(
-            matching: [.leftMouseDown, .leftMouseUp]
-        ) { [weak self] event in
-            let handled = MainActor.assumeIsolated { () -> Bool in
-                guard DisplayMode.load() == .centered,
-                      let window = event.window,
-                      window.className.contains("NSStatusBarWindow") else { return false }
-                if event.type == .leftMouseDown {
-                    self?.centeredPanel.toggle()
-                }
-                return true
-            }
-            return handled ? nil : event
+    /// ラベル画像を@Observableの変更に追従して更新する。
+    /// SwiftUIの外なのでwithObservationTrackingで変更のたびに購読し直す
+    private func updateStatusItemLabel() {
+        guard let button = statusItem?.button else { return }
+        withObservationTracking {
+            button.image = MenuBarLabel.render(state: state)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.updateStatusItemLabel() }
         }
     }
 
-    /// 表示モードの変更を反映する(設定画面から呼ばれる)。表示中のプレゼンテーションは
-    /// いったん閉じ、MenuBarExtra側は世代通知で@Stateを作り直す(SPEC「表示モード」)
-    func displayModeChanged() {
-        switch DisplayMode.load() {
-        case .menuBar:
-            centeredPanel.tearDown()
-        case .centered:
-            closeMenuBarPopoverIfOpen()
+    @objc private func statusItemClicked() {
+        if NSApp.currentEvent?.type == .rightMouseUp {
+            showStatusItemMenu()
+        } else {
+            togglePanel()
         }
-        NotificationCenter.default.post(name: Self.displayModeChangedNotification, object: nil)
     }
 
-    private func closeMenuBarPopoverIfOpen() {
-        guard NSApp.windows.contains(where: {
-            $0.className.contains("MenuBarExtraWindow") && $0.isVisible
-        }) else { return }
-        clickStatusItem()
-    }
-
-    private static func statusBarButton(in view: NSView?) -> NSStatusBarButton? {
-        guard let view else { return nil }
-        if let button = view as? NSStatusBarButton { return button }
-        for subview in view.subviews {
-            if let button = statusBarButton(in: subview) { return button }
-        }
-        return nil
-    }
-
-    /// メニューバーアイコンの右クリックでコンテキストメニュー(終了)を出す。
-    /// MenuBarExtraは右クリックを公開していないため、自アプリのステータスバーウィンドウへの
-    /// 右クリックイベントをローカルモニタで捕まえる(失敗しても左クリック動作には影響しない)。
-    private func installStatusItemMenu() {
-        rightClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown]) { event in
-            let handled = MainActor.assumeIsolated { () -> Bool in
-                guard let window = event.window,
-                      window.className.contains("NSStatusBarWindow"),
-                      let contentView = window.contentView else {
-                    return false
-                }
-                let menu = NSMenu()
-                let quit = NSMenuItem(
-                    title: "GHMenubarを終了",
-                    action: #selector(NSApplication.terminate(_:)),
-                    keyEquivalent: "q"
-                )
-                quit.target = NSApp
-                menu.addItem(quit)
-                // メニューのトップ(=positioning点)がアイコンの下端より少し下に来るようにする
-                let below = contentView.isFlipped
-                    ? NSPoint(x: 0, y: contentView.bounds.maxY + 6)
-                    : NSPoint(x: 0, y: contentView.bounds.minY - 6)
-                menu.popUp(positioning: nil, at: below, in: contentView)
-                return true
-            }
-            return handled ? nil : event
-        }
+    /// アイコン右クリックのコンテキストメニュー(終了)。statusItem.menuを常設すると
+    /// 左クリックまでメニュー表示になるため、右クリック時にその場でpopUpする。
+    private func showStatusItemMenu() {
+        guard let button = statusItem?.button else { return }
+        let menu = NSMenu()
+        let quit = NSMenuItem(
+            title: "GHMenubarを終了",
+            action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q"
+        )
+        quit.target = NSApp
+        menu.addItem(quit)
+        // メニューのトップ(=positioning点)がアイコンの下端より少し下に来るようにする
+        let below = button.isFlipped
+            ? NSPoint(x: 0, y: button.bounds.maxY + 6)
+            : NSPoint(x: 0, y: button.bounds.minY - 6)
+        menu.popUp(positioning: nil, at: below, in: button)
     }
 
     /// 待機中のsleepを中断して次のtickを即座に実行する(セクション定義・ホスト設定の変更を即反映)。
