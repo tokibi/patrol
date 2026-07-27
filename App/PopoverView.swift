@@ -202,10 +202,9 @@ struct PopoverView: View {
                 .help("フィルタを追加")
                 .disabled(state.configs.count >= SectionConfig.maxSections)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .padding(.horizontal, 6)
-            .padding(.top, 6)
+            .padding(.horizontal, 14)
+            .padding(.top, 12)
+            .padding(.bottom, 6)
             ScrollView {
                 // 通常のVStack。LazyVStackは macOS 26.5 でスクロールバーのknobドラッグ中に
                 // LazyLayoutViewCache.updateItemPhasesがpropagate_dirtyの連鎖から収束せず、
@@ -240,8 +239,9 @@ struct PopoverView: View {
                                     onEdit: { openEditor(config.id) },
                                     onToggleVisibility: { toggleVisibility(config.id) }
                                 )
-                                // フィルタはチャンネルグループの中身。見出しの図像列より深くして内包を示す
-                                .padding(.leading, 20)
+                                // フィルタはチャンネルグループの中身。子テキストの左端を親チャンネル名の左端に揃える
+                                // (chevron 14 + spacing 6 + icon 11 + spacing 6 = 37。ツリーの入れ子を見た目で示す)
+                                .padding(.leading, 37)
                                 .opacity(draggingSectionID == config.id.uuidString ? 0.5 : 1)
                                 .background(GeometryReader { geometry in
                                     Color.clear.preference(
@@ -337,7 +337,7 @@ struct PopoverView: View {
             Spacer(minLength: 4)
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
         .contentShape(Rectangle())
         .onTapGesture { toggleSidebarGroup(key) }
     }
