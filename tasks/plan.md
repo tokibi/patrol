@@ -377,7 +377,110 @@ Phase 10で見送った `effectiveInterval` のホスト別スケジューリン
 - [ ] 2ホスト以上で通知欄がグループ表示され、折りたたみが再起動後も維持される(ユーザー確認)
 - [ ] ホスト別間隔(例: github.com 1分、GHES 5分)がそれぞれ独立に効く(ユーザー確認)
 
-## Phase 16 設計メモ: チャンネル — 表示と通知の出口の分離(2026-07-22追加)
+## Phase 17 設計メモ: チャンネルスコープ化 — 最上位ナビと表示スコープの導入(2026-07-27追加)
+
+SPEC.md「チャンネル」「表示」「アクティビティ」の書き換えに対応する。
+Phase 16 の「チャンネル=出口」を保ちつつ、サイドバーの最上位ナビゲーションと
+パネル内表示のスコープ軸としてチャンネルを昇格させる。
+フィルタは必ず1チャンネルに所属し(未所属を廃止)、フィード・アクティビティは
+選択中チャンネルにスコープされる。概念の解説は `docs/filters-and-channels.md`、
+UIの詳細は `.interface-design/system.md`。
+
+### Architecture Decisions
+
+- **`SectionConfig.channelID` を non-optional 化**: 旧 `UUID?` → `UUID`。
+  後方互換デコードで nil / キーなしを「通知なし」チャンネル(規定)へ寄せる。
+  Phase 16 の「未所属=nil」から一段進めて構造で禁止し、UIから nil 表現を消す
+- **「通知なし」規定チャンネル**: `ChannelConfig.mutedChannel` を定数として追加し、
+  `ChannelConfigStore.load()` の正規化で default とともに補完する。
+  普通のチャンネルとして扱う(改名・設定変更・削除可能)。削除された場合は
+  存在しないID参照になり、次回起動の正規化で default へ寄せ直される
+- **選択中チャンネルは AppState に置く**: `selectedChannelID: UUID?` を持たせて
+  UserDefaults に永続化。起動時に復元、メニューバーのチャンネル別クリックで上書き。
+  存在しないIDは default にフォールバックする
+- **表示スコープは記録層と独立**: Core の Notifier / SnapshotDiff / TimelineStore は
+  スコープを知らない。フィルタリングはUI層の派生プロパティで行う
+  (`AppState.timelineEvents(inChannel:)` / `AppState.filterConfigs(inChannel:)`)
+- **TimelineEvent にチャンネルをスナップショット**: `channelID: UUID?` / `channelName: String?`
+  を追加(旧データは nil = 「不明」帰属)。過去イベントを後から動かないようにする。
+  旧データは選択中チャンネルにマッチしないので自然と非表示になる。上限200件のため
+  数日で新方式のイベントに置き換わる
+- **サイドバーはチャンネル最上位、常に展開**: Phase 16追補の `collapsedSidebarChannels` は
+  廃止(選択が絞り込みの主軸になり、折りたたみは意味を失う)。チャンネル行と
+  フィルタ行の役割を明確に分ける: **チャンネル行**=スコープ選択、**フィルタ行**=
+  フィード列へのスクロールトリガー(表示スコープは変えない)
+- **フィルタ追加は各チャンネル行ホバーの「+」**: 「フィード」見出しの+ボタンを移設。
+  追加されたフィルタはそのチャンネル所属で作成される(所属を選ばせる工程を省略)
+- **複数ホスト時のホスト別グループ表示は撤去**: サイドバー最上位はチャンネル。
+  ホスト情報はフィルタ行の補助情報(既存のホスト障害グレー警告アイコン)に閉じる
+
+### 主要コントラクト
+
+```swift
+// Channels.swift 追加
+extension ChannelConfig {
+    /// 「通知なし」規定チャンネル。id固定(UUID直書き)。
+    /// 通知OFF・メニューバー表示OFF。改名・設定変更・削除可能。
+    public static let mutedChannel: ChannelConfig
+}
+
+// ChannelConfigStore.load() の正規化(追加)
+// - defaultChannel が無ければ先頭に補完(既存)
+// - mutedChannel が無ければ末尾に補完(新規)
+// - 表示オン1つ以上を保証(既存。mutedChannel は表示オフのまま)
+
+// Sections.swift 変更
+public var channelID: UUID   // 旧: UUID?
+// Codable: キーなし・null は mutedChannel.id へ寄せる(後方互換)
+// presets: レビュー依頼=default、他2つ=mutedChannel
+
+// Timeline.swift 変更
+public struct TimelineEvent {
+    public var channelID: UUID?      // 追加。記録時点のスナップショット
+    public var channelName: String?  // 追加。改名・削除に耐える
+    // 旧データはこの2つが nil でデコード可能(後方互換)
+}
+
+// AppState.swift 変更
+@Observable @MainActor public final class AppState {
+    public var selectedChannelID: UUID?  // 追加。永続化キー "selectedChannelID"
+    public func setSelectedChannel(_ id: UUID?)  // fallback: 存在しないIDは default に寄せる
+    public func filterConfigs(inChannel: UUID) -> [SectionConfig]
+    public func timelineEvents(inChannel: UUID?) -> [TimelineEvent]
+    // 選択がnil = default チャンネルにフォールバック
+}
+```
+
+### App層
+
+- **PopoverView サイドバー再構築**:
+  - 見出しは「フィルタ」に改名(現行「フィード」から。中央ペインの「フィード」と役割分離)
+  - チャンネルは常に展開表示。行構造: シェブロン(装飾)+ アイコン + 名前 + Spacer +
+    ホバー時「+」。行全体クリックでそのチャンネルを選択(`selectedChannelID` 更新)
+  - 配下のフィルタ行は `.padding(.leading, 37)` で入れ子表現(既存の値を継承)
+  - フィルタ行のクリックは既存 `jumpToSection` を維持(フィード列の該当グループへスクロール)
+  - チャンネル選択のビジュアル: 選択中チャンネル行のみアクセント色系ハイライト
+  - 選択中チャンネルの配下フィルタ行だけを表示するのではなく、**全チャンネルの全フィルタが
+    見え続ける**(サイドバーは常に俯瞰。パネル本体だけがスコープされる)
+- **フィード列**: `state.snapshot.sections` を `filterConfigs(inChannel: selectedChannelID)` で絞る
+- **アクティビティ列**: `state.timeline.events` を `timelineEvents(inChannel: selectedChannelID)` で絞る
+- **AppController + NSStatusItem**: チャンネル別アイコンのクリックハンドラで
+  `state.setSelectedChannel(channel.id)` → パネルを開く
+- **移行**: 起動時に `ChannelConfigStore.load()` が mutedChannel を補完し、
+  `SectionConfigStore.load()` の後方互換デコードで nil channelID が
+  mutedChannel.id に寄せられる。ユーザーの明示操作なしで既存データが移行される
+
+### Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| 既存の未所属フィルタが mutedChannel 経由でメニューバー・通知の対象に不意に入る | Med | mutedChannel は表示OFF・通知OFFで初期化されるため、フィルタは所属替えされてもメニューバー・macOS通知の挙動は現状維持。見た目の変化はサイドバー上のグループ帰属のみ |
+| TimelineEvent の旧データ(channelID nil)が表示から消える | Low | 上限200件のため数日で新方式に置き換わる。緊急に見たければ default 選択でも見えない=既知の副作用。追加の「すべて」ビューは今回スコープ外 |
+| サイドバー描画の livelock 再発(過去のフリーズ調査、docs/freeze-diagnostics.md) | Med | VStack + NSPanel の現行構造(Phase 16追補後)を維持。LazyVStack化しない。行数は上限10フィルタ+チャンネル数の小さな全体 |
+| selectedChannelID が削除済みチャンネルを指すケース | Low | `AppState.setSelectedChannel` で存在チェックし、無ければ default に寄せる。永続化から復元するときも同様 |
+| Phase 16追補で入った `collapsedSidebarChannels` の UserDefaults データが残る | Low | 読み捨てられるのみ(害はない)。将来的にcleanup taskで削除 |
+
+
 
 SPEC.md「チャンネル」に対応する。フィルタごとの通知3トグル+バッジトグルを撤廃し、
 出口(メニューバー表示・macOS通知)を**チャンネル**に集約する。フィルタは0または1チャンネルに

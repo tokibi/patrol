@@ -1452,3 +1452,158 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 - [ ] SPEC.md Success Criteriaのチャンネル3項目(管理UI・合算・不変条件)を確認(ユーザー確認)
 - [ ] サイドバーがフィルタ名+件数の表示になっている(ユーザー確認)
 - [ ] サイドバーのチャンネルグループ表示・折りたたみ・ドラッグでの所属替え(ユーザー確認)
+
+### Task 83: ChannelConfig に mutedChannel を追加 + Store 正規化(2026-07-27追加)
+
+**Description:** 「通知なし」規定チャンネル `ChannelConfig.mutedChannel` を定数として追加する。id固定(UUID直書き)、名前「通知なし」、アイコン `bell.slash`、メニューバー表示OFF、通知3種すべてOFF。`ChannelConfigStore.load()` の正規化で `defaultChannel` の隣に補完する(デフォルトが先頭、mutedChannel は末尾)。既存の「表示オン1つ以上」不変条件は維持。普通のチャンネルとして扱えるので改名・設定変更・削除は可能(削除された場合は次回起動でまた補完される)。
+
+**Acceptance criteria:**
+- [ ] `ChannelConfig.mutedChannel` が定義され、id固定・通知OFF・メニューバー表示OFFの状態を持つ
+- [ ] 空のUserDefaultsから `ChannelConfigStore.load()` を呼ぶと `[defaultChannel, mutedChannel]` の順で返る
+- [ ] mutedChannel を削除した状態でsaveした後にloadすると mutedChannel が末尾に補完される
+- [ ] 「表示オン1つ以上」の不変条件が維持される(mutedChannel は表示オフのままでもデフォルトの表示オンで満たされる)
+
+**Verification:**
+- [ ] `cd Core && swift test` がパス(Channels/ChannelConfigStore の新規テスト含む)
+
+**Dependencies:** Task 82 / **Files:** `Core/Sources/Core/Channels.swift`, `Core/Tests/CoreTests/ChannelsTests.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: introduce muted channel and normalize on load`
+
+### Task 84: SectionConfig.channelID を non-optional 化(2026-07-27追加)
+
+**Description:** `SectionConfig.channelID` を `UUID?` から `UUID` に変更する。Codable の後方互換デコードで、キーなし・null は `ChannelConfig.mutedChannel.id` へ寄せる。プリセット3つの初期値: レビュー依頼=`defaultChannel.id`、自分のPR・アサインissue=`mutedChannel.id`。テストデータ・関連するNotifier/AppStateの `channelID == nil` 分岐を書き換える(未所属チャンネルは存在しなくなる)。
+
+**Acceptance criteria:**
+- [ ] `SectionConfig.channelID` が `UUID`(non-optional)
+- [ ] 旧JSON(`channelID` キーなし)がデコードでき、値が `mutedChannel.id` になる
+- [ ] 旧JSON(`channelID: null`)がデコードでき、値が `mutedChannel.id` になる
+- [ ] プリセットの自分のPR・アサインissueが `mutedChannel.id` 所属で作られる
+- [ ] Notifier / AppState / TestData に「未所属」分岐が残っていない
+
+**Verification:**
+- [ ] `cd Core && swift test` 全件パス
+- [ ] 旧永続データを持つ環境で起動しても既存フィルタが「通知なし」チャンネルへ移行される(ユーザー実機確認は Checkpoint で実施)
+
+**Dependencies:** Task 83 / **Files:** `Core/Sources/Core/Sections.swift`, `Core/Sources/Core/Notifier.swift`, `Core/Sources/Core/AppState.swift`, `Core/Tests/CoreTests/SectionsTests.swift`, `Core/Tests/CoreTests/NotifierTests.swift`, `Core/Tests/CoreTests/AppStateTests.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: require channelID and migrate legacy nil to muted`
+
+### Task 85: TimelineEvent にチャンネルスナップショットを追加(2026-07-27追加)
+
+**Description:** `TimelineEvent` に `channelID: UUID?` と `channelName: String?` を追加し、イベント生成時に発生元フィルタの所属チャンネルの現在値をスナップショットする。旧データ(2フィールドとも欠落)はデコード時に nil として読める。UIから参照する経路は Task 89 で作る(この Task はデータ層のみ)。
+
+**Acceptance criteria:**
+- [ ] `TimelineEvent` に channelID / channelName が追加され、Codable が両方に対応
+- [ ] 旧JSON(2フィールドなし)がデコードでき nil になる
+- [ ] AppController がイベント生成時にフィルタから所属チャンネルを解決してセットする(存在しないチャンネル参照時は nil 帰属)
+- [ ] 記録後にフィルタの所属を付け替えても過去イベントの channelID / channelName は変わらない
+
+**Verification:**
+- [ ] `cd Core && swift test` 全件パス(TimelineTests の後方互換ケース含む)
+
+**Dependencies:** Task 84 / **Files:** `Core/Sources/Core/Timeline.swift`, `Core/Tests/CoreTests/TimelineTests.swift`, `App/AppController.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: snapshot channel identity on timeline events`
+
+### Task 86: AppState に selectedChannelID とスコープメソッドを追加(2026-07-27追加)
+
+**Description:** `AppState` に `selectedChannelID: UUID?` を追加し、UserDefaults キー `selectedChannelID` に永続化する。`setSelectedChannel(_:)` は存在しないIDを default に寄せるフォールバックを持つ。UI側から使う派生メソッドを2本追加: `filterConfigs(inChannel:)` は指定チャンネル所属のフィルタ、`timelineEvents(inChannel:)` は指定チャンネル帰属のイベント(nil帰属の旧データは非表示)。この Task では UI からの参照はまだ結線しない(Task 87-89)。
+
+**Acceptance criteria:**
+- [ ] `AppState.selectedChannelID` が読み書きでき、UserDefaults `selectedChannelID` に永続化される
+- [ ] 存在しないIDを設定すると default チャンネルに寄せられる(nilの場合は default 扱い)
+- [ ] `filterConfigs(inChannel:)` / `timelineEvents(inChannel:)` が期待通り絞り込む
+- [ ] 起動時に selectedChannelID を復元、無ければ default を選択
+
+**Verification:**
+- [ ] `cd Core && swift test` 全件パス
+
+**Dependencies:** Task 85 / **Files:** `Core/Sources/Core/AppState.swift`, `Core/Tests/CoreTests/AppStateTests.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: add channel scope selection to app state`
+
+### Task 87: PopoverView サイドバーをチャンネル最上位に再構築(2026-07-27追加)
+
+**Description:** サイドバーを新IAに書き換える。見出しを「フィルタ」に改名、チャンネルを最上位に常に展開表示、配下にフィルタを入れ子表示。チャンネル行のクリックで `selectedChannelID` を更新し、選択中チャンネルはアクセント色系のハイライトで示す。フィルタ追加の「+」は現行の見出し行から**各チャンネル行のホバー時右端**へ移設する。フィルタ行のクリックは既存 `jumpToSection` を維持(フィード列の該当グループへスクロール)。Phase 16 追補で入った `collapsedSidebarChannels` の折りたたみ機構は廃止する(UserDefaults の残存データは読み捨て)。ホスト2つ以上のときのホスト別グループ表示ロジックも撤去する。
+
+**Acceptance criteria:**
+- [ ] サイドバー見出しが「フィルタ」になっている
+- [ ] チャンネルが常に展開されて表示され、配下のフィルタが入れ子で並ぶ
+- [ ] チャンネル行をクリックすると `selectedChannelID` が更新される(この時点ではフィード・アクティビティは未追従、次のTaskで結線)
+- [ ] 選択中チャンネル行がハイライト表示される
+- [ ] チャンネル行ホバー時に右端に「+」が現れ、クリックでそのチャンネル所属のフィルタが作成される
+- [ ] 見出し行の従来の「+」は撤去されている
+- [ ] フィルタ行のクリックは従来通りフィード列の該当グループへスクロールする
+- [ ] フィルタ行のドラッグ&ドロップでチャンネル間の所属替えができる(既存挙動を維持)
+
+**Verification:**
+- [ ] ビルド成功 + アプリ再起動での手動確認(サイドバーの見た目・クリック・ドラッグ)
+
+**Dependencies:** Task 86 / **Files:** `App/PopoverView.swift`, `App/AppController.swift` / **Scope:** L
+
+- [ ] 完了 → コミット: `feat: elevate channels to top-level sidebar navigation`
+
+### Task 88: フィード列を選択チャンネルにスコープ(2026-07-27追加)
+
+**Description:** フィード列(中央ペイン)を選択中チャンネル配下のフィルタ結果のみ表示するように変更する。`AppState.filterConfigs(inChannel:)` を使い、選択チャンネル配下の表示ONフィルタだけをグループ表示する。チャンネル切り替え時はスクロール位置をトップにリセット(前回選択のスクロール位置は保持しない、混乱を避ける)。既存のフィルタ見出しクリックでの折りたたみ、警告アイコン、ドラッグ並び替えは動作を維持する。
+
+**Acceptance criteria:**
+- [ ] フィード列に選択中チャンネル配下のフィルタだけが表示される
+- [ ] チャンネルを切り替えるとフィード列の内容がそのチャンネルのフィルタに切り替わる
+- [ ] 空のチャンネル(所属フィルタなし)を選択したときは空表示(現行の空セクション表示と整合する空状態)
+- [ ] チャンネル切替時にスクロール位置がトップにリセットされる
+- [ ] フィルタ見出しの折りたたみ・警告・ドラッグは動作する
+
+**Verification:**
+- [ ] ビルド成功 + アプリ再起動での手動確認(チャンネル切替でフィード列が追従する)
+
+**Dependencies:** Task 87 / **Files:** `App/PopoverView.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: scope feed pane to selected channel`
+
+### Task 89: アクティビティ列を選択チャンネルにスコープ(2026-07-27追加)
+
+**Description:** アクティビティ列(右ペイン)を選択中チャンネル帰属のイベントのみ表示するように変更する。`AppState.timelineEvents(inChannel:)` を使う。旧データ(`channelID = nil`)は非表示(上限200件のため数日で新方式に置き換わる。「すべて」ビューは今回スコープ外)。ペインヘッダの全クリアボタンは全チャンネル横断で履歴を消す(現行動作を維持)。
+
+**Acceptance criteria:**
+- [ ] アクティビティ列に選択中チャンネル帰属のイベントだけが表示される
+- [ ] チャンネル切り替えでアクティビティ列の内容が切り替わる
+- [ ] 旧データ(channelID nil)は表示されない(数日以内に自然に消える)
+- [ ] 全クリアボタンは全チャンネル横断で履歴を空にする
+
+**Verification:**
+- [ ] ビルド成功 + アプリ再起動での手動確認(チャンネル切替でアクティビティが追従、全クリアが全体を消す)
+
+**Dependencies:** Task 88 / **Files:** `App/PopoverView.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: scope activity pane to selected channel`
+
+### Task 90: NSStatusItem のチャンネル別クリックで selectedChannelID を上書き(2026-07-27追加)
+
+**Description:** メニューバーの各チャンネルアイコンのクリックハンドラで、パネルを開く前にそのチャンネルを選択状態にする(`state.setSelectedChannel(channel.id)`)。パネルの開閉トグルは現行通り。グローバルショートカット・アイコン再クリック・ESC等の閉じる動作は selectedChannelID を保持する(次に開いたときは前回選択が復元される)。
+
+**Acceptance criteria:**
+- [ ] メニューバーの特定チャンネルアイコンをクリックすると、そのチャンネルが選択された状態でパネルが開く
+- [ ] グローバルショートカットで開くと前回選択のチャンネルが復元される
+- [ ] パネルを閉じても selectedChannelID は保持される
+- [ ] 通知OFF・メニューバー表示OFFの「通知なし」チャンネルはメニューバーに出ない(既存挙動)ため、そのチャンネルへのクリック導線はサイドバーからのみ
+
+**Verification:**
+- [ ] ビルド成功 + アプリ再起動での手動確認(各チャンネルアイコンのクリックで対応チャンネルが選択される)
+
+**Dependencies:** Task 89 / **Files:** `App/AppController.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: menubar icon click scopes panel to that channel`
+
+## Checkpoint 15: チャンネルスコープ化完成
+
+- [ ] `cd Core && swift test` 全件パス
+- [ ] 既存の未所属フィルタが自動で「通知なし」チャンネルに移行される(旧永続データがある環境での起動確認、ユーザー実施)
+- [ ] サイドバー最上位がチャンネル、配下にフィルタが並ぶ(ユーザー確認)
+- [ ] チャンネル行選択でフィード・アクティビティが追従する(ユーザー確認)
+- [ ] フィルタ行クリックはフィード列の該当グループへスクロールするだけで、スコープは変わらない(ユーザー確認)
+- [ ] チャンネル行ホバーの「+」からそのチャンネル所属のフィルタが作成される(ユーザー確認)
+- [ ] メニューバーの特定チャンネルアイコンのクリックでそのチャンネルが選択された状態でパネルが開く(ユーザー確認)
+- [ ] チャンネル1個の環境でもチャンネル列が表示される(ユーザー確認)
+- [ ] SPEC.md Success Criteria の新IA項目6つを確認(ユーザー確認)
