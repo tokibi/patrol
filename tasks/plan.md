@@ -464,8 +464,12 @@ public struct TimelineEvent {
     見え続ける**(サイドバーは常に俯瞰。パネル本体だけがスコープされる)
 - **フィード列**: `state.snapshot.sections` を `filterConfigs(inChannel: selectedChannelID)` で絞る
 - **アクティビティ列**: `state.timeline.events` を `timelineEvents(inChannel: selectedChannelID)` で絞る
-- **AppController + NSStatusItem**: チャンネル別アイコンのクリックハンドラで
-  `state.setSelectedChannel(channel.id)` → パネルを開く
+- **AppController + NSStatusItem**: メニューバーはNSStatusItem 1個+焼き込み画像のため
+  (NSHostingViewは幅が追従しない、既存の調査済み制約)、チャンネル別のクリックは
+  **X座標のヒットテスト**で実現する。`MenuBarLabel.render` が画像と一緒に各セグメントの
+  X範囲(チャンネルid付き)を返し、クリック時に `NSApp.currentEvent` の位置をボタン座標へ
+  変換して該当チャンネルを解決 → `state.setSelectedChannel(channel.id)` → パネルを開く。
+  範囲外(警告アイコン・余白)のクリックは従来通り選択を変えずトグルのみ
 - **移行**: 起動時に `ChannelConfigStore.load()` が mutedChannel を補完し、
   `SectionConfigStore.load()` の後方互換デコードで nil channelID が
   mutedChannel.id に寄せられる。ユーザーの明示操作なしで既存データが移行される
