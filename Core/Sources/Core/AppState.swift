@@ -12,6 +12,10 @@ public enum AppStatus: Equatable, Sendable {
 /// UI層が表示する唯一のアプリ状態。
 @Observable @MainActor
 public final class AppState {
+    private static let selectedChannelKey = "selectedChannelID"
+
+    @ObservationIgnored private let defaults: UserDefaults
+
     public var snapshot: Snapshot?
     public var lastUpdated: Date?
     public var status: AppStatus = .settingUp
@@ -25,6 +29,40 @@ public final class AppState {
     public var hosts: [GitHubHost] = []
     /// タイムラインのイベント履歴(新しい順)。AppControllerが起動時・毎tickに更新する
     public var timelineEvents: [TimelineEvent] = []
+    /// サイドバーで選択中のチャンネルid(表示スコープ)。起動間で保持される。
+    /// 生の保存値なので削除済みチャンネルを指し得る。表示側は `effectiveSelectedChannelID` を使う
+    public private(set) var selectedChannelID: UUID?
+
+    /// チャンネル選択を更新して永続化する。存在しないid・nilはデフォルトチャンネルへ寄せる
+    public func setSelectedChannel(_ id: UUID?) {
+        let resolved: UUID = if let id, channels.contains(where: { $0.id == id }) {
+            id
+        } else {
+            ChannelConfig.defaultChannel.id
+        }
+        selectedChannelID = resolved
+        defaults.set(resolved.uuidString, forKey: Self.selectedChannelKey)
+    }
+
+    /// 表示スコープの実効チャンネルid。未選択・削除済み参照はデフォルトチャンネルに読み替える
+    public var effectiveSelectedChannelID: UUID {
+        if let id = selectedChannelID, channels.contains(where: { $0.id == id }) {
+            return id
+        }
+        return ChannelConfig.defaultChannel.id
+    }
+
+    /// 指定チャンネル所属のフィルタ(保存順を保つ)
+    public func filterConfigs(inChannel channelID: UUID) -> [SectionConfig] {
+        configs.filter { $0.channelID == channelID }
+    }
+
+    /// 指定チャンネルにスコープしたアクティビティ。通知由来(チャンネルに属さない)は常に含める。
+    /// nil帰属のPR/issue系(スナップショット導入前の旧データ)は出さない。nil指定はデフォルト扱い
+    public func timelineEvents(inChannel channelID: UUID?) -> [TimelineEvent] {
+        let resolved = channelID ?? ChannelConfig.defaultChannel.id
+        return timelineEvents.filter { $0.kind == .notification || $0.channelID == resolved }
+    }
 
     /// メニューバーに並べるセグメント(アイコン+件数)
     public struct BadgeSegment: Equatable, Sendable {
@@ -65,5 +103,10 @@ public final class AppState {
         }
     }
 
-    public init() {}
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        if let raw = defaults.string(forKey: Self.selectedChannelKey) {
+            selectedChannelID = UUID(uuidString: raw)
+        }
+    }
 }

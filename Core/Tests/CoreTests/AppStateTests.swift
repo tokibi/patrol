@@ -84,6 +84,103 @@ final class AppStateTests: XCTestCase {
         )
     }
 
+    // MARK: - チャンネル選択とスコープ(Phase 17)
+
+    private func makeDefaults() -> UserDefaults {
+        let defaults = UserDefaults(suiteName: "AppStateSelectionTests")!
+        defaults.removePersistentDomain(forName: "AppStateSelectionTests")
+        return defaults
+    }
+
+    private func timelineEvent(
+        id: String, kind: TimelineEvent.Kind = .newMatch, channelID: UUID? = nil, channelName: String? = nil
+    ) -> TimelineEvent {
+        TimelineEvent(
+            id: UUID(uuidString: "EEEEEEEE-0000-4000-8000-00000000000\(id)")!,
+            occurredAt: Date(timeIntervalSince1970: 1_800_000_000),
+            kind: kind,
+            sectionName: kind == .notification ? nil : "フィルタ",
+            channelID: channelID,
+            channelName: channelName,
+            title: "t",
+            repository: "o/r",
+            number: kind == .notification ? nil : 1,
+            url: URL(string: "https://github.com/o/r/pull/1")!
+        )
+    }
+
+    func testSetSelectedChannelPersistsAndRestoresAcrossInstances() {
+        let defaults = makeDefaults()
+        let state = AppState(defaults: defaults)
+        state.channels = [visible, .defaultChannel]
+
+        state.setSelectedChannel(visible.id)
+
+        XCTAssertEqual(state.selectedChannelID, visible.id)
+        XCTAssertEqual(AppState(defaults: defaults).selectedChannelID, visible.id, "選択は起動間で保持される")
+    }
+
+    func testSetSelectedChannelFallsBackToDefaultForUnknownOrNilID() {
+        let state = AppState(defaults: makeDefaults())
+        state.channels = [visible, .defaultChannel]
+
+        state.setSelectedChannel(UUID())
+        XCTAssertEqual(state.selectedChannelID, ChannelConfig.defaultChannel.id, "存在しないIDはdefaultへ寄せる")
+
+        state.setSelectedChannel(nil)
+        XCTAssertEqual(state.selectedChannelID, ChannelConfig.defaultChannel.id, "nilはdefault扱い")
+    }
+
+    func testEffectiveSelectedChannelIDFallsBackWhenSelectionWasDeleted() {
+        let state = AppState(defaults: makeDefaults())
+        state.channels = [visible, .defaultChannel]
+        state.setSelectedChannel(visible.id)
+
+        state.channels = [.defaultChannel] // 選択中チャンネルが削除された
+
+        XCTAssertEqual(state.effectiveSelectedChannelID, ChannelConfig.defaultChannel.id)
+    }
+
+    func testEffectiveSelectedChannelIDIsDefaultWhenNothingSelected() {
+        let state = AppState(defaults: makeDefaults())
+        state.channels = [visible, .defaultChannel]
+
+        XCTAssertEqual(state.effectiveSelectedChannelID, ChannelConfig.defaultChannel.id)
+    }
+
+    func testFilterConfigsInChannelPreservesStoredOrder() {
+        let state = AppState(defaults: makeDefaults())
+        state.configs = [secA, secC, secB] // secA/secB = visibleチャンネル、secC = hiddenチャンネル
+
+        XCTAssertEqual(state.filterConfigs(inChannel: visible.id), [secA, secB])
+        XCTAssertEqual(state.filterConfigs(inChannel: hidden.id), [secC])
+        XCTAssertEqual(state.filterConfigs(inChannel: UUID()), [])
+    }
+
+    func testTimelineEventsInChannelScopesAndPassesNotificationsThrough() {
+        let state = AppState(defaults: makeDefaults())
+        let inA = timelineEvent(id: "1", channelID: visible.id)
+        let inB = timelineEvent(id: "2", channelID: hidden.id)
+        let notification = timelineEvent(id: "3", kind: .notification)
+        let legacy = timelineEvent(id: "4") // 旧データ: PR/issue系でchannelID nil
+        state.timelineEvents = [inA, inB, notification, legacy]
+
+        XCTAssertEqual(
+            state.timelineEvents(inChannel: visible.id), [inA, notification],
+            "選択チャンネル帰属 + 通知(チャンネル横断)。旧データのnil帰属は出さない"
+        )
+        XCTAssertEqual(state.timelineEvents(inChannel: hidden.id), [inB, notification])
+    }
+
+    func testTimelineEventsInChannelNilFallsBackToDefaultChannel() {
+        let state = AppState(defaults: makeDefaults())
+        let inDefault = timelineEvent(id: "5", channelID: ChannelConfig.defaultChannel.id)
+        let inA = timelineEvent(id: "6", channelID: visible.id)
+        state.timelineEvents = [inDefault, inA]
+
+        XCTAssertEqual(state.timelineEvents(inChannel: nil), [inDefault])
+    }
+
     func testHasCIFailureLooksOnlyAtCINotifyingChannels() {
         let state = AppState()
         state.channels = [visible, hidden, .mutedChannel]

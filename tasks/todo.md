@@ -1512,17 +1512,17 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `AppState` に `selectedChannelID: UUID?` を追加し、UserDefaults キー `selectedChannelID` に永続化する。`setSelectedChannel(_:)` は存在しないIDを default に寄せるフォールバックを持つ。UI側から使う派生メソッドを2本追加: `filterConfigs(inChannel:)` は指定チャンネル所属のフィルタ、`timelineEvents(inChannel:)` は指定チャンネル帰属のイベント(nil帰属の旧データは非表示)。この Task では UI からの参照はまだ結線しない(Task 87-89)。
 
 **Acceptance criteria:**
-- [ ] `AppState.selectedChannelID` が読み書きでき、UserDefaults `selectedChannelID` に永続化される
-- [ ] 存在しないIDを設定すると default チャンネルに寄せられる(nilの場合は default 扱い)
-- [ ] `filterConfigs(inChannel:)` / `timelineEvents(inChannel:)` が期待通り絞り込む
-- [ ] 起動時に selectedChannelID を復元、無ければ default を選択
+- [x] `AppState.selectedChannelID` が読み書きでき、UserDefaults `selectedChannelID` に永続化される(initでUserDefaultsを注入)
+- [x] 存在しないIDを設定すると default チャンネルに寄せられる(nilの場合は default 扱い)。削除済み参照は `effectiveSelectedChannelID` が default に読み替える
+- [x] `filterConfigs(inChannel:)` / `timelineEvents(inChannel:)` が期待通り絞り込む(通知由来はチャンネル横断で常に含める)
+- [x] 起動時(init)に selectedChannelID を復元、無ければ default を選択
 
 **Verification:**
-- [ ] `cd Core && swift test` 全件パス
+- [x] `cd Core && swift test` 全件パス(155テスト)
 
 **Dependencies:** Task 85 / **Files:** `Core/Sources/Core/AppState.swift`, `Core/Tests/CoreTests/AppStateTests.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: add channel scope selection to app state`
+- [x] 完了 → コミット: `feat: add channel scope selection to app state`
 
 ### Task 87: PopoverView サイドバーをチャンネル最上位に再構築(2026-07-27追加)
 
