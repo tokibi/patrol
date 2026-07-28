@@ -1605,6 +1605,136 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 - [x] 完了 → コミット: `feat: menubar segment click scopes panel to that channel`
 
+### Task 91: Models + GraphQL — 最新コメント2ストリームの取得(2026-07-28追加)
+
+**Description:** `LatestComment`(id/author/excerpt/url/isMine/createdAt)を追加し、`PullRequest` に `latestComment`(会話)と `latestCommentedReview`(state=COMMENTEDのレビュー提出)、`Issue` に `latestComment` を持たせる。GraphQL検索クエリに `comments(last: 1)` と `reviews(last: 1) { comments(last: 1) }` を追加し、デコードで正規化する(レビューはstate=COMMENTEDのみ採用、本文が空なら内包コメントから抜粋、excerptは~200字切り詰め)。フィールド欠落(GHESスキーマ差異)はnilに落として他機能を守る。
+
+**Acceptance criteria:**
+- [ ] `LatestComment` が定義され、PR/issueの該当フィールドに乗る
+- [ ] GraphQLレスポンス(会話コメントあり)のデコードで `latestComment` が埋まる(投稿者・抜粋・URL・viewerDidAuthor・createdAt)
+- [ ] COMMENTEDレビューのデコードで `latestCommentedReview` が埋まり、APPROVED/CHANGES_REQUESTEDのレビューは無視される
+- [ ] レビュー本文が空のとき内包コメント(暗黙レビュー)から抜粋が取れる
+- [ ] コメント関連フィールドが無いレスポンスでも他のフィールドは正常にデコードされる
+
+**Verification:**
+- [ ] `cd Core && swift test` 全件パス(GitHubClientTests/ModelsTestsの新規ケース含む)
+
+**Dependencies:** Task 90 / **Files:** `Core/Sources/Core/Models.swift`, `Core/Sources/Core/GitHubClient/`(クエリ+デコード), `Core/Tests/CoreTests/GitHubClientTests.swift`, `Core/Tests/CoreTests/ModelsTests.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: fetch latest comment streams with the search query`
+
+### Task 92: SnapshotDiff — 新規コメントイベント(2026-07-28追加)
+
+**Description:** `Event.newComment(section:item:comment:)` を追加し、差分検出に「同一基準・既知アイテムで最新コメントidが変化(どちらかのストリーム)、新値が非nilかつ !isMine」の規則を足す。両ストリーム同時変化はcreatedAtの新しい方1件に集約。初回マッチ・フィルタ定義変更直後は発火しない(既存の基準機構に乗る)。
+
+**Acceptance criteria:**
+- [ ] 会話コメントのid変化で newComment が出る(コメント内容を内包)
+- [ ] COMMENTEDレビューのid変化でも出る。両方変化したら新しい方の1件だけ
+- [ ] isMine のコメントでは出ない
+- [ ] 初回マッチのアイテムでは出ない(newMatchのみ)。コメントがnil→nil、X→nil(削除)でも出ない
+- [ ] 基準不一致のフィルタでは出ない(既存規則の継承)
+
+**Verification:**
+- [ ] `cd Core && swift test` 全件パス(SnapshotDiffTestsのテーブル駆動ケース追加)
+
+**Dependencies:** Task 91 / **Files:** `Core/Sources/Core/Polling/SnapshotDiff.swift`, `Core/Tests/CoreTests/SnapshotDiffTests.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: detect new comments in the snapshot diff`
+
+### Task 93: ChannelConfig.notifyOnNewComment + Notifier ルーティング(2026-07-28追加)
+
+**Description:** チャンネルに4つ目のトグル `notifyOnNewComment`(既定OFF、デコードはキーなし→OFF)を追加し、Notifierで newComment をこのトグルで絞る。EmissionKey.Kind に newComment を追加してチャンネル内の重複を排除する。通知タイトルは「新しいコメント」、本文は投稿者と抜粋を含める。
+
+**Acceptance criteria:**
+- [ ] `notifyOnNewComment` が追加され、旧JSON(キーなし)はOFFでデコードされる
+- [ ] トグルONのチャンネルの newComment だけがmacOS通知になる
+- [ ] 同一チャンネル×同一アイテムの newComment は同一tick内で1件に間引かれる
+- [ ] defaultChannel / mutedChannel の規定値はOFF
+
+**Verification:**
+- [ ] `cd Core && swift test` 全件パス(ChannelsTests/NotifierTestsの追加ケース含む)
+
+**Dependencies:** Task 92 / **Files:** `Core/Sources/Core/Channels.swift`, `Core/Sources/Core/Notifier.swift`, `Core/Tests/CoreTests/ChannelsTests.swift`, `Core/Tests/CoreTests/NotifierTests.swift` / **Scope:** S
+
+- [ ] 完了 → コミット: `feat: route new-comment events through a channel toggle`
+
+### Task 94: TimelineEvent.newComment + アクティビティ行 + チャンネル編集UI(2026-07-28追加)
+
+**Description:** `TimelineEvent.Kind` に `newComment` を追加し、`make(from:)` で投稿者・抜粋(既存の commentAuthor/commentExcerpt を再利用)・コメント位置URL・チャンネルスナップショットを写す。アクティビティ行はラベル「コメント」+グリフ `bubble.left`。チャンネル編集ダイアログ(設定画面)に「新しいコメントで通知」トグルを追加する。旧 `.notification` kindと表示コードはレガシーとして残す(保存済み履歴の表示のため)。
+
+**Acceptance criteria:**
+- [ ] newComment の TimelineEvent が投稿者・抜粋・コメントURL・チャンネル帰属を持つ
+- [ ] アクティビティに「コメント」行が出て、クリックでコメント位置が開く
+- [ ] チャンネル編集に4つ目のトグルが並ぶ
+- [ ] 旧 `.notification` 行が引き続きデコード・表示できる
+
+**Verification:**
+- [ ] `cd Core && swift test` 全件パス + ビルド成功 + アプリ再起動
+
+**Dependencies:** Task 93 / **Files:** `Core/Sources/Core/Timeline.swift`, `Core/Tests/CoreTests/TimelineTests.swift`, `App/PopoverView.swift`, `App/SettingsView.swift`, `App/AppController.swift` / **Scope:** M
+
+- [ ] 完了 → コミット: `feat: record and render new-comment activity`
+
+### Task 95: 通知イベントの生成経路を撤去(2026-07-28追加)
+
+**Description:** `Event.newNotification` と SnapshotDiff の通知検出、`TimelineEvent.make` の `.newNotification` 分岐、Notifier の `newNotificationEnabledHostIDs` パラメータを削除し、AppController の結線(notifyingHostIDs)も外す。この時点では取得(PollingService/GitHubClient)は残る(Snapshot.notificationsは運ばれるが誰も読まない)。
+
+**Acceptance criteria:**
+- [ ] `Event` に newNotification が無く、SnapshotDiff は通知を比較しない
+- [ ] `Notifier.contents(for:channels:)` になり、ホストid集合を受け取らない
+- [ ] AppController から通知ホスト集合の組み立てが消えている
+
+**Verification:**
+- [ ] `cd Core && swift test` 全件パス + ビルド成功
+
+**Dependencies:** Task 94 / **Files:** `Core/Sources/Core/Polling/SnapshotDiff.swift`, `Core/Sources/Core/Notifier.swift`, `Core/Sources/Core/Timeline.swift`, `App/AppController.swift`, テスト3本 / **Scope:** M
+
+- [ ] 完了 → コミット: `refactor: drop the notification event source`
+
+### Task 96: 通知の取得・モデルを撤去(2026-07-28追加)
+
+**Description:** `GitHubClient.fetchNotifications` / `NotificationsResult` / `NotificationItem` / `Snapshot.notifications` と、PollingService の通知取得レッグ・コメント詳細の充填(enrich + CommentKey キャッシュ)・条件付きリクエスト状態(If-Modified-Since / X-Poll-Interval)を削除する。ポーリングはホストあたりGraphQL 1リクエストになる。
+
+**Acceptance criteria:**
+- [ ] Core に NotificationItem / NotificationsResult / fetchNotifications が存在しない
+- [ ] `Snapshot` が notifications を持たない
+- [ ] PollingService の tick がGraphQL 1本だけを発行する(通知REST・充填リクエストなし)
+
+**Verification:**
+- [ ] `cd Core && swift test` 全件パス + ビルド成功 + アプリ再起動(ポーリング継続・フィード表示を確認)
+
+**Dependencies:** Task 95 / **Files:** `Core/Sources/Core/Models.swift`, `Core/Sources/Core/GitHubClient/`, `Core/Sources/Core/Polling/PollingService.swift`, テスト(GitHubClientTests/PollingServiceTests/NotificationsTests削除含む) / **Scope:** L
+
+- [ ] 完了 → コミット: `refactor: remove the REST notification pipeline`
+
+### Task 97: ホストの新着通知トグル撤去 + docs整合(2026-07-28追加)
+
+**Description:** `GitHubHost.notifyOnNewNotification` と設定画面のホスト別「新着通知を通知」行を削除する(旧保存キーは読み捨て)。`.interface-design/system.md` の通知レール・全既読・cappedCount等の廃止済み記述を掃除し、reasonSymbol/localizedReason はレガシー表示用と明記する。
+
+**Acceptance criteria:**
+- [ ] `GitHubHost` に notifyOnNewNotification が無く、旧JSONがそのままデコードできる
+- [ ] 設定画面のホスト設定がポーリング間隔のみになる
+- [ ] system.md から廃止済みUIの記述が消えている
+
+**Verification:**
+- [ ] `cd Core && swift test` 全件パス + ビルド成功 + アプリ再起動
+
+**Dependencies:** Task 96 / **Files:** `Core/Sources/Core/Hosts.swift`, `Core/Tests/CoreTests/HostsTests.swift`, `App/SettingsView.swift`, `.interface-design/system.md` / **Scope:** S
+
+- [ ] 完了 → コミット: `refactor: drop the per-host notification toggle`
+
+## Checkpoint 16: コメント差分検出完成
+
+- [ ] `cd Core && swift test` 全件パス
+- [ ] フィルタにマッチ中のPRに他人が会話コメント→アクティビティに「コメント」行(投稿者・抜粋)、クリックでコメント位置が開く(ユーザー実データ確認)
+- [ ] まとめコメント付きレビュー(COMMENTED)→「コメント」行が出る(ユーザー実データ確認)
+- [ ] インラインスレッドへの返信→「コメント」行が出る(暗黙レビュー仮説の実データ確認。**出なければplan.mdのRiskに従い追調査**)
+- [ ] 自分のコメントでは行が出ない(ユーザー実データ確認)
+- [ ] チャンネルの「新しいコメントで通知」をONにするとmacOS通知が届き、OFFなら届かない(ユーザー確認)
+- [ ] 承認・要修正のレビューはコメント行にならず、従来の承認/修正リクエスト行のみ(ユーザー確認)
+- [ ] ポーリングがホストあたり1リクエストになっている(ログ確認)
+- [ ] 旧・通知由来のアクティビティ行が引き続き表示される(ユーザー確認)
+
 ## Checkpoint 15: チャンネルスコープ化完成
 
 - [ ] `cd Core && swift test` 全件パス

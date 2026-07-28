@@ -377,6 +377,82 @@ Phase 10で見送った `effectiveInterval` のホスト別スケジューリン
 - [ ] 2ホスト以上で通知欄がグループ表示され、折りたたみが再起動後も維持される(ユーザー確認)
 - [ ] ホスト別間隔(例: github.com 1分、GHES 5分)がそれぞれ独立に効く(ユーザー確認)
 
+## Phase 18 設計メモ: 通知系統の廃止 — コメント差分検出への置き換え(2026-07-28追加)
+
+SPEC.md「コメント検出」に対応する。GitHub未読通知(REST)の監視を廃止し、
+フィルタにマッチ中のPR/issueの「新しいコメント」をGraphQL検索レスポンス内の
+差分検出で置き換える。ウォッチ中リポジトリの活動・state_change・security_alert等、
+検索で表現できない通知は対象外とする(ユーザー決定: 不要)。
+解説は `docs/event-pipeline.md`「コメントの検出」を正とする。
+
+### Architecture Decisions
+
+- **2ストリームの最新コメント**: 会話コメント(`comments(last: 1)`)と、PRのみ
+  レビュー提出(`reviews(last: 1)`、state=COMMENTEDのみ)。GitHubのデータモデルでは
+  まとめコメント・インラインスレッドへの返信は会話コメントに現れず、
+  暗黙のCOMMENTEDレビューとして `reviews` に積まれるため、この2本の線形な窓で
+  実用上のコメント活動を覆える。`reviewThreads` の走査(スレッドは作成順で
+  最新の返信を小さい窓で特定できない)は意図して採らない
+- **自分のコメントは`viewerDidAuthor`で抑制**: ログイン名の取得・突き合わせを
+  一切せず、GraphQLのフィールドに判定を任せる(マルチホストでも正しい)
+- **発火は「既知アイテムの最新コメントid変化」**: 初回マッチはnewMatchのみ。
+  両ストリーム同時変化は`createdAt`の新しい方1件に集約。tick間の複数コメントも
+  最新1件に集約(粒度の選択であり取りこぼしではない)
+- **チャンネルに4つ目のトグル `notifyOnNewComment`(既定OFF)**: 既存保存データは
+  キーなし→OFFでデコードされる。旧・ホスト単位の新着通知トグルは移行せず廃止
+  (ユーザー決定: 欲しいチャンネルで明示的にオンにする)
+- **TimelineEventの`.notification` kindは残置**: 何も生成しなくなるが、
+  保存済み履歴のデコード・表示(チャンネル横断)は上限200件で入れ替わるまで維持する。
+  kindを消すと配列全体のデコードが失敗し履歴が全消失するため
+- **追加→削除の段階順**: コメント検出(91-94)を旧系統と共存させてから
+  通知系統を削除(95-97)し、各タスク完了時点のコンパイル可能性を保つ(Phase 16と同じ方針)
+
+### 主要コントラクト
+
+```swift
+// Models.swift 追加
+public struct LatestComment: Equatable, Sendable {
+    public let id: String        // コメント/レビューのGraphQL global id
+    public let author: String
+    public let excerpt: String   // bodyTextをクライアント側で~200字に切り詰め
+    public let url: URL?         // コメント位置(アンカー付き)
+    public let isMine: Bool      // viewerDidAuthor
+    public let createdAt: Date   // 両ストリーム同時変化時の新しい方の選択に使う
+}
+// PullRequest: latestComment(会話) / latestCommentedReview(COMMENTEDレビュー) を追加
+// Issue: latestComment を追加
+
+// Event 追加
+case newComment(section: SectionConfig, item: WorkItem, comment: LatestComment)
+
+// SnapshotDiff: 同一基準・既知アイテムで、どちらかのストリームの最新idが変化し、
+// 新しい値が非nilかつ !isMine のとき発火。両方変化はcreatedAtの新しい方1件
+
+// ChannelConfig 追加
+public var notifyOnNewComment: Bool   // デコード: キーなし→false
+
+// Notifier: newComment → notifyOnNewComment。EmissionKey.Kindにも追加(チャンネル内重複排除)
+// タイトルは「新しいコメント」、本文は "repo#num 投稿者: 抜粋"
+
+// TimelineEvent.Kind 追加: newComment(commentAuthor/commentExcerptを再利用、url=コメント位置)
+
+// 削除(Task 95-97):
+// GitHubClient.fetchNotifications / NotificationsResult / NotificationItem /
+// Snapshot.notifications / Event.newNotification / SnapshotDiffの通知検出 /
+// PollingServiceの通知取得レッグ+コメント詳細の充填(enrich)+条件付きリクエスト状態 /
+// Notifierの newNotificationEnabledHostIDs / GitHubHost.notifyOnNewNotification
+```
+
+### Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| 「スレッド返信が暗黙のCOMMENTEDレビューになる」が実データで崩れる | Med | Checkpoint 16に実データ確認を含める。崩れてもまとめコメント検出までは確実に動く |
+| comments/reviewsのネスト追加でGraphQLコストが上がる | Low | 入れ子1段×last:1のみ(10フィルタ×30件×2ストリーム)。コスト計算上は数ポイント |
+| 通知トグル既定OFFにより移行直後はコメントのmacOS通知が来ない | Low | 意図した挙動(ユーザー決定)。Checkpoint 16の手順にチャンネルでのオン設定を含める |
+| 旧`.notification`行の残存表示とreason表示コードの残置 | Low | 表示専用のレガシーとして明示コメントを残す。将来のcleanup taskで削除 |
+| GHESのGraphQLスキーマ差異(viewerDidAuthor等の未実装) | Med | フィールド欠落はデコードでnil→コメント検出だけ無効化され、他機能は無傷になるよう全フィールドoptionalの共用Nodeで受ける |
+
 ## Phase 17 設計メモ: チャンネルスコープ化 — 最上位ナビと表示スコープの導入(2026-07-27追加)
 
 SPEC.md「チャンネル」「表示」「アクティビティ」の書き換えに対応する。
