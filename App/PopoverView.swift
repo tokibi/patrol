@@ -464,15 +464,15 @@ struct PopoverView: View {
         return groups
     }
 
-    /// チャンネルグループを平坦化した表示順(一覧ペインもサイドバーと同じ順で並べる)
-    private var orderedConfigs: [SectionConfig] {
-        channelGroups(state.configs).flatMap(\.configs)
-    }
-
     /// サイドバー行クリック: 対象セクションを展開して一覧の該当位置へスクロールする。
     /// 非表示セクションは表示に切り替えてからジャンプする(クリックが空振りしないように)。
+    /// 選択外チャンネルのフィルタは、先にそのチャンネルへ選択を切り替える(同上の理由)。
     private func jumpToSection(_ config: SectionConfig) {
         if screen != .main { screen = .main }
+        if config.channelID != state.effectiveSelectedChannelID,
+           state.channels.contains(where: { $0.id == config.channelID }) {
+            state.setSelectedChannel(config.channelID)
+        }
         if !config.isVisible { toggleVisibility(config.id) }
         expandSection(config.id)
         jumpTargetID = config.id.uuidString
@@ -549,9 +549,13 @@ struct PopoverView: View {
                 // 通常のVStack。理由はサイドバーと同じ(SwiftUIのlivelock回避)。
                 // 項目数はフィルタ×アイテムで多くて数百のためVStackで十分
                 VStack(alignment: .leading, spacing: 0) {
-                    let visibleConfigs = orderedConfigs.filter(\.isVisible)
+                    // チャンネル切替時のスクロールリセット先
+                    Color.clear.frame(height: 0).id("feedTop")
+                    let visibleConfigs = state
+                        .filterConfigs(inChannel: state.effectiveSelectedChannelID)
+                        .filter(\.isVisible)
                     if visibleConfigs.isEmpty {
-                        Text("表示中のフィルタがありません(サイドバーから追加・表示できます)")
+                        Text("表示中のフィルタがありません(チャンネル行の+で追加できます)")
                             .font(.system(size: 12))
                             .foregroundStyle(.tertiary)
                             .padding(12)
@@ -563,6 +567,12 @@ struct PopoverView: View {
                 }
                 .padding(.horizontal, 6)
                 .padding(.bottom, 12)
+            }
+            // チャンネル切替でフィードの中身が入れ替わるので、スクロール位置をトップへ戻す
+            // (前のチャンネルの位置を引き継ぐと切替直後に何もない領域が見え得る)
+            .onChange(of: state.selectedChannelID) { _, _ in
+                guard jumpTargetID == nil else { return } // ジャンプ由来の切替はジャンプ先を優先
+                proxy.scrollTo("feedTop", anchor: .top)
             }
             // initial: 設定画面からのジャンプでは列がこの後に現れるため、出現時にも判定する
             .onChange(of: jumpTargetID, initial: true) { _, target in
