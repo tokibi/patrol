@@ -499,18 +499,15 @@ struct PopoverView: View {
 
     /// チャンネルごとの表示グループ。フィルタの相対順は保存順を保つ。
     /// 空のチャンネルも出す(ドロップで所属させる先になる)。
-    /// 未所属(channelID nil、削除済みチャンネル参照)は末尾の「未所属」グループにまとめる
+    /// 削除済みチャンネルを参照するフィルタは末尾のグループにまとめる
     private func channelGroups(_ configs: [SectionConfig]) -> [(channel: ChannelConfig?, configs: [SectionConfig])] {
         var groups: [(channel: ChannelConfig?, configs: [SectionConfig])] = state.channels.map { channel in
             (channel, configs.filter { $0.channelID == channel.id })
         }
         let knownIDs = Set(state.channels.map(\.id))
-        let unaffiliated = configs.filter { config in
-            guard let channelID = config.channelID else { return true }
-            return !knownIDs.contains(channelID)
-        }
-        if !unaffiliated.isEmpty {
-            groups.append((nil, unaffiliated))
+        let dangling = configs.filter { !knownIDs.contains($0.channelID) }
+        if !dangling.isEmpty {
+            groups.append((nil, dangling))
         }
         return groups
     }
@@ -552,10 +549,12 @@ struct PopoverView: View {
     private func addSection() {
         var sections = SectionConfigStore().load()
         guard sections.count < SectionConfig.maxSections else { return }
+        // 追加先チャンネルの指定はTask 87(チャンネル行ホバーの+)で入る。それまでは通知なしへ
         let new = SectionConfig(
             id: UUID(),
             name: "新しいフィルタ",
-            query: SectionQueryForm().buildQuery()
+            query: SectionQueryForm().buildQuery(),
+            channelID: ChannelConfig.mutedChannel.id
         )
         sections.append(new)
         SectionConfigStore().save(sections)
@@ -760,10 +759,11 @@ struct PopoverView: View {
         let insertionIndex: Int
         if target.hasPrefix("header:") {
             let key = String(target.dropFirst("header:".count))
-            moved.channelID = state.channels.first { $0.id.uuidString == key }?.id
+            // 見出しにチャンネルが見つからない(削除済みグループ)場合は所属を変えない
+            moved.channelID = state.channels.first { $0.id.uuidString == key }?.id ?? moved.channelID
             insertionIndex = startIndex(ofGroup: key, in: sections)
         } else if let targetConfig = rest.first(where: { $0.id.uuidString == target }) {
-            moved.channelID = resolvedChannelID(of: targetConfig)
+            moved.channelID = resolvedChannelID(of: targetConfig) ?? moved.channelID
             let targetIndex = rest.firstIndex { $0.id.uuidString == target }!
             insertionIndex = dropAfterTarget ? targetIndex + 1 : targetIndex
         } else {
@@ -788,11 +788,10 @@ struct PopoverView: View {
         return position
     }
 
-    /// フィルタの実効的な所属チャンネルid。削除済みチャンネルへの参照は未所属(nil)に読み替える
+    /// フィルタの実効的な所属チャンネルid。削除済みチャンネルへの参照はnil(解決不能)
     private func resolvedChannelID(of config: SectionConfig) -> UUID? {
-        guard let channelID = config.channelID,
-              state.channels.contains(where: { $0.id == channelID }) else { return nil }
-        return channelID
+        guard state.channels.contains(where: { $0.id == config.channelID }) else { return nil }
+        return config.channelID
     }
 
     @ViewBuilder

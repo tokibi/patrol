@@ -15,7 +15,7 @@ public struct NotificationContent: Equatable, Sendable {
 public enum Notifier {
     /// PR/issue系イベントを発生元フィルタの所属チャンネルへルーティングし、
     /// チャンネルのトグルでフィルタしてmacOS通知向けの内容に変換する。
-    /// 未所属・一覧に無いチャンネルidのイベントは通知しない。
+    /// 一覧に無いチャンネルid(削除済み参照)のイベントは通知しない。
     /// 同一チャンネル×同一アイテム×同種イベントは最初の1件だけ残す(複数フィルタの重複マッチ対策)。
     /// 未読通知の新着はチャンネル外なので、通知を出すホストのid集合で制御する。
     public static func contents(
@@ -27,8 +27,7 @@ public enum Notifier {
         var emitted = Set<EmissionKey>()
 
         func channel(for section: SectionConfig) -> ChannelConfig? {
-            guard let channelID = section.channelID else { return nil }
-            return channelByID[channelID]
+            channelByID[section.channelID]
         }
         func isFirstEmission(_ channel: ChannelConfig, _ kind: EmissionKey.Kind, _ itemID: String) -> Bool {
             emitted.insert(EmissionKey(channelID: channel.id, kind: kind, itemID: itemID)).inserted

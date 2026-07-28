@@ -24,9 +24,10 @@ final class AppStateTests: XCTestCase {
         id: UUID(uuidString: "00000000-0000-0000-0000-00000000000C")!,
         name: "通知のみ側", channelID: UUID(uuidString: "CCCCCCCC-0000-4000-8000-00000000000B")!
     )
-    private let unaffiliated = TestData.section(
+    /// 通知なしチャンネル(表示OFF・通知OFF)所属のフィルタ。旧・未所属の移行先の代表
+    private let mutedSection = TestData.section(
         id: UUID(uuidString: "00000000-0000-0000-0000-00000000000D")!,
-        name: "未所属"
+        name: "アプリ内のみ", channelID: ChannelConfig.mutedChannel.id
     )
 
     func testInitialStateIsSettingUpWithZeroCounts() {
@@ -40,8 +41,8 @@ final class AppStateTests: XCTestCase {
 
     func testBadgeSegmentsCountUniqueItemsAcrossChannelFilters() {
         let state = AppState()
-        state.channels = [visible, hidden]
-        state.configs = [secA, secB, secC, unaffiliated]
+        state.channels = [visible, hidden, .mutedChannel]
+        state.configs = [secA, secB, secC, mutedSection]
         state.snapshot = TestData.snapshot(sections: [
             TestData.sectionSnapshot(id: secA.id, items: [
                 .pullRequest(TestData.pr(id: "A")),
@@ -52,13 +53,13 @@ final class AppStateTests: XCTestCase {
                 .pullRequest(TestData.pr(id: "C")),
             ]),
             TestData.sectionSnapshot(id: secC.id, items: [.pullRequest(TestData.pr(id: "X"))]),
-            TestData.sectionSnapshot(id: unaffiliated.id, items: [.pullRequest(TestData.pr(id: "Y"))]),
+            TestData.sectionSnapshot(id: mutedSection.id, items: [.pullRequest(TestData.pr(id: "Y"))]),
         ])
 
         XCTAssertEqual(
             state.badgeSegments,
             [AppState.BadgeSegment(symbolName: "eye", count: 3)],
-            "表示オンのチャンネルだけが並び、件数は所属フィルタ横断のユニーク数(A,B,C)"
+            "表示オンのチャンネルだけが並び、件数は所属フィルタ横断のユニーク数(A,B,C)。通知なしチャンネルは表示OFFなので出ない"
         )
     }
 
@@ -85,8 +86,8 @@ final class AppStateTests: XCTestCase {
 
     func testHasCIFailureLooksOnlyAtCINotifyingChannels() {
         let state = AppState()
-        state.channels = [visible, hidden]
-        state.configs = [secA, secC, unaffiliated]
+        state.channels = [visible, hidden, .mutedChannel]
+        state.configs = [secA, secC, mutedSection]
 
         state.snapshot = TestData.snapshot(sections: [
             TestData.sectionSnapshot(id: secC.id, items: [.pullRequest(TestData.pr(id: "C", ci: .failure))]),
@@ -94,9 +95,9 @@ final class AppStateTests: XCTestCase {
         XCTAssertFalse(state.hasCIFailure, "CI通知OFFのチャンネルの失敗は警告しない")
 
         state.snapshot = TestData.snapshot(sections: [
-            TestData.sectionSnapshot(id: unaffiliated.id, items: [.pullRequest(TestData.pr(id: "D", ci: .failure))]),
+            TestData.sectionSnapshot(id: mutedSection.id, items: [.pullRequest(TestData.pr(id: "D", ci: .failure))]),
         ])
-        XCTAssertFalse(state.hasCIFailure, "未所属フィルタの失敗は警告しない")
+        XCTAssertFalse(state.hasCIFailure, "通知なしチャンネル(CI通知OFF)所属フィルタの失敗は警告しない")
 
         state.snapshot = TestData.snapshot(sections: [
             TestData.sectionSnapshot(id: secA.id, items: [.pullRequest(TestData.pr(id: "A", ci: .failure))]),

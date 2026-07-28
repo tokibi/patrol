@@ -11,8 +11,8 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
     public var isVisible: Bool
     /// 取得先ホスト(`GitHubHost.id`)。nil = github.com
     public var hostID: UUID?
-    /// 所属チャンネル(`ChannelConfig.id`)。nil = 未所属(ポップオーバー表示専用)
-    public var channelID: UUID?
+    /// 所属チャンネル(`ChannelConfig.id`)。必須(Phase 17で未所属を廃止)
+    public var channelID: UUID
 
     public init(
         id: UUID,
@@ -20,7 +20,7 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
         query: String,
         isVisible: Bool = true,
         hostID: UUID? = nil,
-        channelID: UUID? = nil
+        channelID: UUID
     ) {
         self.id = id
         self.name = name
@@ -40,9 +40,10 @@ public struct SectionConfig: Equatable, Identifiable, Sendable, Codable {
             isVisible: try container.decodeIfPresent(Bool.self, forKey: .isVisible) ?? true,
             // hostID(Phase 9)導入以前の保存データはキーがない → github.com(nil)
             hostID: try container.decodeIfPresent(UUID.self, forKey: .hostID),
-            // channelID(Phase 16)導入以前の保存データはキーがない → 未所属(nil)。
+            // 旧・未所属(Phase 16はキーなし=導入以前 / null=未所属)は「通知なし」チャンネルへ移行。
             // 撤廃済みの旧キー(通知・バッジトグル、symbolName)は読まずに捨てる
             channelID: try container.decodeIfPresent(UUID.self, forKey: .channelID)
+                ?? ChannelConfig.mutedChannel.id
         )
     }
 
@@ -85,12 +86,14 @@ public final class SectionConfigStore {
         SectionConfig(
             id: UUID(uuidString: "9DA9DE28-0000-4000-8000-000000000002")!,
             name: "自分のPR",
-            query: "is:open is:pr author:@me"
+            query: "is:open is:pr author:@me",
+            channelID: ChannelConfig.mutedChannel.id
         ),
         SectionConfig(
             id: UUID(uuidString: "9DA9DE28-0000-4000-8000-000000000003")!,
             name: "アサインissue",
-            query: "is:open is:issue assignee:@me"
+            query: "is:open is:issue assignee:@me",
+            channelID: ChannelConfig.mutedChannel.id
         ),
     ]
 }

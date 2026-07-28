@@ -38,9 +38,8 @@ struct SectionEditorView: View {
                         }
                     }
                     Picker("チャンネル", selection: $section.channelID) {
-                        Text("なし(表示のみ)").tag(UUID?.none)
                         ForEach(channels) { channel in
-                            Text(channel.name).tag(UUID?.some(channel.id))
+                            Text(channel.name).tag(channel.id)
                         }
                     }
                     Picker("条件", selection: $useForm) {

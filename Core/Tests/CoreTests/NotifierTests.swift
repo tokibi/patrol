@@ -74,18 +74,17 @@ final class NotifierTests: XCTestCase {
                        "全トグルOFFのチャンネルのイベントは全て落ちる")
     }
 
-    func testUnaffiliatedAndUnknownChannelEventsAreDropped() {
+    func testUnknownChannelEventsAreDropped() {
         let pr = TestData.pr(id: "A")
-        let unaffiliated = TestData.section(name: "未所属")
         let dangling = TestData.section(name: "宙ぶらりん", channelID: UUID())
         let events: [Event] = [
-            .newMatch(section: unaffiliated, item: .pullRequest(pr)),
+            .newMatch(section: dangling, item: .pullRequest(pr)),
             .ciFailed(section: dangling, pr: pr),
         ]
 
         let contents = Notifier.contents(for: events, channels: [channel], newNotificationEnabledHostIDs: [])
 
-        XCTAssertTrue(contents.isEmpty, "未所属・チャンネル一覧に無いIDのイベントは通知しない")
+        XCTAssertTrue(contents.isEmpty, "チャンネル一覧に無いID(削除済み参照)のイベントは通知しない")
     }
 
     func testDedupesSameItemSameKindWithinChannel() {

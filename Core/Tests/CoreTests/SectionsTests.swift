@@ -71,7 +71,8 @@ final class SectionConfigStoreTests: XCTestCase {
         XCTAssertTrue(decoded.isVisible)
         XCTAssertEqual(decoded.name, "旧セクション")
         XCTAssertNil(decoded.hostID, "hostIDなしの旧データはgithub.com(nil)扱い")
-        XCTAssertNil(decoded.channelID, "channelIDなしの旧データは未所属扱い")
+        XCTAssertEqual(decoded.channelID, ChannelConfig.mutedChannel.id,
+                       "channelIDなしの旧データ(旧・未所属)は通知なしチャンネルへ移行")
     }
 
     func testDecodingJSONWithoutRetiredToggleKeys() throws {
@@ -84,15 +85,27 @@ final class SectionConfigStoreTests: XCTestCase {
         let decoded = try JSONDecoder().decode(SectionConfig.self, from: Data(json.utf8))
 
         XCTAssertEqual(decoded.name, "新形式")
-        XCTAssertNil(decoded.channelID)
+        XCTAssertEqual(decoded.channelID, ChannelConfig.mutedChannel.id)
+    }
+
+    func testDecodingNullChannelIDFallsBackToMutedChannel() throws {
+        // Phase 16の未所属フィルタは channelID: null で保存されている
+        let json = #"""
+        {"id": "00000000-0000-0000-0000-000000000001", "name": "旧・未所属",
+         "query": "is:open is:pr author:@me", "channelID": null}
+        """#
+
+        let decoded = try JSONDecoder().decode(SectionConfig.self, from: Data(json.utf8))
+
+        XCTAssertEqual(decoded.channelID, ChannelConfig.mutedChannel.id)
     }
 
     func testPresetsChannelAffiliation() {
         let presets = SectionConfigStore.presets
 
         XCTAssertEqual(presets[0].channelID, ChannelConfig.defaultChannel.id, "レビュー依頼はデフォルトチャンネル所属")
-        XCTAssertNil(presets[1].channelID, "自分のPRは未所属")
-        XCTAssertNil(presets[2].channelID, "アサインissueは未所属")
+        XCTAssertEqual(presets[1].channelID, ChannelConfig.mutedChannel.id, "自分のPRは通知なしチャンネル所属")
+        XCTAssertEqual(presets[2].channelID, ChannelConfig.mutedChannel.id, "アサインissueは通知なしチャンネル所属")
     }
 
 }

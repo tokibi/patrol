@@ -69,7 +69,7 @@ enum TestData {
         name: String = "レビュー待ち",
         query: String = "is:open is:pr review-requested:@me",
         hostID: UUID? = nil,
-        channelID: UUID? = nil
+        channelID: UUID = ChannelConfig.mutedChannel.id
     ) -> SectionConfig {
         SectionConfig(
             id: id,

@@ -1476,19 +1476,19 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `SectionConfig.channelID` を `UUID?` から `UUID` に変更する。Codable の後方互換デコードで、キーなし・null は `ChannelConfig.mutedChannel.id` へ寄せる。プリセット3つの初期値: レビュー依頼=`defaultChannel.id`、自分のPR・アサインissue=`mutedChannel.id`。テストデータ・関連するNotifier/AppStateの `channelID == nil` 分岐を書き換える(未所属チャンネルは存在しなくなる)。
 
 **Acceptance criteria:**
-- [ ] `SectionConfig.channelID` が `UUID`(non-optional)
-- [ ] 旧JSON(`channelID` キーなし)がデコードでき、値が `mutedChannel.id` になる
-- [ ] 旧JSON(`channelID: null`)がデコードでき、値が `mutedChannel.id` になる
-- [ ] プリセットの自分のPR・アサインissueが `mutedChannel.id` 所属で作られる
-- [ ] Notifier / AppState / TestData に「未所属」分岐が残っていない
+- [x] `SectionConfig.channelID` が `UUID`(non-optional)
+- [x] 旧JSON(`channelID` キーなし)がデコードでき、値が `mutedChannel.id` になる
+- [x] 旧JSON(`channelID: null`)がデコードでき、値が `mutedChannel.id` になる
+- [x] プリセットの自分のPR・アサインissueが `mutedChannel.id` 所属で作られる
+- [x] Notifier / AppState / TestData に「未所属」分岐が残っていない
 
 **Verification:**
-- [ ] `cd Core && swift test` 全件パス
+- [x] `cd Core && swift test` 全件パス(145テスト)
 - [ ] 旧永続データを持つ環境で起動しても既存フィルタが「通知なし」チャンネルへ移行される(ユーザー実機確認は Checkpoint で実施)
 
-**Dependencies:** Task 83 / **Files:** `Core/Sources/Core/Sections.swift`, `Core/Sources/Core/Notifier.swift`, `Core/Sources/Core/AppState.swift`, `Core/Tests/CoreTests/SectionsTests.swift`, `Core/Tests/CoreTests/NotifierTests.swift`, `Core/Tests/CoreTests/AppStateTests.swift` / **Scope:** M
+**Dependencies:** Task 83 / **Files:** `Core/Sources/Core/Sections.swift`, `Core/Sources/Core/Notifier.swift`, `Core/Sources/Core/AppState.swift`, `Core/Tests/CoreTests/SectionsTests.swift`, `Core/Tests/CoreTests/NotifierTests.swift`, `Core/Tests/CoreTests/AppStateTests.swift`, `Core/Tests/CoreTests/ModelsTests.swift`, `App/PopoverView.swift`, `App/SectionEditorView.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: require channelID and migrate legacy nil to muted`
+- [x] 完了 → コミット: `feat: require channelID and migrate legacy nil to muted channel`
 
 ### Task 85: TimelineEvent にチャンネルスナップショットを追加(2026-07-27追加)
 
