@@ -1377,11 +1377,13 @@ private struct SidebarChannelRow: View {
                 .lineLimit(1)
             Spacer(minLength: 4)
             if isHovering, canAddFilter, channel != nil {
+                // 行のテキスト(13pt、行高約16pt)より背の高い要素を出すと、ホバーの
+                // たびに行が縦に伸びて下の行がガタつく。SidebarRowの⚙/👁と同じく
+                // グリフのみ(フレームなし)で行高に収める
                 Button(action: onAddFilter) {
                     Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
-                        .frame(width: 18, height: 18)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
