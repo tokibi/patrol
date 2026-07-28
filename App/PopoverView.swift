@@ -249,6 +249,8 @@ struct PopoverView: View {
                                         SidebarRow(
                                             config: config,
                                             count: sectionItems(config.id).count,
+                                            isInSelectedChannel:
+                                                group.channel?.id == state.effectiveSelectedChannelID,
                                             hostIssueMessage: hostIssueMessage(for: config),
                                             onSelect: { jumpToSection(config) },
                                             onEdit: { openEditor(config.id) },
@@ -279,16 +281,17 @@ struct PopoverView: View {
                                 }
                                 // レールは親の開閉シェブロンの中心(行pad8+シェブロン列14の中央=15)
                                 // から下ろす。子テキスト(28)との間隔は12。
-                                // 選択中チャンネルのレールは濃くする(選択の表現。背景色は使わない)
+                                // 選択中チャンネルのレールは濃く・わずかに太くする(選択の表現。背景色は使わない)。
+                                // 太らせても中心x=15を保つようleadingで補正し、overlayなので文字位置は動かない
                                 .overlay(alignment: .leading) {
-                                    RoundedRectangle(cornerRadius: 1)
-                                        .fill(
-                                            group.channel?.id == state.effectiveSelectedChannelID
-                                                ? AnyShapeStyle(.secondary)
-                                                : AnyShapeStyle(.quaternary)
-                                        )
-                                        .frame(width: 2)
-                                        .padding(.leading, 14)
+                                    let isSelectedGroup =
+                                        group.channel?.id == state.effectiveSelectedChannelID
+                                    RoundedRectangle(cornerRadius: 1.5)
+                                        .fill(isSelectedGroup
+                                            ? AnyShapeStyle(.secondary)
+                                            : AnyShapeStyle(.quaternary))
+                                        .frame(width: isSelectedGroup ? 3 : 2)
+                                        .padding(.leading, isSelectedGroup ? 13.5 : 14)
                                         .padding(.vertical, 3)
                                 }
                             }
@@ -1433,11 +1436,12 @@ private struct SidebarChannelRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            // 開閉トグル(行クリック=選択と役割を分ける。内側Buttonが行タップより優先される)
+            // 開閉トグル(行クリック=選択と役割を分ける。内側Buttonが行タップより優先される)。
+            // 配色はアイコン・名前と同じ選択連動(ここだけ据え置くと浮く)
             Button(action: onToggleCollapse) {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                     .rotationEffect(isCollapsed ? .zero : .degrees(90))
                     .frame(width: 14)
                     .contentShape(Rectangle())
@@ -1448,7 +1452,8 @@ private struct SidebarChannelRow: View {
                 .font(.system(size: 12))
                 .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .frame(width: 14)
-            // 選択は背景ではなくウェイトと明度で示す(レールの濃さと合わせて「今ここ」を作る)
+            // 選択は背景ではなくウェイトと明度で示す(レールの濃さと合わせて「今ここ」を作る)。
+            // 明暗の主役はグループ全体(配下フィルタも一緒に沈む)なので、見出し単体はsecondaryで足りる
             Text(channel?.name ?? "不明なチャンネル")
                 .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
                 .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
@@ -1488,6 +1493,9 @@ private struct SidebarChannelRow: View {
 private struct SidebarRow: View {
     let config: SectionConfig
     let count: Int
+    /// 選択中チャンネルの配下か。グループ全体の明暗で「今ここ」を示す
+    /// (非選択グループはフィルタごと一段沈む)
+    let isInSelectedChannel: Bool
     /// 取得元ホストの障害注記(例: 「接続エラー(host)」)。非nilで控えめなアイコンを出す
     var hostIssueMessage: String?
     let onSelect: () -> Void
@@ -1496,11 +1504,16 @@ private struct SidebarRow: View {
 
     @State private var isHovering = false
 
+    private var titleStyle: AnyShapeStyle {
+        if !config.isVisible { return AnyShapeStyle(.tertiary) }
+        return isInSelectedChannel ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)
+    }
+
     var body: some View {
         HStack(spacing: 6) {
             Text(config.name)
                 .font(.system(size: 14))
-                .foregroundStyle(config.isVisible ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
+                .foregroundStyle(titleStyle)
                 .lineLimit(1)
                 // 幅200で切れる長い名前はツールチップで全文を示す
                 .help(config.name)
