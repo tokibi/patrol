@@ -1455,20 +1455,21 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 ### Task 83: ChannelConfig に mutedChannel を追加 + Store 正規化(2026-07-27追加)
 
-**Description:** 「通知なし」規定チャンネル `ChannelConfig.mutedChannel` を定数として追加する。id固定(UUID直書き)、名前「通知なし」、アイコン `bell.slash`、メニューバー表示OFF、通知3種すべてOFF。`ChannelConfigStore.load()` の正規化で `defaultChannel` の隣に補完する(デフォルトが先頭、mutedChannel は末尾)。既存の「表示オン1つ以上」不変条件は維持。普通のチャンネルとして扱えるので改名・設定変更・削除は可能(削除された場合は次回起動でまた補完される)。
+**Description:** 「通知なし」規定チャンネル `ChannelConfig.mutedChannel` を定数として追加する。id固定(UUID直書き)、名前「通知なし」、アイコン `bell.slash`、メニューバー表示OFF、通知3種すべてOFF。`ChannelConfigStore.load()` の正規化で**一度だけ**末尾に補完する(シード済みフラグを持ち、補完時は保存も行う)。ユーザーが削除した場合は復活しない(SPEC「普通のチャンネルとして扱う=削除可能」との整合。defaultChannel の毎load補完とは意図的に異なる)。既存の「表示オン1つ以上」不変条件は維持。
 
 **Acceptance criteria:**
-- [ ] `ChannelConfig.mutedChannel` が定義され、id固定・通知OFF・メニューバー表示OFFの状態を持つ
-- [ ] 空のUserDefaultsから `ChannelConfigStore.load()` を呼ぶと `[defaultChannel, mutedChannel]` の順で返る
-- [ ] mutedChannel を削除した状態でsaveした後にloadすると mutedChannel が末尾に補完される
-- [ ] 「表示オン1つ以上」の不変条件が維持される(mutedChannel は表示オフのままでもデフォルトの表示オンで満たされる)
+- [x] `ChannelConfig.mutedChannel` が定義され、id固定・通知OFF・メニューバー表示OFFの状態を持つ
+- [x] 空のUserDefaultsから `ChannelConfigStore.load()` を呼ぶと `[defaultChannel, mutedChannel]` の順で返り、別のStoreインスタンスで再loadしても維持される(シードが永続化される)
+- [x] Phase 17以前の保存データ(mutedChannel なし)のloadで mutedChannel が末尾に補完される
+- [x] シード後にユーザーが mutedChannel を削除してsaveすると、以後のloadで復活しない
+- [x] 「表示オン1つ以上」の不変条件が維持される(mutedChannel は表示オフのままでもデフォルトの表示オンで満たされる)
 
 **Verification:**
-- [ ] `cd Core && swift test` がパス(Channels/ChannelConfigStore の新規テスト含む)
+- [x] `cd Core && swift test` がパス(144テスト。Channels/ChannelConfigStore の新規テスト含む)
 
 **Dependencies:** Task 82 / **Files:** `Core/Sources/Core/Channels.swift`, `Core/Tests/CoreTests/ChannelsTests.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: introduce muted channel and normalize on load`
+- [x] 完了 → コミット: `feat: introduce muted channel and seed it once on load`
 
 ### Task 84: SectionConfig.channelID を non-optional 化(2026-07-27追加)
 

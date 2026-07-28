@@ -34,13 +34,17 @@ final class ChannelConfigStoreTests: XCTestCase {
         defaults.removePersistentDomain(forName: "ChannelConfigStoreTests")
     }
 
-    func testLoadReturnsDefaultChannelWhenNothingSaved() {
+    func testLoadReturnsDefaultAndMutedChannelsWhenNothingSaved() {
         let store = ChannelConfigStore(defaults: defaults)
 
         let channels = store.load()
 
-        XCTAssertEqual(channels, [ChannelConfig.defaultChannel])
-        XCTAssertEqual(channels, store.load(), "デフォルトチャンネルのidは呼び出しごとに変わらない")
+        XCTAssertEqual(channels, [ChannelConfig.defaultChannel, ChannelConfig.mutedChannel])
+        XCTAssertEqual(channels, store.load(), "idは呼び出しごとに変わらない")
+        XCTAssertEqual(
+            ChannelConfigStore(defaults: defaults).load(), channels,
+            "シードは永続化され、別インスタンスのloadでも維持される"
+        )
     }
 
     func testDefaultChannelInitialValues() {
@@ -54,13 +58,45 @@ final class ChannelConfigStoreTests: XCTestCase {
         XCTAssertFalse(channel.notifyOnReviewDecision)
     }
 
+    func testMutedChannelInitialValues() {
+        let channel = ChannelConfig.mutedChannel
+
+        XCTAssertEqual(channel.name, "通知なし")
+        XCTAssertEqual(channel.symbolName, "bell.slash")
+        XCTAssertFalse(channel.showsInMenuBar)
+        XCTAssertFalse(channel.notifyOnNewMatch)
+        XCTAssertFalse(channel.notifyOnCIChange)
+        XCTAssertFalse(channel.notifyOnReviewDecision)
+    }
+
+    func testLoadSeedsMutedChannelAtTailForLegacyData() {
+        let store = ChannelConfigStore(defaults: defaults)
+        let custom = TestData.channel()
+        // Phase 17以前の保存データ: mutedChannel が存在しない
+        store.save([.defaultChannel, custom])
+
+        let loaded = store.load()
+
+        XCTAssertEqual(loaded, [.defaultChannel, custom, .mutedChannel], "mutedChannelは末尾に補完される")
+    }
+
+    func testDeletedMutedChannelIsNotResurrected() {
+        let store = ChannelConfigStore(defaults: defaults)
+        let custom = TestData.channel()
+        _ = store.load() // シード(フラグが立つ)
+
+        store.save([.defaultChannel, custom]) // ユーザーがmutedChannelを削除
+
+        XCTAssertEqual(store.load(), [.defaultChannel, custom], "削除されたmutedChannelは復活しない")
+    }
+
     func testSaveThenLoadRoundTripsIncludingOrder() {
         let store = ChannelConfigStore(defaults: defaults)
-        let channels = [TestData.channel(name: "CI監視"), ChannelConfig.defaultChannel]
+        let channels = [TestData.channel(name: "CI監視"), ChannelConfig.mutedChannel, ChannelConfig.defaultChannel]
 
         store.save(channels)
 
-        XCTAssertEqual(store.load(), channels, "並び順(=メニューバーのセグメント順)が保存される")
+        XCTAssertEqual(store.load(), channels, "並び順(=メニューバーのセグメント順)が保存される。シードは既存のmutedChannelを動かさない")
     }
 
     func testLoadInsertsMissingDefaultChannelAtHead() {
@@ -69,7 +105,7 @@ final class ChannelConfigStoreTests: XCTestCase {
 
         store.save([custom])
 
-        XCTAssertEqual(store.load(), [.defaultChannel, custom])
+        XCTAssertEqual(store.load(), [.defaultChannel, custom, .mutedChannel])
     }
 
     func testLoadForcesDefaultChannelVisibleWhenAllHidden() {

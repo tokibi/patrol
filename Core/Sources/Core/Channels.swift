@@ -43,6 +43,16 @@ public struct ChannelConfig: Equatable, Identifiable, Sendable, Codable {
         showsInMenuBar: true,
         notifyOnNewMatch: true
     )
+
+    /// 「通知なし」規定チャンネル。アプリ内で見るだけで通知は要らないフィルタの受け皿
+    /// (旧「未所属」の移行先)。デフォルトチャンネルと違い普通のチャンネルとして扱う:
+    /// 補完は初回シードの一度だけで、ユーザーが削除したら復活しない。
+    public static let mutedChannel = ChannelConfig(
+        id: UUID(uuidString: "5C7A11E1-0000-4000-8000-000000000002")!,
+        name: "通知なし",
+        symbolName: "bell.slash",
+        showsInMenuBar: false
+    )
 }
 
 /// チャンネル定義のUserDefaults永続化。並び順はメニューバーのセグメント順。
@@ -55,8 +65,12 @@ public final class ChannelConfigStore {
         self.defaults = defaults
     }
 
+    /// 「通知なし」チャンネルをシード済みか。一度だけ補完し、以後は削除を尊重する
+    private static let mutedSeededKey = "channels.v1.mutedSeeded"
+
     /// 不変条件を正規化で保証する: デフォルトチャンネルが無ければ先頭に補完し、
     /// メニューバー表示がオンのチャンネルが1つも無ければデフォルトチャンネルをオンに直す。
+    /// 「通知なし」チャンネルは一度だけ末尾にシードする(削除可能なので毎回は補完しない)。
     public func load() -> [ChannelConfig] {
         var channels: [ChannelConfig] = []
         if let data = defaults.data(forKey: Self.key),
@@ -65,6 +79,15 @@ public final class ChannelConfigStore {
         }
         if !channels.contains(where: { $0.id == ChannelConfig.defaultChannel.id }) {
             channels.insert(.defaultChannel, at: 0)
+        }
+        if !defaults.bool(forKey: Self.mutedSeededKey) {
+            if !channels.contains(where: { $0.id == ChannelConfig.mutedChannel.id }) {
+                channels.append(.mutedChannel)
+            }
+            // シードは保存しないと次回loadで消える(フラグだけ立って補完もされない)ため、
+            // この場で永続化する
+            save(channels)
+            defaults.set(true, forKey: Self.mutedSeededKey)
         }
         if !channels.contains(where: \.showsInMenuBar),
            let index = channels.firstIndex(where: { $0.id == ChannelConfig.defaultChannel.id }) {
