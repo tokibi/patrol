@@ -67,13 +67,16 @@ final class GitHubHostTests: XCTestCase {
     }
 
     func testDecodeLegacyDataWithoutPerHostSettingsUsesDefaults() throws {
-        // pollInterval / notifyOnNewNotification(Phase 12)導入以前の保存データ
-        let json = #"{"id":"11111111-0000-4000-8000-000000000001","hostname":"ghes.example.com"}"#
+        // pollInterval(Phase 12)導入以前の保存データ。
+        // 撤廃済みの旧キー(notifyOnNewNotification)が残っていても無視して読める
+        let json = #"""
+        {"id":"11111111-0000-4000-8000-000000000001","hostname":"ghes.example.com",
+         "notifyOnNewNotification":false}
+        """#
 
         let host = try JSONDecoder().decode(GitHubHost.self, from: Data(json.utf8))
 
         XCTAssertEqual(host.pollInterval, 60)
-        XCTAssertTrue(host.notifyOnNewNotification)
     }
 }
 
@@ -153,7 +156,6 @@ final class HostStoreTests: XCTestCase {
         let store = HostStore(defaults: defaults)
         var dotCom = GitHubHost.dotCom
         dotCom.pollInterval = 300
-        dotCom.notifyOnNewNotification = false
         let ghes = GitHubHost(id: UUID(), hostname: "ghes.example.com", pollInterval: 30)
 
         store.save([dotCom, ghes])
@@ -161,7 +163,6 @@ final class HostStoreTests: XCTestCase {
 
         XCTAssertEqual(loaded.first?.id, GitHubHost.dotCom.id)
         XCTAssertEqual(loaded.first?.pollInterval, 300)
-        XCTAssertEqual(loaded.first?.notifyOnNewNotification, false)
         XCTAssertEqual(loaded.dropFirst().first?.pollInterval, 30)
     }
 

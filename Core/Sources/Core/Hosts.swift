@@ -7,21 +7,17 @@ public struct GitHubHost: Equatable, Identifiable, Sendable, Codable {
     public var hostname: String
     /// このホストのポーリング間隔(秒)
     public var pollInterval: TimeInterval
-    /// このホストの新着通知(GitHub Notifications)をmacOS通知する
-    public var notifyOnNewNotification: Bool
 
     public static let defaultPollInterval: TimeInterval = 60
 
     public init(
         id: UUID,
         hostname: String,
-        pollInterval: TimeInterval = GitHubHost.defaultPollInterval,
-        notifyOnNewNotification: Bool = true
+        pollInterval: TimeInterval = GitHubHost.defaultPollInterval
     ) {
         self.id = id
         self.hostname = hostname
         self.pollInterval = pollInterval
-        self.notifyOnNewNotification = notifyOnNewNotification
     }
 
     public init(from decoder: any Decoder) throws {
@@ -29,11 +25,10 @@ public struct GitHubHost: Equatable, Identifiable, Sendable, Codable {
         self.init(
             id: try container.decode(UUID.self, forKey: .id),
             hostname: try container.decode(String.self, forKey: .hostname),
-            // ホスト別設定(Phase 12)導入以前の保存データはキーがないためデフォルト補完
+            // ホスト別設定(Phase 12)導入以前の保存データはキーがないためデフォルト補完。
+            // 撤廃済みの旧キー(notifyOnNewNotification)は読まずに捨てる
             pollInterval: try container.decodeIfPresent(TimeInterval.self, forKey: .pollInterval)
-                ?? GitHubHost.defaultPollInterval,
-            notifyOnNewNotification: try container.decodeIfPresent(Bool.self, forKey: .notifyOnNewNotification)
-                ?? true
+                ?? GitHubHost.defaultPollInterval
         )
     }
 
@@ -112,7 +107,6 @@ public final class HostStore {
         var dotCom = GitHubHost.dotCom
         if let saved = hosts.first(where: { $0.id == GitHubHost.dotCom.id }) {
             dotCom.pollInterval = saved.pollInterval
-            dotCom.notifyOnNewNotification = saved.notifyOnNewNotification
         }
         var seenHostnames: Set<String> = [GitHubHost.dotCom.hostname]
         let extras = hosts.filter { host in

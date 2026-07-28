@@ -1714,16 +1714,17 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `GitHubHost.notifyOnNewNotification` と設定画面のホスト別「新着通知を通知」行を削除する(旧保存キーは読み捨て)。`.interface-design/system.md` の通知レール・全既読・cappedCount等の廃止済み記述を掃除し、reasonSymbol/localizedReason はレガシー表示用と明記する。
 
 **Acceptance criteria:**
-- [ ] `GitHubHost` に notifyOnNewNotification が無く、旧JSONがそのままデコードできる
-- [ ] 設定画面のホスト設定がポーリング間隔のみになる
-- [ ] system.md から廃止済みUIの記述が消えている
+- [x] `GitHubHost` に notifyOnNewNotification が無く、旧JSON(旧キー残存含む)がそのままデコードできる
+- [x] 設定画面のホスト設定がポーリング間隔のみになる
+- [x] system.md から廃止済みUI(通知レール・全既読・cappedCount等)の記述が消えている
+- [x] 旧全体トグルの移行コードは削除のみに簡約(移行先が消えたため)
 
 **Verification:**
-- [ ] `cd Core && swift test` 全件パス + ビルド成功 + アプリ再起動
+- [x] `cd Core && swift test` 全件パス(141テスト)+ ビルド成功 + アプリ再起動
 
-**Dependencies:** Task 96 / **Files:** `Core/Sources/Core/Hosts.swift`, `Core/Tests/CoreTests/HostsTests.swift`, `App/SettingsView.swift`, `.interface-design/system.md` / **Scope:** S
+**Dependencies:** Task 96 / **Files:** `Core/Sources/Core/Hosts.swift`, `Core/Tests/CoreTests/HostsTests.swift`, `App/SettingsView.swift`, `App/AppController.swift`, `.interface-design/system.md` / **Scope:** S
 
-- [ ] 完了 → コミット: `refactor: drop the per-host notification toggle`
+- [x] 完了 → コミット: `refactor: drop the per-host notification toggle`
 
 ## Checkpoint 16: コメント差分検出完成
 

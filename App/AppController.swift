@@ -19,7 +19,7 @@ final class AppController: NSObject {
         static let pollInterval = "pollInterval"                    // Double(旧全体設定。ホスト別pollIntervalへ移行済み)
         static let graphQLURL = "graphQLURL"                        // String(旧グローバルエンドポイント。ホスト一覧へ移行済み)
         static let restBaseURL = "restBaseURL"                      // String(同上)
-        static let notifyNewNotification = "notifyNewNotification"  // Bool(旧全体設定。ホスト別notifyOnNewNotificationへ移行済み)
+        static let notifyNewNotification = "notifyNewNotification"  // Bool(旧全体設定。通知系統の廃止(Phase 18)後は削除のみ)
         static let collapsedSections = "collapsedSections"          // [String](折りたたみ中のセクションid)
         static let collapsedSidebarChannels = "collapsedSidebarChannels"  // [String](旧サイドバーグループ折りたたみ。チャンネル常時展開化(Phase 17)後は未使用)
         static let collapsedNotificationHosts = "collapsedNotificationHosts"  // [String](旧通知タブのホスト折りたたみ。タブ廃止後は未使用)
@@ -304,17 +304,9 @@ final class AppController: NSObject {
         print("migrated legacy poll interval to hosts: \(value)")
     }
 
-    /// 旧全体「新着通知を通知」トグルからホスト別トグルへの一度きりの移行。
+    /// 旧全体「新着通知を通知」トグルの掃除(通知系統は2026-07廃止。移行先はもうない)。
     private func migrateLegacyNewNotificationToggleIfNeeded() {
-        let defaults = UserDefaults.standard
-        guard let value = defaults.object(forKey: DefaultsKey.notifyNewNotification) as? Bool else { return }
-        defaults.removeObject(forKey: DefaultsKey.notifyNewNotification)
-        var hosts = hostStore.load()
-        for index in hosts.indices {
-            hosts[index].notifyOnNewNotification = value
-        }
-        hostStore.save(hosts)
-        print("migrated legacy new-notification toggle to hosts: \(value)")
+        UserDefaults.standard.removeObject(forKey: DefaultsKey.notifyNewNotification)
     }
 
     /// 旧グローバルエンドポイント設定(URL 2つ)からホスト一覧への一度きりの移行。
