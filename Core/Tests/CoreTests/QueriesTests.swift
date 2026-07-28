@@ -15,30 +15,30 @@ final class WorkItemTests: XCTestCase {
 }
 
 @MainActor
-final class SectionConfigStoreTests: XCTestCase {
+final class QueryConfigStoreTests: XCTestCase {
     private var defaults: UserDefaults!
 
     override func setUp() {
         super.setUp()
-        defaults = UserDefaults(suiteName: "SectionConfigStoreTests")!
-        defaults.removePersistentDomain(forName: "SectionConfigStoreTests")
+        defaults = UserDefaults(suiteName: "QueryConfigStoreTests")!
+        defaults.removePersistentDomain(forName: "QueryConfigStoreTests")
     }
 
     func testLoadReturnsPresetsWhenNothingSaved() {
-        let store = SectionConfigStore(defaults: defaults)
+        let store = QueryConfigStore(defaults: defaults)
 
-        let sections = store.load()
+        let queries = store.load()
 
-        XCTAssertEqual(sections.map(\.name), ["レビュー依頼", "自分のPR", "アサインissue"])
-        XCTAssertEqual(sections[0].query, "is:open is:pr review-requested:@me")
-        XCTAssertEqual(sections[1].query, "is:open is:pr author:@me")
-        XCTAssertEqual(sections[2].query, "is:open is:issue assignee:@me")
-        XCTAssertEqual(sections, store.load(), "プリセットのidは呼び出しごとに変わらない(差分検出が壊れるため)")
+        XCTAssertEqual(queries.map(\.name), ["レビュー依頼", "自分のPR", "アサインissue"])
+        XCTAssertEqual(queries[0].searchQuery, "is:open is:pr review-requested:@me")
+        XCTAssertEqual(queries[1].searchQuery, "is:open is:pr author:@me")
+        XCTAssertEqual(queries[2].searchQuery, "is:open is:issue assignee:@me")
+        XCTAssertEqual(queries, store.load(), "プリセットのidは呼び出しごとに変わらない(差分検出が壊れるため)")
     }
 
     func testSaveThenLoadRoundTrips() {
-        let store = SectionConfigStore(defaults: defaults)
-        let custom = [TestData.section(name: "レビュー待ち", query: "is:open is:pr review-requested:@me label:need_review")]
+        let store = QueryConfigStore(defaults: defaults)
+        let custom = [TestData.query(name: "レビュー待ち", searchQuery: "is:open is:pr review-requested:@me label:need_review")]
 
         store.save(custom)
 
@@ -46,30 +46,30 @@ final class SectionConfigStoreTests: XCTestCase {
     }
 
     func testConfigCodableRoundTrip() throws {
-        var section = TestData.section()
-        section.isVisible = false
-        section.hostID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000001")!
-        section.channelID = UUID(uuidString: "CCCCCCCC-0000-4000-8000-000000000001")!
+        var query = TestData.query()
+        query.isVisible = false
+        query.hostID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000001")!
+        query.channelID = UUID(uuidString: "CCCCCCCC-0000-4000-8000-000000000001")!
 
-        let data = try JSONEncoder().encode(section)
-        let decoded = try JSONDecoder().decode(SectionConfig.self, from: data)
+        let data = try JSONEncoder().encode(query)
+        let decoded = try JSONDecoder().decode(QueryConfig.self, from: data)
 
-        XCTAssertEqual(decoded, section)
+        XCTAssertEqual(decoded, query)
     }
 
     func testDecodingLegacyJSONFillsDefaults() throws {
         // Phase 5時点の保存データにはisVisible/hostIDがなく、撤廃済みの旧キー(トグル・symbolName)が残っている
         let legacy = #"""
-        {"id": "00000000-0000-0000-0000-000000000001", "name": "旧セクション",
+        {"id": "00000000-0000-0000-0000-000000000001", "name": "旧クエリ",
          "query": "is:open is:pr author:@me", "symbolName": "flag",
          "notifyOnNewMatch": true, "notifyOnCIChange": false,
          "notifyOnReviewDecision": false, "includeInBadge": true}
         """#
 
-        let decoded = try JSONDecoder().decode(SectionConfig.self, from: Data(legacy.utf8))
+        let decoded = try JSONDecoder().decode(QueryConfig.self, from: Data(legacy.utf8))
 
         XCTAssertTrue(decoded.isVisible)
-        XCTAssertEqual(decoded.name, "旧セクション")
+        XCTAssertEqual(decoded.name, "旧クエリ")
         XCTAssertNil(decoded.hostID, "hostIDなしの旧データはgithub.com(nil)扱い")
         XCTAssertEqual(decoded.channelID, ChannelConfig.mutedChannel.id,
                        "channelIDなしの旧データ(旧・未所属)は通知なしチャンネルへ移行")
@@ -82,26 +82,26 @@ final class SectionConfigStoreTests: XCTestCase {
          "query": "is:open is:pr author:@me"}
         """#
 
-        let decoded = try JSONDecoder().decode(SectionConfig.self, from: Data(json.utf8))
+        let decoded = try JSONDecoder().decode(QueryConfig.self, from: Data(json.utf8))
 
         XCTAssertEqual(decoded.name, "新形式")
         XCTAssertEqual(decoded.channelID, ChannelConfig.mutedChannel.id)
     }
 
     func testDecodingNullChannelIDFallsBackToMutedChannel() throws {
-        // Phase 16の未所属フィルタは channelID: null で保存されている
+        // Phase 16の未所属クエリは channelID: null で保存されている
         let json = #"""
         {"id": "00000000-0000-0000-0000-000000000001", "name": "旧・未所属",
          "query": "is:open is:pr author:@me", "channelID": null}
         """#
 
-        let decoded = try JSONDecoder().decode(SectionConfig.self, from: Data(json.utf8))
+        let decoded = try JSONDecoder().decode(QueryConfig.self, from: Data(json.utf8))
 
         XCTAssertEqual(decoded.channelID, ChannelConfig.mutedChannel.id)
     }
 
     func testPresetsChannelAffiliation() {
-        let presets = SectionConfigStore.presets
+        let presets = QueryConfigStore.presets
 
         XCTAssertEqual(presets[0].channelID, ChannelConfig.defaultChannel.id, "レビュー依頼はデフォルトチャンネル所属")
         XCTAssertEqual(presets[1].channelID, ChannelConfig.mutedChannel.id, "自分のPRは通知なしチャンネル所属")

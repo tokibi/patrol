@@ -65,32 +65,32 @@ enum TestData {
         )
     }
 
-    static func section(
+    static func query(
         id: UUID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
         name: String = "レビュー待ち",
-        query: String = "is:open is:pr review-requested:@me",
+        searchQuery: String = "is:open is:pr review-requested:@me",
         hostID: UUID? = nil,
         channelID: UUID = ChannelConfig.mutedChannel.id
-    ) -> SectionConfig {
-        SectionConfig(
+    ) -> QueryConfig {
+        QueryConfig(
             id: id,
             name: name,
-            query: query,
+            searchQuery: searchQuery,
             hostID: hostID,
             channelID: channelID
         )
     }
 
-    static func snapshot(sections: [SectionSnapshot] = []) -> Snapshot {
-        Snapshot(sections: sections)
+    static func snapshot(queries: [QuerySnapshot] = []) -> Snapshot {
+        Snapshot(queries: queries)
     }
 
-    static func sectionSnapshot(
+    static func querySnapshot(
         id: UUID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
         items: [WorkItem] = [],
         errorMessage: String? = nil
-    ) -> SectionSnapshot {
-        SectionSnapshot(id: id, items: items, errorMessage: errorMessage)
+    ) -> QuerySnapshot {
+        QuerySnapshot(id: id, items: items, errorMessage: errorMessage)
     }
 }
 

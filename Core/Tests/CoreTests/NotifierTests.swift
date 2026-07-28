@@ -4,17 +4,17 @@ import Core
 
 final class NotifierTests: XCTestCase {
     private let channel = TestData.channel(name: "レビュー")
-    private var sec: SectionConfig {
-        TestData.section(name: "レビュー待ち", channelID: channel.id)
+    private var sec: QueryConfig {
+        TestData.query(name: "レビュー待ち", channelID: channel.id)
     }
 
     func testMapsEventsToNotificationContents() {
         let pr = TestData.pr(id: "A", title: "Fix bug", repository: "o/r", number: 12)
         let issue = TestData.issue(id: "B", title: "Broken", repository: "o/r", number: 34)
         let events: [Event] = [
-            .newMatch(section: sec, item: .pullRequest(pr)),
-            .newMatch(section: sec, item: .issue(issue)),
-            .ciFailed(section: sec, pr: pr),
+            .newMatch(query: sec, item: .pullRequest(pr)),
+            .newMatch(query: sec, item: .issue(issue)),
+            .ciFailed(query: sec, pr: pr),
         ]
 
         let contents = Notifier.contents(for: events, channels: [channel])
@@ -33,16 +33,16 @@ final class NotifierTests: XCTestCase {
             id: UUID(uuidString: "CCCCCCCC-0000-4000-8000-000000000003")!,
             name: "コメント", notifyComment: true
         )
-        let commentSec = TestData.section(id: UUID(), name: "自分のPR", channelID: commentChannel.id)
+        let commentSec = TestData.query(id: UUID(), name: "自分のPR", channelID: commentChannel.id)
         let pr = TestData.pr(id: "A", repository: "o/r", number: 12)
         let comment = TestData.latestComment(id: "C1", author: "alice", excerpt: "nice work")
         let events: [Event] = [
             // トグルOFFのチャンネル(既定値)は落ちる
-            .newComment(section: sec, item: .pullRequest(pr), comment: comment),
+            .newComment(query: sec, item: .pullRequest(pr), comment: comment),
             // トグルONのチャンネルは通知になる
-            .newComment(section: commentSec, item: .pullRequest(pr), comment: comment),
+            .newComment(query: commentSec, item: .pullRequest(pr), comment: comment),
             // 同一チャンネル×同一アイテムの2件目は間引かれる
-            .newComment(section: commentSec, item: .pullRequest(pr), comment: comment),
+            .newComment(query: commentSec, item: .pullRequest(pr), comment: comment),
         ]
 
         let contents = Notifier.contents(for: events, channels: [channel, commentChannel])
@@ -56,9 +56,9 @@ final class NotifierTests: XCTestCase {
     func testMapsRemainingEventKinds() {
         let pr = TestData.pr(id: "A")
         let events: [Event] = [
-            .ciRecovered(section: sec, pr: pr),
-            .reviewApproved(section: sec, pr: pr),
-            .changesRequested(section: sec, pr: pr),
+            .ciRecovered(query: sec, pr: pr),
+            .reviewApproved(query: sec, pr: pr),
+            .changesRequested(query: sec, pr: pr),
         ]
 
         let contents = Notifier.contents(for: events, channels: [channel])
@@ -72,14 +72,14 @@ final class NotifierTests: XCTestCase {
             id: UUID(uuidString: "CCCCCCCC-0000-4000-8000-000000000002")!,
             name: "ミュート", notifyNew: false, notifyCI: false, notifyReview: false
         )
-        let mutedSec = TestData.section(channelID: mutedChannel.id)
+        let mutedSec = TestData.query(channelID: mutedChannel.id)
         let events: [Event] = [
-            .newMatch(section: mutedSec, item: .pullRequest(pr)),
-            .ciFailed(section: mutedSec, pr: pr),
-            .ciRecovered(section: mutedSec, pr: pr),
-            .reviewApproved(section: mutedSec, pr: pr),
-            .changesRequested(section: mutedSec, pr: pr),
-            .newMatch(section: sec, item: .pullRequest(pr)),
+            .newMatch(query: mutedSec, item: .pullRequest(pr)),
+            .ciFailed(query: mutedSec, pr: pr),
+            .ciRecovered(query: mutedSec, pr: pr),
+            .reviewApproved(query: mutedSec, pr: pr),
+            .changesRequested(query: mutedSec, pr: pr),
+            .newMatch(query: sec, item: .pullRequest(pr)),
         ]
 
         let contents = Notifier.contents(for: events, channels: [channel, mutedChannel])
@@ -90,10 +90,10 @@ final class NotifierTests: XCTestCase {
 
     func testUnknownChannelEventsAreDropped() {
         let pr = TestData.pr(id: "A")
-        let dangling = TestData.section(name: "宙ぶらりん", channelID: UUID())
+        let dangling = TestData.query(name: "宙ぶらりん", channelID: UUID())
         let events: [Event] = [
-            .newMatch(section: dangling, item: .pullRequest(pr)),
-            .ciFailed(section: dangling, pr: pr),
+            .newMatch(query: dangling, item: .pullRequest(pr)),
+            .ciFailed(query: dangling, pr: pr),
         ]
 
         let contents = Notifier.contents(for: events, channels: [channel])
@@ -103,11 +103,11 @@ final class NotifierTests: XCTestCase {
 
     func testDedupesSameItemSameKindWithinChannel() {
         let pr = TestData.pr(id: "A")
-        let secA = TestData.section(id: UUID(), name: "レビュー依頼", channelID: channel.id)
-        let secB = TestData.section(id: UUID(), name: "メンション", channelID: channel.id)
+        let secA = TestData.query(id: UUID(), name: "レビュー依頼", channelID: channel.id)
+        let secB = TestData.query(id: UUID(), name: "メンション", channelID: channel.id)
         let events: [Event] = [
-            .newMatch(section: secA, item: .pullRequest(pr)),
-            .newMatch(section: secB, item: .pullRequest(pr)),
+            .newMatch(query: secA, item: .pullRequest(pr)),
+            .newMatch(query: secB, item: .pullRequest(pr)),
         ]
 
         let contents = Notifier.contents(for: events, channels: [channel])
@@ -120,11 +120,11 @@ final class NotifierTests: XCTestCase {
         let other = TestData.channel(
             id: UUID(uuidString: "CCCCCCCC-0000-4000-8000-000000000003")!, name: "別枠"
         )
-        let secB = TestData.section(id: UUID(), name: "メンション", channelID: other.id)
+        let secB = TestData.query(id: UUID(), name: "メンション", channelID: other.id)
         let events: [Event] = [
-            .newMatch(section: sec, item: .pullRequest(pr)),
-            .newMatch(section: secB, item: .pullRequest(pr)),
-            .ciFailed(section: sec, pr: pr),
+            .newMatch(query: sec, item: .pullRequest(pr)),
+            .newMatch(query: secB, item: .pullRequest(pr)),
+            .ciFailed(query: sec, pr: pr),
         ]
 
         let contents = Notifier.contents(for: events, channels: [channel, other])

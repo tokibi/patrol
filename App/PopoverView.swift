@@ -17,9 +17,9 @@ struct PopoverView: View {
     }
 
     @State private var screen: Screen = .main
-    @State private var editingSectionID: UUID?
-    @State private var collapsedSectionIDs: Set<String> = Set(
-        UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSections) ?? []
+    @State private var editingQueryID: UUID?
+    @State private var collapsedQueryIDs: Set<String> = Set(
+        UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedQueries) ?? []
     )
     /// 折りたたみ中のサイドバーグループ(チャンネルのuuidString)
     @State private var collapsedSidebarGroupIDs: Set<String> = Set(
@@ -30,8 +30,8 @@ struct PopoverView: View {
     @State private var dropAfterTarget = false
     /// サイドバー行のビューポート座標フレーム(ドロップ先判定用)
     @State private var sidebarRowFrames: [String: CGRect] = [:]
-    /// ドラッグ並び替え中のセクションid(uuidString)。ドラッグ中の行を薄く表示する
-    @State private var draggingSectionID: String?
+    /// ドラッグ並び替え中のクエリid(uuidString)。ドラッグ中の行を薄く表示する
+    @State private var draggingQueryID: String?
     @State private var jumpTargetID: String?
     @State private var confirmingClearTimeline = false
     @State private var rightPaneVisible: Bool = Self.initialRightPaneVisible()
@@ -81,8 +81,8 @@ struct PopoverView: View {
                 // (コンテンツが自己サイズを決め、パネルのフレームがそれに追従する)
                 .frame(height: 600)
             }
-            if let sectionID = editingSectionID {
-                editorDialog(sectionID)
+            if let queryID = editingQueryID {
+                editorDialog(queryID)
             }
             // フッタ廃止後も⌘Qで終了できるようにする(見えないボタン)
             Button("") { NSApplication.shared.terminate(nil) }
@@ -109,31 +109,31 @@ struct PopoverView: View {
         .environment(\.locale, Locale(identifier: "ja_JP"))
     }
 
-    // MARK: - Section editor dialog(同一ウィンドウ内のモーダル。シートはポップオーバーを閉じてしまう)
+    // MARK: - Query editor dialog(同一ウィンドウ内のモーダル。シートはポップオーバーを閉じてしまう)
 
     private func openEditor(_ id: UUID) {
         withAnimation(.easeOut(duration: 0.15)) {
-            editingSectionID = id
+            editingQueryID = id
         }
     }
 
     private func closeEditor() {
         withAnimation(.easeOut(duration: 0.15)) {
-            editingSectionID = nil
+            editingQueryID = nil
         }
-        state.configs = SectionConfigStore().load()
-        // クエリ変更・新規セクションのアイテムを次のtickを待たずに取得する
+        state.configs = QueryConfigStore().load()
+        // 検索式変更・新規クエリのアイテムを次のtickを待たずに取得する
         controller.refreshNow()
     }
 
-    private func editorDialog(_ sectionID: UUID) -> some View {
+    private func editorDialog(_ queryID: UUID) -> some View {
         ZStack {
             Color.black.opacity(0.25)
                 .contentShape(Rectangle())
                 .onTapGesture { closeEditor() }
             VStack(spacing: 0) {
                 HStack {
-                    Text("フィルタ設定")
+                    Text("クエリ設定")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -146,7 +146,7 @@ struct PopoverView: View {
                 .padding(.trailing, 10)
                 .padding(.vertical, 8)
                 Divider()
-                InlineSectionEditor(sectionID: sectionID, onDone: closeEditor)
+                InlineQueryEditor(queryID: queryID, onDone: closeEditor)
                     .frame(height: 480)
             }
             .frame(width: 480)
@@ -157,7 +157,7 @@ struct PopoverView: View {
         .transition(.opacity.combined(with: .scale(scale: 0.97)))
     }
 
-    /// 右ペイン全体に表示する設定(一般設定のみ。セクション管理はサイドバーに一本化)
+    /// 右ペイン全体に表示する設定(一般設定のみ。クエリ管理はサイドバーに一本化)
     private var settingsPane: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
@@ -186,14 +186,14 @@ struct PopoverView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // サイドバーの見出し。並んでいるのはフィルタ定義そのもの。
+            // サイドバーの見出し。並んでいるのはクエリ定義そのもの。
             // 高さ38はチャンネルバーと揃える(同じ14ptテキストの中央揃えでベースラインも一致する)
             HStack(spacing: 6) {
                 Image(systemName: "line.3.horizontal.decrease")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .frame(width: 18)
-                Text("フィルタ")
+                Text("クエリ")
                     .font(.system(size: 14))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -207,7 +207,7 @@ struct PopoverView: View {
                 // メインスレッドがGraphHost.flushTransactions()に張り付くlivelockを起こす
                 // (docs/freeze-diagnostics.md)。項目数は最大でも数十のためVStackで十分
                 // グループはツリーとして示す: チャンネル行の開閉シェブロン+
-                // フィルタ列の左に垂直レール(親アイコンの真下)。
+                // クエリ列の左に垂直レール(親アイコンの真下)。
                 // 包含が線で明示されるので、カード(色面)や大きな余白には頼らない
                 VStack(alignment: .leading, spacing: 8) {
                     let groups = channelGroups(state.configs)
@@ -218,15 +218,15 @@ struct PopoverView: View {
                                 channel: group.channel,
                                 isSelected: group.channel?.id == state.effectiveSelectedChannelID,
                                 isCollapsed: collapsedSidebarGroupIDs.contains(key),
-                                canAddFilter: state.configs.count < SectionConfig.maxSections,
+                                canAddQuery: state.configs.count < QueryConfig.maxQueries,
                                 onSelect: {
                                     guard let channel = group.channel else { return }
                                     state.setSelectedChannel(channel.id)
                                 },
                                 onToggleCollapse: { toggleSidebarGroup(key) },
-                                onAddFilter: {
+                                onAddQuery: {
                                     guard let channel = group.channel else { return }
-                                    addSection(to: channel.id)
+                                    addQuery(to: channel.id)
                                 }
                             )
                                 .background(GeometryReader { geometry in
@@ -237,7 +237,7 @@ struct PopoverView: View {
                                 })
                                 .overlay(alignment: .bottom) {
                                     // 見出しへのドロップ = グループ先頭への挿入なので、線は下辺に出す
-                                    if draggingSectionID != nil, dropTargetID == "header:\(key)" {
+                                    if draggingQueryID != nil, dropTargetID == "header:\(key)" {
                                         RoundedRectangle(cornerRadius: 1)
                                             .fill(Color.accentColor)
                                             .frame(height: 2)
@@ -248,18 +248,18 @@ struct PopoverView: View {
                                     ForEach(group.configs) { config in
                                         SidebarRow(
                                             config: config,
-                                            count: sectionItems(config.id).count,
+                                            count: queryItems(config.id).count,
                                             isInSelectedChannel:
                                                 group.channel?.id == state.effectiveSelectedChannelID,
                                             hostIssueMessage: hostIssueMessage(for: config),
-                                            onSelect: { jumpToSection(config) },
+                                            onSelect: { jumpToQuery(config) },
                                             onEdit: { openEditor(config.id) },
                                             onToggleVisibility: { toggleVisibility(config.id) }
                                         )
                                         // 子はシェブロン列の右隣から始める(テキスト左端=20+行pad8=28)。
                                         // 包含はレールが語るので、親名(48)まで下げない
                                         .padding(.leading, 20)
-                                        .opacity(draggingSectionID == config.id.uuidString ? 0.5 : 1)
+                                        .opacity(draggingQueryID == config.id.uuidString ? 0.5 : 1)
                                         .background(GeometryReader { geometry in
                                             Color.clear.preference(
                                                 key: SidebarRowFramePreference.self,
@@ -305,7 +305,7 @@ struct PopoverView: View {
             .background {
                 SidebarReorderHandle(
                     rowFrames: sidebarRowFrames,
-                    onBegin: { draggingSectionID = $0 },
+                    onBegin: { draggingQueryID = $0 },
                     onUpdate: { y in
                         dropTargetID = sidebarDropTarget(atY: y)
                         if let id = dropTargetID, let frame = sidebarRowFrames[id] {
@@ -313,15 +313,15 @@ struct PopoverView: View {
                         }
                     },
                     onEnd: { y in
-                        let dragged = draggingSectionID
-                        draggingSectionID = nil
+                        let dragged = draggingQueryID
+                        draggingQueryID = nil
                         dropTargetID = nil
                         guard let dragged, let target = sidebarDropTarget(atY: y) else { return }
                         // 薄表示の解除を先に単独の描画パスでコミットしてから移動する。
                         // 元はLazyVStackの「移動と属性更新の同一パス落ち」対策だが、
                         // VStack化後もSwiftUIの構造変更と属性変更の合流を分けておく方が安全
                         Task { @MainActor in
-                            moveFilter(draggedID: dragged, target: target)
+                            moveQuery(draggedID: dragged, target: target)
                         }
                     }
                 )
@@ -352,8 +352,8 @@ struct PopoverView: View {
         )
     }
 
-    /// フィルタの取得元ホストに障害があれば、その注記メッセージを返す(行のアイコン表示用)
-    private func hostIssueMessage(for config: SectionConfig) -> String? {
+    /// クエリの取得元ホストに障害があれば、その注記メッセージを返す(行のアイコン表示用)
+    private func hostIssueMessage(for config: QueryConfig) -> String? {
         state.snapshot?.hostIssues
             .first { $0.hostID == (config.hostID ?? GitHubHost.dotCom.id) }?
             .message
@@ -489,11 +489,11 @@ struct PopoverView: View {
         Swift.min(Swift.max(value, lower), Swift.max(lower, upper))
     }
 
-    private func sectionItems(_ id: UUID) -> [WorkItem] {
-        state.snapshot?.sections.first { $0.id == id }?.items ?? []
+    private func queryItems(_ id: UUID) -> [WorkItem] {
+        state.snapshot?.queries.first { $0.id == id }?.items ?? []
     }
 
-    // MARK: - Channel grouping(サイドバーは所属チャンネルごとにフィルタをまとめる)
+    // MARK: - Channel grouping(サイドバーは所属チャンネルごとにクエリをまとめる)
 
     /// 未所属グループのUserDefaultsキー・ドロップ判定用の識別子
     private static let unaffiliatedGroupKey = "unaffiliated"
@@ -502,11 +502,11 @@ struct PopoverView: View {
         channel?.id.uuidString ?? unaffiliatedGroupKey
     }
 
-    /// チャンネルごとの表示グループ。フィルタの相対順は保存順を保つ。
+    /// チャンネルごとの表示グループ。クエリの相対順は保存順を保つ。
     /// 空のチャンネルも出す(ドロップで所属させる先になる)。
-    /// 削除済みチャンネルを参照するフィルタは末尾のグループにまとめる
-    private func channelGroups(_ configs: [SectionConfig]) -> [(channel: ChannelConfig?, configs: [SectionConfig])] {
-        var groups: [(channel: ChannelConfig?, configs: [SectionConfig])] = state.channels.map { channel in
+    /// 削除済みチャンネルを参照するクエリは末尾のグループにまとめる
+    private func channelGroups(_ configs: [QueryConfig]) -> [(channel: ChannelConfig?, configs: [QueryConfig])] {
+        var groups: [(channel: ChannelConfig?, configs: [QueryConfig])] = state.channels.map { channel in
             (channel, configs.filter { $0.channelID == channel.id })
         }
         let knownIDs = Set(state.channels.map(\.id))
@@ -517,59 +517,59 @@ struct PopoverView: View {
         return groups
     }
 
-    /// サイドバー行クリック: 対象セクションを展開して一覧の該当位置へスクロールする。
-    /// 非表示セクションは表示に切り替えてからジャンプする(クリックが空振りしないように)。
-    /// 選択外チャンネルのフィルタは、先にそのチャンネルへ選択を切り替える(同上の理由)。
-    private func jumpToSection(_ config: SectionConfig) {
+    /// サイドバー行クリック: 対象クエリを展開して一覧の該当位置へスクロールする。
+    /// 非表示クエリは表示に切り替えてからジャンプする(クリックが空振りしないように)。
+    /// 選択外チャンネルのクエリは、先にそのチャンネルへ選択を切り替える(同上の理由)。
+    private func jumpToQuery(_ config: QueryConfig) {
         if screen != .main { screen = .main }
         if config.channelID != state.effectiveSelectedChannelID,
            state.channels.contains(where: { $0.id == config.channelID }) {
             state.setSelectedChannel(config.channelID)
         }
         if !config.isVisible { toggleVisibility(config.id) }
-        expandSection(config.id)
+        expandQuery(config.id)
         jumpTargetID = config.id.uuidString
     }
 
-    /// 列ヘッダの警告クリック: セクションを展開してCI失敗中の先頭PRへスクロールする。
-    private func jumpToFirstFailure(_ config: SectionConfig, items: [WorkItem]) {
+    /// 列ヘッダの警告クリック: クエリを展開してCI失敗中の先頭PRへスクロールする。
+    private func jumpToFirstFailure(_ config: QueryConfig, items: [WorkItem]) {
         guard let failing = items.first(where: { $0.pullRequest?.isCIFailing == true }) else { return }
-        expandSection(config.id)
+        expandQuery(config.id)
         jumpTargetID = failing.id
     }
 
-    private func expandSection(_ id: UUID) {
-        guard collapsedSectionIDs.remove(id.uuidString) != nil else { return }
-        UserDefaults.standard.set(Array(collapsedSectionIDs), forKey: AppController.DefaultsKey.collapsedSections)
+    private func expandQuery(_ id: UUID) {
+        guard collapsedQueryIDs.remove(id.uuidString) != nil else { return }
+        UserDefaults.standard.set(Array(collapsedQueryIDs), forKey: AppController.DefaultsKey.collapsedQueries)
     }
 
     private func toggleVisibility(_ id: UUID) {
-        var sections = SectionConfigStore().load()
-        guard let index = sections.firstIndex(where: { $0.id == id }) else { return }
-        sections[index].isVisible.toggle()
-        SectionConfigStore().save(sections)
-        state.configs = sections
+        var queries = QueryConfigStore().load()
+        guard let index = queries.firstIndex(where: { $0.id == id }) else { return }
+        queries[index].isVisible.toggle()
+        QueryConfigStore().save(queries)
+        state.configs = queries
     }
 
     /// チャンネル行の「+」からの追加。そのチャンネル所属で作成し、即エディタを開く
-    private func addSection(to channelID: UUID) {
-        var sections = SectionConfigStore().load()
-        guard sections.count < SectionConfig.maxSections else { return }
-        let new = SectionConfig(
+    private func addQuery(to channelID: UUID) {
+        var queries = QueryConfigStore().load()
+        guard queries.count < QueryConfig.maxQueries else { return }
+        let new = QueryConfig(
             id: UUID(),
-            name: "新しいフィルタ",
-            query: SectionQueryForm().buildQuery(),
+            name: "新しいクエリ",
+            searchQuery: QueryForm().buildQuery(),
             channelID: channelID
         )
-        sections.append(new)
-        SectionConfigStore().save(sections)
-        state.configs = sections
+        queries.append(new)
+        QueryConfigStore().save(queries)
+        state.configs = queries
         openEditor(new.id)
     }
 
     // MARK: - Columns
 
-    /// 左列: 単一のスクロール領域にセクションを設定順にグループ表示。
+    /// 左列: 単一のスクロール領域にクエリを設定順にグループ表示。
     /// フィードとアクティビティにまたがる共有バー。選択中チャンネルの名前を掲げ、
     /// 下の2ペインがまとめてこのチャンネルにスコープされていることを示す。
     /// 名前は14/semibold/primary — 配下の役割見出し(13/semibold/secondary)の一段上を
@@ -601,8 +601,8 @@ struct PopoverView: View {
     }
 
     /// フィード列。役割見出しは持たない — 文脈はチャンネルバーが掲げており、
-    /// 主内容の列にラベルは不要(フィルタグループ見出しから直接始める)。
-    /// 列全体の件数も出さない — 各フィルタ見出しに件数があり、複数フィルタに
+    /// 主内容の列にラベルは不要(クエリグループ見出しから直接始める)。
+    /// 列全体の件数も出さない — 各クエリ見出しに件数があり、複数クエリに
     /// 重複マッチしたアイテムを含む合計は誤解を招くため。
     private var workColumn: some View {
         workColumnScrollView
@@ -613,21 +613,21 @@ struct PopoverView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 // 通常のVStack。理由はサイドバーと同じ(SwiftUIのlivelock回避)。
-                // 項目数はフィルタ×アイテムで多くて数百のためVStackで十分
+                // 項目数はクエリ×アイテムで多くて数百のためVStackで十分
                 VStack(alignment: .leading, spacing: 0) {
                     // チャンネル切替時のスクロールリセット先
                     Color.clear.frame(height: 0).id("feedTop")
                     let visibleConfigs = state
-                        .filterConfigs(inChannel: state.effectiveSelectedChannelID)
+                        .queryConfigs(inChannel: state.effectiveSelectedChannelID)
                         .filter(\.isVisible)
                     if visibleConfigs.isEmpty {
-                        Text("表示中のフィルタがありません(チャンネル行の+で追加できます)")
+                        Text("表示中のクエリがありません(チャンネル行の+で追加できます)")
                             .font(.system(size: 12))
                             .foregroundStyle(.tertiary)
                             .padding(12)
                     } else {
                         ForEach(visibleConfigs) { config in
-                            sectionGroup(config)
+                            queryGroup(config)
                         }
                     }
                 }
@@ -651,8 +651,8 @@ struct PopoverView: View {
                     // VStack化後は不要だが、周辺の実レイアウト確定でズレる問題は残るため
                     // 収束ループとして残している
                     withAnimation(.easeOut(duration: 0.2)) {
-                        if let sectionID = UUID(uuidString: target) {
-                            proxy.scrollTo(sectionID, anchor: .top)
+                        if let queryID = UUID(uuidString: target) {
+                            proxy.scrollTo(queryID, anchor: .top)
                         } else {
                             proxy.scrollTo(target, anchor: .top)
                         }
@@ -673,10 +673,10 @@ struct PopoverView: View {
         }
     }
 
-    private func sectionGroup(_ config: SectionConfig) -> some View {
-        let sectionSnapshot = state.snapshot?.sections.first { $0.id == config.id }
-        let items = sectionSnapshot?.items ?? []
-        let isCollapsed = collapsedSectionIDs.contains(config.id.uuidString)
+    private func queryGroup(_ config: QueryConfig) -> some View {
+        let querySnapshot = state.snapshot?.queries.first { $0.id == config.id }
+        let items = querySnapshot?.items ?? []
+        let isCollapsed = collapsedQueryIDs.contains(config.id.uuidString)
 
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
@@ -718,9 +718,9 @@ struct PopoverView: View {
             .padding(.bottom, 6)
             .id(config.id.uuidString)
 
-            if let errorMessage = sectionSnapshot?.errorMessage {
+            if let errorMessage = querySnapshot?.errorMessage {
                 // ホスト障害は行動できない継続状態なので灯さない(色=要行動の原則。全体はバナーが案内する)。
-                // クエリ不正はユーザーが直すものなので赤で示す(赤三角はCIジャンプ専用なのでアイコンは使わない)
+                // 検索式不正はユーザーが直すものなので赤で示す(赤三角はCIジャンプ専用なのでアイコンは使わない)
                 let isHostIssue = state.snapshot?.hostIssues
                     .contains { $0.hostID == config.hostID ?? GitHubHost.dotCom.id } ?? false
                 Text(errorMessage)
@@ -733,7 +733,7 @@ struct PopoverView: View {
             }
 
             if !isCollapsed {
-                // 0件は見出しの件数表示で十分なので空文言は出さない(空セクションが場所を取らない)
+                // 0件は見出しの件数表示で十分なので空文言は出さない(空クエリが場所を取らない)
                 rows(of: items) { item in
                     itemRow(item)
                         .id(item.id)
@@ -744,11 +744,11 @@ struct PopoverView: View {
 
     private func toggleCollapsed(_ id: UUID) {
         withAnimation(.easeOut(duration: 0.15)) {
-            if !collapsedSectionIDs.insert(id.uuidString).inserted {
-                collapsedSectionIDs.remove(id.uuidString)
+            if !collapsedQueryIDs.insert(id.uuidString).inserted {
+                collapsedQueryIDs.remove(id.uuidString)
             }
         }
-        UserDefaults.standard.set(Array(collapsedSectionIDs), forKey: AppController.DefaultsKey.collapsedSections)
+        UserDefaults.standard.set(Array(collapsedQueryIDs), forKey: AppController.DefaultsKey.collapsedQueries)
     }
 
     /// ドラッグ中のY座標(sidebarDrop空間)からドロップ先の行を返す。
@@ -762,11 +762,11 @@ struct PopoverView: View {
             ?? ordered.min { abs($0.value.midY - y) < abs($1.value.midY - y) }?.key
     }
 
-    /// 挿入線を出す辺。moveFilterの挿入位置(対象行の上半分=前、下半分=後ろ)と
+    /// 挿入線を出す辺。moveQueryの挿入位置(対象行の上半分=前、下半分=後ろ)と
     /// 一致させる。ドラッグ中の行自身の上では出さない(ドロップしても動かないため)
-    private func dropIndicatorEdge(for config: SectionConfig) -> Edge? {
+    private func dropIndicatorEdge(for config: QueryConfig) -> Edge? {
         guard dropTargetID == config.id.uuidString,
-              let dragging = draggingSectionID,
+              let dragging = draggingQueryID,
               dragging != dropTargetID else { return nil }
         return dropAfterTarget ? .bottom : .top
     }
@@ -776,20 +776,20 @@ struct PopoverView: View {
     /// そのグループの先頭に入れる(挿入線が見出しの下辺に出るのと一致させる)。
     /// 保存順は表示(チャンネルグループ)の平坦化順に揃え、一覧ペインも同じ順になる。
     /// 保存先は設定画面と同じstoreなので双方向に同期する。
-    private func moveFilter(draggedID: String, target: String) {
+    private func moveQuery(draggedID: String, target: String) {
         guard target != draggedID else { return }
-        var sections = SectionConfigStore().load()
-        guard let fromIndex = sections.firstIndex(where: { $0.id.uuidString == draggedID }) else { return }
-        var moved = sections.remove(at: fromIndex)
+        var queries = QueryConfigStore().load()
+        guard let fromIndex = queries.firstIndex(where: { $0.id.uuidString == draggedID }) else { return }
+        var moved = queries.remove(at: fromIndex)
 
         // ドラッグ対象を除いた表示順。この並びに挿入して保存順を表示順に揃える
-        var rest = channelGroups(sections).flatMap(\.configs)
+        var rest = channelGroups(queries).flatMap(\.configs)
         let insertionIndex: Int
         if target.hasPrefix("header:") {
             let key = String(target.dropFirst("header:".count))
             // 見出しにチャンネルが見つからない(削除済みグループ)場合は所属を変えない
             moved.channelID = state.channels.first { $0.id.uuidString == key }?.id ?? moved.channelID
-            insertionIndex = startIndex(ofGroup: key, in: sections)
+            insertionIndex = startIndex(ofGroup: key, in: queries)
         } else if let targetConfig = rest.first(where: { $0.id.uuidString == target }) {
             moved.channelID = resolvedChannelID(of: targetConfig) ?? moved.channelID
             let targetIndex = rest.firstIndex { $0.id.uuidString == target }!
@@ -799,13 +799,13 @@ struct PopoverView: View {
         }
 
         rest.insert(moved, at: insertionIndex)
-        SectionConfigStore().save(rest)
+        QueryConfigStore().save(rest)
         state.configs = rest
     }
 
     /// グループ先頭の挿入位置(= 前方グループの件数の累計)。
     /// 見つからないグループ(空になった未所属など)は全体の末尾に落とす
-    private func startIndex(ofGroup key: String, in configs: [SectionConfig]) -> Int {
+    private func startIndex(ofGroup key: String, in configs: [QueryConfig]) -> Int {
         var position = 0
         for group in channelGroups(configs) {
             if Self.groupKey(group.channel) == key {
@@ -816,8 +816,8 @@ struct PopoverView: View {
         return position
     }
 
-    /// フィルタの実効的な所属チャンネルid。削除済みチャンネルへの参照はnil(解決不能)
-    private func resolvedChannelID(of config: SectionConfig) -> UUID? {
+    /// クエリの実効的な所属チャンネルid。削除済みチャンネルへの参照はnil(解決不能)
+    private func resolvedChannelID(of config: QueryConfig) -> UUID? {
         guard state.channels.contains(where: { $0.id == config.channelID }) else { return nil }
         return config.channelID
     }
@@ -912,11 +912,11 @@ struct PopoverView: View {
     }
 
     /// タイムライン行: クリックで該当PR/issueをブラウザで開く。
-    /// 通知由来の行は番号・フィルタ名を持たず、取得済みのコメント抜粋を1行で添える。
+    /// 通知由来の行は番号・クエリ名を持たず、取得済みのコメント抜粋を1行で添える。
     private func timelineRow(_ event: TimelineEvent) -> some View {
         var metaParts = [meta(event.number.map { "\(event.repository)#\($0)" } ?? event.repository)]
-        if let sectionName = event.sectionName {
-            metaParts.append(meta(sectionName))
+        if let queryName = event.queryName {
+            metaParts.append(meta(queryName))
         }
         metaParts.append(relativeTime(event.occurredAt))
         return ItemRow(url: event.url) { _ in
@@ -1420,17 +1420,17 @@ private struct SidebarNavRow: View {
 }
 
 /// サイドバー最上位のチャンネル行。クリックで選択し、フィード・アクティビティの
-/// 表示スコープをそのチャンネルに切り替える。先頭のシェブロンで配下フィルタを開閉、
-/// ホバーで右端に「+」(フィルタ追加)。
-/// nilチャンネルは削除済みチャンネルを参照するフィルタの受け皿(選択・追加は不可)。
+/// 表示スコープをそのチャンネルに切り替える。先頭のシェブロンで配下クエリを開閉、
+/// ホバーで右端に「+」(クエリ追加)。
+/// nilチャンネルは削除済みチャンネルを参照するクエリの受け皿(選択・追加は不可)。
 private struct SidebarChannelRow: View {
     let channel: ChannelConfig?
     let isSelected: Bool
     let isCollapsed: Bool
-    let canAddFilter: Bool
+    let canAddQuery: Bool
     let onSelect: () -> Void
     let onToggleCollapse: () -> Void
-    let onAddFilter: () -> Void
+    let onAddQuery: () -> Void
 
     @State private var isHovering = false
 
@@ -1447,30 +1447,30 @@ private struct SidebarChannelRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(isCollapsed ? "フィルタを表示" : "フィルタを隠す")
+            .help(isCollapsed ? "クエリを表示" : "クエリを隠す")
             Image(systemName: channel?.symbolName ?? "questionmark.circle.dashed")
                 .font(.system(size: 12))
                 .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .frame(width: 14)
             // 選択は背景ではなくウェイトと明度で示す(レールの濃さと合わせて「今ここ」を作る)。
-            // 明暗の主役はグループ全体(配下フィルタも一緒に沈む)なので、見出し単体はsecondaryで足りる
+            // 明暗の主役はグループ全体(配下クエリも一緒に沈む)なので、見出し単体はsecondaryで足りる
             Text(channel?.name ?? "不明なチャンネル")
                 .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
                 .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .lineLimit(1)
             Spacer(minLength: 4)
-            if isHovering, canAddFilter, channel != nil {
+            if isHovering, canAddQuery, channel != nil {
                 // 行のテキスト(13pt、行高約16pt)より背の高い要素を出すと、ホバーの
                 // たびに行が縦に伸びて下の行がガタつく。SidebarRowの⚙/👁と同じく
                 // グリフのみ(フレームなし)で行高に収める
-                Button(action: onAddFilter) {
+                Button(action: onAddQuery) {
                     Image(systemName: "plus")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("このチャンネルにフィルタを追加")
+                .help("このチャンネルにクエリを追加")
             }
         }
         .padding(.horizontal, 8)
@@ -1487,14 +1487,14 @@ private struct SidebarChannelRow: View {
     }
 }
 
-/// サイドバーのセクション行。クリックで一覧の該当セクションへジャンプ、
+/// サイドバーのクエリ行。クリックで一覧の該当クエリへジャンプ、
 /// ホバーで編集(⚙)と表示切り替え(👁)を出す。
 /// 並び替えドラッグは行自身では扱わない(sidebar側のSidebarReorderHandleが担う)。
 private struct SidebarRow: View {
-    let config: SectionConfig
+    let config: QueryConfig
     let count: Int
     /// 選択中チャンネルの配下か。グループ全体の明暗で「今ここ」を示す
-    /// (非選択グループはフィルタごと一段沈む)
+    /// (非選択グループはクエリごと一段沈む)
     let isInSelectedChannel: Bool
     /// 取得元ホストの障害注記(例: 「接続エラー(host)」)。非nilで控えめなアイコンを出す
     var hostIssueMessage: String?
@@ -1532,7 +1532,7 @@ private struct SidebarRow: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .help("フィルタ設定")
+                .help("クエリ設定")
                 Button(action: onToggleVisibility) {
                     Image(systemName: config.isVisible ? "eye" : "eye.slash")
                         .font(.system(size: 12))
@@ -1565,31 +1565,31 @@ private struct SidebarRow: View {
 }
 
 /// storeを直接編集するインライン版エディタ(サイドバーの⚙から1クリックで開く)。
-struct InlineSectionEditor: View {
-    let sectionID: UUID
+struct InlineQueryEditor: View {
+    let queryID: UUID
     var onDone: () -> Void
 
-    @State private var sections: [SectionConfig] = []
+    @State private var queries: [QueryConfig] = []
 
     var body: some View {
         Group {
-            if let index = sections.firstIndex(where: { $0.id == sectionID }) {
-                SectionEditorView(
-                    section: $sections[index],
+            if let index = queries.firstIndex(where: { $0.id == queryID }) {
+                QueryEditorView(
+                    query: $queries[index],
                     onDone: onDone,
                     onDelete: {
-                        sections.removeAll { $0.id == sectionID }
+                        queries.removeAll { $0.id == queryID }
                         onDone()
                     }
                 )
             } else {
-                Text("フィルタが見つかりません")
+                Text("クエリが見つかりません")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .onAppear { sections = SectionConfigStore().load() }
-        .onChange(of: sections) { _, newValue in SectionConfigStore().save(newValue) }
+        .onAppear { queries = QueryConfigStore().load() }
+        .onChange(of: queries) { _, newValue in QueryConfigStore().save(newValue) }
     }
 }
 

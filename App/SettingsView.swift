@@ -3,7 +3,7 @@ import KeyboardShortcuts
 import ServiceManagement
 import SwiftUI
 
-/// 一般設定。ポップオーバーの右ペインに埋め込む(セクション管理はサイドバーから)。
+/// 一般設定。ポップオーバーの右ペインに埋め込む(クエリ管理はサイドバーから)。
 struct GeneralSettingsView: View {
     let controller: AppController
 
@@ -40,7 +40,7 @@ struct GeneralSettingsView: View {
             } header: {
                 Text("チャンネル")
             } footer: {
-                Text("メニューバー表示とmacOS通知の単位です。フィルタの編集画面で所属チャンネルを選べます。並び順がメニューバーの表示順になります")
+                Text("メニューバー表示とmacOS通知の単位です。クエリの編集画面で所属チャンネルを選べます。並び順がメニューバーの表示順になります")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -54,7 +54,7 @@ struct GeneralSettingsView: View {
             } header: {
                 Text("APIホスト")
             } footer: {
-                Text("追加したホストはフィルタの編集画面で選べます。トークンは gh auth login --hostname <ホスト名> で取得してください")
+                Text("追加したホストはクエリの編集画面で選べます。トークンは gh auth login --hostname <ホスト名> で取得してください")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -124,7 +124,7 @@ struct GeneralSettingsView: View {
                 }
                 .buttonStyle(.borderless)
                 .disabled(isLastVisibleChannel(value))
-                .help("このチャンネルを削除(所属フィルタは未所属になります)")
+                .help("このチャンネルを削除(所属クエリは未所属になります)")
             }
         }
         if editingChannelID == value.id {
@@ -217,7 +217,7 @@ struct GeneralSettingsView: View {
                         .font(.system(size: 12))
                 }
                 .buttonStyle(.borderless)
-                .help("このホストを削除(参照中のフィルタはエラー表示になります)")
+                .help("このホストを削除(参照中のクエリはエラー表示になります)")
             }
         }
         Group {

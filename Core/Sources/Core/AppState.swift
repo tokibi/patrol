@@ -19,8 +19,8 @@ public final class AppState {
     public var snapshot: Snapshot?
     public var lastUpdated: Date?
     public var status: AppStatus = .settingUp
-    /// 現在のセクション定義。AppControllerが毎tick更新する(表示・バッジ計算に使う)
-    public var configs: [SectionConfig] = []
+    /// 現在のクエリ定義。AppControllerが毎tick更新する(表示・バッジ計算に使う)
+    public var configs: [QueryConfig] = []
     /// 現在のチャンネル定義。AppControllerが起動時・毎tick・設定変更時に更新する
     /// (メニューバーのセグメントと通知のルーティングに使う)
     public var channels: [ChannelConfig] = []
@@ -52,8 +52,8 @@ public final class AppState {
         return ChannelConfig.defaultChannel.id
     }
 
-    /// 指定チャンネル所属のフィルタ(保存順を保つ)
-    public func filterConfigs(inChannel channelID: UUID) -> [SectionConfig] {
+    /// 指定チャンネル所属のクエリ(保存順を保つ)
+    public func queryConfigs(inChannel channelID: UUID) -> [QueryConfig] {
         configs.filter { $0.channelID == channelID }
     }
 
@@ -79,30 +79,30 @@ public final class AppState {
     }
 
     /// メニューバー表示がONのチャンネルを並び順に、それぞれの件数で並べる。
-    /// 件数は所属フィルタ横断のユニークなアイテム数(複数フィルタの同一アイテムは1件)
+    /// 件数は所属クエリ横断のユニークなアイテム数(複数クエリの同一アイテムは1件)
     public var badgeSegments: [BadgeSegment] {
         guard let snapshot else { return [] }
-        let itemsBySectionID = Dictionary(
-            snapshot.sections.map { ($0.id, $0.items) },
+        let itemsByQueryID = Dictionary(
+            snapshot.queries.map { ($0.id, $0.items) },
             uniquingKeysWith: { first, _ in first }
         )
         return channels.filter(\.showsInMenuBar).map { channel in
-            let memberSectionIDs = configs.filter { $0.channelID == channel.id }.map(\.id)
-            let uniqueItemIDs = Set(memberSectionIDs.flatMap { itemsBySectionID[$0] ?? [] }.map(\.id))
+            let memberQueryIDs = configs.filter { $0.channelID == channel.id }.map(\.id)
+            let uniqueItemIDs = Set(memberQueryIDs.flatMap { itemsByQueryID[$0] ?? [] }.map(\.id))
             return BadgeSegment(channelID: channel.id, symbolName: channel.symbolName, count: uniqueItemIDs.count)
         }
     }
 
-    /// CI通知がONのチャンネルに所属するフィルタ内にCI失敗PRがあるか(アイコンの警告表示に使う)
+    /// CI通知がONのチャンネルに所属するクエリ内にCI失敗PRがあるか(アイコンの警告表示に使う)
     public var hasCIFailure: Bool {
         guard let snapshot else { return false }
         let ciChannelIDs = Set(channels.filter(\.notifyOnCIChange).map(\.id))
-        let watchedSectionIDs = Set(
+        let watchedQueryIDs = Set(
             configs.filter { ciChannelIDs.contains($0.channelID) }.map(\.id)
         )
-        return snapshot.sections.contains { section in
-            watchedSectionIDs.contains(section.id)
-                && section.items.contains { $0.pullRequest?.isCIFailing == true }
+        return snapshot.queries.contains { query in
+            watchedQueryIDs.contains(query.id)
+                && query.items.contains { $0.pullRequest?.isCIFailing == true }
         }
     }
 

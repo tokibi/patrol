@@ -459,7 +459,7 @@ SPEC.md「チャンネル」「表示」「アクティビティ」の書き換�
 Phase 16 の「チャンネル=出口」を保ちつつ、サイドバーの最上位ナビゲーションと
 パネル内表示のスコープ軸としてチャンネルを昇格させる。
 フィルタは必ず1チャンネルに所属し(未所属を廃止)、フィード・アクティビティは
-選択中チャンネルにスコープされる。概念の解説は `docs/filters-and-channels.md`、
+選択中チャンネルにスコープされる。概念の解説は `docs/queries-and-channels.md`、
 UIの詳細は `.interface-design/system.md`。
 
 ### Architecture Decisions
@@ -565,7 +565,7 @@ public struct TimelineEvent {
 SPEC.md「チャンネル」に対応する。フィルタごとの通知3トグル+バッジトグルを撤廃し、
 出口(メニューバー表示・macOS通知)を**チャンネル**に集約する。フィルタは0または1チャンネルに
 所属し、マッチしたアイテム・差分イベントは所属チャンネルへルーティングされる。
-概念の解説は `docs/filters-and-channels.md` を正とする。
+概念の解説は `docs/queries-and-channels.md` を正とする。
 
 ### Architecture Decisions
 

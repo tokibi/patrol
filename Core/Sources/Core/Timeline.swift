@@ -1,7 +1,7 @@
 import Foundation
 
 /// タイムラインに記録する1件のイベント。表示に必要な値を記録時点で切り出して持つ
-/// (セクションの改名・削除やアイテムの後続変化の影響を受けない)。
+/// (クエリの改名・削除やアイテムの後続変化の影響を受けない)。
 public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
     public enum Kind: String, Sendable, Codable {
         case newMatch
@@ -19,8 +19,8 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
     /// 検知時刻(記録側が付与する)
     public let occurredAt: Date
     public let kind: Kind
-    /// 通知由来のイベントはフィルタに属さないためnil
-    public let sectionName: String?
+    /// 通知由来のイベントはクエリに属さないためnil
+    public let queryName: String?
     /// 記録時点の所属チャンネル。通知由来・削除済みチャンネル参照はnil。
     /// スナップショット導入(Phase 17)前の保存データもnilでデコードされる
     public let channelID: UUID?
@@ -38,11 +38,19 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
     public let commentAuthor: String?
     public let commentExcerpt: String?
 
+    // 保存キーは旧名(セクション→フィルタ→クエリと改名してきた)のまま。
+    // 既存の保存データ(timeline.v1)と互換を保つため、コード上の名前だけを変えている
+    private enum CodingKeys: String, CodingKey {
+        case id, occurredAt, kind, channelID, channelName, title, repository, number, url
+        case reason, commentAuthor, commentExcerpt
+        case queryName = "sectionName"
+    }
+
     public init(
         id: UUID,
         occurredAt: Date,
         kind: Kind,
-        sectionName: String?,
+        queryName: String?,
         channelID: UUID? = nil,
         channelName: String? = nil,
         title: String,
@@ -56,7 +64,7 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         self.id = id
         self.occurredAt = occurredAt
         self.kind = kind
-        self.sectionName = sectionName
+        self.queryName = queryName
         self.channelID = channelID
         self.channelName = channelName
         self.title = title
@@ -68,26 +76,26 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         self.commentExcerpt = commentExcerpt
     }
 
-    /// 差分イベントからの変換。発生元フィルタの所属チャンネルを記録時点の値で
+    /// 差分イベントからの変換。発生元クエリの所属チャンネルを記録時点の値で
     /// スナップショットする(一覧に無いid=削除済み参照はnil帰属)。
     public static func make(
         from event: Event, at date: Date, channels: [ChannelConfig], id: UUID = UUID()
     ) -> TimelineEvent? {
-        func channel(for section: SectionConfig) -> ChannelConfig? {
-            channels.first { $0.id == section.channelID }
+        func channel(for query: QueryConfig) -> ChannelConfig? {
+            channels.first { $0.id == query.channelID }
         }
         switch event {
-        case let .newMatch(section, item):
+        case let .newMatch(query, item):
             switch item {
             case let .pullRequest(pr):
-                return make(id: id, at: date, kind: .newMatch, section: section, channel: channel(for: section), pr: pr)
+                return make(id: id, at: date, kind: .newMatch, query: query, channel: channel(for: query), pr: pr)
             case let .issue(issue):
-                let channel = channel(for: section)
+                let channel = channel(for: query)
                 return TimelineEvent(
                     id: id,
                     occurredAt: date,
                     kind: .newMatch,
-                    sectionName: section.name,
+                    queryName: query.name,
                     channelID: channel?.id,
                     channelName: channel?.name,
                     title: issue.title,
@@ -96,16 +104,16 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
                     url: issue.url
                 )
             }
-        case let .ciFailed(section, pr):
-            return make(id: id, at: date, kind: .ciFailed, section: section, channel: channel(for: section), pr: pr)
-        case let .ciRecovered(section, pr):
-            return make(id: id, at: date, kind: .ciRecovered, section: section, channel: channel(for: section), pr: pr)
-        case let .reviewApproved(section, pr):
-            return make(id: id, at: date, kind: .reviewApproved, section: section, channel: channel(for: section), pr: pr)
-        case let .changesRequested(section, pr):
-            return make(id: id, at: date, kind: .changesRequested, section: section, channel: channel(for: section), pr: pr)
-        case let .newComment(section, item, comment):
-            let channel = channel(for: section)
+        case let .ciFailed(query, pr):
+            return make(id: id, at: date, kind: .ciFailed, query: query, channel: channel(for: query), pr: pr)
+        case let .ciRecovered(query, pr):
+            return make(id: id, at: date, kind: .ciRecovered, query: query, channel: channel(for: query), pr: pr)
+        case let .reviewApproved(query, pr):
+            return make(id: id, at: date, kind: .reviewApproved, query: query, channel: channel(for: query), pr: pr)
+        case let .changesRequested(query, pr):
+            return make(id: id, at: date, kind: .changesRequested, query: query, channel: channel(for: query), pr: pr)
+        case let .newComment(query, item, comment):
+            let channel = channel(for: query)
             let (title, repository, number, itemURL): (String, String, Int, URL) = switch item {
             case let .pullRequest(pr): (pr.title, pr.repository, pr.number, pr.url)
             case let .issue(issue): (issue.title, issue.repository, issue.number, issue.url)
@@ -114,7 +122,7 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
                 id: id,
                 occurredAt: date,
                 kind: .newComment,
-                sectionName: section.name,
+                queryName: query.name,
                 channelID: channel?.id,
                 channelName: channel?.name,
                 title: title,
@@ -129,13 +137,13 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
 
     private static func make(
         id: UUID, at date: Date, kind: Kind,
-        section: SectionConfig, channel: ChannelConfig?, pr: PullRequest
+        query: QueryConfig, channel: ChannelConfig?, pr: PullRequest
     ) -> TimelineEvent {
         TimelineEvent(
             id: id,
             occurredAt: date,
             kind: kind,
-            sectionName: section.name,
+            queryName: query.name,
             channelID: channel?.id,
             channelName: channel?.name,
             title: pr.title,

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// サイドバーのセクション行をドラッグで並び替えるためのハンドル。
+/// サイドバーのクエリ行をドラッグで並び替えるためのハンドル。
 /// スクロール領域の背面に敷き、行フレーム(ビューポート座標・上原点)で判定する。
 ///
 /// システムのドラッグ&ドロップ(draggable/dropDestination/NSDraggingDestination)は

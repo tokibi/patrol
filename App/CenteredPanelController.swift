@@ -158,7 +158,7 @@ private struct PanelRoot: View {
 }
 
 /// 枠なしでもキーになれるパネル。ESC(cancelOperation)はクロージャで親へ渡す。
-/// セクション設定ダイアログ等がSwiftUIの.cancelActionでESCを先に消費した場合は
+/// クエリ設定ダイアログ等がSwiftUIの.cancelActionでESCを先に消費した場合は
 /// ここまで届かない(=ダイアログ優先が自然に成立する)。
 final class CenteredPanel: NSPanel {
     var onCancel: (() -> Void)?

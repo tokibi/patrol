@@ -163,7 +163,7 @@ public struct Issue: Equatable, Identifiable, Sendable {
     }
 }
 
-/// セクションのアイテム。検索クエリはPRとissueのどちらもマッチしうる。
+/// クエリのアイテム。検索式はPRとissueのどちらもマッチしうる。
 public enum WorkItem: Equatable, Identifiable, Sendable {
     case pullRequest(PullRequest)
     case issue(Issue)
@@ -181,11 +181,11 @@ public enum WorkItem: Equatable, Identifiable, Sendable {
     }
 }
 
-/// あるtickでの1セクションの状態。idは `SectionConfig.id` に対応する。
-public struct SectionSnapshot: Equatable, Identifiable, Sendable {
+/// あるtickでの1クエリの状態。idは `QueryConfig.id` に対応する。
+public struct QuerySnapshot: Equatable, Identifiable, Sendable {
     public let id: UUID
     public var items: [WorkItem]
-    /// クエリ不正等、このセクションだけの取得エラー(他セクションは動作継続)
+    /// 検索式不正等、このクエリだけの取得エラー(他クエリは動作継続)
     public var errorMessage: String?
 
     public init(id: UUID, items: [WorkItem], errorMessage: String? = nil) {
@@ -213,16 +213,16 @@ public struct HostIssue: Equatable, Identifiable, Sendable {
 
 /// 1回のポーリングで取得した監視対象の完全な状態。差分検出の入力になる。
 public struct Snapshot: Equatable, Sendable {
-    /// セクション定義(configs)の順に並ぶ
-    public var sections: [SectionSnapshot]
-    /// このtickで取得に失敗したホスト(hostname順)。該当ホストのセクションは前回値
+    /// クエリ定義(configs)の順に並ぶ
+    public var queries: [QuerySnapshot]
+    /// このtickで取得に失敗したホスト(hostname順)。該当ホストのクエリは前回値
     public var hostIssues: [HostIssue]
 
     public init(
-        sections: [SectionSnapshot] = [],
+        queries: [QuerySnapshot] = [],
         hostIssues: [HostIssue] = []
     ) {
-        self.sections = sections
+        self.queries = queries
         self.hostIssues = hostIssues
     }
 }

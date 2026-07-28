@@ -1,6 +1,6 @@
 import Foundation
 
-/// 名前付きAPIホスト。セクションはこれを参照してGitHub.com/GHESを使い分ける。
+/// 名前付きAPIホスト。クエリはこれを参照してGitHub.com/GHESを使い分ける。
 public struct GitHubHost: Equatable, Identifiable, Sendable, Codable {
     public var id: UUID
     /// スキーム・パスなしのホスト名(例: "github.com" / "ghes.example.com")
@@ -78,7 +78,7 @@ public struct GitHubHost: Equatable, Identifiable, Sendable, Codable {
         return components.url
     }
 
-    /// idを固定し、`SectionConfig.hostID == nil` の解決先として常に同一になるようにする。
+    /// idを固定し、`QueryConfig.hostID == nil` の解決先として常に同一になるようにする。
     public static let dotCom = GitHubHost(
         id: UUID(uuidString: "9DA9DE28-0001-4000-8000-000000000001")!,
         hostname: "github.com"

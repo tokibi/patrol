@@ -1,7 +1,7 @@
 import Foundation
 
 /// メニューバー表示とmacOS通知の出口となる単位。
-/// フィルタにマッチしたアイテム・差分イベントは所属チャンネルへルーティングされる。
+/// クエリにマッチしたアイテム・差分イベントは所属チャンネルへルーティングされる。
 public struct ChannelConfig: Equatable, Identifiable, Sendable, Codable {
     public var id: UUID
     public var name: String
@@ -9,7 +9,7 @@ public struct ChannelConfig: Equatable, Identifiable, Sendable, Codable {
     public var symbolName: String
     /// メニューバーにセグメント(アイコン+件数)を出す。オフ = 通知専用
     public var showsInMenuBar: Bool
-    /// 新しくフィルタにマッチしたら通知
+    /// 新しくクエリにマッチしたら通知
     public var notifyOnNewMatch: Bool
     /// CI失敗・回復で通知
     public var notifyOnCIChange: Bool
@@ -64,7 +64,7 @@ public struct ChannelConfig: Equatable, Identifiable, Sendable, Codable {
         notifyOnNewMatch: true
     )
 
-    /// 「通知なし」規定チャンネル。アプリ内で見るだけで通知は要らないフィルタの受け皿
+    /// 「通知なし」規定チャンネル。アプリ内で見るだけで通知は要らないクエリの受け皿
     /// (旧「未所属」の移行先)。デフォルトチャンネルと違い普通のチャンネルとして扱う:
     /// 補完は初回シードの一度だけで、ユーザーが削除したら復活しない。
     public static let mutedChannel = ChannelConfig(

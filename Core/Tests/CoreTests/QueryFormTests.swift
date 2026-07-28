@@ -2,9 +2,9 @@ import Foundation
 import XCTest
 import Core
 
-final class SectionQueryFormTests: XCTestCase {
+final class QueryFormTests: XCTestCase {
     func testBuildQueryForTeamRule() {
-        var form = SectionQueryForm()
+        var form = QueryForm()
         form.kind = .pullRequest
         form.involvement = .reviewRequested
         form.includeLabels = ["need_review"]
@@ -13,7 +13,7 @@ final class SectionQueryFormTests: XCTestCase {
     }
 
     func testBuildQueryWithExcludeLabelsAndRepo() {
-        var form = SectionQueryForm()
+        var form = QueryForm()
         form.kind = .issue
         form.involvement = .assigned
         form.excludeLabels = ["wontfix"]
@@ -23,7 +23,7 @@ final class SectionQueryFormTests: XCTestCase {
     }
 
     func testBuildQueryKeepsOrgQualifierAsIs() {
-        var form = SectionQueryForm()
+        var form = QueryForm()
         form.involvement = .authored
         form.repo = "org:sakurainc"
 
@@ -31,7 +31,7 @@ final class SectionQueryFormTests: XCTestCase {
     }
 
     func testBuildQueryWithoutInvolvement() {
-        var form = SectionQueryForm()
+        var form = QueryForm()
         form.involvement = nil
         form.includeLabels = ["need_review"]
 
@@ -39,10 +39,10 @@ final class SectionQueryFormTests: XCTestCase {
     }
 
     func testParsingRoundTripsBuiltQueries() {
-        let forms: [SectionQueryForm] = [
-            SectionQueryForm(),
+        let forms: [QueryForm] = [
+            QueryForm(),
             {
-                var f = SectionQueryForm()
+                var f = QueryForm()
                 f.kind = .issue
                 f.involvement = .mentioned
                 f.includeLabels = ["bug", "p1"]
@@ -51,31 +51,31 @@ final class SectionQueryFormTests: XCTestCase {
                 return f
             }(),
             {
-                var f = SectionQueryForm()
+                var f = QueryForm()
                 f.involvement = nil
                 f.includeLabels = ["need_review"]
                 return f
             }(),
         ]
         for form in forms {
-            XCTAssertEqual(SectionQueryForm(parsing: form.buildQuery()), form)
+            XCTAssertEqual(QueryForm(parsing: form.buildQuery()), form)
         }
     }
 
     func testParsesPresetQueries() {
-        XCTAssertNotNil(SectionQueryForm(parsing: "is:open is:pr review-requested:@me"))
-        XCTAssertNotNil(SectionQueryForm(parsing: "is:open is:pr author:@me"))
-        XCTAssertNotNil(SectionQueryForm(parsing: "is:open is:issue assignee:@me"))
+        XCTAssertNotNil(QueryForm(parsing: "is:open is:pr review-requested:@me"))
+        XCTAssertNotNil(QueryForm(parsing: "is:open is:pr author:@me"))
+        XCTAssertNotNil(QueryForm(parsing: "is:open is:issue assignee:@me"))
     }
 
     func testUnrepresentableQueriesReturnNil() {
-        XCTAssertNil(SectionQueryForm(parsing: "is:open is:pr review-requested:@me team:foo"),
+        XCTAssertNil(QueryForm(parsing: "is:open is:pr review-requested:@me team:foo"),
                      "未知の修飾子")
-        XCTAssertNil(SectionQueryForm(parsing: #"is:open is:pr author:@me label:"foo bar""#),
+        XCTAssertNil(QueryForm(parsing: #"is:open is:pr author:@me label:"foo bar""#),
                      "引用符付きラベル")
-        XCTAssertNil(SectionQueryForm(parsing: "is:open is:pr author:@me assignee:@me"),
+        XCTAssertNil(QueryForm(parsing: "is:open is:pr author:@me assignee:@me"),
                      "対象が2つ")
-        XCTAssertNil(SectionQueryForm(parsing: "is:pr author:@me"),
+        XCTAssertNil(QueryForm(parsing: "is:pr author:@me"),
                      "is:openなし")
     }
 }

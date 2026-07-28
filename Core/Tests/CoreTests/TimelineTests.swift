@@ -6,16 +6,16 @@ final class TimelineEventTests: XCTestCase {
     private let date = Date(timeIntervalSince1970: 1_800_000_000)
 
     func testMakeFromNewMatchWithPullRequest() {
-        let section = TestData.section(name: "レビュー待ち")
+        let query = TestData.query(name: "レビュー待ち")
         let pr = TestData.pr(id: "PR_9", title: "Add feature", repository: "octocat/hello", number: 42)
 
         let event = TimelineEvent.make(
-            from: .newMatch(section: section, item: .pullRequest(pr)), at: date, channels: []
+            from: .newMatch(query: query, item: .pullRequest(pr)), at: date, channels: []
         )
 
         XCTAssertEqual(event?.kind, .newMatch)
         XCTAssertEqual(event?.occurredAt, date)
-        XCTAssertEqual(event?.sectionName, "レビュー待ち")
+        XCTAssertEqual(event?.queryName, "レビュー待ち")
         XCTAssertEqual(event?.title, "Add feature")
         XCTAssertEqual(event?.repository, "octocat/hello")
         XCTAssertEqual(event?.number, 42)
@@ -26,7 +26,7 @@ final class TimelineEventTests: XCTestCase {
         let issue = TestData.issue(id: "I_9", title: "Broken", repository: "octocat/hello", number: 7)
 
         let event = TimelineEvent.make(
-            from: .newMatch(section: TestData.section(), item: .issue(issue)), at: date, channels: []
+            from: .newMatch(query: TestData.query(), item: .issue(issue)), at: date, channels: []
         )
 
         XCTAssertEqual(event?.kind, .newMatch)
@@ -37,11 +37,11 @@ final class TimelineEventTests: XCTestCase {
 
     func testMakeSnapshotsChannelIdentityAtRecordTime() {
         let channel = TestData.channel(name: "レビュー")
-        let section = TestData.section(name: "レビュー待ち", channelID: channel.id)
+        let query = TestData.query(name: "レビュー待ち", channelID: channel.id)
         let pr = TestData.pr(id: "PR_9")
 
         let event = TimelineEvent.make(
-            from: .newMatch(section: section, item: .pullRequest(pr)), at: date,
+            from: .newMatch(query: query, item: .pullRequest(pr)), at: date,
             channels: [.defaultChannel, channel]
         )
 
@@ -51,10 +51,10 @@ final class TimelineEventTests: XCTestCase {
 
     func testMakeWithUnknownChannelReferenceLeavesChannelNil() {
         // 削除済みチャンネルへの参照はどのチャンネルにも帰属させない
-        let section = TestData.section(channelID: UUID())
+        let query = TestData.query(channelID: UUID())
 
         let event = TimelineEvent.make(
-            from: .ciFailed(section: section, pr: TestData.pr()), at: date,
+            from: .ciFailed(query: query, pr: TestData.pr()), at: date,
             channels: [.defaultChannel]
         )
 
@@ -64,13 +64,13 @@ final class TimelineEventTests: XCTestCase {
 
     func testMakeMapsPullRequestEventKinds() {
         let channel = TestData.channel(name: "レビュー")
-        let section = TestData.section(channelID: channel.id)
+        let query = TestData.query(channelID: channel.id)
         let pr = TestData.pr()
         let cases: [(Event, TimelineEvent.Kind)] = [
-            (.ciFailed(section: section, pr: pr), .ciFailed),
-            (.ciRecovered(section: section, pr: pr), .ciRecovered),
-            (.reviewApproved(section: section, pr: pr), .reviewApproved),
-            (.changesRequested(section: section, pr: pr), .changesRequested),
+            (.ciFailed(query: query, pr: pr), .ciFailed),
+            (.ciRecovered(query: query, pr: pr), .ciRecovered),
+            (.reviewApproved(query: query, pr: pr), .reviewApproved),
+            (.changesRequested(query: query, pr: pr), .changesRequested),
         ]
 
         for (source, expected) in cases {
@@ -86,17 +86,17 @@ final class TimelineEventTests: XCTestCase {
 
     func testMakeFromNewCommentSnapshotsCommentAndChannel() {
         let channel = TestData.channel(name: "レビュー")
-        let section = TestData.section(name: "自分のPR", channelID: channel.id)
+        let query = TestData.query(name: "自分のPR", channelID: channel.id)
         let pr = TestData.pr(id: "PR_9", title: "T", repository: "o/r", number: 9)
         let comment = TestData.latestComment(id: "C1", author: "alice", excerpt: "nice")
 
         let event = TimelineEvent.make(
-            from: .newComment(section: section, item: .pullRequest(pr), comment: comment),
+            from: .newComment(query: query, item: .pullRequest(pr), comment: comment),
             at: date, channels: [channel]
         )
 
         XCTAssertEqual(event?.kind, .newComment)
-        XCTAssertEqual(event?.sectionName, "自分のPR")
+        XCTAssertEqual(event?.queryName, "自分のPR")
         XCTAssertEqual(event?.channelID, channel.id)
         XCTAssertEqual(event?.channelName, "レビュー")
         XCTAssertEqual(event?.title, "T")
@@ -115,7 +115,7 @@ final class TimelineEventTests: XCTestCase {
         )
 
         let event = TimelineEvent.make(
-            from: .newComment(section: TestData.section(), item: .issue(issue), comment: comment),
+            from: .newComment(query: TestData.query(), item: .issue(issue), comment: comment),
             at: date, channels: []
         )
 
@@ -151,7 +151,7 @@ final class TimelineStoreTests: XCTestCase {
 
     private func event(number: Int, at seconds: TimeInterval) -> TimelineEvent {
         TimelineEvent.make(
-            from: .newMatch(section: TestData.section(), item: .pullRequest(TestData.pr(id: "PR_\(number)", number: number))),
+            from: .newMatch(query: TestData.query(), item: .pullRequest(TestData.pr(id: "PR_\(number)", number: number))),
             at: Date(timeIntervalSince1970: seconds),
             channels: []
         )!
@@ -168,10 +168,10 @@ final class TimelineStoreTests: XCTestCase {
     }
 
     func testLoadDecodesLegacyFormatWithoutNotificationFields() {
-        // 通知統合(reason等の追加・sectionName等のオプショナル化)前に保存された形式
+        // 通知統合(reason等の追加・queryName等のオプショナル化)前に保存された形式
         let legacy = """
         [{"id":"11111111-1111-1111-1111-111111111111","occurredAt":700000000,\
-        "kind":"newMatch","sectionName":"旧フィルタ","sectionSymbolName":"tray.full",\
+        "kind":"newMatch","sectionName":"旧クエリ","sectionSymbolName":"tray.full",\
         "title":"t","repository":"o/r","number":1,"url":"https://github.com/o/r/pull/1"}]
         """
         defaults.set(Data(legacy.utf8), forKey: "timeline.v1")
@@ -179,7 +179,7 @@ final class TimelineStoreTests: XCTestCase {
         let events = TimelineStore(defaults: defaults).load()
 
         XCTAssertEqual(events.count, 1)
-        XCTAssertEqual(events.first?.sectionName, "旧フィルタ")
+        XCTAssertEqual(events.first?.queryName, "旧クエリ")
         XCTAssertEqual(events.first?.number, 1)
         XCTAssertNil(events.first?.reason)
         XCTAssertNil(events.first?.commentExcerpt)
@@ -195,7 +195,7 @@ final class TimelineStoreTests: XCTestCase {
         "kind":"notification","title":"You were mentioned","repository":"o/r",\
         "url":"https://github.com/o/r/pull/1","reason":"mention"},\
         {"id":"22222222-2222-2222-2222-222222222222","occurredAt":700000000,\
-        "kind":"newMatch","sectionName":"旧フィルタ","title":"t","repository":"o/r",\
+        "kind":"newMatch","sectionName":"旧クエリ","title":"t","repository":"o/r",\
         "number":1,"url":"https://github.com/o/r/pull/1"}]
         """
         defaults.set(Data(legacy.utf8), forKey: "timeline.v1")
@@ -209,7 +209,7 @@ final class TimelineStoreTests: XCTestCase {
         let store = TimelineStore(defaults: defaults)
         let channel = TestData.channel(name: "レビュー")
         let recorded = TimelineEvent.make(
-            from: .newMatch(section: TestData.section(channelID: channel.id), item: .pullRequest(TestData.pr())),
+            from: .newMatch(query: TestData.query(channelID: channel.id), item: .pullRequest(TestData.pr())),
             at: Date(timeIntervalSince1970: 100),
             channels: [channel]
         )!

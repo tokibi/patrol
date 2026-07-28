@@ -1280,7 +1280,7 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 ## Phase 16: チャンネル — 表示と通知の出口の分離(2026-07-22追加)
 
-設計・コントラクトは `tasks/plan.md` の「Phase 16 設計メモ」を、概念は `docs/filters-and-channels.md` を正とする。
+設計・コントラクトは `tasks/plan.md` の「Phase 16 設計メモ」を、概念は `docs/queries-and-channels.md` を正とする。
 
 ### Task 73: ChannelConfig + ChannelConfigStore(Core)
 
@@ -1422,7 +1422,7 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Verification:**
 - [x] `cd Core && swift test` がパス + ビルド成功
 
-**Dependencies:** Task 80 / **Files:** `Core/Sources/Core/Sections.swift`, `Core/Sources/Core/Channels.swift`, `Core/Sources/Core/Timeline.swift`, テスト2本, `App/SectionEditorView.swift`, `App/PopoverView.swift`, `SPEC.md`, `docs/filters-and-channels.md` / **Scope:** M
+**Dependencies:** Task 80 / **Files:** `Core/Sources/Core/Sections.swift`, `Core/Sources/Core/Channels.swift`, `Core/Sources/Core/Timeline.swift`, テスト2本, `App/SectionEditorView.swift`, `App/PopoverView.swift`, `SPEC.md`, `docs/queries-and-channels.md` / **Scope:** M
 
 - [x] 完了 → コミット: `feat: drop per-filter icons and show name with count in sidebar`
 
@@ -1439,7 +1439,7 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Verification:**
 - [x] ビルド成功 + アプリ再起動(表示・ドラッグの実機確認はユーザー)
 
-**Dependencies:** Task 81 / **Files:** `App/PopoverView.swift`, `App/AppController.swift`, `SPEC.md`, `docs/filters-and-channels.md` / **Scope:** M
+**Dependencies:** Task 81 / **Files:** `App/PopoverView.swift`, `App/AppController.swift`, `SPEC.md`, `docs/queries-and-channels.md` / **Scope:** M
 
 - [x] 完了 → コミット: `feat: group sidebar filters by channel with collapsible sections`
 

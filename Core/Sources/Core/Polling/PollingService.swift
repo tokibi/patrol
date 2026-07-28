@@ -4,7 +4,7 @@ import Foundation
 public protocol GitHubFetching: Sendable {
     func viewerLogin() async throws -> String
     /// `configs` と同数・同順の結果を返すこと(呼び出し側がzipで対応付ける契約)。
-    func fetchSections(_ configs: [SectionConfig]) async throws -> [SectionFetchResult]
+    func fetchQueries(_ configs: [QueryConfig]) async throws -> [QueryFetchResult]
 }
 
 extension GitHubClient: GitHubFetching {}
@@ -21,12 +21,12 @@ public enum TickOutcome: Equatable, Sendable {
 }
 
 /// 1tick分のオーケストレーション: ホスト別に取得 → 前回値補完 → 差分検出 → スナップショット更新。
-/// ホスト単位の失敗(認証・障害・レート制限)はそのホストのセクションだけに閉じ込め、
+/// ホスト単位の失敗(認証・障害・レート制限)はそのホストのクエリだけに閉じ込め、
 /// 他ホストはポーリングを続ける。全ホスト失敗時のみtick全体の失敗にする(スナップショットは保持)。
 public actor PollingService {
     /// 1ホスト分の取得結果。
     private struct HostFetch: Sendable {
-        let sections: [SectionFetchResult]
+        let queries: [QueryFetchResult]
     }
 
     private let clientFor: @Sendable (GitHubHost) -> any GitHubFetching
@@ -36,10 +36,10 @@ public actor PollingService {
     /// ホスト別クライアントのキャッシュ(hostnameが変わったら作り直す)
     private var clients: [String: any GitHubFetching] = [:]
     private var previousSnapshot: Snapshot?
-    /// セクションごとの「最後に取得へ成功したホスト+クエリ」(`baselineKey`)。
-    /// クエリ変更・ホスト変更・取得失敗の判定に使う。
+    /// クエリごとの「最後に取得へ成功したホスト+検索式」(`baselineKey`)。
+    /// 検索式変更・ホスト変更・取得失敗の判定に使う。
     private var lastFetchedQueries: [UUID: String] = [:]
-    /// `previousSnapshot` の各セクションのitemsがどのベースラインの取得結果か。
+    /// `previousSnapshot` の各クエリのitemsがどのベースラインの取得結果か。
     /// 差分イベントは「同じベースライン同士」の比較に限定する(取得失敗中に空へ落ちた
     /// スナップショットを基準に、元のホストへ戻した際の全アイテム再通知を防ぐ)
     private var snapshotBaselines: [UUID: String] = [:]
@@ -48,7 +48,7 @@ public actor PollingService {
     /// ホスト別の最終取得試行時刻(成功・失敗を問わず)。ホスト別間隔のスケジューリングに使う
     private var lastFetchedAt: [UUID: Date] = [:]
     /// ホスト別の直近エラー(取得成功で解消)。期限待ちでスキップ中のtickでも
-    /// 障害表示(hostIssues・セクションのエラー行)を維持するために持ち越す
+    /// 障害表示(hostIssues・クエリのエラー行)を維持するために持ち越す
     private var lastError: [UUID: TickError] = [:]
     /// nextTickDelay()が計画した「次のtickで取得するホスト」。
     /// nil = 全ホスト対象(初回・強制更新・計画なしの直接呼び出し)
@@ -79,7 +79,7 @@ public actor PollingService {
         )
     }
 
-    public func tick(configs: [SectionConfig], hosts: [GitHubHost] = [.dotCom]) async -> TickOutcome {
+    public func tick(configs: [QueryConfig], hosts: [GitHubHost] = [.dotCom]) async -> TickOutcome {
         let hostByID = Dictionary(hosts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         // 一覧から消えたホストの持ち越し状態は破棄する(レート制限延期・
@@ -91,8 +91,8 @@ public actor PollingService {
         let currentClientKeys = Set(hostByID.values.map(Self.clientKey))
         clients = clients.filter { currentClientKeys.contains($0.key) }
 
-        // ホスト別にグループ化(定義順を保つ)。一覧にないホストのセクションはapplyでエラー表示
-        var configsByHost: [UUID: [SectionConfig]] = [:]
+        // ホスト別にグループ化(定義順を保つ)。一覧にないホストのクエリはapplyでエラー表示
+        var configsByHost: [UUID: [QueryConfig]] = [:]
         for config in configs {
             let hostID = config.hostID ?? GitHubHost.dotCom.id
             guard hostByID[hostID] != nil else { continue }
@@ -188,7 +188,7 @@ public actor PollingService {
         return wake.timeIntervalSince(reference)
     }
 
-    /// 次のtickで全ホストを取得する(セクション定義・ホスト設定変更の即時反映用)。
+    /// 次のtickで全ホストを取得する(クエリ定義・ホスト設定変更の即時反映用)。
     public func invalidateSchedule() {
         plannedFetch = nil
     }
@@ -225,11 +225,11 @@ public actor PollingService {
     private static func fetchHost(
         client: any GitHubFetching,
         hostname: String,
-        configs: [SectionConfig],
+        configs: [QueryConfig],
         refreshToken: @Sendable (String) async throws -> Void
     ) async -> Result<HostFetch, TickError> {
         func fetch() async throws -> HostFetch {
-            HostFetch(sections: try await client.fetchSections(configs))
+            HostFetch(queries: try await client.fetchQueries(configs))
         }
         do {
             return .success(try await fetch())
@@ -280,10 +280,10 @@ public actor PollingService {
         return hasRateLimit ? .rateLimited(until: earliestReset) : .network
     }
 
-    /// 「既知セクション」判定のキー。ホストを含めることで、ホストの付け替えも
-    /// クエリ変更と同じ扱い(1tickのイベント抑制+前回値補完の停止)になる
-    private static func baselineKey(_ config: SectionConfig) -> String {
-        "\((config.hostID ?? GitHubHost.dotCom.id).uuidString):\(config.query)"
+    /// 「既知クエリ」判定のキー。ホストを含めることで、ホストの付け替えも
+    /// 検索式変更と同じ扱い(1tickのイベント抑制+前回値補完の停止)になる
+    private static func baselineKey(_ config: QueryConfig) -> String {
+        "\((config.hostID ?? GitHubHost.dotCom.id).uuidString):\(config.searchQuery)"
     }
 
     private static func hostErrorLabel(_ error: TickError) -> String {
@@ -302,42 +302,42 @@ public actor PollingService {
     }
 
     private func apply(
-        configs: [SectionConfig],
+        configs: [QueryConfig],
         hostByID: [UUID: GitHubHost],
-        configsByHost: [UUID: [SectionConfig]],
+        configsByHost: [UUID: [QueryConfig]],
         fetches: [UUID: HostFetch],
         hostErrors: [UUID: TickError]
     ) -> (Snapshot, [Event]) {
-        // セクション単位の取得結果(取得成功したホストの分だけ)をconfigに対応付ける
-        var resultByConfigID: [UUID: SectionFetchResult] = [:]
+        // クエリ単位の取得結果(取得成功したホストの分だけ)をconfigに対応付ける
+        var resultByConfigID: [UUID: QueryFetchResult] = [:]
         for (hostID, hostConfigs) in configsByHost {
             guard let fetch = fetches[hostID] else { continue }
             // 件数不一致(GitHubFetching実装の契約違反)は誤帰属を避けて前回値補完に落とす
-            guard fetch.sections.count == hostConfigs.count else { continue }
-            for (config, result) in zip(hostConfigs, fetch.sections) {
+            guard fetch.queries.count == hostConfigs.count else { continue }
+            for (config, result) in zip(hostConfigs, fetch.queries) {
                 resultByConfigID[config.id] = result
             }
         }
 
-        let previousSections = Dictionary(
-            (previousSnapshot?.sections ?? []).map { ($0.id, $0) },
+        let previousQueries = Dictionary(
+            (previousSnapshot?.queries ?? []).map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         // 「既知」判定と差分の基準はこのtick開始時点の値で行う(ループ内の更新に影響されないようコピー)
         let knownQueries = lastFetchedQueries
         let baselinesAtStart = snapshotBaselines
 
-        var sections: [SectionSnapshot] = []
+        var queries: [QuerySnapshot] = []
         for config in configs {
             let hostID = config.hostID ?? GitHubHost.dotCom.id
             guard let host = hostByID[hostID] else {
-                sections.append(SectionSnapshot(id: config.id, items: [], errorMessage: "ホストが見つかりません"))
+                queries.append(QuerySnapshot(id: config.id, items: [], errorMessage: "ホストが見つかりません"))
                 snapshotBaselines.removeValue(forKey: config.id)
                 continue
             }
-            // 前tickまでに同じホスト+クエリで取得成功しているセクションだけが「既知」
+            // 前tickまでに同じホスト+検索式で取得成功しているクエリだけが「既知」
             let isKnown = knownQueries[config.id] == Self.baselineKey(config)
-            let previousItems = previousSections[config.id]?.items ?? []
+            let previousItems = previousQueries[config.id]?.items ?? []
 
             if let result = resultByConfigID[config.id] {
                 let items: [WorkItem]
@@ -346,13 +346,13 @@ public actor PollingService {
                     lastFetchedQueries[config.id] = Self.baselineKey(config)
                     snapshotBaselines[config.id] = Self.baselineKey(config)
                 } else if isKnown {
-                    // 取得失敗は前回値で補完(ホスト・クエリが変わっていない場合のみ。基準もそのまま)
+                    // 取得失敗は前回値で補完(ホスト・検索式が変わっていない場合のみ。基準もそのまま)
                     items = previousItems
                 } else {
                     items = []
                     snapshotBaselines.removeValue(forKey: config.id)
                 }
-                sections.append(SectionSnapshot(id: config.id, items: items, errorMessage: result.errorMessage))
+                queries.append(QuerySnapshot(id: config.id, items: items, errorMessage: result.errorMessage))
             } else {
                 // ホスト単位の失敗・期限待ちスキップ。前回値で補完し、失敗中はホスト名入りのエラーを表示する
                 // (スキップ中も直近エラーが残っていれば表示を維持する。健全なスキップはエラーなし)
@@ -360,7 +360,7 @@ public actor PollingService {
                 if !isKnown {
                     snapshotBaselines.removeValue(forKey: config.id)
                 }
-                sections.append(SectionSnapshot(
+                queries.append(QuerySnapshot(
                     id: config.id,
                     items: isKnown ? previousItems : [],
                     errorMessage: message
@@ -368,7 +368,7 @@ public actor PollingService {
             }
         }
 
-        // 定義から消えたセクションの基準は捨てる
+        // 定義から消えたクエリの基準は捨てる
         let configIDs = Set(configs.map(\.id))
         snapshotBaselines = snapshotBaselines.filter { configIDs.contains($0.key) }
 
@@ -386,17 +386,17 @@ public actor PollingService {
             }
             .sorted { $0.hostname < $1.hostname }
 
-        let snapshot = Snapshot(sections: sections, hostIssues: hostIssues)
+        let snapshot = Snapshot(queries: queries, hostIssues: hostIssues)
 
-        // 前回スナップショットのitemsが現在のホスト+クエリの取得結果でないセクションは
+        // 前回スナップショットのitemsが現在のホスト+検索式の取得結果でないクエリは
         // 差分の対象から外す → 「新しくマッチした」の基準は変更後に初めて成功した取得結果になる。
-        // ホスト・クエリの変更だけでなく、取得失敗中に空へ落ちた状態からの復帰もここで除外される
+        // ホスト・検索式の変更だけでなく、取得失敗中に空へ落ちた状態からの復帰もここで除外される
         var effectiveOld = previousSnapshot
         if effectiveOld != nil {
             let configByID = Dictionary(configs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            effectiveOld!.sections.removeAll { section in
-                guard let config = configByID[section.id] else { return true }
-                return baselinesAtStart[section.id] != Self.baselineKey(config)
+            effectiveOld!.queries.removeAll { query in
+                guard let config = configByID[query.id] else { return true }
+                return baselinesAtStart[query.id] != Self.baselineKey(config)
             }
         }
 

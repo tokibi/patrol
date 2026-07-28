@@ -23,8 +23,8 @@ public enum GitHubClientError: Error, Equatable {
     case graphQL([String])
 }
 
-public struct SectionFetchResult: Equatable, Sendable {
-    /// nil = このセクションの取得失敗(呼び出し側が前回値で補完する)
+public struct QueryFetchResult: Equatable, Sendable {
+    /// nil = このクエリの取得失敗(呼び出し側が前回値で補完する)
     public let items: [WorkItem]?
     public let errorMessage: String?
 
@@ -60,15 +60,15 @@ public struct GitHubClient: Sendable {
         return viewer.login
     }
 
-    /// ユーザー定義セクションをエイリアス s0..sN + variables で1クエリに束ねて取得する。
-    /// GraphQL部分エラーは path のエイリアス名で該当セクションに対応付ける。
-    public func fetchSections(_ configs: [SectionConfig]) async throws -> [SectionFetchResult] {
+    /// ユーザー定義クエリをエイリアス q0..qN + variables で1リクエストに束ねて取得する。
+    /// GraphQL部分エラーは path のエイリアス名で該当クエリに対応付ける。
+    public func fetchQueries(_ configs: [QueryConfig]) async throws -> [QueryFetchResult] {
         guard !configs.isEmpty else { return [] }
 
         let indices = 0..<configs.count
         let varDefs = indices.map { "$q\($0): String!" }.joined(separator: ", ")
         let fields = indices.map { i in
-            "  s\(i): search(query: $q\(i), type: ISSUE, first: 30) { nodes { __typename ...prFields ...issueFields } }"
+            "  q\(i): search(query: $q\(i), type: ISSUE, first: 30) { nodes { __typename ...prFields ...issueFields } }"
         }.joined(separator: "\n")
         let query = """
         query(\(varDefs)) {
@@ -102,22 +102,22 @@ public struct GitHubClient: Sendable {
           comments(last: 1) { nodes { ...commentFields url } }
         }
         """
-        let variables = Dictionary(uniqueKeysWithValues: configs.enumerated().map { ("q\($0.offset)", $0.element.query) })
+        let variables = Dictionary(uniqueKeysWithValues: configs.enumerated().map { ("q\($0.offset)", $0.element.searchQuery) })
 
         let data = try await postGraphQL(query: query, variables: variables)
         let envelope = try Self.decoder.decode(GraphQLEnvelope<[String: SearchResult?]>.self, from: data)
-        guard let sections = envelope.data else {
+        guard let results = envelope.data else {
             throw GitHubClientError.graphQL(envelope.errorMessages)
         }
 
         return indices.map { i in
-            let alias = "s\(i)"
-            if let result = sections[alias], let result {
-                return SectionFetchResult(items: result.workItems, errorMessage: nil)
+            let alias = "q\(i)"
+            if let result = results[alias], let result {
+                return QueryFetchResult(items: result.workItems, errorMessage: nil)
             }
             let message = envelope.errors?.first { $0.path?.first == alias }?.message
                 ?? envelope.errorMessages.first
-            return SectionFetchResult(items: nil, errorMessage: message)
+            return QueryFetchResult(items: nil, errorMessage: message)
         }
     }
 

@@ -20,7 +20,7 @@ final class AppController: NSObject {
         static let graphQLURL = "graphQLURL"                        // String(旧グローバルエンドポイント。ホスト一覧へ移行済み)
         static let restBaseURL = "restBaseURL"                      // String(同上)
         static let notifyNewNotification = "notifyNewNotification"  // Bool(旧全体設定。通知系統の廃止(Phase 18)後は削除のみ)
-        static let collapsedSections = "collapsedSections"          // [String](折りたたみ中のセクションid)
+        static let collapsedQueries = "collapsedSections"           // [String](折りたたみ中のクエリid。キーは旧名のまま)
         static let collapsedSidebarChannels = "collapsedSidebarChannels"  // [String](折りたたみ中のサイドバーグループ。チャンネルのuuidString)
         static let collapsedNotificationHosts = "collapsedNotificationHosts"  // [String](旧通知タブのホスト折りたたみ。タブ廃止後は未使用)
         static let notificationGroupHeights = "notificationGroupHeights"  // [String: Double](旧通知タブのグループ高さ配分。タブ廃止後は未使用)
@@ -34,14 +34,14 @@ final class AppController: NSObject {
         static let rightPaneVisible = "rightPaneVisible"            // Bool(未保存なら旧2ペインの開閉から移行)
         static let rightPaneTab = "rightPaneTab"                    // String(旧タブ選択。通知タブ廃止後は未使用)
         static let rightPaneWidth = "rightPaneWidth"                // Double(未保存なら旧通知列幅から移行、デフォルト390)
-        // フィルタ定義は SectionConfig(sections.v1)、チャンネル定義は ChannelConfig(channels.v1)
+        // クエリ定義は QueryConfig(sections.v1。キーは旧名のまま)、チャンネル定義は ChannelConfig(channels.v1)
     }
 
     let state = AppState()
 
     /// メインスレッドのハングを検知してスタックを自動採取する(docs/freeze-diagnostics.md)
     private let hangWatchdog = HangWatchdog()
-    private let sectionStore = SectionConfigStore()
+    private let queryStore = QueryConfigStore()
     private let channelStore = ChannelConfigStore()
     private let hostStore = HostStore()
     private let timelineStore = TimelineStore()
@@ -182,7 +182,7 @@ final class AppController: NSObject {
         menu.popUp(positioning: nil, at: below, in: button)
     }
 
-    /// 待機中のsleepを中断して次のtickを即座に実行する(セクション定義・ホスト設定の変更を即反映)。
+    /// 待機中のsleepを中断して次のtickを即座に実行する(クエリ定義・ホスト設定の変更を即反映)。
     /// ホスト別スケジュールを無効化してから起こすことで、期限前のホストも取得し直す
     func refreshNow() {
         let service = service
@@ -209,7 +209,7 @@ final class AppController: NSObject {
 
     private func run() async {
         // gh CLI自体がなければ全ホストで取得不能なのでここで止める。
-        // ホスト個別の未ログインはtick側でセクション単位のエラーとして表面化する。
+        // ホスト個別の未ログインはtick側でクエリ単位のエラーとして表面化する。
         do {
             _ = try await tokenProvider.token()
         } catch TokenError.ghNotInstalled {
@@ -234,8 +234,8 @@ final class AppController: NSObject {
         self.service = service
 
         while !Task.isCancelled {
-            // 毎tick読み直すことでセクション定義・ホスト一覧・チャンネル定義の変更を次のtickから反映する
-            let configs = sectionStore.load()
+            // 毎tick読み直すことでクエリ定義・ホスト一覧・チャンネル定義の変更を次のtickから反映する
+            let configs = queryStore.load()
             state.configs = configs
             let hosts = hostStore.load()
             state.hosts = hosts
@@ -259,8 +259,8 @@ final class AppController: NSObject {
             state.snapshot = snapshot
             state.lastUpdated = Date()
             state.status = .ok
-            let counts = snapshot.sections.map { "\($0.items.count)" }.joined(separator: "/")
-            print("polled: sections=[\(counts)] events=\(events.count)")
+            let counts = snapshot.queries.map { "\($0.items.count)" }.joined(separator: "/")
+            print("polled: queries=[\(counts)] events=\(events.count)")
             // タイムラインはNotifierの前段の生イベントを記録する(macOS通知トグルと独立)。
             // 所属チャンネルは記録時点の値でスナップショットされる(state.channelsは同tickで更新済み)
             let timelineEvents = events.compactMap {
@@ -310,8 +310,8 @@ final class AppController: NSObject {
     }
 
     /// 旧グローバルエンドポイント設定(URL 2つ)からホスト一覧への一度きりの移行。
-    /// dotCom以外を指していた場合はホストを作り、旧設定は全セクション共通だったため
-    /// hostID未設定の全セクションをそのホストに付け替える。移行後は旧キーを削除する。
+    /// dotCom以外を指していた場合はホストを作り、旧設定は全クエリ共通だったため
+    /// hostID未設定の全クエリをそのホストに付け替える。移行後は旧キーを削除する。
     private func migrateLegacyEndpointIfNeeded() {
         let defaults = UserDefaults.standard
         let graphQLString = defaults.string(forKey: DefaultsKey.graphQLURL)
@@ -335,11 +335,11 @@ final class AppController: NSObject {
             hostStore.save(hosts)
         }
 
-        var sections = sectionStore.load()
-        for index in sections.indices where sections[index].hostID == nil {
-            sections[index].hostID = host.id
+        var queries = queryStore.load()
+        for index in queries.indices where queries[index].hostID == nil {
+            queries[index].hostID = host.id
         }
-        sectionStore.save(sections)
+        queryStore.save(queries)
         print("migrated legacy endpoint to host: \(legacyHostname)")
     }
 

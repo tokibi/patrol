@@ -1,9 +1,9 @@
 import Foundation
 
-/// セクション編集のフォームモードの背後のモデル。
-/// 保存形式はあくまでクエリ文字列で、フォームはそれを生成/解析するUIの道具。
-/// フォームで表現できないクエリは `init(parsing:)` がnilを返し、UIは詳細モードで開く。
-public struct SectionQueryForm: Equatable, Sendable {
+/// クエリ編集のフォームモードの背後のモデル。
+/// 保存形式はあくまで検索式で、フォームはそれを生成/解析するUIの道具。
+/// フォームで表現できない検索式は `init(parsing:)` がnilを返し、UIは詳細モードで開く。
+public struct QueryForm: Equatable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
         case pullRequest
         case issue
@@ -17,7 +17,7 @@ public struct SectionQueryForm: Equatable, Sendable {
     }
 
     public var kind: Kind
-    /// nil = 対象指定なし(例: リポジトリ全体のPRを見るセクション)
+    /// nil = 対象指定なし(例: リポジトリ全体のPRを見るクエリ)
     public var involvement: Involvement?
     public var includeLabels: [String]
     public var excludeLabels: [String]
@@ -100,7 +100,7 @@ public struct SectionQueryForm: Equatable, Sendable {
     }
 }
 
-private extension SectionQueryForm.Involvement {
+private extension QueryForm.Involvement {
     var qualifier: String {
         switch self {
         case .reviewRequested: "review-requested:@me"

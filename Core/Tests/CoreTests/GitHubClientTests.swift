@@ -61,29 +61,29 @@ func requestBody(_ request: URLRequest) -> Data {
     return data
 }
 
-final class FetchSectionsTests: XCTestCase {
+final class FetchQueriesTests: XCTestCase {
     override func tearDown() {
         StubURLProtocol.handler = nil
         super.tearDown()
     }
 
     private let configs = [
-        TestData.section(
+        TestData.query(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
             name: "A",
-            query: "is:open is:pr review-requested:@me label:need_review"
+            searchQuery: "is:open is:pr review-requested:@me label:need_review"
         ),
-        TestData.section(
+        TestData.query(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
             name: "B",
-            query: "is:open is:issue assignee:@me"
+            searchQuery: "is:open is:issue assignee:@me"
         ),
     ]
 
-    func testDecodesMultipleSectionsFromOneRequest() async throws {
+    func testDecodesMultipleQueriesFromOneRequest() async throws {
         let body = #"""
         {"data": {
-          "s0": {"nodes": [{
+          "q0": {"nodes": [{
             "__typename": "PullRequest",
             "id": "PR_1", "title": "Fix bug", "url": "https://github.com/o/r/pull/12",
             "number": 12, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
@@ -103,7 +103,7 @@ final class FetchSectionsTests: XCTestCase {
             ]},
             "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "SUCCESS"}}}]}
           }]},
-          "s1": {"nodes": [{
+          "q1": {"nodes": [{
             "__typename": "Issue",
             "id": "I_1", "title": "Broken", "url": "https://github.com/o/r/issues/34",
             "number": 34, "updatedAt": "2026-07-03T12:00:00Z",
@@ -118,7 +118,7 @@ final class FetchSectionsTests: XCTestCase {
             return (makeHTTPResponse(status: 200), Data(body.utf8))
         }
 
-        let results = try await makeClient().fetchSections(configs)
+        let results = try await makeClient().fetchQueries(configs)
 
         XCTAssertEqual(results.count, 2)
         XCTAssertEqual(results[0].items?.count, 1)
@@ -155,13 +155,13 @@ final class FetchSectionsTests: XCTestCase {
         XCTAssertEqual(variables?["q1"], "is:open is:issue assignee:@me")
         let query = sent?["query"] as? String
         XCTAssertTrue(query?.contains("$q0: String!") == true)
-        XCTAssertTrue(query?.contains("s1: search(query: $q1") == true)
+        XCTAssertTrue(query?.contains("q1: search(query: $q1") == true)
     }
 
     func testDecodesLatestCommentStreams() async throws {
         let body = #"""
         {"data": {
-          "s0": {"nodes": [{
+          "q0": {"nodes": [{
             "__typename": "PullRequest",
             "id": "PR_9", "title": "T", "url": "https://github.com/o/r/pull/9",
             "number": 9, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
@@ -183,7 +183,7 @@ final class FetchSectionsTests: XCTestCase {
               }]}
             }]}
           }]},
-          "s1": {"nodes": [{
+          "q1": {"nodes": [{
             "__typename": "Issue",
             "id": "I_1", "title": "B", "url": "https://github.com/o/r/issues/34",
             "number": 34, "updatedAt": "2026-07-03T12:00:00Z",
@@ -202,7 +202,7 @@ final class FetchSectionsTests: XCTestCase {
             return (makeHTTPResponse(status: 200), Data(body.utf8))
         }
 
-        let results = try await makeClient().fetchSections(configs)
+        let results = try await makeClient().fetchQueries(configs)
 
         let iso = ISO8601DateFormatter()
         let pr = results[0].items?.first?.pullRequest
@@ -234,7 +234,7 @@ final class FetchSectionsTests: XCTestCase {
         let longBody = String(repeating: "a", count: 250)
         let body = #"""
         {"data": {
-          "s0": {"nodes": [{
+          "q0": {"nodes": [{
             "__typename": "PullRequest",
             "id": "PR_1", "title": "T", "url": "https://github.com/o/r/pull/1",
             "number": 1, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
@@ -246,7 +246,7 @@ final class FetchSectionsTests: XCTestCase {
               "author": {"login": "alice"}
             }]}
           }]},
-          "s1": {"nodes": [{
+          "q1": {"nodes": [{
             "__typename": "PullRequest",
             "id": "PR_2", "title": "U", "url": "https://github.com/o/r/pull/2",
             "number": 2, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
@@ -262,7 +262,7 @@ final class FetchSectionsTests: XCTestCase {
         """#
         StubURLProtocol.handler = { _ in (makeHTTPResponse(status: 200), Data(body.utf8)) }
 
-        let results = try await makeClient().fetchSections(configs)
+        let results = try await makeClient().fetchQueries(configs)
 
         let approvedOnly = results[0].items?.first?.pullRequest
         XCTAssertNil(approvedOnly?.latestCommentedReview, "COMMENTED以外のレビューはコメント扱いしない")
@@ -275,17 +275,17 @@ final class FetchSectionsTests: XCTestCase {
         XCTAssertEqual(commented?.excerpt.count, 200, "抜粋は200字に切り詰める")
     }
 
-    func testMapsPartialErrorToTheFailedSection() async throws {
+    func testMapsPartialErrorToTheFailedQuery() async throws {
         let body = #"""
         {"data": {
-          "s0": {"nodes": []},
-          "s1": null
+          "q0": {"nodes": []},
+          "q1": null
         },
-        "errors": [{"message": "invalid query", "path": ["s1"]}]}
+        "errors": [{"message": "invalid query", "path": ["q1"]}]}
         """#
         StubURLProtocol.handler = { _ in (makeHTTPResponse(status: 200), Data(body.utf8)) }
 
-        let results = try await makeClient().fetchSections(configs)
+        let results = try await makeClient().fetchQueries(configs)
 
         XCTAssertNotNil(results[0].items)
         XCTAssertNil(results[0].errorMessage)
@@ -300,7 +300,7 @@ final class FetchSectionsTests: XCTestCase {
             return (makeHTTPResponse(status: 200), Data("{}".utf8))
         }
 
-        let results = try await makeClient().fetchSections([])
+        let results = try await makeClient().fetchQueries([])
 
         XCTAssertTrue(results.isEmpty)
         XCTAssertFalse(requested)
@@ -327,12 +327,12 @@ final class GitHubClientTests: XCTestCase {
         XCTAssertEqual(capturedAuth, "Bearer gho_secret")
     }
 
-    func testFetchSectionsThrowsGraphQLErrorWhenDataIsNull() async {
+    func testFetchQueriesThrowsGraphQLErrorWhenDataIsNull() async {
         let body = #"{"data": null, "errors": [{"message": "boom"}]}"#
         StubURLProtocol.handler = { _ in (makeHTTPResponse(status: 200), Data(body.utf8)) }
 
         do {
-            _ = try await makeClient().fetchSections([TestData.section()])
+            _ = try await makeClient().fetchQueries([TestData.query()])
             XCTFail("expected GitHubClientError")
         } catch let error as GitHubClientError {
             XCTAssertEqual(error, .graphQL(["boom"]))
@@ -345,7 +345,7 @@ final class GitHubClientTests: XCTestCase {
         StubURLProtocol.handler = { _ in (makeHTTPResponse(status: 401), Data()) }
 
         do {
-            _ = try await makeClient().fetchSections([TestData.section()])
+            _ = try await makeClient().fetchQueries([TestData.query()])
             XCTFail("expected GitHubClientError")
         } catch let error as GitHubClientError {
             XCTAssertEqual(error, .unauthorized)
@@ -360,7 +360,7 @@ final class GitHubClientTests: XCTestCase {
         }
 
         do {
-            _ = try await makeClient().fetchSections([TestData.section()])
+            _ = try await makeClient().fetchQueries([TestData.query()])
             XCTFail("expected GitHubClientError")
         } catch let error as GitHubClientError {
             XCTAssertEqual(error, .rateLimited(resetAt: Date(timeIntervalSince1970: 1_780_000_000)))

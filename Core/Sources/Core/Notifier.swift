@@ -13,10 +13,10 @@ public struct NotificationContent: Equatable, Sendable {
 }
 
 public enum Notifier {
-    /// イベントを発生元フィルタの所属チャンネルへルーティングし、
-    /// チャンネルのトグルでフィルタしてmacOS通知向けの内容に変換する。
+    /// イベントを発生元クエリの所属チャンネルへルーティングし、
+    /// チャンネルのトグルで選別してmacOS通知向けの内容に変換する。
     /// 一覧に無いチャンネルid(削除済み参照)のイベントは通知しない。
-    /// 同一チャンネル×同一アイテム×同種イベントは最初の1件だけ残す(複数フィルタの重複マッチ対策)。
+    /// 同一チャンネル×同一アイテム×同種イベントは最初の1件だけ残す(複数クエリの重複マッチ対策)。
     public static func contents(
         for events: [Event],
         channels: [ChannelConfig]
@@ -24,38 +24,38 @@ public enum Notifier {
         let channelByID = Dictionary(channels.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var emitted = Set<EmissionKey>()
 
-        func channel(for section: SectionConfig) -> ChannelConfig? {
-            channelByID[section.channelID]
+        func channel(for query: QueryConfig) -> ChannelConfig? {
+            channelByID[query.channelID]
         }
         func isFirstEmission(_ channel: ChannelConfig, _ kind: EmissionKey.Kind, _ itemID: String) -> Bool {
             emitted.insert(EmissionKey(channelID: channel.id, kind: kind, itemID: itemID)).inserted
         }
         /// PR系イベント共通の絞り込み: チャンネル解決 → トグル → 重複排除
         func prContent(
-            _ section: SectionConfig, _ pr: PullRequest,
+            _ query: QueryConfig, _ pr: PullRequest,
             kind: EmissionKey.Kind, isEnabled: (ChannelConfig) -> Bool, title: String
         ) -> NotificationContent? {
-            guard let channel = channel(for: section), isEnabled(channel),
+            guard let channel = channel(for: query), isEnabled(channel),
                   isFirstEmission(channel, kind, pr.id) else { return nil }
             return content(title: title, pr: pr)
         }
 
         return events.compactMap { event in
             switch event {
-            case let .newMatch(section, item):
-                guard let channel = channel(for: section), channel.notifyOnNewMatch,
+            case let .newMatch(query, item):
+                guard let channel = channel(for: query), channel.notifyOnNewMatch,
                       isFirstEmission(channel, .newMatch, item.id) else { return nil }
                 return NotificationContent(title: "\(channel.name)に追加", body: body(of: item), url: url(of: item))
-            case let .ciFailed(section, pr):
-                return prContent(section, pr, kind: .ciFailed, isEnabled: \.notifyOnCIChange, title: "CI失敗")
-            case let .ciRecovered(section, pr):
-                return prContent(section, pr, kind: .ciRecovered, isEnabled: \.notifyOnCIChange, title: "CI回復")
-            case let .reviewApproved(section, pr):
-                return prContent(section, pr, kind: .reviewApproved, isEnabled: \.notifyOnReviewDecision, title: "承認されました")
-            case let .changesRequested(section, pr):
-                return prContent(section, pr, kind: .changesRequested, isEnabled: \.notifyOnReviewDecision, title: "修正リクエスト")
-            case let .newComment(section, item, comment):
-                guard let channel = channel(for: section), channel.notifyOnNewComment,
+            case let .ciFailed(query, pr):
+                return prContent(query, pr, kind: .ciFailed, isEnabled: \.notifyOnCIChange, title: "CI失敗")
+            case let .ciRecovered(query, pr):
+                return prContent(query, pr, kind: .ciRecovered, isEnabled: \.notifyOnCIChange, title: "CI回復")
+            case let .reviewApproved(query, pr):
+                return prContent(query, pr, kind: .reviewApproved, isEnabled: \.notifyOnReviewDecision, title: "承認されました")
+            case let .changesRequested(query, pr):
+                return prContent(query, pr, kind: .changesRequested, isEnabled: \.notifyOnReviewDecision, title: "修正リクエスト")
+            case let .newComment(query, item, comment):
+                guard let channel = channel(for: query), channel.notifyOnNewComment,
                       isFirstEmission(channel, .newComment, item.id) else { return nil }
                 return NotificationContent(
                     title: "新しいコメント",

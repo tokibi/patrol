@@ -1,26 +1,26 @@
 import Foundation
 
-/// 通知対象になりうる差分イベント。セクション定義を内包し、Notifierのフィルタを自明にする。
+/// 通知対象になりうる差分イベント。クエリ定義を内包し、Notifierの選別を自明にする。
 public enum Event: Equatable, Sendable {
-    case newMatch(section: SectionConfig, item: WorkItem)
-    case ciFailed(section: SectionConfig, pr: PullRequest)
-    case ciRecovered(section: SectionConfig, pr: PullRequest)
-    case reviewApproved(section: SectionConfig, pr: PullRequest)
-    case changesRequested(section: SectionConfig, pr: PullRequest)
-    case newComment(section: SectionConfig, item: WorkItem, comment: LatestComment)
+    case newMatch(query: QueryConfig, item: WorkItem)
+    case ciFailed(query: QueryConfig, pr: PullRequest)
+    case ciRecovered(query: QueryConfig, pr: PullRequest)
+    case reviewApproved(query: QueryConfig, pr: PullRequest)
+    case changesRequested(query: QueryConfig, pr: PullRequest)
+    case newComment(query: QueryConfig, item: WorkItem, comment: LatestComment)
 }
 
 public enum SnapshotDiff {
     /// 新旧スナップショットを比較してイベントを検出する。
-    /// - セクションはidで対応付ける。oldに存在しないセクション(新規/定義変更直後)はイベントを出さない
+    /// - クエリはidで対応付ける。oldに存在しないクエリ(新規/定義変更直後)はイベントを出さない
     /// - 初回(old == nil)は空
-    /// - 発火順: セクション順(newMatch → アイテムごとにCI → レビュー → コメントの順)
-    public static func events(old: Snapshot?, new: Snapshot, configs: [SectionConfig]) -> [Event] {
+    /// - 発火順: クエリ順(newMatch → アイテムごとにCI → レビュー → コメントの順)
+    public static func events(old: Snapshot?, new: Snapshot, configs: [QueryConfig]) -> [Event] {
         guard let old else { return [] }
         var events: [Event] = []
 
-        let previousSections = Dictionary(
-            old.sections.map { ($0.id, $0) },
+        let previousQueries = Dictionary(
+            old.queries.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         let configByID = Dictionary(
@@ -28,36 +28,36 @@ public enum SnapshotDiff {
             uniquingKeysWith: { first, _ in first }
         )
 
-        for section in new.sections {
-            guard let previous = previousSections[section.id],
-                  let config = configByID[section.id] else { continue }
+        for query in new.queries {
+            guard let previous = previousQueries[query.id],
+                  let config = configByID[query.id] else { continue }
 
             let knownIDs = Set(previous.items.map(\.id))
-            for item in section.items where !knownIDs.contains(item.id) {
-                events.append(.newMatch(section: config, item: item))
+            for item in query.items where !knownIDs.contains(item.id) {
+                events.append(.newMatch(query: config, item: item))
             }
 
             let previousItems = Dictionary(
                 previous.items.map { ($0.id, $0) },
                 uniquingKeysWith: { first, _ in first }
             )
-            for item in section.items {
+            for item in query.items {
                 // 新規アイテムはnewMatchのみ(CI/レビュー/コメントイベントは既知アイテムの変化だけ)
                 guard let prevItem = previousItems[item.id] else { continue }
 
                 if let pr = item.pullRequest, let prev = prevItem.pullRequest {
                     if !prev.isCIFailing && pr.isCIFailing {
-                        events.append(.ciFailed(section: config, pr: pr))
+                        events.append(.ciFailed(query: config, pr: pr))
                     } else if prev.isCIFailing && pr.ciState == .success {
-                        events.append(.ciRecovered(section: config, pr: pr))
+                        events.append(.ciRecovered(query: config, pr: pr))
                     }
 
                     if prev.reviewDecision != pr.reviewDecision {
                         switch pr.reviewDecision {
                         case .approved:
-                            events.append(.reviewApproved(section: config, pr: pr))
+                            events.append(.reviewApproved(query: config, pr: pr))
                         case .changesRequested:
-                            events.append(.changesRequested(section: config, pr: pr))
+                            events.append(.changesRequested(query: config, pr: pr))
                         case .reviewRequired, .none:
                             break
                         }
@@ -65,7 +65,7 @@ public enum SnapshotDiff {
                 }
 
                 if let comment = newComment(previous: prevItem, current: item) {
-                    events.append(.newComment(section: config, item: item, comment: comment))
+                    events.append(.newComment(query: config, item: item, comment: comment))
                 }
             }
         }
