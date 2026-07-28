@@ -794,13 +794,17 @@ struct PopoverView: View {
         .frame(width: rightPaneWidth)
     }
 
-    /// アクティビティの一覧
+    /// アクティビティの一覧。選択中チャンネルにスコープされる
+    /// (通知由来はチャンネルに属さないため常に含まれる)
     private var activityList: some View {
         ScrollView {
             // 通常のVStack。理由はサイドバー・フィードと同じ(SwiftUIのlivelock回避)。
             // タイムラインは上限200件(TimelineStore.maxEvents)なのでVStackで十分
             VStack(alignment: .leading, spacing: 0) {
-                rows(of: state.timelineEvents, emptyText: "なし") { event in
+                rows(
+                    of: state.timelineEvents(inChannel: state.effectiveSelectedChannelID),
+                    emptyText: "なし"
+                ) { event in
                     timelineRow(event)
                 }
             }
