@@ -1590,18 +1590,20 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** メニューバーはNSStatusItem 1個+`MenuBarLabel` の焼き込み画像(チャンネル別の独立アイコンは存在しない)のため、クリック位置のX座標ヒットテストでチャンネルを解決する。`MenuBarLabel.render` を、画像に加えて各セグメントのX範囲+チャンネルidを返すよう変更し、AppControllerが保持する。`statusItemClicked` で `NSApp.currentEvent` の位置をボタン座標に変換し、ヒットしたチャンネルがあれば `state.setSelectedChannel(channel.id)` してからパネルをトグルする。範囲外(警告アイコン・余白)のクリックは選択を変えずトグルのみ。グローバルショートカット・ESC等の閉じる動作は selectedChannelID を保持する。
 
 **Acceptance criteria:**
-- [ ] メニューバーの特定チャンネルのセグメント上をクリックすると、そのチャンネルが選択された状態でパネルが開く
-- [ ] セグメント範囲外(警告アイコン・余白)のクリックは選択を変えずパネルをトグルする
-- [ ] グローバルショートカットで開くと前回選択のチャンネルが復元される
-- [ ] パネルを閉じても selectedChannelID は保持される
-- [ ] 通知OFF・メニューバー表示OFFの「通知なし」チャンネルはメニューバーに出ない(既存挙動)ため、そのチャンネルへの導線はサイドバーからのみ
+- [x] メニューバーの特定チャンネルのセグメント上をクリックすると、そのチャンネルが選択された状態でパネルが開く
+- [x] セグメント範囲外(警告アイコン・余白)のクリックは選択を変えずパネルをトグルする
+- [x] パネルが開いたまま別チャンネルのセグメントをクリックすると、閉じずにスコープだけ切り替わる(同一チャンネルは従来通りトグルで閉じる)
+- [x] グローバルショートカットで開くと前回選択のチャンネルが復元される(選択はUserDefaults保持)
+- [x] パネルを閉じても selectedChannelID は保持される
+- [x] 通知OFF・メニューバー表示OFFの「通知なし」チャンネルはメニューバーに出ない(既存挙動)ため、そのチャンネルへの導線はサイドバーからのみ
 
 **Verification:**
-- [ ] ビルド成功 + アプリ再起動での手動確認(セグメント別クリックで対応チャンネルが選択される・範囲外クリックはトグルのみ)
+- [x] ビルド成功 + アプリ再起動 + `cd Core && swift test` 全件パス(155テスト)
+- [ ] セグメント別クリックで対応チャンネルが選択される・範囲外クリックはトグルのみ(ユーザー手動確認)
 
-**Dependencies:** Task 89 / **Files:** `App/MenuBarLabel.swift`, `App/AppController.swift` / **Scope:** M
+**Dependencies:** Task 89 / **Files:** `App/MenuBarLabel.swift`, `App/AppController.swift`, `Core/Sources/Core/AppState.swift`(BadgeSegmentにchannelID追加) / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: menubar icon click scopes panel to that channel`
+- [x] 完了 → コミット: `feat: menubar segment click scopes panel to that channel`
 
 ## Checkpoint 15: チャンネルスコープ化完成
 

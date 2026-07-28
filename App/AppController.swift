@@ -58,6 +58,9 @@ final class AppController: NSObject {
     private var sleepTask: Task<Void, Never>?
     private var service: PollingService?
     private var statusItem: NSStatusItem?
+    /// メニューバー画像内のチャンネルセグメントのX範囲(クリック→チャンネル解決用)。
+    /// ラベル画像の更新と同時に差し替える
+    private var menuBarSegmentHits: [MenuBarLabel.SegmentHit] = []
     /// 浮遊パネル。初回表示時に作って使い回す(スクロール位置などのUI状態を保つ)
     private lazy var centeredPanel = CenteredPanelController(controller: self)
 
@@ -124,7 +127,9 @@ final class AppController: NSObject {
     private func updateStatusItemLabel() {
         guard let button = statusItem?.button else { return }
         withObservationTracking {
-            button.image = MenuBarLabel.render(state: state)
+            let rendered = MenuBarLabel.render(state: state)
+            button.image = rendered.image
+            menuBarSegmentHits = rendered.hits
         } onChange: { [weak self] in
             Task { @MainActor in self?.updateStatusItemLabel() }
         }
@@ -134,8 +139,28 @@ final class AppController: NSObject {
         if NSApp.currentEvent?.type == .rightMouseUp {
             showStatusItemMenu()
         } else {
+            let previous = state.effectiveSelectedChannelID
+            let clicked = clickedChannelID()
+            if let clicked {
+                state.setSelectedChannel(clicked)
+            }
+            // パネルが開いたまま別チャンネルのセグメントをクリックしたときは、
+            // 閉じずに表示スコープの切り替えだけを行う(閉じると「見たい」意図に反する)
+            if centeredPanel.isVisible, let clicked, clicked != previous { return }
             togglePanel()
         }
+    }
+
+    /// クリック位置をボタン→画像座標に変換し、チャンネルセグメントに解決する。
+    /// 範囲外(警告アイコン・余白)はnil = チャンネル選択を変えない
+    private func clickedChannelID() -> UUID? {
+        guard let button = statusItem?.button,
+              let event = NSApp.currentEvent,
+              let imageWidth = button.image?.size.width, imageWidth > 0 else { return nil }
+        let point = button.convert(event.locationInWindow, from: nil)
+        // 画像はボタン内で中央寄せされる
+        let x = point.x - (button.bounds.width - imageWidth) / 2
+        return menuBarSegmentHits.first { $0.range.contains(x) }?.channelID
     }
 
     /// アイコン右クリックのコンテキストメニュー(終了)。statusItem.menuを常設すると

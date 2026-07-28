@@ -58,7 +58,7 @@ final class AppStateTests: XCTestCase {
 
         XCTAssertEqual(
             state.badgeSegments,
-            [AppState.BadgeSegment(symbolName: "eye", count: 3)],
+            [AppState.BadgeSegment(channelID: visible.id, symbolName: "eye", count: 3)],
             "表示オンのチャンネルだけが並び、件数は所属フィルタ横断のユニーク数(A,B,C)。通知なしチャンネルは表示OFFなので出ない"
         )
     }
@@ -77,8 +77,11 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(
             state.badgeSegments,
             [
-                AppState.BadgeSegment(symbolName: "eye", count: 0),
-                AppState.BadgeSegment(symbolName: "tray", count: 0),
+                AppState.BadgeSegment(channelID: visible.id, symbolName: "eye", count: 0),
+                AppState.BadgeSegment(
+                    channelID: UUID(uuidString: "CCCCCCCC-0000-4000-8000-00000000000E")!,
+                    symbolName: "tray", count: 0
+                ),
             ],
             "0件・所属フィルタなしでも表示オンのチャンネルはセグメントに出る"
         )

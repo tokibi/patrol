@@ -64,12 +64,15 @@ public final class AppState {
         return timelineEvents.filter { $0.kind == .notification || $0.channelID == resolved }
     }
 
-    /// メニューバーに並べるセグメント(アイコン+件数)
+    /// メニューバーに並べるセグメント(アイコン+件数)。
+    /// channelIDはセグメントクリック→チャンネル選択の対応付けに使う
     public struct BadgeSegment: Equatable, Sendable {
+        public let channelID: UUID
         public let symbolName: String
         public let count: Int
 
-        public init(symbolName: String, count: Int) {
+        public init(channelID: UUID, symbolName: String, count: Int) {
+            self.channelID = channelID
             self.symbolName = symbolName
             self.count = count
         }
@@ -86,7 +89,7 @@ public final class AppState {
         return channels.filter(\.showsInMenuBar).map { channel in
             let memberSectionIDs = configs.filter { $0.channelID == channel.id }.map(\.id)
             let uniqueItemIDs = Set(memberSectionIDs.flatMap { itemsBySectionID[$0] ?? [] }.map(\.id))
-            return BadgeSegment(symbolName: channel.symbolName, count: uniqueItemIDs.count)
+            return BadgeSegment(channelID: channel.id, symbolName: channel.symbolName, count: uniqueItemIDs.count)
         }
     }
 
