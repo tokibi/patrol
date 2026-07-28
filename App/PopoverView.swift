@@ -21,10 +21,6 @@ struct PopoverView: View {
     @State private var collapsedSectionIDs: Set<String> = Set(
         UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSections) ?? []
     )
-    /// 折りたたみ中のサイドバーグループ(チャンネルのuuidStringまたは"unaffiliated")
-    @State private var collapsedSidebarGroupIDs: Set<String> = Set(
-        UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSidebarChannels) ?? []
-    )
     @State private var dropTargetID: String?
     /// 行ターゲットの下半分にいる(= 対象の後ろに挿入する)
     @State private var dropAfterTarget = false
@@ -178,29 +174,17 @@ struct PopoverView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // フィードペインの見出し行。フィルタ一覧はこのペインの中身なのでインデントして内包する
+            // サイドバーの見出し。並んでいるのはフィルタ定義そのもの(中央ペインの「フィード」と役割を分ける)
             HStack(spacing: 6) {
-                Image(systemName: "list.bullet")
+                Image(systemName: "line.3.horizontal.decrease")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .frame(width: 18)
-                Text("フィード")
+                Text("フィルタ")
                     .font(.system(size: 14))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 Spacer()
-                Button {
-                    addSection()
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 20, height: 20)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("フィルタを追加")
-                .disabled(state.configs.count >= SectionConfig.maxSections)
             }
             .padding(.horizontal, 14)
             .padding(.top, 12)
@@ -214,7 +198,19 @@ struct PopoverView: View {
                     let groups = channelGroups(state.configs)
                     ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
                         let key = Self.groupKey(group.channel)
-                        sidebarChannelHeader(group)
+                        SidebarChannelRow(
+                            channel: group.channel,
+                            isSelected: group.channel?.id == state.effectiveSelectedChannelID,
+                            canAddFilter: state.configs.count < SectionConfig.maxSections,
+                            onSelect: {
+                                guard let channel = group.channel else { return }
+                                state.setSelectedChannel(channel.id)
+                            },
+                            onAddFilter: {
+                                guard let channel = group.channel else { return }
+                                addSection(to: channel.id)
+                            }
+                        )
                             .background(GeometryReader { geometry in
                                 Color.clear.preference(
                                     key: SidebarRowFramePreference.self,
@@ -229,36 +225,34 @@ struct PopoverView: View {
                                         .frame(height: 2)
                                 }
                             }
-                        if !collapsedSidebarGroupIDs.contains(key) {
-                            ForEach(group.configs) { config in
-                                SidebarRow(
-                                    config: config,
-                                    count: sectionItems(config.id).count,
-                                    hostIssueMessage: hostIssueMessage(for: config),
-                                    onSelect: { jumpToSection(config) },
-                                    onEdit: { openEditor(config.id) },
-                                    onToggleVisibility: { toggleVisibility(config.id) }
+                        ForEach(group.configs) { config in
+                            SidebarRow(
+                                config: config,
+                                count: sectionItems(config.id).count,
+                                hostIssueMessage: hostIssueMessage(for: config),
+                                onSelect: { jumpToSection(config) },
+                                onEdit: { openEditor(config.id) },
+                                onToggleVisibility: { toggleVisibility(config.id) }
+                            )
+                            // フィルタはチャンネルの中身。子テキストの左端を親チャンネル名の左端に揃える
+                            // (アイコン列14 + spacing 6 = 20。ツリーの入れ子を見た目で示す)
+                            .padding(.leading, 20)
+                            .opacity(draggingSectionID == config.id.uuidString ? 0.5 : 1)
+                            .background(GeometryReader { geometry in
+                                Color.clear.preference(
+                                    key: SidebarRowFramePreference.self,
+                                    value: [config.id.uuidString: geometry.frame(in: .named("sidebarDrop"))]
                                 )
-                                // フィルタはチャンネルグループの中身。子テキストの左端を親チャンネル名の左端に揃える
-                                // (chevron 14 + spacing 6 + icon 11 + spacing 6 = 37。ツリーの入れ子を見た目で示す)
-                                .padding(.leading, 37)
-                                .opacity(draggingSectionID == config.id.uuidString ? 0.5 : 1)
-                                .background(GeometryReader { geometry in
-                                    Color.clear.preference(
-                                        key: SidebarRowFramePreference.self,
-                                        value: [config.id.uuidString: geometry.frame(in: .named("sidebarDrop"))]
-                                    )
-                                })
-                                .overlay {
-                                    if let edge = dropIndicatorEdge(for: config) {
-                                        RoundedRectangle(cornerRadius: 1)
-                                            .fill(Color.accentColor)
-                                            .frame(height: 2)
-                                            .frame(
-                                                maxHeight: .infinity,
-                                                alignment: edge == .bottom ? .bottom : .top
-                                            )
-                                    }
+                            })
+                            .overlay {
+                                if let edge = dropIndicatorEdge(for: config) {
+                                    RoundedRectangle(cornerRadius: 1)
+                                        .fill(Color.accentColor)
+                                        .frame(height: 2)
+                                        .frame(
+                                            maxHeight: .infinity,
+                                            alignment: edge == .bottom ? .bottom : .top
+                                        )
                                 }
                             }
                         }
@@ -310,48 +304,6 @@ struct PopoverView: View {
         state.snapshot?.hostIssues
             .first { $0.hostID == (config.hostID ?? GitHubHost.dotCom.id) }?
             .message
-    }
-
-    /// チャンネルのグループ見出し。クリックで折りたたみ、件数はグループ内のユニークなアイテム数。
-    /// nilは「未所属」グループ(未所属フィルタがあるときだけ末尾に出る)
-    private func sidebarChannelHeader(
-        _ group: (channel: ChannelConfig?, configs: [SectionConfig])
-    ) -> some View {
-        let key = Self.groupKey(group.channel)
-        let isCollapsed = collapsedSidebarGroupIDs.contains(key)
-        return HStack(spacing: 6) {
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.tertiary)
-                .rotationEffect(isCollapsed ? .zero : .degrees(90))
-                .frame(width: 14)
-            if let channel = group.channel {
-                Image(systemName: channel.symbolName)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-            Text(group.channel?.name ?? "通知なし")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            Spacer(minLength: 4)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .contentShape(Rectangle())
-        .onTapGesture { toggleSidebarGroup(key) }
-    }
-
-    private func toggleSidebarGroup(_ key: String) {
-        withAnimation(.easeOut(duration: 0.15)) {
-            if !collapsedSidebarGroupIDs.insert(key).inserted {
-                collapsedSidebarGroupIDs.remove(key)
-            }
-        }
-        UserDefaults.standard.set(
-            Array(collapsedSidebarGroupIDs),
-            forKey: AppController.DefaultsKey.collapsedSidebarChannels
-        )
     }
 
     // MARK: - Pane resizing(各ペインが自分の幅を持ち、全体幅は導出する)
@@ -546,15 +498,15 @@ struct PopoverView: View {
         state.configs = sections
     }
 
-    private func addSection() {
+    /// チャンネル行の「+」からの追加。そのチャンネル所属で作成し、即エディタを開く
+    private func addSection(to channelID: UUID) {
         var sections = SectionConfigStore().load()
         guard sections.count < SectionConfig.maxSections else { return }
-        // 追加先チャンネルの指定はTask 87(チャンネル行ホバーの+)で入る。それまでは通知なしへ
         let new = SectionConfig(
             id: UUID(),
             name: "新しいフィルタ",
             query: SectionQueryForm().buildQuery(),
-            channelID: ChannelConfig.mutedChannel.id
+            channelID: channelID
         )
         sections.append(new)
         SectionConfigStore().save(sections)
@@ -1374,6 +1326,57 @@ private struct SidebarNavRow: View {
             .contentShape(RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(.plain)
+        .background(
+            isSelected
+                ? Color.primary.opacity(0.09)
+                : (isHovering ? Color.primary.opacity(0.06) : Color.clear),
+            in: RoundedRectangle(cornerRadius: 6)
+        )
+        .onHover { isHovering = $0 }
+    }
+}
+
+/// サイドバー最上位のチャンネル行。クリックで選択し、フィード・アクティビティの
+/// 表示スコープをそのチャンネルに切り替える。ホバーで右端に「+」(フィルタ追加)。
+/// nilチャンネルは削除済みチャンネルを参照するフィルタの受け皿(選択・追加は不可)。
+private struct SidebarChannelRow: View {
+    let channel: ChannelConfig?
+    let isSelected: Bool
+    let canAddFilter: Bool
+    let onSelect: () -> Void
+    let onAddFilter: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: channel?.symbolName ?? "questionmark.circle.dashed")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .frame(width: 14)
+            Text(channel?.name ?? "不明なチャンネル")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            if isHovering, canAddFilter, channel != nil {
+                Button(action: onAddFilter) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 18, height: 18)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("このチャンネルにフィルタを追加")
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
+        // クリック=選択(内側の+ボタンが優先される)
+        .onTapGesture(perform: onSelect)
+        // 選択は状態、ホバーは操作誘導。SidebarNavRowと同じグレー2段(色=要行動の原則で彩色しない)
         .background(
             isSelected
                 ? Color.primary.opacity(0.09)
