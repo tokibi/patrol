@@ -163,7 +163,10 @@ public final class TimelineStore {
               let events = try? JSONDecoder().decode([TimelineEvent].self, from: data) else {
             return []
         }
-        return events
+        // 廃止済み通知系統(2026-07)の残骸は読み込み時に破棄する。
+        // どのチャンネルにも属さないまま表示だけ残り続けるため(200件の自然入れ替わりを
+        // 待つ設計だったが、イベントが少ないと長期間残るので破棄に変更)
+        return events.filter { $0.kind != .notification }
     }
 
     /// 新規イベントを先頭(新しい側)に追加し、上限で切り詰めて保存する。保存後の全体を返す。

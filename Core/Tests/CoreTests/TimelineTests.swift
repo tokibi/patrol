@@ -123,7 +123,8 @@ final class TimelineEventTests: XCTestCase {
     }
 
     func testLegacyNotificationRowsStillDecode() throws {
-        // 通知系統(2026-07廃止)が記録した行。履歴が残る間は表示できる必要がある
+        // 通知系統(2026-07廃止)が記録した行。kindを消すと配列全体のデコードが失敗して
+        // 履歴が丸ごと消えるため、デコード互換だけは維持する(行自体はloadが破棄する)
         let legacy = """
         [{"id":"22222222-2222-2222-2222-222222222222","occurredAt":700000000,\
         "kind":"notification","title":"You were mentioned","repository":"o/r",\
@@ -135,8 +136,6 @@ final class TimelineEventTests: XCTestCase {
 
         XCTAssertEqual(events.first?.kind, .notification)
         XCTAssertEqual(events.first?.reason, "mention")
-        XCTAssertEqual(events.first?.commentExcerpt, "LGTM")
-        XCTAssertNil(events.first?.channelID, "通知行はチャンネルに属さない")
     }
 }
 
@@ -186,6 +185,24 @@ final class TimelineStoreTests: XCTestCase {
         XCTAssertNil(events.first?.commentExcerpt)
         XCTAssertNil(events.first?.channelID, "チャンネルスナップショット導入前のデータはnil帰属")
         XCTAssertNil(events.first?.channelName)
+    }
+
+    func testLoadDropsRetiredNotificationRows() {
+        // 廃止済み通知系統の残骸はどのチャンネルにも属さず表示だけ残り続けるため、
+        // 読み込み時に破棄する(PR/issue系の行は残す)
+        let legacy = """
+        [{"id":"11111111-1111-1111-1111-111111111111","occurredAt":700000001,\
+        "kind":"notification","title":"You were mentioned","repository":"o/r",\
+        "url":"https://github.com/o/r/pull/1","reason":"mention"},\
+        {"id":"22222222-2222-2222-2222-222222222222","occurredAt":700000000,\
+        "kind":"newMatch","sectionName":"旧フィルタ","title":"t","repository":"o/r",\
+        "number":1,"url":"https://github.com/o/r/pull/1"}]
+        """
+        defaults.set(Data(legacy.utf8), forKey: "timeline.v1")
+
+        let events = TimelineStore(defaults: defaults).load()
+
+        XCTAssertEqual(events.map(\.kind), [.newMatch], "通知行だけが落ち、他の行は残る")
     }
 
     func testChannelSnapshotRoundTripsThroughPersistence() {

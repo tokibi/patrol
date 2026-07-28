@@ -57,11 +57,11 @@ public final class AppState {
         configs.filter { $0.channelID == channelID }
     }
 
-    /// 指定チャンネルにスコープしたアクティビティ。通知由来(チャンネルに属さない)は常に含める。
-    /// nil帰属のPR/issue系(スナップショット導入前の旧データ)は出さない。nil指定はデフォルト扱い
+    /// 指定チャンネルにスコープしたアクティビティ。
+    /// nil帰属(スナップショット導入前の旧データ)は出さない。nil指定はデフォルト扱い
     public func timelineEvents(inChannel channelID: UUID?) -> [TimelineEvent] {
         let resolved = channelID ?? ChannelConfig.defaultChannel.id
-        return timelineEvents.filter { $0.kind == .notification || $0.channelID == resolved }
+        return timelineEvents.filter { $0.channelID == resolved }
     }
 
     /// メニューバーに並べるセグメント(アイコン+件数)。

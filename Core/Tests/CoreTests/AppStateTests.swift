@@ -160,19 +160,18 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(state.filterConfigs(inChannel: UUID()), [])
     }
 
-    func testTimelineEventsInChannelScopesAndPassesNotificationsThrough() {
+    func testTimelineEventsInChannelScopesToChannelOnly() {
         let state = AppState(defaults: makeDefaults())
         let inA = timelineEvent(id: "1", channelID: visible.id)
         let inB = timelineEvent(id: "2", channelID: hidden.id)
-        let notification = timelineEvent(id: "3", kind: .notification)
-        let legacy = timelineEvent(id: "4") // 旧データ: PR/issue系でchannelID nil
-        state.timelineEvents = [inA, inB, notification, legacy]
+        let legacy = timelineEvent(id: "4") // 旧データ: channelID nil(スナップショット導入前)
+        state.timelineEvents = [inA, inB, legacy]
 
         XCTAssertEqual(
-            state.timelineEvents(inChannel: visible.id), [inA, notification],
-            "選択チャンネル帰属 + 通知(チャンネル横断)。旧データのnil帰属は出さない"
+            state.timelineEvents(inChannel: visible.id), [inA],
+            "選択チャンネル帰属のみ。nil帰属の旧データは出さない"
         )
-        XCTAssertEqual(state.timelineEvents(inChannel: hidden.id), [inB, notification])
+        XCTAssertEqual(state.timelineEvents(inChannel: hidden.id), [inB])
     }
 
     func testTimelineEventsInChannelNilFallsBackToDefaultChannel() {
