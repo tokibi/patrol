@@ -1646,17 +1646,17 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** チャンネルに4つ目のトグル `notifyOnNewComment`(既定OFF、デコードはキーなし→OFF)を追加し、Notifierで newComment をこのトグルで絞る。EmissionKey.Kind に newComment を追加してチャンネル内の重複を排除する。通知タイトルは「新しいコメント」、本文は投稿者と抜粋を含める。
 
 **Acceptance criteria:**
-- [ ] `notifyOnNewComment` が追加され、旧JSON(キーなし)はOFFでデコードされる
-- [ ] トグルONのチャンネルの newComment だけがmacOS通知になる
-- [ ] 同一チャンネル×同一アイテムの newComment は同一tick内で1件に間引かれる
-- [ ] defaultChannel / mutedChannel の規定値はOFF
+- [x] `notifyOnNewComment` が追加され、旧JSON(キーなし)はOFFでデコードされる(custom decoderでチャンネル定義の全消失を防ぐ)
+- [x] トグルONのチャンネルの newComment だけがmacOS通知になる(本文 "repo#num 投稿者: 抜粋"、開き先はコメント位置)
+- [x] 同一チャンネル×同一アイテムの newComment は同一tick内で1件に間引かれる
+- [x] defaultChannel / mutedChannel の規定値はOFF
 
 **Verification:**
-- [ ] `cd Core && swift test` 全件パス(ChannelsTests/NotifierTestsの追加ケース含む)
+- [x] `cd Core && swift test` 全件パス(160テスト)
 
 **Dependencies:** Task 92 / **Files:** `Core/Sources/Core/Channels.swift`, `Core/Sources/Core/Notifier.swift`, `Core/Tests/CoreTests/ChannelsTests.swift`, `Core/Tests/CoreTests/NotifierTests.swift` / **Scope:** S
 
-- [ ] 完了 → コミット: `feat: route new-comment events through a channel toggle`
+- [x] 完了 → コミット: `feat: route new-comment events through a channel toggle`
 
 ### Task 94: TimelineEvent.newComment + アクティビティ行 + チャンネル編集UI(2026-07-28追加)
 

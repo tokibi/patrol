@@ -10,7 +10,8 @@ extension TestData {
         showsInMenuBar: Bool = true,
         notifyNew: Bool = true,
         notifyCI: Bool = true,
-        notifyReview: Bool = true
+        notifyReview: Bool = true,
+        notifyComment: Bool = false
     ) -> ChannelConfig {
         ChannelConfig(
             id: id,
@@ -19,7 +20,8 @@ extension TestData {
             showsInMenuBar: showsInMenuBar,
             notifyOnNewMatch: notifyNew,
             notifyOnCIChange: notifyCI,
-            notifyOnReviewDecision: notifyReview
+            notifyOnReviewDecision: notifyReview,
+            notifyOnNewComment: notifyComment
         )
     }
 }
@@ -122,11 +124,31 @@ final class ChannelConfigStoreTests: XCTestCase {
     }
 
     func testChannelCodableRoundTrip() throws {
-        let channel = TestData.channel(showsInMenuBar: false, notifyCI: false)
+        let channel = TestData.channel(showsInMenuBar: false, notifyCI: false, notifyComment: true)
 
         let data = try JSONEncoder().encode(channel)
         let decoded = try JSONDecoder().decode(ChannelConfig.self, from: data)
 
         XCTAssertEqual(decoded, channel)
+    }
+
+    func testDecodingLegacyJSONWithoutNewCommentToggle() throws {
+        // Phase 18以前の保存データには notifyOnNewComment キーがない
+        let legacy = #"""
+        {"id": "CCCCCCCC-0000-4000-8000-000000000001", "name": "仕事",
+         "symbolName": "tray.full", "showsInMenuBar": true,
+         "notifyOnNewMatch": true, "notifyOnCIChange": true, "notifyOnReviewDecision": false}
+        """#
+
+        let decoded = try JSONDecoder().decode(ChannelConfig.self, from: Data(legacy.utf8))
+
+        XCTAssertEqual(decoded.name, "仕事")
+        XCTAssertFalse(decoded.notifyOnNewComment, "キーなしはOFF(既定値)で補完される")
+        XCTAssertTrue(decoded.notifyOnCIChange, "既存キーは通常通り読める")
+    }
+
+    func testBuiltInChannelsDefaultNewCommentOff() {
+        XCTAssertFalse(ChannelConfig.defaultChannel.notifyOnNewComment)
+        XCTAssertFalse(ChannelConfig.mutedChannel.notifyOnNewComment)
     }
 }

@@ -56,9 +56,14 @@ public enum Notifier {
                 return prContent(section, pr, kind: .reviewApproved, isEnabled: \.notifyOnReviewDecision, title: "承認されました")
             case let .changesRequested(section, pr):
                 return prContent(section, pr, kind: .changesRequested, isEnabled: \.notifyOnReviewDecision, title: "修正リクエスト")
-            case .newComment:
-                // TODO(Task 93): notifyOnNewComment トグルでルーティングする。それまでは通知しない
-                return nil
+            case let .newComment(section, item, comment):
+                guard let channel = channel(for: section), channel.notifyOnNewComment,
+                      isFirstEmission(channel, .newComment, item.id) else { return nil }
+                return NotificationContent(
+                    title: "新しいコメント",
+                    body: "\(reference(of: item)) \(comment.author): \(comment.excerpt)",
+                    url: comment.url ?? url(of: item)
+                )
             case let .newNotification(item):
                 guard newNotificationEnabledHostIDs.contains(item.hostID) else { return nil }
                 return NotificationContent(
@@ -72,7 +77,7 @@ public enum Notifier {
 
     private struct EmissionKey: Hashable {
         enum Kind: Hashable {
-            case newMatch, ciFailed, ciRecovered, reviewApproved, changesRequested
+            case newMatch, ciFailed, ciRecovered, reviewApproved, changesRequested, newComment
         }
         let channelID: UUID
         let kind: Kind
@@ -94,6 +99,14 @@ public enum Notifier {
         switch item {
         case let .pullRequest(pr): pr.url
         case let .issue(issue): issue.url
+        }
+    }
+
+    /// "owner/name#番号" の短い参照(コメント通知の本文はタイトルではなく抜粋を主役にする)
+    private static func reference(of item: WorkItem) -> String {
+        switch item {
+        case let .pullRequest(pr): "\(pr.repository)#\(pr.number)"
+        case let .issue(issue): "\(issue.repository)#\(issue.number)"
         }
     }
 }

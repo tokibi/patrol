@@ -36,6 +36,31 @@ final class NotifierTests: XCTestCase {
         XCTAssertEqual(contents[3].url, notif.webURL)
     }
 
+    func testNewCommentRoutedByChannelToggle() {
+        let commentChannel = TestData.channel(
+            id: UUID(uuidString: "CCCCCCCC-0000-4000-8000-000000000003")!,
+            name: "コメント", notifyComment: true
+        )
+        let commentSec = TestData.section(id: UUID(), name: "自分のPR", channelID: commentChannel.id)
+        let pr = TestData.pr(id: "A", repository: "o/r", number: 12)
+        let comment = TestData.latestComment(id: "C1", author: "alice", excerpt: "nice work")
+        let events: [Event] = [
+            // トグルOFFのチャンネル(既定値)は落ちる
+            .newComment(section: sec, item: .pullRequest(pr), comment: comment),
+            // トグルONのチャンネルは通知になる
+            .newComment(section: commentSec, item: .pullRequest(pr), comment: comment),
+            // 同一チャンネル×同一アイテムの2件目は間引かれる
+            .newComment(section: commentSec, item: .pullRequest(pr), comment: comment),
+        ]
+
+        let contents = Notifier.contents(for: events, channels: [channel, commentChannel], newNotificationEnabledHostIDs: [])
+
+        XCTAssertEqual(contents.count, 1)
+        XCTAssertEqual(contents[0].title, "新しいコメント")
+        XCTAssertEqual(contents[0].body, "o/r#12 alice: nice work")
+        XCTAssertEqual(contents[0].url, comment.url, "開き先はコメント位置")
+    }
+
     func testMapsRemainingEventKinds() {
         let pr = TestData.pr(id: "A")
         let events: [Event] = [

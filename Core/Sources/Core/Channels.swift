@@ -15,6 +15,8 @@ public struct ChannelConfig: Equatable, Identifiable, Sendable, Codable {
     public var notifyOnCIChange: Bool
     /// 承認・要修正で通知
     public var notifyOnReviewDecision: Bool
+    /// 新しいコメント(会話・レビュー提出)で通知
+    public var notifyOnNewComment: Bool
 
     public static let defaultSymbolName = "tray.full"
 
@@ -25,7 +27,8 @@ public struct ChannelConfig: Equatable, Identifiable, Sendable, Codable {
         showsInMenuBar: Bool = true,
         notifyOnNewMatch: Bool = false,
         notifyOnCIChange: Bool = false,
-        notifyOnReviewDecision: Bool = false
+        notifyOnReviewDecision: Bool = false,
+        notifyOnNewComment: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -34,6 +37,23 @@ public struct ChannelConfig: Equatable, Identifiable, Sendable, Codable {
         self.notifyOnNewMatch = notifyOnNewMatch
         self.notifyOnCIChange = notifyOnCIChange
         self.notifyOnReviewDecision = notifyOnReviewDecision
+        self.notifyOnNewComment = notifyOnNewComment
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decode(UUID.self, forKey: .id),
+            name: try container.decode(String.self, forKey: .name),
+            symbolName: try container.decode(String.self, forKey: .symbolName),
+            showsInMenuBar: try container.decode(Bool.self, forKey: .showsInMenuBar),
+            notifyOnNewMatch: try container.decode(Bool.self, forKey: .notifyOnNewMatch),
+            notifyOnCIChange: try container.decode(Bool.self, forKey: .notifyOnCIChange),
+            notifyOnReviewDecision: try container.decode(Bool.self, forKey: .notifyOnReviewDecision),
+            // notifyOnNewComment(Phase 18)導入以前の保存データはキーがない → OFF(既定値)。
+            // キー欠落でデコード全体を失敗させるとチャンネル定義が丸ごと初期化されてしまう
+            notifyOnNewComment: try container.decodeIfPresent(Bool.self, forKey: .notifyOnNewComment) ?? false
+        )
     }
 
     /// 削除できないデフォルトチャンネル。「チャンネルは常に1つ以上」の不変条件を担う
