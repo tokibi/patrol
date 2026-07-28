@@ -163,57 +163,6 @@ public struct Issue: Equatable, Identifiable, Sendable {
     }
 }
 
-public struct NotificationItem: Equatable, Identifiable, Sendable {
-    /// REST APIのthread id。既読化APIにはこちらを使う
-    public let threadID: String
-    /// 取得元ホスト(`GitHubHost.id`)
-    public let hostID: UUID
-    public let title: String
-    /// "owner/name" 形式
-    public let repository: String
-    /// mention / review_requested など GitHub API の reason 文字列
-    public let reason: String
-    public let updatedAt: Date
-    /// ブラウザで開くURL。導出できない場合はnil(リポジトリトップ等へのフォールバックは表示側で行う)
-    public let webURL: URL?
-    /// 最新コメントのAPI URL(詳細抜粋の取得元)。ないスレッドはnil
-    public let latestCommentURL: URL?
-    /// PollingServiceが `latestCommentURL` から充填する詳細(取得失敗時はnil)
-    public var commentAuthor: String?
-    public var commentExcerpt: String?
-    /// コメントアンカー付きのWeb URL。リンクはこちらを優先し、なければ `webURL` へ
-    public var commentWebURL: URL?
-
-    /// ホスト間のthread id衝突を排除した一意id
-    public var id: String { "\(hostID.uuidString):\(threadID)" }
-
-    public init(
-        threadID: String,
-        hostID: UUID = GitHubHost.dotCom.id,
-        title: String,
-        repository: String,
-        reason: String,
-        updatedAt: Date,
-        webURL: URL?,
-        latestCommentURL: URL? = nil,
-        commentAuthor: String? = nil,
-        commentExcerpt: String? = nil,
-        commentWebURL: URL? = nil
-    ) {
-        self.threadID = threadID
-        self.hostID = hostID
-        self.title = title
-        self.repository = repository
-        self.reason = reason
-        self.updatedAt = updatedAt
-        self.webURL = webURL
-        self.latestCommentURL = latestCommentURL
-        self.commentAuthor = commentAuthor
-        self.commentExcerpt = commentExcerpt
-        self.commentWebURL = commentWebURL
-    }
-}
-
 /// セクションのアイテム。検索クエリはPRとissueのどちらもマッチしうる。
 public enum WorkItem: Equatable, Identifiable, Sendable {
     case pullRequest(PullRequest)
@@ -266,17 +215,14 @@ public struct HostIssue: Equatable, Identifiable, Sendable {
 public struct Snapshot: Equatable, Sendable {
     /// セクション定義(configs)の順に並ぶ
     public var sections: [SectionSnapshot]
-    public var notifications: [NotificationItem]
-    /// このtickで取得に失敗したホスト(hostname順)。該当ホストのセクション・通知は前回値
+    /// このtickで取得に失敗したホスト(hostname順)。該当ホストのセクションは前回値
     public var hostIssues: [HostIssue]
 
     public init(
         sections: [SectionSnapshot] = [],
-        notifications: [NotificationItem] = [],
         hostIssues: [HostIssue] = []
     ) {
         self.sections = sections
-        self.notifications = notifications
         self.hostIssues = hostIssues
     }
 }

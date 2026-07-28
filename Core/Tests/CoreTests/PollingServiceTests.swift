@@ -2,26 +2,14 @@ import Foundation
 import XCTest
 import Core
 
-/// 結果列を差し替え可能な `GitHubFetching` モック。呼び出し回数と受信ヘッダを記録する。
+/// 結果列を差し替え可能な `GitHubFetching` モック。呼び出し回数を記録する。
 actor MockClient: GitHubFetching {
     private var sectionsResults: [Result<[SectionFetchResult], any Error>] = []
-    private var notificationsResults: [Result<NotificationsResult, any Error>] = []
-    private var commentResults: [URL: Result<CommentExcerpt, any Error>] = [:]
     private(set) var sectionsCallCount = 0
     private(set) var receivedSectionConfigs: [[SectionConfig]] = []
-    private(set) var receivedIfModifiedSince: [String?] = []
-    private(set) var commentFetchCounts: [URL: Int] = [:]
 
     func enqueueSections(_ result: Result<[SectionFetchResult], any Error>) {
         sectionsResults.append(result)
-    }
-
-    func enqueueNotifications(_ result: Result<NotificationsResult, any Error>) {
-        notificationsResults.append(result)
-    }
-
-    func stubComment(_ url: URL, result: Result<CommentExcerpt, any Error>) {
-        commentResults[url] = result
     }
 
     func viewerLogin() async throws -> String { "tester" }
@@ -30,19 +18,6 @@ actor MockClient: GitHubFetching {
         sectionsCallCount += 1
         receivedSectionConfigs.append(configs)
         return try sectionsResults.removeFirst().get()
-    }
-
-    func fetchNotifications(ifModifiedSince: String?) async throws -> NotificationsResult {
-        receivedIfModifiedSince.append(ifModifiedSince)
-        return try notificationsResults.removeFirst().get()
-    }
-
-    func fetchComment(url: URL) async throws -> CommentExcerpt {
-        commentFetchCounts[url, default: 0] += 1
-        guard let result = commentResults[url] else {
-            throw GitHubClientError.http(status: 404)
-        }
-        return try result.get()
     }
 }
 
@@ -77,7 +52,6 @@ private func fetched(_ items: [WorkItem]) -> [SectionFetchResult] {
     [SectionFetchResult(items: items, errorMessage: nil)]
 }
 
-private let noNotifications: NotificationsResult = .updated(items: [], lastModified: nil, pollInterval: nil)
 
 final class PollingServiceTests: XCTestCase {
     private let sec = TestData.section()
@@ -87,13 +61,11 @@ final class PollingServiceTests: XCTestCase {
         TestData.sectionSnapshot(id: sec.id, items: [])
     }
 
-    func testTwoSuccessfulTicksDetectDiffAndSendIfModifiedSince() async {
+    func testTwoSuccessfulTicksDetectDiff() async {
         let prA = WorkItem.pullRequest(TestData.pr(id: "A"))
         let client = MockClient()
         await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(.updated(items: [], lastModified: "LM1", pollInterval: nil)))
         await client.enqueueSections(.success(fetched([prA])))
-        await client.enqueueNotifications(.success(.updated(items: [], lastModified: "LM2", pollInterval: nil)))
         let service = PollingService(client: client)
 
         let first = await service.tick(configs: configs)
@@ -104,35 +76,13 @@ final class PollingServiceTests: XCTestCase {
             TestData.snapshot(sections: [TestData.sectionSnapshot(id: sec.id, items: [prA])]),
             [.newMatch(section: sec, item: prA)]
         ))
-        let received = await client.receivedIfModifiedSince
-        XCTAssertEqual(received, [nil, "LM1"])
-    }
-
-    func testNotModifiedKeepsPreviousNotificationsWithoutReNotifying() async {
-        let notifX = TestData.notification(id: "X")
-        let client = MockClient()
-        await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(.updated(items: [notifX], lastModified: "LM1", pollInterval: nil)))
-        await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(.notModified(pollInterval: nil)))
-        let service = PollingService(client: client)
-
-        _ = await service.tick(configs: configs)
-        let second = await service.tick(configs: configs)
-
-        XCTAssertEqual(second, .updated(
-            TestData.snapshot(sections: [emptySection()], notifications: [notifX]),
-            []
-        ))
     }
 
     func testSectionFetchFailureIsCompensatedFromPreviousSnapshot() async {
         let prM = WorkItem.pullRequest(TestData.pr(id: "M"))
         let client = MockClient()
         await client.enqueueSections(.success(fetched([prM])))
-        await client.enqueueNotifications(.success(noNotifications))
         await client.enqueueSections(.success([SectionFetchResult(items: nil, errorMessage: "timeout")]))
-        await client.enqueueNotifications(.success(noNotifications))
         let service = PollingService(client: client)
 
         _ = await service.tick(configs: configs)
@@ -155,11 +105,8 @@ final class PollingServiceTests: XCTestCase {
 
         let client = MockClient()
         await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(noNotifications))
         await client.enqueueSections(.success(fetched([prX])))
-        await client.enqueueNotifications(.success(noNotifications))
         await client.enqueueSections(.success(fetched([prX, prY])))
-        await client.enqueueNotifications(.success(noNotifications))
         let service = PollingService(client: client)
 
         _ = await service.tick(configs: [sec])
@@ -185,9 +132,7 @@ final class PollingServiceTests: XCTestCase {
         let client = MockClient()
         // 新セクションの初回fetchがクエリ不正で失敗 → 成功した取得をbaselineにする
         await client.enqueueSections(.success([SectionFetchResult(items: nil, errorMessage: "invalid query")]))
-        await client.enqueueNotifications(.success(noNotifications))
         await client.enqueueSections(.success(fetched([prX])))
-        await client.enqueueNotifications(.success(noNotifications))
         let service = PollingService(client: client)
 
         let first = await service.tick(configs: configs)
@@ -212,10 +157,8 @@ final class PollingServiceTests: XCTestCase {
         let prA = WorkItem.pullRequest(TestData.pr(id: "A"))
         let client = MockClient()
         await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(noNotifications))
         await client.enqueueSections(.failure(URLError(.notConnectedToInternet)))
         await client.enqueueSections(.success(fetched([prA])))
-        await client.enqueueNotifications(.success(noNotifications))
         let service = PollingService(client: client)
 
         _ = await service.tick(configs: configs)
@@ -234,7 +177,6 @@ final class PollingServiceTests: XCTestCase {
         let client = MockClient()
         await client.enqueueSections(.failure(GitHubClientError.unauthorized))
         await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(noNotifications))
         let refreshes = Counter()
         let service = PollingService(client: client, refreshToken: { await refreshes.bump() })
 
@@ -268,7 +210,6 @@ final class PollingServiceTests: XCTestCase {
         let client = MockClient()
         await client.enqueueSections(.failure(GitHubClientError.rateLimited(resetAt: resetAt)))
         await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(noNotifications))
         let service = PollingService(client: client, now: { clock.now })
 
         let limited = await service.tick(configs: configs)
@@ -285,81 +226,11 @@ final class PollingServiceTests: XCTestCase {
         XCTAssertEqual(resumed, .updated(TestData.snapshot(sections: [emptySection()]), []))
     }
 
-    func testEnrichesNotificationsWithCachedCommentExcerpts() async {
-        let commentURL = URL(string: "https://api.github.com/repos/o/r/issues/comments/999")!
-        let notif = TestData.notification(id: "X", latestCommentURL: commentURL)
-        let client = MockClient()
-        await client.stubComment(commentURL, result: .success(CommentExcerpt(
-            author: "alice",
-            body: "LGTM!",
-            htmlURL: URL(string: "https://github.com/o/r/pull/12#issuecomment-999")
-        )))
-        await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(.updated(items: [notif], lastModified: "LM1", pollInterval: nil)))
-        await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(.notModified(pollInterval: nil)))
-        let service = PollingService(client: client)
-
-        let first = await service.tick(configs: configs)
-        _ = await service.tick(configs: configs)
-
-        guard case let .updated(snapshot, _) = first else {
-            XCTFail("expected .updated")
-            return
-        }
-        XCTAssertEqual(snapshot.notifications[0].commentAuthor, "alice")
-        XCTAssertEqual(snapshot.notifications[0].commentExcerpt, "LGTM!")
-        XCTAssertEqual(
-            snapshot.notifications[0].commentWebURL,
-            URL(string: "https://github.com/o/r/pull/12#issuecomment-999"),
-            "コメントアンカー付きのWeb URLが充填される"
-        )
-        let fetchCount = await client.commentFetchCounts[commentURL]
-        XCTAssertEqual(fetchCount, 1, "同じコメントURLはキャッシュされ再取得しない")
-    }
-
-    func testFailedCommentFetchIsNotRetried() async {
-        let commentURL = URL(string: "https://api.github.com/repos/o/r/issues/comments/404")!
-        let notif = TestData.notification(id: "X", latestCommentURL: commentURL)
-        let client = MockClient()
-        await client.stubComment(commentURL, result: .failure(GitHubClientError.http(status: 404)))
-        await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(.updated(items: [notif], lastModified: "LM1", pollInterval: nil)))
-        await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(.notModified(pollInterval: nil)))
-        let service = PollingService(client: client)
-
-        let first = await service.tick(configs: configs)
-        _ = await service.tick(configs: configs)
-
-        guard case let .updated(snapshot, _) = first else {
-            XCTFail("expected .updated")
-            return
-        }
-        XCTAssertNil(snapshot.notifications[0].commentExcerpt, "取得失敗は従来表示のまま")
-        let fetchCount = await client.commentFetchCounts[commentURL]
-        XCTAssertEqual(fetchCount, 1, "失敗したURLはリトライしない")
-    }
-
-    func testNextTickDelayRespectsServerPollInterval() async {
-        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
-        let client = MockClient()
-        await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(.updated(items: [], lastModified: nil, pollInterval: 120)))
-        let service = PollingService(client: client, now: { t0 })
-
-        _ = await service.tick(configs: configs)
-
-        let delay = await service.nextTickDelay()
-        XCTAssertEqual(delay, 120, "X-Poll-Interval(120)がホスト間隔(60)より大きいときはそちらを使う")
-    }
-
     func testNextTickDelayHasAFloorWhenOverdue() async {
         let t0 = Date(timeIntervalSince1970: 1_800_000_000)
         let clock = MutableClock(t0)
         let client = MockClient()
         await client.enqueueSections(.success(fetched([])))
-        await client.enqueueNotifications(.success(noNotifications))
         let service = PollingService(client: client, now: { clock.now })
 
         _ = await service.tick(configs: configs)
@@ -416,9 +287,7 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success(fetched([prA])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.success(fetched([prG])))
-        await ghes.enqueueNotifications(.success(noNotifications))
         let service = makeService(dotCom: dotCom, ghes: ghes)
 
         let outcome = await service.tick(configs: configs, hosts: hosts)
@@ -440,11 +309,8 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success(fetched([prA])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await dotCom.enqueueSections(.success(fetched([prA, prB])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.success(fetched([prG])))
-        await ghes.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.failure(URLError(.notConnectedToInternet)))
         let service = makeService(dotCom: dotCom, ghes: ghes)
 
@@ -476,13 +342,10 @@ final class MultiHostPollingServiceTests: XCTestCase {
         await ghes.enqueueSections(.success([]))
         for _ in 0..<2 {
             await dotCom.enqueueSections(.success([]))
-            await dotCom.enqueueNotifications(.success(noNotifications))
         }
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.success(fetched([prY])))
         await ghes.enqueueSections(.success(fetched([prY, prZ])))
         for _ in 0..<3 {
-            await ghes.enqueueNotifications(.success(noNotifications))
         }
         let service = makeService(dotCom: dotCom, ghes: ghes)
 
@@ -512,11 +375,8 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success(fetched([prX])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.failure(URLError(.notConnectedToInternet)))
         let service = makeService(dotCom: dotCom, ghes: ghes)
 
@@ -544,18 +404,13 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let ghes = MockClient()
         // tick1: dotComで[prA, prB]
         await dotCom.enqueueSections(.success(fetched([prA, prB])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(noNotifications))
         // tick2: GHESへ切替、GHESは失敗(セクションは空表示になる)
         await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.failure(URLError(.notConnectedToInternet)))
         // tick3: dotComへ戻す。同じ[prA, prB]が返る
         await dotCom.enqueueSections(.success(fetched([prA, prB])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(noNotifications))
         let service = makeService(dotCom: dotCom, ghes: ghes)
 
         _ = await service.tick(configs: [comSection], hosts: hosts)
@@ -579,11 +434,9 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let ghes = MockClient()
         for _ in 0..<3 {
             await dotCom.enqueueSections(.success(fetched([])))
-            await dotCom.enqueueNotifications(.success(noNotifications))
         }
         await ghes.enqueueSections(.failure(GitHubClientError.rateLimited(resetAt: resetAt)))
         await ghes.enqueueSections(.success(fetched([prG])))
-        await ghes.enqueueNotifications(.success(noNotifications))
         let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
 
         let first = await service.tick(configs: configs, hosts: hosts)
@@ -619,7 +472,6 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success(fetched([prA])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         // GHES側は gh auth login --hostname 未実施 → トークン取得がTokenErrorで失敗する
         await ghes.enqueueSections(.failure(TokenError.notLoggedIn("no token")))
         let service = makeService(dotCom: dotCom, ghes: ghes)
@@ -690,15 +542,12 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let ghes = MockClient()
         // tick1: dotComは[prA]、GHESはレート制限
         await dotCom.enqueueSections(.success(fetched([prA])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.failure(GitHubClientError.rateLimited(resetAt: resetAt)))
         // tick2(GHESは猶予中でスキップ): dotComがネットワーク断 → tick全体の失敗
         await dotCom.enqueueSections(.failure(URLError(.notConnectedToInternet)))
         // tick3(reset後): 両ホスト回復。dotComは[prA, prB]
         await dotCom.enqueueSections(.success(fetched([prA, prB])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(noNotifications))
         let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
 
         _ = await service.tick(configs: [comSection], hosts: hosts)
@@ -723,10 +572,8 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success(fetched([])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.failure(GitHubClientError.unauthorized))
         await ghes.enqueueSections(.success(fetched([prG])))
-        await ghes.enqueueNotifications(.success(noNotifications))
         let recorder = HostnameRecorder()
         let service = makeService(dotCom: dotCom, ghes: ghes, refreshToken: { await recorder.record($0) })
 
@@ -747,7 +594,6 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.failure(URLError(.notConnectedToInternet)))
         let service = makeService(dotCom: dotCom, ghes: ghes)
 
@@ -770,7 +616,6 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let ghes = MockClient()
         for _ in 0..<2 {
             await dotCom.enqueueSections(.success([]))
-            await dotCom.enqueueNotifications(.success(noNotifications))
         }
         await ghes.enqueueSections(.failure(GitHubClientError.rateLimited(resetAt: resetAt)))
         let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
@@ -791,9 +636,7 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(noNotifications))
         let service = makeService(dotCom: dotCom, ghes: ghes)
 
         let outcome = await service.tick(configs: [], hosts: hosts)
@@ -807,88 +650,12 @@ final class MultiHostPollingServiceTests: XCTestCase {
 
     // MARK: - 通知のマルチホスト統合(Task 36)
 
-    func testMergesAndTagsNotificationsAcrossHostsSortedByUpdatedAt() async {
-        let t = { (offset: TimeInterval) in Date(timeIntervalSince1970: 1_700_000_000 + offset) }
-        let nCom = TestData.notification(id: "1", updatedAt: t(30))
-        let nGhesOld = TestData.notification(id: "1", updatedAt: t(10))
-        let nGhesNew = TestData.notification(id: "2", updatedAt: t(50))
-        let dotCom = MockClient()
-        let ghes = MockClient()
-        await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.updated(items: [nCom], lastModified: "LMC", pollInterval: nil)))
-        await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(.updated(items: [nGhesOld, nGhesNew], lastModified: "LMG", pollInterval: nil)))
-        let service = makeService(dotCom: dotCom, ghes: ghes)
-
-        let outcome = await service.tick(configs: [], hosts: hosts)
-
-        guard case let .updated(snapshot, _) = outcome else {
-            XCTFail("expected .updated, got \(outcome)")
-            return
-        }
-        XCTAssertEqual(snapshot.notifications.map(\.updatedAt), [t(50), t(30), t(10)], "全ホスト統合でupdatedAt降順")
-        XCTAssertEqual(snapshot.notifications.map(\.hostID), [ghesHost.id, GitHubHost.dotCom.id, ghesHost.id],
-                       "取得元ホストが帰属される")
-        XCTAssertEqual(Set(snapshot.notifications.map(\.id)).count, 3, "同じthread idでもホストが違えば別id")
-    }
-
-    func testHostFailureKeepsItsPreviousNotifications() async {
-        let nCom1 = TestData.notification(id: "C1")
-        let nCom2 = TestData.notification(id: "C2")
-        let nGhes = TestData.notification(id: "G1")
-        let dotCom = MockClient()
-        let ghes = MockClient()
-        await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.updated(items: [nCom1], lastModified: "LMC1", pollInterval: nil)))
-        await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.updated(items: [nCom1, nCom2], lastModified: "LMC2", pollInterval: nil)))
-        await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(.updated(items: [nGhes], lastModified: "LMG1", pollInterval: nil)))
-        await ghes.enqueueSections(.failure(URLError(.notConnectedToInternet)))
-        let service = makeService(dotCom: dotCom, ghes: ghes)
-
-        _ = await service.tick(configs: [], hosts: hosts)
-        let second = await service.tick(configs: [], hosts: hosts)
-
-        guard case let .updated(snapshot, events) = second else {
-            XCTFail("expected .updated, got \(second)")
-            return
-        }
-        XCTAssertEqual(Set(snapshot.notifications.map(\.threadID)), ["C1", "C2", "G1"],
-                       "失敗ホストの通知は前回分を維持し、他ホストは更新される")
-        XCTAssertEqual(events, [], "通知はイベントを生まない(通知イベントは2026-07廃止。取得レッグはTask 96で撤去)")
-    }
-
-    func testConditionalNotificationRequestsArePerHost() async {
-        let dotCom = MockClient()
-        let ghes = MockClient()
-        await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.updated(items: [], lastModified: "LMC1", pollInterval: nil)))
-        await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.notModified(pollInterval: nil)))
-        await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(.updated(items: [], lastModified: "LMG1", pollInterval: nil)))
-        await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(.notModified(pollInterval: nil)))
-        let service = makeService(dotCom: dotCom, ghes: ghes)
-
-        _ = await service.tick(configs: [], hosts: hosts)
-        _ = await service.tick(configs: [], hosts: hosts)
-
-        let dotComReceived = await dotCom.receivedIfModifiedSince
-        XCTAssertEqual(dotComReceived, [nil, "LMC1"], "Last-Modifiedはホスト別に管理する")
-        let ghesReceived = await ghes.receivedIfModifiedSince
-        XCTAssertEqual(ghesReceived, [nil, "LMG1"])
-    }
-
     func testNextTickDelayUsesEarliestDueAcrossHosts() async {
         let t0 = Date(timeIntervalSince1970: 1_800_000_000)
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(.updated(items: [], lastModified: nil, pollInterval: 300)))
         let service = makeService(dotCom: dotCom, ghes: ghes, now: { t0 })
 
         _ = await service.tick(configs: [], hosts: hosts)
@@ -915,11 +682,8 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success(fetched([])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await dotCom.enqueueSections(.success(fetched([])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.success(fetched([prG])))
-        await ghes.enqueueNotifications(.success(noNotifications))
         let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
 
         _ = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
@@ -950,12 +714,9 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let ghes = MockClient()
         for _ in 0..<3 {
             await dotCom.enqueueSections(.success(fetched([])))
-            await dotCom.enqueueNotifications(.success(noNotifications))
         }
         await ghes.enqueueSections(.success(fetched([prG])))
-        await ghes.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.success(fetched([prG, prH])))
-        await ghes.enqueueNotifications(.success(noNotifications))
         let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
 
         _ = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
@@ -983,10 +744,8 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success(fetched([prA])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await dotCom.enqueueSections(.failure(URLError(.notConnectedToInternet)))
         await ghes.enqueueSections(.success(fetched([prG])))
-        await ghes.enqueueNotifications(.success(noNotifications))
         let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
 
         _ = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
@@ -1013,7 +772,6 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let ghes = MockClient()
         for _ in 0..<2 {
             await dotCom.enqueueSections(.success(fetched([])))
-            await dotCom.enqueueNotifications(.success(noNotifications))
         }
         await ghes.enqueueSections(.failure(URLError(.notConnectedToInternet)))
         let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
@@ -1039,9 +797,7 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let ghes = MockClient()
         for _ in 0..<2 {
             await dotCom.enqueueSections(.success(fetched([])))
-            await dotCom.enqueueNotifications(.success(noNotifications))
             await ghes.enqueueSections(.success(fetched([])))
-            await ghes.enqueueNotifications(.success(noNotifications))
         }
         let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
 
@@ -1063,9 +819,7 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success(fetched([])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.success(fetched([prG])))
-        await ghes.enqueueNotifications(.success(noNotifications))
         let service = makeService(dotCom: dotCom, ghes: ghes, now: { clock.now })
 
         _ = await service.tick(configs: configs, hosts: [.dotCom, slowGhes])
@@ -1082,66 +836,6 @@ final class MultiHostPollingServiceTests: XCTestCase {
         XCTAssertEqual(events, [])
     }
 
-    func testEnrichUsesTheNotificationsOwnHostClient() async {
-        let commentURL = URL(string: "https://ghes.example.com/api/v3/repos/o/r/issues/comments/1")!
-        let nGhes = TestData.notification(id: "G1", latestCommentURL: commentURL)
-        let dotCom = MockClient()
-        let ghes = MockClient()
-        await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(noNotifications))
-        await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(.updated(items: [nGhes], lastModified: nil, pollInterval: nil)))
-        await ghes.stubComment(commentURL, result: .success(CommentExcerpt(author: "bob", body: "done")))
-        let service = makeService(dotCom: dotCom, ghes: ghes)
-
-        let outcome = await service.tick(configs: [], hosts: hosts)
-
-        guard case let .updated(snapshot, _) = outcome else {
-            XCTFail("expected .updated, got \(outcome)")
-            return
-        }
-        XCTAssertEqual(snapshot.notifications[0].commentAuthor, "bob", "コメント抜粋は帰属ホストのクライアントで取得")
-        let ghesFetches = await ghes.commentFetchCounts[commentURL]
-        XCTAssertEqual(ghesFetches, 1)
-        let dotComFetches = await dotCom.commentFetchCounts[commentURL]
-        XCTAssertNil(dotComFetches, "他ホストのクライアントでは取得しない")
-    }
-
-    func testNotModifiedHostRetainsItsCommentCacheWhileOthersUpdate() async {
-        let commentURL = URL(string: "https://ghes.example.com/api/v3/repos/o/r/issues/comments/1")!
-        let nGhes = TestData.notification(id: "G1", latestCommentURL: commentURL)
-        let dotCom = MockClient()
-        let ghes = MockClient()
-        await ghes.stubComment(commentURL, result: .success(CommentExcerpt(author: "bob", body: "done")))
-        // tick1: GHESが通知+コメント取得。tick2: GHESは304、dotComは更新(enrichが走る)。
-        // tick3: GHESが同じ通知を再送 → キャッシュが残っていれば再取得しない
-        await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.updated(items: [], lastModified: "LMC1", pollInterval: nil)))
-        await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.updated(items: [], lastModified: "LMC2", pollInterval: nil)))
-        await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.notModified(pollInterval: nil)))
-        await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(.updated(items: [nGhes], lastModified: "LMG1", pollInterval: nil)))
-        await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(.notModified(pollInterval: nil)))
-        await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(.updated(items: [nGhes], lastModified: "LMG3", pollInterval: nil)))
-        let service = makeService(dotCom: dotCom, ghes: ghes)
-
-        _ = await service.tick(configs: [], hosts: hosts)
-        _ = await service.tick(configs: [], hosts: hosts)
-        let third = await service.tick(configs: [], hosts: hosts)
-
-        guard case let .updated(snapshot, _) = third else {
-            XCTFail("expected .updated, got \(third)")
-            return
-        }
-        XCTAssertEqual(snapshot.notifications[0].commentExcerpt, "done", "抜粋は表示され続ける")
-        let fetchCount = await ghes.commentFetchCounts[commentURL]
-        XCTAssertEqual(fetchCount, 1, "304中のホストのキャッシュは他ホストの更新で消えない(再取得しない)")
-    }
-
     func testSectionWithUnknownHostShowsErrorWithoutBreakingOthers() async {
         let orphan = TestData.section(
             id: UUID(uuidString: "00000000-0000-0000-0000-000000000030")!,
@@ -1152,7 +846,6 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success(fetched([prA])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         let service = makeService(dotCom: dotCom, ghes: ghes)
 
         let outcome = await service.tick(configs: [comSection, orphan], hosts: [.dotCom])
@@ -1168,47 +861,12 @@ final class MultiHostPollingServiceTests: XCTestCase {
 
     // MARK: - 状態管理の硬化
 
-    func testNotificationOrderIsDeterministicForEqualUpdatedAt() async {
-        let t = Date(timeIntervalSince1970: 1_700_000_000)
-        let nCom = TestData.notification(id: "1", updatedAt: t)
-        let nGhes = TestData.notification(id: "1", hostID: ghesHost.id, updatedAt: t)
+    func testRemovedHostsStateIsDropped() async {
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.updated(items: [nCom], lastModified: "LMC1", pollInterval: nil)))
         await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.notModified(pollInterval: nil)))
         await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(.updated(items: [nGhes], lastModified: "LMG1", pollInterval: nil)))
-        await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(.notModified(pollInterval: nil)))
-        let service = makeService(dotCom: dotCom, ghes: ghes)
-
-        let first = await service.tick(configs: [], hosts: hosts)
-        let second = await service.tick(configs: [], hosts: hosts)
-
-        guard case let .updated(firstSnapshot, _) = first,
-              case let .updated(secondSnapshot, _) = second else {
-            XCTFail("expected .updated")
-            return
-        }
-        XCTAssertEqual(firstSnapshot.notifications.map(\.id), [nCom.id, nGhes.id].sorted(),
-                       "updatedAt同値はid順で安定させる")
-        XCTAssertEqual(firstSnapshot.notifications.map(\.id), secondSnapshot.notifications.map(\.id),
-                       "tickをまたいで順序が揺れない(無用なUI更新を防ぐ)")
-    }
-
-    func testRemovedHostsNotificationsAndStateAreDropped() async {
-        let nCom = TestData.notification(id: "C1")
-        let nGhes = TestData.notification(id: "G1", hostID: ghesHost.id)
-        let dotCom = MockClient()
-        let ghes = MockClient()
-        await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.updated(items: [nCom], lastModified: "LMC1", pollInterval: nil)))
-        await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(.notModified(pollInterval: nil)))
-        await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(.updated(items: [nGhes], lastModified: "LMG1", pollInterval: 300)))
         let service = makeService(dotCom: dotCom, ghes: ghes)
 
         _ = await service.tick(configs: [], hosts: hosts)
@@ -1218,11 +876,10 @@ final class MultiHostPollingServiceTests: XCTestCase {
             XCTFail("expected .updated, got \(second)")
             return
         }
-        XCTAssertEqual(snapshot.notifications, [nCom], "削除したホストの通知はスナップショットから消える")
         XCTAssertEqual(snapshot.hostIssues, [], "削除したホストは障害としても残らない")
         XCTAssertEqual(events, [])
         let delay = await service.nextTickDelay()
-        XCTAssertEqual(delay, 60, accuracy: 1, "削除したホストのX-Poll-Interval(300)に引きずられない")
+        XCTAssertEqual(delay, 60, accuracy: 1, "期限計算が削除したホストに引きずられない")
     }
 
     func testMismatchedSectionResultCountFallsBackToPreviousItems() async {
@@ -1237,10 +894,8 @@ final class MultiHostPollingServiceTests: XCTestCase {
             SectionFetchResult(items: [prA], errorMessage: nil),
             SectionFetchResult(items: [prB], errorMessage: nil),
         ]))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         // 2tick目は契約違反(2セクションに対して結果1件)を返す
         await dotCom.enqueueSections(.success([SectionFetchResult(items: [prC], errorMessage: nil)]))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         let service = makeService(dotCom: dotCom, ghes: ghes)
 
         _ = await service.tick(configs: [c1, c2], hosts: [.dotCom])
@@ -1260,9 +915,7 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let ghes = MockClient()
         for _ in 0..<2 {
             await dotCom.enqueueSections(.success([]))
-            await dotCom.enqueueNotifications(.success(noNotifications))
             await ghes.enqueueSections(.success([]))
-            await ghes.enqueueNotifications(.success(noNotifications))
         }
         let created = SyncCounter()
         let ghesID = ghesHost.id
@@ -1290,7 +943,6 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let clientA = MockClient()
         let clientB = MockClient()
         await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await clientA.enqueueSections(.failure(URLError(.notConnectedToInternet)))
         await clientB.enqueueSections(.failure(URLError(.notConnectedToInternet)))
         let service = PollingService(clientFor: { host in
@@ -1323,9 +975,7 @@ final class MultiHostPollingServiceTests: XCTestCase {
             SectionFetchResult(items: [], errorMessage: nil),
             SectionFetchResult(items: [], errorMessage: nil),
         ]))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(noNotifications))
         let service = makeService(dotCom: dotCom, ghes: ghes)
 
         _ = await service.tick(configs: [comSection, explicit], hosts: hosts)
@@ -1339,7 +989,6 @@ final class MultiHostPollingServiceTests: XCTestCase {
         let dotCom = MockClient()
         let ghes = MockClient()
         await dotCom.enqueueSections(.success(fetched([prA])))
-        await dotCom.enqueueNotifications(.success(noNotifications))
         await ghes.enqueueSections(.failure(GitHubClientError.unauthorized))
         let service = makeService(
             dotCom: dotCom,
@@ -1371,48 +1020,7 @@ final class MultiHostPollingServiceTests: XCTestCase {
         }
         XCTAssertEqual(snapshot.sections[0].items, [])
         XCTAssertEqual(snapshot.sections[0].errorMessage, "ホストが見つかりません")
-        XCTAssertEqual(snapshot.notifications, [])
         XCTAssertEqual(events, [])
     }
 
-    func testAssignedHostPreservesAllNotificationFields() async {
-        // assigned(to:)は手書きのフィールドコピー。フィールド追加時の欠落をここで検出する
-        let full = NotificationItem(
-            threadID: "T1",
-            title: "全フィールド",
-            repository: "o/r",
-            reason: "mention",
-            updatedAt: Date(timeIntervalSince1970: 1_700_000_000),
-            webURL: URL(string: "https://ghes.example.com/o/r/pull/1"),
-            latestCommentURL: URL(string: "https://ghes.example.com/api/v3/repos/o/r/issues/comments/9"),
-            commentAuthor: "alice",
-            commentExcerpt: "hi",
-            commentWebURL: URL(string: "https://ghes.example.com/o/r/pull/1#issuecomment-9")
-        )
-        let dotCom = MockClient()
-        let ghes = MockClient()
-        await dotCom.enqueueSections(.success([]))
-        await dotCom.enqueueNotifications(.success(noNotifications))
-        await ghes.enqueueSections(.success([]))
-        await ghes.enqueueNotifications(.success(.updated(items: [full], lastModified: nil, pollInterval: nil)))
-        let service = makeService(dotCom: dotCom, ghes: ghes)
-
-        let outcome = await service.tick(configs: [], hosts: hosts)
-
-        guard case let .updated(snapshot, _) = outcome, let item = snapshot.notifications.first else {
-            XCTFail("expected .updated with a notification, got \(outcome)")
-            return
-        }
-        XCTAssertEqual(item.hostID, ghesHost.id, "取得元ホストが帰属される")
-        XCTAssertEqual(item.threadID, full.threadID)
-        XCTAssertEqual(item.title, full.title)
-        XCTAssertEqual(item.repository, full.repository)
-        XCTAssertEqual(item.reason, full.reason)
-        XCTAssertEqual(item.updatedAt, full.updatedAt)
-        XCTAssertEqual(item.webURL, full.webURL)
-        XCTAssertEqual(item.latestCommentURL, full.latestCommentURL)
-        XCTAssertEqual(item.commentAuthor, full.commentAuthor)
-        XCTAssertEqual(item.commentExcerpt, full.commentExcerpt)
-        XCTAssertEqual(item.commentWebURL, full.commentWebURL)
-    }
 }

@@ -5,8 +5,6 @@ public protocol GitHubFetching: Sendable {
     func viewerLogin() async throws -> String
     /// `configs` と同数・同順の結果を返すこと(呼び出し側がzipで対応付ける契約)。
     func fetchSections(_ configs: [SectionConfig]) async throws -> [SectionFetchResult]
-    func fetchNotifications(ifModifiedSince: String?) async throws -> NotificationsResult
-    func fetchComment(url: URL) async throws -> CommentExcerpt
 }
 
 extension GitHubClient: GitHubFetching {}
@@ -29,14 +27,6 @@ public actor PollingService {
     /// 1ホスト分の取得結果。
     private struct HostFetch: Sendable {
         let sections: [SectionFetchResult]
-        let notifications: NotificationsResult
-    }
-
-    /// コメントキャッシュのキー。URLだけだとホストをまたいで衝突し、
-    /// あるホストが同じURLで別ホストのクライアント・キャッシュ内容を横取りできてしまう
-    private struct CommentKey: Hashable, Sendable {
-        let hostID: UUID
-        let url: URL
     }
 
     private let clientFor: @Sendable (GitHubHost) -> any GitHubFetching
@@ -53,10 +43,6 @@ public actor PollingService {
     /// 差分イベントは「同じベースライン同士」の比較に限定する(取得失敗中に空へ落ちた
     /// スナップショットを基準に、元のホストへ戻した際の全アイテム再通知を防ぐ)
     private var snapshotBaselines: [UUID: String] = [:]
-    /// 通知の条件付きリクエスト用Last-Modified(ホスト単位)
-    private var lastModified: [UUID: String] = [:]
-    /// サーバのX-Poll-Interval(ホスト単位。ホスト間隔との大きい方を期限計算に使う)
-    private var serverPollInterval: [UUID: Int] = [:]
     /// レート制限による取得延期(ホスト単位。他ホストはスキップしない)
     private var deferUntil: [UUID: Date] = [:]
     /// ホスト別の最終取得試行時刻(成功・失敗を問わず)。ホスト別間隔のスケジューリングに使う
@@ -69,9 +55,6 @@ public actor PollingService {
     private var plannedFetch: Set<UUID>?
     /// 直近のtickに渡されたホスト一覧(nextTickDelayの期限計算に使う)
     private var knownHosts: [GitHubHost] = []
-    /// 通知詳細のキャッシュ(帰属ホスト+コメントURL単位)。失敗したURLはリトライしない。
-    private var commentCache: [CommentKey: CommentExcerpt] = [:]
-    private var failedCommentURLs: Set<CommentKey> = []
 
     public init(
         clientFor: @escaping @Sendable (GitHubHost) -> any GitHubFetching,
@@ -99,10 +82,8 @@ public actor PollingService {
     public func tick(configs: [SectionConfig], hosts: [GitHubHost] = [.dotCom]) async -> TickOutcome {
         let hostByID = Dictionary(hosts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
-        // 一覧から消えたホストの持ち越し状態は破棄する(条件付きリクエスト・レート制限延期・
+        // 一覧から消えたホストの持ち越し状態は破棄する(レート制限延期・
         // スケジュール・クライアントを残さない。期限計算も削除済みホストに引きずられなくなる)
-        lastModified = lastModified.filter { hostByID[$0.key] != nil }
-        serverPollInterval = serverPollInterval.filter { hostByID[$0.key] != nil }
         deferUntil = deferUntil.filter { hostByID[$0.key] != nil }
         lastFetchedAt = lastFetchedAt.filter { hostByID[$0.key] != nil }
         lastError = lastError.filter { hostByID[$0.key] != nil }
@@ -120,7 +101,7 @@ public actor PollingService {
 
         // 取得対象の選定。レート制限延期中のホストはAPIを呼ばない。
         // それ以外は「計画対象(nextTickDelayが立てた予定)・期限到来・未取得」のホストだけ取得し、
-        // 期限前のホストはスキップして前回値を保持する(通知はセクションの有無に関わらず対象)。
+        // 期限前のホストはスキップして前回値を保持する。
         // 計画なし(初回・invalidateSchedule後・直接呼び出し)は従来通り全ホストを取得する
         let plan = plannedFetch
         plannedFetch = nil
@@ -138,20 +119,18 @@ public actor PollingService {
             fetchTargets.append(host)
         }
 
-        // ホスト単位で並列取得(各ホスト内はセクション → 通知の順)
+        // ホスト単位で並列取得
         var fetches: [UUID: HostFetch] = [:]
         let results = await withTaskGroup(of: (UUID, Result<HostFetch, TickError>).self) { group in
             for host in fetchTargets {
                 let client = client(for: host)
                 let hostConfigs = configsByHost[host.id] ?? []
-                let ifModifiedSince = lastModified[host.id]
                 let refreshToken = refreshToken
                 group.addTask {
                     let result = await Self.fetchHost(
                         client: client,
                         hostname: host.hostname,
                         configs: hostConfigs,
-                        ifModifiedSince: ifModifiedSince,
                         refreshToken: refreshToken
                     )
                     return (host.id, result)
@@ -185,7 +164,7 @@ public actor PollingService {
             return .failed(Self.worstError(hostByID.keys.compactMap { lastError[$0] }))
         }
 
-        let (snapshot, events) = await apply(
+        let (snapshot, events) = apply(
             configs: configs,
             hostByID: hostByID,
             configsByHost: configsByHost,
@@ -215,7 +194,7 @@ public actor PollingService {
     }
 
     private func interval(of host: GitHubHost) -> TimeInterval {
-        max(host.pollInterval, TimeInterval(serverPollInterval[host.id] ?? 0))
+        host.pollInterval
     }
 
     private func nextAttempt(of host: GitHubHost) -> Date {
@@ -247,20 +226,17 @@ public actor PollingService {
         client: any GitHubFetching,
         hostname: String,
         configs: [SectionConfig],
-        ifModifiedSince: String?,
         refreshToken: @Sendable (String) async throws -> Void
     ) async -> Result<HostFetch, TickError> {
-        func fetchBoth() async throws -> HostFetch {
-            let sections = try await client.fetchSections(configs)
-            let notifications = try await client.fetchNotifications(ifModifiedSince: ifModifiedSince)
-            return HostFetch(sections: sections, notifications: notifications)
+        func fetch() async throws -> HostFetch {
+            HostFetch(sections: try await client.fetchSections(configs))
         }
         do {
-            return .success(try await fetchBoth())
+            return .success(try await fetch())
         } catch GitHubClientError.unauthorized {
             do {
                 try await refreshToken(hostname)
-                return .success(try await fetchBoth())
+                return .success(try await fetch())
             } catch {
                 return .failure(Self.tickError(for: error))
             }
@@ -331,36 +307,7 @@ public actor PollingService {
         configsByHost: [UUID: [SectionConfig]],
         fetches: [UUID: HostFetch],
         hostErrors: [UUID: TickError]
-    ) async -> (Snapshot, [Event]) {
-        // 通知: ホストごとに 更新/304/失敗 を判定し、全ホスト分を統合する。
-        // 失敗・スキップ・304のホストは前回分を維持(充実化済み)。一覧から消えたホストの分は落ちる
-        let previousNotifications = previousSnapshot?.notifications ?? []
-        var keptNotifications: [NotificationItem] = []
-        var updatedGroups: [(hostID: UUID, client: any GitHubFetching, items: [NotificationItem])] = []
-        for host in hostByID.values {
-            switch fetches[host.id]?.notifications {
-            case .none:
-                keptNotifications += previousNotifications.filter { $0.hostID == host.id }
-            case let .notModified(pollInterval):
-                keptNotifications += previousNotifications.filter { $0.hostID == host.id }
-                serverPollInterval[host.id] = pollInterval ?? serverPollInterval[host.id]
-            case let .updated(newItems, newLastModified, pollInterval):
-                // RESTデコード時はホストを知らないため、ここで取得元ホストを帰属させる
-                updatedGroups.append((host.id, client(for: host), newItems.map { $0.assigned(to: host.id) }))
-                lastModified[host.id] = newLastModified ?? lastModified[host.id]
-                serverPollInterval[host.id] = pollInterval ?? serverPollInterval[host.id]
-            }
-        }
-        let enrichedNew = await enrich(
-            updatedGroups,
-            retained: Set(keptNotifications.compactMap { item in
-                item.latestCommentURL.map { CommentKey(hostID: item.hostID, url: $0) }
-            })
-        )
-        // updatedAt同値はidで安定化する(不安定ソートによるtickごとの順序揺れ=無用なUI更新を防ぐ)
-        let notificationItems = (keptNotifications + enrichedNew)
-            .sorted { $0.updatedAt == $1.updatedAt ? $0.id < $1.id : $0.updatedAt > $1.updatedAt }
-
+    ) -> (Snapshot, [Event]) {
         // セクション単位の取得結果(取得成功したホストの分だけ)をconfigに対応付ける
         var resultByConfigID: [UUID: SectionFetchResult] = [:]
         for (hostID, hostConfigs) in configsByHost {
@@ -439,7 +386,7 @@ public actor PollingService {
             }
             .sorted { $0.hostname < $1.hostname }
 
-        let snapshot = Snapshot(sections: sections, notifications: notificationItems, hostIssues: hostIssues)
+        let snapshot = Snapshot(sections: sections, hostIssues: hostIssues)
 
         // 前回スナップショットのitemsが現在のホスト+クエリの取得結果でないセクションは
         // 差分の対象から外す → 「新しくマッチした」の基準は変更後に初めて成功した取得結果になる。
@@ -456,77 +403,5 @@ public actor PollingService {
         let events = SnapshotDiff.events(old: effectiveOld, new: snapshot, configs: configs)
         previousSnapshot = snapshot
         return (snapshot, events)
-    }
-
-    /// 通知に最新コメントの抜粋を充填する。帰属ホスト+コメントURL単位でキャッシュし、
-    /// 未取得分だけ帰属ホストのクライアントで並列取得する。
-    /// 失敗はそのまま(表示は従来通り)でリトライしない。
-    /// `retained` は今回更新のなかったホストの現役キー(キャッシュを消さないために渡す)。
-    private func enrich(
-        _ groups: [(hostID: UUID, client: any GitHubFetching, items: [NotificationItem])],
-        retained: Set<CommentKey>
-    ) async -> [NotificationItem] {
-        var clientByKey: [CommentKey: any GitHubFetching] = [:]
-        for group in groups {
-            for url in group.items.compactMap(\.latestCommentURL) {
-                clientByKey[CommentKey(hostID: group.hostID, url: url)] = group.client
-            }
-        }
-        let currentKeys = Set(clientByKey.keys).union(retained)
-        let pending = Set(clientByKey.keys).subtracting(commentCache.keys).subtracting(failedCommentURLs)
-
-        if !pending.isEmpty {
-            let fetched = await withTaskGroup(of: (CommentKey, CommentExcerpt?).self) { group in
-                for key in pending {
-                    guard let client = clientByKey[key] else { continue }
-                    group.addTask { (key, try? await client.fetchComment(url: key.url)) }
-                }
-                var results: [(CommentKey, CommentExcerpt?)] = []
-                for await result in group {
-                    results.append(result)
-                }
-                return results
-            }
-            for (key, excerpt) in fetched {
-                if let excerpt {
-                    commentCache[key] = excerpt
-                } else {
-                    failedCommentURLs.insert(key)
-                }
-            }
-        }
-
-        // 既読になった通知の分は捨ててキャッシュの成長を抑える
-        commentCache = commentCache.filter { currentKeys.contains($0.key) }
-        failedCommentURLs = failedCommentURLs.intersection(currentKeys)
-
-        return groups.flatMap(\.items).map { item in
-            guard let url = item.latestCommentURL,
-                  let excerpt = commentCache[CommentKey(hostID: item.hostID, url: url)] else { return item }
-            var enriched = item
-            enriched.commentAuthor = excerpt.author
-            enriched.commentExcerpt = excerpt.body
-            enriched.commentWebURL = excerpt.htmlURL
-            return enriched
-        }
-    }
-}
-
-private extension NotificationItem {
-    /// 取得元ホストを付け替えたコピー。
-    func assigned(to hostID: UUID) -> NotificationItem {
-        NotificationItem(
-            threadID: threadID,
-            hostID: hostID,
-            title: title,
-            repository: repository,
-            reason: reason,
-            updatedAt: updatedAt,
-            webURL: webURL,
-            latestCommentURL: latestCommentURL,
-            commentAuthor: commentAuthor,
-            commentExcerpt: commentExcerpt,
-            commentWebURL: commentWebURL
-        )
     }
 }

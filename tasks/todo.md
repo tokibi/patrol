@@ -1697,16 +1697,17 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `GitHubClient.fetchNotifications` / `NotificationsResult` / `NotificationItem` / `Snapshot.notifications` と、PollingService の通知取得レッグ・コメント詳細の充填(enrich + CommentKey キャッシュ)・条件付きリクエスト状態(If-Modified-Since / X-Poll-Interval)を削除する。ポーリングはホストあたりGraphQL 1リクエストになる。
 
 **Acceptance criteria:**
-- [ ] Core に NotificationItem / NotificationsResult / fetchNotifications が存在しない
-- [ ] `Snapshot` が notifications を持たない
-- [ ] PollingService の tick がGraphQL 1本だけを発行する(通知REST・充填リクエストなし)
+- [x] Core に NotificationItem / NotificationsResult / fetchNotifications / fetchComment / CommentExcerpt が存在しない(Notifications.swiftごと削除)
+- [x] `Snapshot` が notifications を持たない
+- [x] PollingService の tick がGraphQL 1本だけを発行する(通知REST・充填リクエスト・If-Modified-Since・X-Poll-Interval状態なし)
 
 **Verification:**
-- [ ] `cd Core && swift test` 全件パス + ビルド成功 + アプリ再起動(ポーリング継続・フィード表示を確認)
+- [x] `cd Core && swift test` 全件パス(141テスト。通知専用の21テストを削除)+ ビルド成功 + アプリ再起動
+- [ ] ポーリング継続・フィード表示の実データ確認(Checkpoint 16でユーザー実施)
 
-**Dependencies:** Task 95 / **Files:** `Core/Sources/Core/Models.swift`, `Core/Sources/Core/GitHubClient/`, `Core/Sources/Core/Polling/PollingService.swift`, テスト(GitHubClientTests/PollingServiceTests/NotificationsTests削除含む) / **Scope:** L
+**Dependencies:** Task 95 / **Files:** `Core/Sources/Core/Models.swift`, `Core/Sources/Core/GitHubClient/`(Notifications.swift削除), `Core/Sources/Core/Polling/PollingService.swift`, `App/AppController.swift`, テスト(NotificationsTests削除・PollingServiceTests/ModelsTests改修) / **Scope:** L
 
-- [ ] 完了 → コミット: `refactor: remove the REST notification pipeline`
+- [x] 完了 → コミット: `refactor: remove the REST notification pipeline`
 
 ### Task 97: ホストの新着通知トグル撤去 + docs整合(2026-07-28追加)
 
