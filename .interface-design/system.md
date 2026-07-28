@@ -88,6 +88,6 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 ## macOS固有の注意(ハマりどころ)
 
 - `MenuBarExtra(.window)` はコンテンツの理想サイズでウィンドウを決める。**ScrollViewは固定高さ必須**(maxHeightだけだと高さ0に潰れる)
-- LSUIElementアプリはウィンドウを開く前に `NSApp.activate(ignoringOtherApps: true)` しないと背面に開く
+- LSUIElementアプリのパネルは `.nonactivatingPanel` でパネル単体にキーを取らせる。`NSApp.activate()` はcooperative activation(macOS 14+)で拒否され得て、「キー扱いだが非アクティブ」の宙吊り状態になるとパネル内クリックでdeactivate→キー喪失→誤closeが起きる(2026-07-28実測)
 - sticky header(`pinnedViews`)は背景がポップオーバーの色と合わず視覚事故になる。固定ゾーン方式を使う
 - 旧・通知由来の行のreasonは日本語化テーブル(`PopoverView.timelineKindLabel`)を通す

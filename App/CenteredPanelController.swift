@@ -33,8 +33,11 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
         let panel = self.panel ?? makePanel()
         self.panel = panel
         position(panel, size: panel.frame.size)
-        // LSUIElementのアプリは非アクティブのままだとパネルにキーフォーカスが来ない
-        NSApp.activate()
+        // アプリはアクティブにしない(nonactivatingPanelがパネル単体でキーを取る)。
+        // NSApp.activate()はcooperative activation(macOS 14+)で前面アプリが譲らないと
+        // 拒否され、「キー扱いだが非アクティブ」の宙吊り状態になる。その状態で
+        // パネル内をクリックするとAppKitが活性状態を整合し直す過程でdeactivateが
+        // 届き、キー喪失→closeが誤発火する(2026-07-28の実測)
         panel.makeKeyAndOrderFront(nil)
     }
 
@@ -65,7 +68,10 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
             // sizingOptionsを空にするとfittingSizeが使えないため、初期サイズは
             // 保存済みペイン幅から導出する(表示後はonGeometryChangeが追従させる)
             contentRect: NSRect(origin: .zero, size: PopoverView.initialPreferredSize()),
-            styleMask: [.borderless],
+            // nonactivatingPanel: アプリをアクティブにせずパネル自身がキーフォーカスを
+            // 取る(Spotlightと同じ)。キー入力はキーウィンドウに配送されるため
+            // アプリが非アクティブでもテキスト入力・ESCは機能する
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
