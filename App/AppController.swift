@@ -21,7 +21,7 @@ final class AppController: NSObject {
         static let restBaseURL = "restBaseURL"                      // String(同上)
         static let notifyNewNotification = "notifyNewNotification"  // Bool(旧全体設定。通知系統の廃止(Phase 18)後は削除のみ)
         static let collapsedSections = "collapsedSections"          // [String](折りたたみ中のセクションid)
-        static let collapsedSidebarChannels = "collapsedSidebarChannels"  // [String](旧サイドバーグループ折りたたみ。チャンネル常時展開化(Phase 17)後は未使用)
+        static let collapsedSidebarChannels = "collapsedSidebarChannels"  // [String](折りたたみ中のサイドバーグループ。チャンネルのuuidString)
         static let collapsedNotificationHosts = "collapsedNotificationHosts"  // [String](旧通知タブのホスト折りたたみ。タブ廃止後は未使用)
         static let notificationGroupHeights = "notificationGroupHeights"  // [String: Double](旧通知タブのグループ高さ配分。タブ廃止後は未使用)
         static let notificationsPaneVisible = "notificationsPaneVisible"  // Bool(旧2ペイン開閉。rightPane*への初回移行にのみ読む)

@@ -21,6 +21,10 @@ struct PopoverView: View {
     @State private var collapsedSectionIDs: Set<String> = Set(
         UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSections) ?? []
     )
+    /// 折りたたみ中のサイドバーグループ(チャンネルのuuidString)
+    @State private var collapsedSidebarGroupIDs: Set<String> = Set(
+        UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedSidebarChannels) ?? []
+    )
     @State private var dropTargetID: String?
     /// 行ターゲットの下半分にいる(= 対象の後ろに挿入する)
     @State private var dropAfterTarget = false
@@ -55,13 +59,21 @@ struct PopoverView: View {
                     if screen == .settings {
                         settingsPane
                     } else {
-                        workColumn
-                        if rightPaneVisible {
-                            ResizableDivider(
-                                onDrag: { resizeRightPaneBoundary(by: $0) },
-                                onCommit: endPaneDrag
-                            )
-                            rightPane
+                        // フィードとアクティビティは同じチャンネルにスコープされる。
+                        // その同属を1本の共有バーで示す(バーの下の2ペイン=このチャンネルの中身)
+                        VStack(spacing: 0) {
+                            channelContextBar
+                            Divider()
+                            HStack(alignment: .top, spacing: 0) {
+                                workColumn
+                                if rightPaneVisible {
+                                    ResizableDivider(
+                                        onDrag: { resizeRightPaneBoundary(by: $0) },
+                                        onCommit: endPaneDrag
+                                    )
+                                    rightPane
+                                }
+                            }
                         }
                     }
                 }
@@ -174,7 +186,8 @@ struct PopoverView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // サイドバーの見出し。並んでいるのはフィルタ定義そのもの(中央ペインの「フィード」と役割を分ける)
+            // サイドバーの見出し。並んでいるのはフィルタ定義そのもの。
+            // 高さ38はチャンネルバーと揃える(同じ14ptテキストの中央揃えでベースラインも一致する)
             HStack(spacing: 6) {
                 Image(systemName: "line.3.horizontal.decrease")
                     .font(.system(size: 12))
@@ -187,72 +200,96 @@ struct PopoverView: View {
                 Spacer()
             }
             .padding(.horizontal, 14)
-            .padding(.top, 12)
-            .padding(.bottom, 6)
+            .frame(height: 38)
             ScrollView {
                 // 通常のVStack。LazyVStackは macOS 26.5 でスクロールバーのknobドラッグ中に
                 // LazyLayoutViewCache.updateItemPhasesがpropagate_dirtyの連鎖から収束せず、
                 // メインスレッドがGraphHost.flushTransactions()に張り付くlivelockを起こす
                 // (docs/freeze-diagnostics.md)。項目数は最大でも数十のためVStackで十分
-                VStack(alignment: .leading, spacing: 1) {
+                // グループはツリーとして示す: チャンネル行の開閉シェブロン+
+                // フィルタ列の左に垂直レール(親アイコンの真下)。
+                // 包含が線で明示されるので、カード(色面)や大きな余白には頼らない
+                VStack(alignment: .leading, spacing: 8) {
                     let groups = channelGroups(state.configs)
                     ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
                         let key = Self.groupKey(group.channel)
-                        SidebarChannelRow(
-                            channel: group.channel,
-                            isSelected: group.channel?.id == state.effectiveSelectedChannelID,
-                            canAddFilter: state.configs.count < SectionConfig.maxSections,
-                            onSelect: {
-                                guard let channel = group.channel else { return }
-                                state.setSelectedChannel(channel.id)
-                            },
-                            onAddFilter: {
-                                guard let channel = group.channel else { return }
-                                addSection(to: channel.id)
-                            }
-                        )
-                            .background(GeometryReader { geometry in
-                                Color.clear.preference(
-                                    key: SidebarRowFramePreference.self,
-                                    value: ["header:\(key)": geometry.frame(in: .named("sidebarDrop"))]
-                                )
-                            })
-                            .overlay(alignment: .bottom) {
-                                // 見出しへのドロップ = グループ先頭への挿入なので、線は下辺に出す
-                                if draggingSectionID != nil, dropTargetID == "header:\(key)" {
-                                    RoundedRectangle(cornerRadius: 1)
-                                        .fill(Color.accentColor)
-                                        .frame(height: 2)
+                        VStack(alignment: .leading, spacing: 1) {
+                            SidebarChannelRow(
+                                channel: group.channel,
+                                isSelected: group.channel?.id == state.effectiveSelectedChannelID,
+                                isCollapsed: collapsedSidebarGroupIDs.contains(key),
+                                canAddFilter: state.configs.count < SectionConfig.maxSections,
+                                onSelect: {
+                                    guard let channel = group.channel else { return }
+                                    state.setSelectedChannel(channel.id)
+                                },
+                                onToggleCollapse: { toggleSidebarGroup(key) },
+                                onAddFilter: {
+                                    guard let channel = group.channel else { return }
+                                    addSection(to: channel.id)
                                 }
-                            }
-                        ForEach(group.configs) { config in
-                            SidebarRow(
-                                config: config,
-                                count: sectionItems(config.id).count,
-                                hostIssueMessage: hostIssueMessage(for: config),
-                                onSelect: { jumpToSection(config) },
-                                onEdit: { openEditor(config.id) },
-                                onToggleVisibility: { toggleVisibility(config.id) }
                             )
-                            // フィルタはチャンネルの中身。子テキストの左端を親チャンネル名の左端に揃える
-                            // (アイコン列14 + spacing 6 = 20。ツリーの入れ子を見た目で示す)
-                            .padding(.leading, 20)
-                            .opacity(draggingSectionID == config.id.uuidString ? 0.5 : 1)
-                            .background(GeometryReader { geometry in
-                                Color.clear.preference(
-                                    key: SidebarRowFramePreference.self,
-                                    value: [config.id.uuidString: geometry.frame(in: .named("sidebarDrop"))]
-                                )
-                            })
-                            .overlay {
-                                if let edge = dropIndicatorEdge(for: config) {
-                                    RoundedRectangle(cornerRadius: 1)
-                                        .fill(Color.accentColor)
-                                        .frame(height: 2)
-                                        .frame(
-                                            maxHeight: .infinity,
-                                            alignment: edge == .bottom ? .bottom : .top
+                                .background(GeometryReader { geometry in
+                                    Color.clear.preference(
+                                        key: SidebarRowFramePreference.self,
+                                        value: ["header:\(key)": geometry.frame(in: .named("sidebarDrop"))]
+                                    )
+                                })
+                                .overlay(alignment: .bottom) {
+                                    // 見出しへのドロップ = グループ先頭への挿入なので、線は下辺に出す
+                                    if draggingSectionID != nil, dropTargetID == "header:\(key)" {
+                                        RoundedRectangle(cornerRadius: 1)
+                                            .fill(Color.accentColor)
+                                            .frame(height: 2)
+                                    }
+                                }
+                            if !collapsedSidebarGroupIDs.contains(key) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    ForEach(group.configs) { config in
+                                        SidebarRow(
+                                            config: config,
+                                            count: sectionItems(config.id).count,
+                                            hostIssueMessage: hostIssueMessage(for: config),
+                                            onSelect: { jumpToSection(config) },
+                                            onEdit: { openEditor(config.id) },
+                                            onToggleVisibility: { toggleVisibility(config.id) }
                                         )
+                                        // 子はシェブロン列の右隣から始める(テキスト左端=20+行pad8=28)。
+                                        // 包含はレールが語るので、親名(48)まで下げない
+                                        .padding(.leading, 20)
+                                        .opacity(draggingSectionID == config.id.uuidString ? 0.5 : 1)
+                                        .background(GeometryReader { geometry in
+                                            Color.clear.preference(
+                                                key: SidebarRowFramePreference.self,
+                                                value: [config.id.uuidString: geometry.frame(in: .named("sidebarDrop"))]
+                                            )
+                                        })
+                                        .overlay {
+                                            if let edge = dropIndicatorEdge(for: config) {
+                                                RoundedRectangle(cornerRadius: 1)
+                                                    .fill(Color.accentColor)
+                                                    .frame(height: 2)
+                                                    .frame(
+                                                        maxHeight: .infinity,
+                                                        alignment: edge == .bottom ? .bottom : .top
+                                                    )
+                                            }
+                                        }
+                                    }
+                                }
+                                // レールは親の開閉シェブロンの中心(行pad8+シェブロン列14の中央=15)
+                                // から下ろす。子テキスト(28)との間隔は12。
+                                // 選択中チャンネルのレールは濃くする(選択の表現。背景色は使わない)
+                                .overlay(alignment: .leading) {
+                                    RoundedRectangle(cornerRadius: 1)
+                                        .fill(
+                                            group.channel?.id == state.effectiveSelectedChannelID
+                                                ? AnyShapeStyle(.secondary)
+                                                : AnyShapeStyle(.quaternary)
+                                        )
+                                        .frame(width: 2)
+                                        .padding(.leading, 14)
+                                        .padding(.vertical, 3)
                                 }
                             }
                         }
@@ -297,6 +334,19 @@ struct PopoverView: View {
             .padding(6)
         }
         .frame(width: sidebarWidth)
+    }
+
+    /// グループ開閉のトグル。状態は再起動後も維持する
+    private func toggleSidebarGroup(_ key: String) {
+        withAnimation(.easeOut(duration: 0.15)) {
+            if !collapsedSidebarGroupIDs.insert(key).inserted {
+                collapsedSidebarGroupIDs.remove(key)
+            }
+        }
+        UserDefaults.standard.set(
+            Array(collapsedSidebarGroupIDs),
+            forKey: AppController.DefaultsKey.collapsedSidebarChannels
+        )
     }
 
     /// フィルタの取得元ホストに障害があれば、その注記メッセージを返す(行のアイコン表示用)
@@ -517,30 +567,43 @@ struct PopoverView: View {
     // MARK: - Columns
 
     /// 左列: 単一のスクロール領域にセクションを設定順にグループ表示。
-    /// 見出しクリックで折りたたみでき、状態はUserDefaultsに記憶される。
-    /// 件数は出さない — 各フィルタ見出しに件数があり、複数フィルタに重複マッチした
-    /// アイテムを含む合計は誤解を招くため。
-    /// ヘッダ右端に右ペイン(アクティビティ)の開閉ボタンを置く。
-    private var workColumn: some View {
-        VStack(spacing: 0) {
-            zoneHeader(
-                title: "フィード",
-                symbolName: "list.bullet",
-                countText: nil
-            ) {
-                RightPaneToggleButton(isOn: rightPaneVisible) {
-                    withAnimation(.easeOut(duration: 0.15)) {
-                        rightPaneVisible.toggle()
-                    }
-                    UserDefaults.standard.set(
-                        rightPaneVisible,
-                        forKey: AppController.DefaultsKey.rightPaneVisible
-                    )
+    /// フィードとアクティビティにまたがる共有バー。選択中チャンネルの名前を掲げ、
+    /// 下の2ペインがまとめてこのチャンネルにスコープされていることを示す。
+    /// 名前は14/semibold/primary — 配下の役割見出し(13/semibold/secondary)の一段上を
+    /// サイズ・ウェイト・明度の三軸で作る。高さ38はサイドバー見出しと揃える(上端の帯を1本に)。
+    /// 右端に右ペイン(アクティビティ)の開閉ボタンを置く(スコープ全体の操作なのでバーに属する)
+    private var channelContextBar: some View {
+        let channel = state.channels.first { $0.id == state.effectiveSelectedChannelID }
+        return HStack(spacing: 6) {
+            Image(systemName: channel?.symbolName ?? ChannelConfig.defaultSymbolName)
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+            Text(channel?.name ?? "—")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            RightPaneToggleButton(isOn: rightPaneVisible) {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    rightPaneVisible.toggle()
                 }
+                UserDefaults.standard.set(
+                    rightPaneVisible,
+                    forKey: AppController.DefaultsKey.rightPaneVisible
+                )
             }
-            workColumnScrollView
         }
-        .frame(width: workColumnWidth)
+        .padding(.horizontal, 14)
+        .frame(height: 38)
+    }
+
+    /// フィード列。役割見出しは持たない — 文脈はチャンネルバーが掲げており、
+    /// 主内容の列にラベルは不要(フィルタグループ見出しから直接始める)。
+    /// 列全体の件数も出さない — 各フィルタ見出しに件数があり、複数フィルタに
+    /// 重複マッチしたアイテムを含む合計は誤解を招くため。
+    private var workColumn: some View {
+        workColumnScrollView
+            .frame(width: workColumnWidth)
     }
 
     private var workColumnScrollView: some View {
@@ -1354,26 +1417,41 @@ private struct SidebarNavRow: View {
 }
 
 /// サイドバー最上位のチャンネル行。クリックで選択し、フィード・アクティビティの
-/// 表示スコープをそのチャンネルに切り替える。ホバーで右端に「+」(フィルタ追加)。
+/// 表示スコープをそのチャンネルに切り替える。先頭のシェブロンで配下フィルタを開閉、
+/// ホバーで右端に「+」(フィルタ追加)。
 /// nilチャンネルは削除済みチャンネルを参照するフィルタの受け皿(選択・追加は不可)。
 private struct SidebarChannelRow: View {
     let channel: ChannelConfig?
     let isSelected: Bool
+    let isCollapsed: Bool
     let canAddFilter: Bool
     let onSelect: () -> Void
+    let onToggleCollapse: () -> Void
     let onAddFilter: () -> Void
 
     @State private var isHovering = false
 
     var body: some View {
         HStack(spacing: 6) {
+            // 開閉トグル(行クリック=選択と役割を分ける。内側Buttonが行タップより優先される)
+            Button(action: onToggleCollapse) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                    .rotationEffect(isCollapsed ? .zero : .degrees(90))
+                    .frame(width: 14)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(isCollapsed ? "フィルタを表示" : "フィルタを隠す")
             Image(systemName: channel?.symbolName ?? "questionmark.circle.dashed")
                 .font(.system(size: 12))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .frame(width: 14)
+            // 選択は背景ではなくウェイトと明度で示す(レールの濃さと合わせて「今ここ」を作る)
             Text(channel?.name ?? "不明なチャンネル")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .lineLimit(1)
             Spacer(minLength: 4)
             if isHovering, canAddFilter, channel != nil {
@@ -1393,13 +1471,11 @@ private struct SidebarChannelRow: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .contentShape(Rectangle())
-        // クリック=選択(内側の+ボタンが優先される)
+        // クリック=選択(内側のシェブロン/+ボタンが優先される)
         .onTapGesture(perform: onSelect)
-        // 選択は状態、ホバーは操作誘導。SidebarNavRowと同じグレー2段(色=要行動の原則で彩色しない)
+        // 背景はホバーのみ(選択の表現はテキストとレールが担う)
         .background(
-            isSelected
-                ? Color.primary.opacity(0.09)
-                : (isHovering ? Color.primary.opacity(0.06) : Color.clear),
+            isHovering ? Color.primary.opacity(0.06) : Color.clear,
             in: RoundedRectangle(cornerRadius: 6)
         )
         .onHover { isHovering = $0 }
