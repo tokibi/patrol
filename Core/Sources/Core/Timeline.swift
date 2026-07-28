@@ -19,6 +19,11 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
     public let kind: Kind
     /// 通知由来のイベントはフィルタに属さないためnil
     public let sectionName: String?
+    /// 記録時点の所属チャンネル。通知由来・削除済みチャンネル参照はnil。
+    /// スナップショット導入(Phase 17)前の保存データもnilでデコードされる
+    public let channelID: UUID?
+    /// 記録時点のチャンネル名(改名・削除に耐える)
+    public let channelName: String?
     public let title: String
     /// "owner/name" 形式
     public let repository: String
@@ -36,6 +41,8 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         occurredAt: Date,
         kind: Kind,
         sectionName: String?,
+        channelID: UUID? = nil,
+        channelName: String? = nil,
         title: String,
         repository: String,
         number: Int?,
@@ -48,6 +55,8 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         self.occurredAt = occurredAt
         self.kind = kind
         self.sectionName = sectionName
+        self.channelID = channelID
+        self.channelName = channelName
         self.title = title
         self.repository = repository
         self.number = number
@@ -57,20 +66,29 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         self.commentExcerpt = commentExcerpt
     }
 
-    /// 差分イベントからの変換。
+    /// 差分イベントからの変換。PR/issue系は発生元フィルタの所属チャンネルを記録時点の値で
+    /// スナップショットする(一覧に無いid=削除済み参照はnil帰属)。
     /// `.newNotification` は開き先URLを導出できない場合のみnil(記録しても行動できないため)。
-    public static func make(from event: Event, at date: Date, id: UUID = UUID()) -> TimelineEvent? {
+    public static func make(
+        from event: Event, at date: Date, channels: [ChannelConfig], id: UUID = UUID()
+    ) -> TimelineEvent? {
+        func channel(for section: SectionConfig) -> ChannelConfig? {
+            channels.first { $0.id == section.channelID }
+        }
         switch event {
         case let .newMatch(section, item):
             switch item {
             case let .pullRequest(pr):
-                return make(id: id, at: date, kind: .newMatch, section: section, pr: pr)
+                return make(id: id, at: date, kind: .newMatch, section: section, channel: channel(for: section), pr: pr)
             case let .issue(issue):
+                let channel = channel(for: section)
                 return TimelineEvent(
                     id: id,
                     occurredAt: date,
                     kind: .newMatch,
                     sectionName: section.name,
+                    channelID: channel?.id,
+                    channelName: channel?.name,
                     title: issue.title,
                     repository: issue.repository,
                     number: issue.number,
@@ -78,13 +96,13 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
                 )
             }
         case let .ciFailed(section, pr):
-            return make(id: id, at: date, kind: .ciFailed, section: section, pr: pr)
+            return make(id: id, at: date, kind: .ciFailed, section: section, channel: channel(for: section), pr: pr)
         case let .ciRecovered(section, pr):
-            return make(id: id, at: date, kind: .ciRecovered, section: section, pr: pr)
+            return make(id: id, at: date, kind: .ciRecovered, section: section, channel: channel(for: section), pr: pr)
         case let .reviewApproved(section, pr):
-            return make(id: id, at: date, kind: .reviewApproved, section: section, pr: pr)
+            return make(id: id, at: date, kind: .reviewApproved, section: section, channel: channel(for: section), pr: pr)
         case let .changesRequested(section, pr):
-            return make(id: id, at: date, kind: .changesRequested, section: section, pr: pr)
+            return make(id: id, at: date, kind: .changesRequested, section: section, channel: channel(for: section), pr: pr)
         case let .newNotification(item):
             guard let url = item.commentWebURL ?? item.webURL else { return nil }
             return TimelineEvent(
@@ -104,13 +122,16 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
     }
 
     private static func make(
-        id: UUID, at date: Date, kind: Kind, section: SectionConfig, pr: PullRequest
+        id: UUID, at date: Date, kind: Kind,
+        section: SectionConfig, channel: ChannelConfig?, pr: PullRequest
     ) -> TimelineEvent {
         TimelineEvent(
             id: id,
             occurredAt: date,
             kind: kind,
             sectionName: section.name,
+            channelID: channel?.id,
+            channelName: channel?.name,
             title: pr.title,
             repository: pr.repository,
             number: pr.number,

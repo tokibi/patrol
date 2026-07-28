@@ -1492,20 +1492,20 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 ### Task 85: TimelineEvent にチャンネルスナップショットを追加(2026-07-27追加)
 
-**Description:** `TimelineEvent` に `channelID: UUID?` と `channelName: String?` を追加し、イベント生成時に発生元フィルタの所属チャンネルの現在値をスナップショットする。旧データ(2フィールドとも欠落)はデコード時に nil として読める。UIから参照する経路は Task 89 で作る(この Task はデータ層のみ)。
+**Description:** `TimelineEvent` に `channelID: UUID?` と `channelName: String?` を追加し、イベント生成時に発生元フィルタの所属チャンネルの現在値をスナップショットする(`make(from:at:channels:id:)` に channels を渡す)。通知由来のイベントはチャンネルに属さないため常に nil(表示では全チャンネルに出す。2026-07-28ユーザー決定)。旧データ(2フィールドとも欠落)はデコード時に nil として読める。UIから参照する経路は Task 89 で作る(この Task はデータ層のみ)。
 
 **Acceptance criteria:**
-- [ ] `TimelineEvent` に channelID / channelName が追加され、Codable が両方に対応
-- [ ] 旧JSON(2フィールドなし)がデコードでき nil になる
-- [ ] AppController がイベント生成時にフィルタから所属チャンネルを解決してセットする(存在しないチャンネル参照時は nil 帰属)
-- [ ] 記録後にフィルタの所属を付け替えても過去イベントの channelID / channelName は変わらない
+- [x] `TimelineEvent` に channelID / channelName が追加され、Codable が両方に対応
+- [x] 旧JSON(2フィールドなし)がデコードでき nil になる
+- [x] イベント生成時にフィルタから所属チャンネルを解決してセットする(存在しないチャンネル参照・通知由来は nil 帰属)
+- [x] 記録後にフィルタの所属を付け替えても過去イベントの channelID / channelName は変わらない(記録時点の値のコピー)
 
 **Verification:**
-- [ ] `cd Core && swift test` 全件パス(TimelineTests の後方互換ケース含む)
+- [x] `cd Core && swift test` 全件パス(148テスト。TimelineTests の後方互換・スナップショットケース含む)
 
 **Dependencies:** Task 84 / **Files:** `Core/Sources/Core/Timeline.swift`, `Core/Tests/CoreTests/TimelineTests.swift`, `App/AppController.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: snapshot channel identity on timeline events`
+- [x] 完了 → コミット: `feat: snapshot channel identity on timeline events`
 
 ### Task 86: AppState に selectedChannelID とスコープメソッドを追加(2026-07-27追加)
 
@@ -1565,12 +1565,13 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 ### Task 89: アクティビティ列を選択チャンネルにスコープ(2026-07-27追加)
 
-**Description:** アクティビティ列(右ペイン)を選択中チャンネル帰属のイベントのみ表示するように変更する。`AppState.timelineEvents(inChannel:)` を使う。旧データ(`channelID = nil`)は非表示(上限200件のため数日で新方式に置き換わる。「すべて」ビューは今回スコープ外)。ペインヘッダの全クリアボタンは全チャンネル横断で履歴を消す(現行動作を維持)。
+**Description:** アクティビティ列(右ペイン)を選択中チャンネル帰属のイベントのみ表示するように変更する。`AppState.timelineEvents(inChannel:)` を使う。**未読通知由来のイベント(kind = .notification)はチャンネルに属さないため、選択と無関係に常に表示する**(2026-07-28ユーザー決定)。旧PR/issue系データ(`channelID = nil`)は非表示(上限200件のため数日で新方式に置き換わる。「すべて」ビューは今回スコープ外)。ペインヘッダの全クリアボタンは全チャンネル横断で履歴を消す(現行動作を維持)。
 
 **Acceptance criteria:**
 - [ ] アクティビティ列に選択中チャンネル帰属のイベントだけが表示される
+- [ ] 通知由来のイベントはどのチャンネルを選択していても表示される
 - [ ] チャンネル切り替えでアクティビティ列の内容が切り替わる
-- [ ] 旧データ(channelID nil)は表示されない(数日以内に自然に消える)
+- [ ] 旧PR/issue系データ(channelID nil)は表示されない(数日以内に自然に消える)
 - [ ] 全クリアボタンは全チャンネル横断で履歴を空にする
 
 **Verification:**

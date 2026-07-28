@@ -23,6 +23,7 @@ run: ## アプリを起動
 
 stop: ## 起動中のアプリを終了
 	@pkill -x $(APP_NAME) 2>/dev/null || true
+	@while pgrep -x $(APP_NAME) > /dev/null; do sleep 0.2; done
 
 restart: stop run ## 終了→起動(コード変更の反映)
 

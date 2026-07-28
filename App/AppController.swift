@@ -236,8 +236,11 @@ final class AppController: NSObject {
             state.status = .ok
             let counts = snapshot.sections.map { "\($0.items.count)" }.joined(separator: "/")
             print("polled: sections=[\(counts)] notif=\(snapshot.notifications.count) events=\(events.count)")
-            // タイムラインはNotifierの前段の生イベントを記録する(macOS通知トグルと独立)
-            let timelineEvents = events.compactMap { TimelineEvent.make(from: $0, at: Date()) }
+            // タイムラインはNotifierの前段の生イベントを記録する(macOS通知トグルと独立)。
+            // 所属チャンネルは記録時点の値でスナップショットされる(state.channelsは同tickで更新済み)
+            let timelineEvents = events.compactMap {
+                TimelineEvent.make(from: $0, at: Date(), channels: state.channels)
+            }
             if !timelineEvents.isEmpty {
                 state.timelineEvents = timelineStore.append(timelineEvents)
             }
