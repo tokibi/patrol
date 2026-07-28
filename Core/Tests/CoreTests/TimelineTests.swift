@@ -84,6 +84,44 @@ final class TimelineEventTests: XCTestCase {
         }
     }
 
+    func testMakeFromNewCommentSnapshotsCommentAndChannel() {
+        let channel = TestData.channel(name: "レビュー")
+        let section = TestData.section(name: "自分のPR", channelID: channel.id)
+        let pr = TestData.pr(id: "PR_9", title: "T", repository: "o/r", number: 9)
+        let comment = TestData.latestComment(id: "C1", author: "alice", excerpt: "nice")
+
+        let event = TimelineEvent.make(
+            from: .newComment(section: section, item: .pullRequest(pr), comment: comment),
+            at: date, channels: [channel]
+        )
+
+        XCTAssertEqual(event?.kind, .newComment)
+        XCTAssertEqual(event?.sectionName, "自分のPR")
+        XCTAssertEqual(event?.channelID, channel.id)
+        XCTAssertEqual(event?.channelName, "レビュー")
+        XCTAssertEqual(event?.title, "T")
+        XCTAssertEqual(event?.repository, "o/r")
+        XCTAssertEqual(event?.number, 9)
+        XCTAssertEqual(event?.url, comment.url, "開き先はコメント位置")
+        XCTAssertEqual(event?.commentAuthor, "alice")
+        XCTAssertEqual(event?.commentExcerpt, "nice")
+    }
+
+    func testMakeFromNewCommentFallsBackToItemURLWhenCommentHasNone() {
+        let issue = TestData.issue(id: "I_1")
+        let comment = LatestComment(
+            id: "C2", author: "bob", excerpt: "hi", url: nil, isMine: false,
+            createdAt: Date(timeIntervalSince1970: 1_700_000_100)
+        )
+
+        let event = TimelineEvent.make(
+            from: .newComment(section: TestData.section(), item: .issue(issue), comment: comment),
+            at: date, channels: []
+        )
+
+        XCTAssertEqual(event?.url, issue.url)
+    }
+
     func testMakeFromNewNotification() {
         let item = TestData.notification(
             id: "N_7", title: "You were mentioned", repository: "octocat/hello", reason: "mention"

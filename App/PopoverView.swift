@@ -889,6 +889,8 @@ struct PopoverView: View {
             glyph("checkmark.seal", style: AnyShapeStyle(.green))
         case .changesRequested:
             glyph("exclamationmark.bubble", style: AnyShapeStyle(.orange))
+        case .newComment:
+            glyph("bubble.left", style: AnyShapeStyle(.tertiary))
         case .notification:
             glyph(Self.reasonSymbol(event.reason ?? ""), style: AnyShapeStyle(.tertiary))
         }
@@ -903,6 +905,7 @@ struct PopoverView: View {
         case .ciRecovered: "CI回復"
         case .reviewApproved: "承認"
         case .changesRequested: "修正リクエスト"
+        case .newComment: "コメント"
         case .notification:
             switch event.reason {
             case "mention", "team_mention": "メンション"

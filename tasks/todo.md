@@ -1663,17 +1663,17 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `TimelineEvent.Kind` に `newComment` を追加し、`make(from:)` で投稿者・抜粋(既存の commentAuthor/commentExcerpt を再利用)・コメント位置URL・チャンネルスナップショットを写す。アクティビティ行はラベル「コメント」+グリフ `bubble.left`。チャンネル編集ダイアログ(設定画面)に「新しいコメントで通知」トグルを追加する。旧 `.notification` kindと表示コードはレガシーとして残す(保存済み履歴の表示のため)。
 
 **Acceptance criteria:**
-- [ ] newComment の TimelineEvent が投稿者・抜粋・コメントURL・チャンネル帰属を持つ
-- [ ] アクティビティに「コメント」行が出て、クリックでコメント位置が開く
-- [ ] チャンネル編集に4つ目のトグルが並ぶ
-- [ ] 旧 `.notification` 行が引き続きデコード・表示できる
+- [x] newComment の TimelineEvent が投稿者・抜粋・コメントURL・チャンネル帰属を持つ(コメントURLなしはアイテムURLへフォールバック)
+- [x] アクティビティに「コメント」行が出て、クリックでコメント位置が開く(グリフは `bubble.left` tertiary)
+- [x] チャンネル編集に4つ目のトグル「新しいコメントで通知」が並ぶ
+- [x] 旧 `.notification` 行が引き続きデコード・表示できる(kindをレガシーとして残置)
 
 **Verification:**
-- [ ] `cd Core && swift test` 全件パス + ビルド成功 + アプリ再起動
+- [x] `cd Core && swift test` 全件パス(162テスト)+ ビルド成功 + アプリ再起動
 
-**Dependencies:** Task 93 / **Files:** `Core/Sources/Core/Timeline.swift`, `Core/Tests/CoreTests/TimelineTests.swift`, `App/PopoverView.swift`, `App/SettingsView.swift`, `App/AppController.swift` / **Scope:** M
+**Dependencies:** Task 93 / **Files:** `Core/Sources/Core/Timeline.swift`, `Core/Tests/CoreTests/TimelineTests.swift`, `App/PopoverView.swift`, `App/SettingsView.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: record and render new-comment activity`
+- [x] 完了 → コミット: `feat: record and render new-comment activity`
 
 ### Task 95: 通知イベントの生成経路を撤去(2026-07-28追加)
 

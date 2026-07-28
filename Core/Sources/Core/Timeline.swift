@@ -9,7 +9,9 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         case ciRecovered
         case reviewApproved
         case changesRequested
-        /// 新しく未読になった通知(内訳は `reason` で区別する)
+        /// 既知のPR/issueに他人のコメントが付いた(会話・レビュー提出)
+        case newComment
+        /// 旧・未読になった通知(通知系統は2026-07廃止。保存済み履歴の表示のためkindを残す)
         case notification
     }
 
@@ -103,9 +105,26 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
             return make(id: id, at: date, kind: .reviewApproved, section: section, channel: channel(for: section), pr: pr)
         case let .changesRequested(section, pr):
             return make(id: id, at: date, kind: .changesRequested, section: section, channel: channel(for: section), pr: pr)
-        case .newComment:
-            // TODO(Task 94): Kind.newComment を追加してアクティビティに記録する。それまでは記録しない
-            return nil
+        case let .newComment(section, item, comment):
+            let channel = channel(for: section)
+            let (title, repository, number, itemURL): (String, String, Int, URL) = switch item {
+            case let .pullRequest(pr): (pr.title, pr.repository, pr.number, pr.url)
+            case let .issue(issue): (issue.title, issue.repository, issue.number, issue.url)
+            }
+            return TimelineEvent(
+                id: id,
+                occurredAt: date,
+                kind: .newComment,
+                sectionName: section.name,
+                channelID: channel?.id,
+                channelName: channel?.name,
+                title: title,
+                repository: repository,
+                number: number,
+                url: comment.url ?? itemURL,
+                commentAuthor: comment.author,
+                commentExcerpt: comment.excerpt
+            )
         case let .newNotification(item):
             guard let url = item.commentWebURL ?? item.webURL else { return nil }
             return TimelineEvent(
