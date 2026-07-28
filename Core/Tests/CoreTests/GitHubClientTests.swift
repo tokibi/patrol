@@ -158,6 +158,123 @@ final class FetchSectionsTests: XCTestCase {
         XCTAssertTrue(query?.contains("s1: search(query: $q1") == true)
     }
 
+    func testDecodesLatestCommentStreams() async throws {
+        let body = #"""
+        {"data": {
+          "s0": {"nodes": [{
+            "__typename": "PullRequest",
+            "id": "PR_9", "title": "T", "url": "https://github.com/o/r/pull/9",
+            "number": 9, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
+            "repository": {"nameWithOwner": "o/r"},
+            "comments": {"nodes": [{
+              "id": "IC_1", "author": {"login": "alice"}, "bodyText": "  nice work  ",
+              "url": "https://github.com/o/r/pull/9#issuecomment-1",
+              "viewerDidAuthor": false, "createdAt": "2026-07-02T10:00:00Z"
+            }]},
+            "reviews": {"nodes": [{
+              "id": "PRR_1", "state": "COMMENTED", "bodyText": "",
+              "url": "https://github.com/o/r/pull/9#pullrequestreview-1",
+              "viewerDidAuthor": false, "createdAt": "2026-07-02T11:00:00Z",
+              "author": {"login": "bob"},
+              "comments": {"nodes": [{
+                "bodyText": "inline reply",
+                "url": "https://github.com/o/r/pull/9#discussion_r1",
+                "author": {"login": "bob"}
+              }]}
+            }]}
+          }]},
+          "s1": {"nodes": [{
+            "__typename": "Issue",
+            "id": "I_1", "title": "B", "url": "https://github.com/o/r/issues/34",
+            "number": 34, "updatedAt": "2026-07-03T12:00:00Z",
+            "repository": {"nameWithOwner": "o/r"},
+            "comments": {"nodes": [{
+              "id": "IC_2", "author": {"login": "dave"}, "bodyText": "me too",
+              "url": "https://github.com/o/r/issues/34#issuecomment-2",
+              "viewerDidAuthor": true, "createdAt": "2026-07-03T13:00:00Z"
+            }]}
+          }]}
+        }}
+        """#
+        nonisolated(unsafe) var capturedBody = Data()
+        StubURLProtocol.handler = { request in
+            capturedBody = requestBody(request)
+            return (makeHTTPResponse(status: 200), Data(body.utf8))
+        }
+
+        let results = try await makeClient().fetchSections(configs)
+
+        let iso = ISO8601DateFormatter()
+        let pr = results[0].items?.first?.pullRequest
+        XCTAssertEqual(pr?.latestComment, LatestComment(
+            id: "IC_1", author: "alice", excerpt: "nice work",
+            url: URL(string: "https://github.com/o/r/pull/9#issuecomment-1"),
+            isMine: false, createdAt: iso.date(from: "2026-07-02T10:00:00Z")!
+        ), "会話コメント。抜粋は前後の空白を落とす")
+        XCTAssertEqual(pr?.latestCommentedReview, LatestComment(
+            id: "PRR_1", author: "bob", excerpt: "inline reply",
+            url: URL(string: "https://github.com/o/r/pull/9#discussion_r1"),
+            isMine: false, createdAt: iso.date(from: "2026-07-02T11:00:00Z")!
+        ), "本文が空の暗黙レビューは内包コメントから抜粋・URLを取る")
+
+        guard case let .issue(issue)? = results[1].items?.first else {
+            XCTFail("expected issue")
+            return
+        }
+        XCTAssertEqual(issue.latestComment?.id, "IC_2")
+        XCTAssertEqual(issue.latestComment?.isMine, true, "viewerDidAuthorがそのまま乗る")
+
+        let sent = try JSONSerialization.jsonObject(with: capturedBody) as? [String: Any]
+        let query = sent?["query"] as? String
+        XCTAssertTrue(query?.contains("comments(last: 1)") == true)
+        XCTAssertTrue(query?.contains("reviews(last: 1)") == true)
+    }
+
+    func testReviewStreamRules() async throws {
+        let longBody = String(repeating: "a", count: 250)
+        let body = #"""
+        {"data": {
+          "s0": {"nodes": [{
+            "__typename": "PullRequest",
+            "id": "PR_1", "title": "T", "url": "https://github.com/o/r/pull/1",
+            "number": 1, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
+            "repository": {"nameWithOwner": "o/r"},
+            "reviews": {"nodes": [{
+              "id": "PRR_2", "state": "APPROVED", "bodyText": "lgtm",
+              "url": "https://github.com/o/r/pull/1#pullrequestreview-2",
+              "viewerDidAuthor": false, "createdAt": "2026-07-02T10:00:00Z",
+              "author": {"login": "alice"}
+            }]}
+          }]},
+          "s1": {"nodes": [{
+            "__typename": "PullRequest",
+            "id": "PR_2", "title": "U", "url": "https://github.com/o/r/pull/2",
+            "number": 2, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
+            "repository": {"nameWithOwner": "o/r"},
+            "reviews": {"nodes": [{
+              "id": "PRR_3", "state": "COMMENTED", "bodyText": "\#(longBody)",
+              "url": "https://github.com/o/r/pull/2#pullrequestreview-3",
+              "viewerDidAuthor": false, "createdAt": "2026-07-02T10:00:00Z",
+              "author": {"login": "bob"}
+            }]}
+          }]}
+        }}
+        """#
+        StubURLProtocol.handler = { _ in (makeHTTPResponse(status: 200), Data(body.utf8)) }
+
+        let results = try await makeClient().fetchSections(configs)
+
+        let approvedOnly = results[0].items?.first?.pullRequest
+        XCTAssertNil(approvedOnly?.latestCommentedReview, "COMMENTED以外のレビューはコメント扱いしない")
+        XCTAssertNil(approvedOnly?.latestComment, "commentsキーが無くても他フィールドは通常通りデコードされる")
+        XCTAssertEqual(approvedOnly?.id, "PR_1")
+
+        let commented = results[1].items?.first?.pullRequest?.latestCommentedReview
+        XCTAssertEqual(commented?.url, URL(string: "https://github.com/o/r/pull/2#pullrequestreview-3"),
+                       "本文があるレビューはレビュー自身のURLを使う")
+        XCTAssertEqual(commented?.excerpt.count, 200, "抜粋は200字に切り詰める")
+    }
+
     func testMapsPartialErrorToTheFailedSection() async throws {
         let body = #"""
         {"data": {

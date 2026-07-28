@@ -76,6 +76,10 @@ public struct GitHubClient: Sendable {
         query(\(varDefs)) {
         \(fields)
         }
+        fragment commentFields on Comment {
+          id bodyText viewerDidAuthor createdAt
+          author { login }
+        }
         fragment prFields on PullRequest {
           id title url number updatedAt isDraft
           repository { nameWithOwner }
@@ -87,11 +91,17 @@ public struct GitHubClient: Sendable {
           } } }
           latestOpinionatedReviews(first: 10) { nodes { state author { login avatarUrl } } }
           commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+          comments(last: 1) { nodes { ...commentFields url } }
+          reviews(last: 1) { nodes {
+            ...commentFields url state
+            comments(last: 1) { nodes { bodyText url author { login } } }
+          } }
         }
         fragment issueFields on Issue {
           id title url number updatedAt
           repository { nameWithOwner }
           labels(first: 10) { nodes { name color } }
+          comments(last: 1) { nodes { ...commentFields url } }
         }
         """
         let variables = Dictionary(uniqueKeysWithValues: configs.enumerated().map { ("q\($0.offset)", $0.element.query) })
@@ -233,11 +243,13 @@ private struct SearchResult: Decodable {
         let reviewRequests: ReviewRequests?
         let latestOpinionatedReviews: Reviews?
         let commits: Commits?
+        let comments: CommentConnection?
+        let reviews: ReviewSubmissions?
 
         private enum CodingKeys: String, CodingKey {
             case typename = "__typename"
             case id, title, url, number, updatedAt, isDraft, repository, reviewDecision
-            case labels, reviewRequests, latestOpinionatedReviews, commits
+            case labels, reviewRequests, latestOpinionatedReviews, commits, comments, reviews
         }
 
         struct Repository: Decodable { let nameWithOwner: String }
@@ -265,6 +277,26 @@ private struct SearchResult: Decodable {
         struct Author: Decodable {
             let login: String?
             let avatarUrl: URL?
+        }
+        struct CommentConnection: Decodable { let nodes: [CommentNode]? }
+        struct CommentNode: Decodable {
+            let id: String?
+            let author: Author?
+            let bodyText: String?
+            let url: URL?
+            let viewerDidAuthor: Bool?
+            let createdAt: Date?
+        }
+        struct ReviewSubmissions: Decodable { let nodes: [ReviewSubmissionNode]? }
+        struct ReviewSubmissionNode: Decodable {
+            let id: String?
+            let state: String?
+            let author: Author?
+            let bodyText: String?
+            let url: URL?
+            let viewerDidAuthor: Bool?
+            let createdAt: Date?
+            let comments: CommentConnection?
         }
 
         var labelTags: [LabelTag] {
@@ -297,6 +329,43 @@ private struct SearchResult: Decodable {
             return reviewed + requested
         }
 
+        /// 会話欄の最新コメント。必須フィールド(id/createdAt)が欠けるノードはnil
+        var latestConversationComment: LatestComment? {
+            guard let node = comments?.nodes?.first,
+                  let id = node.id, let createdAt = node.createdAt else { return nil }
+            return LatestComment(
+                id: id,
+                author: node.author?.login ?? "",
+                excerpt: Self.excerpt(node.bodyText),
+                url: node.url,
+                isMine: node.viewerDidAuthor ?? false,
+                createdAt: createdAt
+            )
+        }
+
+        /// 最新レビュー提出のうちstate=COMMENTEDのもの。本文が空(インライン返信の
+        /// 暗黙レビュー)は内包コメントから抜粋・URLを取る
+        var latestCommentedReview: LatestComment? {
+            guard let node = reviews?.nodes?.first, node.state == "COMMENTED",
+                  let id = node.id, let createdAt = node.createdAt else { return nil }
+            let body = (node.bodyText ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let nested = node.comments?.nodes?.first
+            return LatestComment(
+                id: id,
+                author: node.author?.login ?? "",
+                excerpt: Self.excerpt(body.isEmpty ? nested?.bodyText : body),
+                url: body.isEmpty ? (nested?.url ?? node.url) : node.url,
+                isMine: node.viewerDidAuthor ?? false,
+                createdAt: createdAt
+            )
+        }
+
+        /// 抜粋の切り詰め(前後空白を落として200字まで)
+        private static func excerpt(_ text: String?) -> String {
+            let trimmed = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return String(trimmed.prefix(200))
+        }
+
         var pullRequest: PullRequest? {
             guard let id, let title, let url, let number, let updatedAt,
                   let repository else { return nil }
@@ -312,7 +381,9 @@ private struct SearchResult: Decodable {
                 ciState: rollupState.flatMap(PullRequest.CIState.init(rawValue:)) ?? .none,
                 reviewDecision: reviewDecision.flatMap(PullRequest.ReviewDecision.init(rawValue:)) ?? .none,
                 reviewers: mergedReviewers,
-                labels: labelTags
+                labels: labelTags,
+                latestComment: latestConversationComment,
+                latestCommentedReview: latestCommentedReview
             )
         }
 
@@ -326,7 +397,8 @@ private struct SearchResult: Decodable {
                 repository: repository.nameWithOwner,
                 number: number,
                 updatedAt: updatedAt,
-                labels: labelTags
+                labels: labelTags,
+                latestComment: latestConversationComment
             )
         }
     }

@@ -1610,18 +1610,18 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `LatestComment`(id/author/excerpt/url/isMine/createdAt)を追加し、`PullRequest` に `latestComment`(会話)と `latestCommentedReview`(state=COMMENTEDのレビュー提出)、`Issue` に `latestComment` を持たせる。GraphQL検索クエリに `comments(last: 1)` と `reviews(last: 1) { comments(last: 1) }` を追加し、デコードで正規化する(レビューはstate=COMMENTEDのみ採用、本文が空なら内包コメントから抜粋、excerptは~200字切り詰め)。フィールド欠落(GHESスキーマ差異)はnilに落として他機能を守る。
 
 **Acceptance criteria:**
-- [ ] `LatestComment` が定義され、PR/issueの該当フィールドに乗る
-- [ ] GraphQLレスポンス(会話コメントあり)のデコードで `latestComment` が埋まる(投稿者・抜粋・URL・viewerDidAuthor・createdAt)
-- [ ] COMMENTEDレビューのデコードで `latestCommentedReview` が埋まり、APPROVED/CHANGES_REQUESTEDのレビューは無視される
-- [ ] レビュー本文が空のとき内包コメント(暗黙レビュー)から抜粋が取れる
-- [ ] コメント関連フィールドが無いレスポンスでも他のフィールドは正常にデコードされる
+- [x] `LatestComment` が定義され、PR/issueの該当フィールドに乗る
+- [x] GraphQLレスポンス(会話コメントあり)のデコードで `latestComment` が埋まる(投稿者・抜粋・URL・viewerDidAuthor・createdAt)
+- [x] COMMENTEDレビューのデコードで `latestCommentedReview` が埋まり、APPROVED/CHANGES_REQUESTEDのレビューは無視される
+- [x] レビュー本文が空のとき内包コメント(暗黙レビュー)から抜粋・URLが取れる
+- [x] コメント関連フィールドが無いレスポンスでも他のフィールドは正常にデコードされる(抜粋は200字切り詰め)
 
 **Verification:**
-- [ ] `cd Core && swift test` 全件パス(GitHubClientTests/ModelsTestsの新規ケース含む)
+- [x] `cd Core && swift test` 全件パス(157テスト)
 
-**Dependencies:** Task 90 / **Files:** `Core/Sources/Core/Models.swift`, `Core/Sources/Core/GitHubClient/`(クエリ+デコード), `Core/Tests/CoreTests/GitHubClientTests.swift`, `Core/Tests/CoreTests/ModelsTests.swift` / **Scope:** M
+**Dependencies:** Task 90 / **Files:** `Core/Sources/Core/Models.swift`, `Core/Sources/Core/GitHubClient/GitHubClient.swift`, `Core/Tests/CoreTests/GitHubClientTests.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: fetch latest comment streams with the search query`
+- [x] 完了 → コミット: `feat: fetch latest comment streams with the search query`
 
 ### Task 92: SnapshotDiff — 新規コメントイベント(2026-07-28追加)
 

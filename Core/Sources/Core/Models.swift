@@ -12,6 +12,31 @@ public struct LabelTag: Equatable, Sendable {
     }
 }
 
+/// アイテムに付いた最新コメント1件のスナップショット。新規コメントの差分検出に使う。
+/// 会話コメント(IssueComment)とレビュー提出(PullRequestReview)の両ストリームで共用する。
+public struct LatestComment: Equatable, Sendable {
+    /// コメント/レビューのGraphQL global id。差分検出はこのidの変化で行う
+    public let id: String
+    public let author: String
+    /// bodyTextをクライアント側で切り詰めた抜粋
+    public let excerpt: String
+    /// コメント位置(アンカー付き)のURL
+    public let url: URL?
+    /// 自分が書いたか(GraphQLのviewerDidAuthor)。真なら差分検出は発火しない
+    public let isMine: Bool
+    /// 両ストリームが同時に変化したとき、新しい方を選ぶのに使う
+    public let createdAt: Date
+
+    public init(id: String, author: String, excerpt: String, url: URL?, isMine: Bool, createdAt: Date) {
+        self.id = id
+        self.author = author
+        self.excerpt = excerpt
+        self.url = url
+        self.isMine = isMine
+        self.createdAt = createdAt
+    }
+}
+
 public struct PullRequest: Equatable, Identifiable, Sendable {
     /// GraphQLの `StatusState` に対応。rawValueはデコードに使う。
     public enum CIState: String, Sendable {
@@ -65,6 +90,10 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
     /// レビュー済み(再依頼中を除く)が先、依頼中が後
     public let reviewers: [Reviewer]
     public let labels: [LabelTag]
+    /// 会話欄の最新コメント(コメント差分検出用)
+    public let latestComment: LatestComment?
+    /// 最新のレビュー提出のうちstate=COMMENTEDのもの(まとめコメント・暗黙レビュー)
+    public let latestCommentedReview: LatestComment?
 
     public var isCIFailing: Bool {
         ciState == .failure || ciState == .error
@@ -81,7 +110,9 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
         ciState: CIState,
         reviewDecision: ReviewDecision,
         reviewers: [Reviewer] = [],
-        labels: [LabelTag] = []
+        labels: [LabelTag] = [],
+        latestComment: LatestComment? = nil,
+        latestCommentedReview: LatestComment? = nil
     ) {
         self.id = id
         self.title = title
@@ -94,6 +125,8 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
         self.reviewDecision = reviewDecision
         self.reviewers = reviewers
         self.labels = labels
+        self.latestComment = latestComment
+        self.latestCommentedReview = latestCommentedReview
     }
 }
 
@@ -106,6 +139,8 @@ public struct Issue: Equatable, Identifiable, Sendable {
     public let number: Int
     public let updatedAt: Date
     public let labels: [LabelTag]
+    /// 会話欄の最新コメント(コメント差分検出用)
+    public let latestComment: LatestComment?
 
     public init(
         id: String,
@@ -114,7 +149,8 @@ public struct Issue: Equatable, Identifiable, Sendable {
         repository: String,
         number: Int,
         updatedAt: Date,
-        labels: [LabelTag] = []
+        labels: [LabelTag] = [],
+        latestComment: LatestComment? = nil
     ) {
         self.id = id
         self.title = title
@@ -123,6 +159,7 @@ public struct Issue: Equatable, Identifiable, Sendable {
         self.number = number
         self.updatedAt = updatedAt
         self.labels = labels
+        self.latestComment = latestComment
     }
 }
 
