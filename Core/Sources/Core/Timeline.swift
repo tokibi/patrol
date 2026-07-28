@@ -68,9 +68,8 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         self.commentExcerpt = commentExcerpt
     }
 
-    /// 差分イベントからの変換。PR/issue系は発生元フィルタの所属チャンネルを記録時点の値で
+    /// 差分イベントからの変換。発生元フィルタの所属チャンネルを記録時点の値で
     /// スナップショットする(一覧に無いid=削除済み参照はnil帰属)。
-    /// `.newNotification` は開き先URLを導出できない場合のみnil(記録しても行動できないため)。
     public static func make(
         from event: Event, at date: Date, channels: [ChannelConfig], id: UUID = UUID()
     ) -> TimelineEvent? {
@@ -124,21 +123,6 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
                 url: comment.url ?? itemURL,
                 commentAuthor: comment.author,
                 commentExcerpt: comment.excerpt
-            )
-        case let .newNotification(item):
-            guard let url = item.commentWebURL ?? item.webURL else { return nil }
-            return TimelineEvent(
-                id: id,
-                occurredAt: date,
-                kind: .notification,
-                sectionName: nil,
-                title: item.title,
-                repository: item.repository,
-                number: nil,
-                url: url,
-                reason: item.reason,
-                commentAuthor: item.commentAuthor,
-                commentExcerpt: item.commentExcerpt
             )
         }
     }

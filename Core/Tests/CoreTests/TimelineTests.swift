@@ -122,48 +122,21 @@ final class TimelineEventTests: XCTestCase {
         XCTAssertEqual(event?.url, issue.url)
     }
 
-    func testMakeFromNewNotification() {
-        let item = TestData.notification(
-            id: "N_7", title: "You were mentioned", repository: "octocat/hello", reason: "mention"
-        )
+    func testLegacyNotificationRowsStillDecode() throws {
+        // 通知系統(2026-07廃止)が記録した行。履歴が残る間は表示できる必要がある
+        let legacy = """
+        [{"id":"22222222-2222-2222-2222-222222222222","occurredAt":700000000,\
+        "kind":"notification","title":"You were mentioned","repository":"o/r",\
+        "url":"https://github.com/o/r/pull/1","reason":"mention",\
+        "commentAuthor":"octocat","commentExcerpt":"LGTM"}]
+        """
 
-        let event = TimelineEvent.make(from: .newNotification(item), at: date, channels: [.defaultChannel])
+        let events = try JSONDecoder().decode([TimelineEvent].self, from: Data(legacy.utf8))
 
-        XCTAssertEqual(event?.kind, .notification)
-        XCTAssertEqual(event?.occurredAt, date)
-        XCTAssertEqual(event?.reason, "mention")
-        XCTAssertNil(event?.sectionName, "通知はフィルタに属さない")
-        XCTAssertNil(event?.channelID, "通知はチャンネルにも属さない(ホスト単位の別系統)")
-        XCTAssertNil(event?.channelName)
-        XCTAssertNil(event?.number)
-        XCTAssertEqual(event?.title, "You were mentioned")
-        XCTAssertEqual(event?.repository, "octocat/hello")
-        XCTAssertEqual(event?.url, item.webURL)
-        XCTAssertNil(event?.commentAuthor)
-        XCTAssertNil(event?.commentExcerpt)
-    }
-
-    func testMakeFromNewNotificationCopiesCommentDetailAndPrefersCommentURL() {
-        var item = TestData.notification(reason: "review_requested")
-        item.commentAuthor = "octocat"
-        item.commentExcerpt = "LGTM 👍"
-        item.commentWebURL = URL(string: "https://github.com/octocat/hello/pull/12#issuecomment-1")
-
-        let event = TimelineEvent.make(from: .newNotification(item), at: date, channels: [])
-
-        XCTAssertEqual(event?.reason, "review_requested")
-        XCTAssertEqual(event?.commentAuthor, "octocat")
-        XCTAssertEqual(event?.commentExcerpt, "LGTM 👍")
-        XCTAssertEqual(event?.url, item.commentWebURL, "コメントアンカー付きURLを優先する")
-    }
-
-    func testMakeFromNewNotificationWithoutURLReturnsNil() {
-        let item = TestData.notification(webURL: nil)
-
-        XCTAssertNil(
-            TimelineEvent.make(from: .newNotification(item), at: date, channels: []),
-            "開き先URLを導出できない通知は記録しない"
-        )
+        XCTAssertEqual(events.first?.kind, .notification)
+        XCTAssertEqual(events.first?.reason, "mention")
+        XCTAssertEqual(events.first?.commentExcerpt, "LGTM")
+        XCTAssertNil(events.first?.channelID, "通知行はチャンネルに属さない")
     }
 }
 

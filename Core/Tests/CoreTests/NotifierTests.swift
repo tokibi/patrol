@@ -11,29 +11,21 @@ final class NotifierTests: XCTestCase {
     func testMapsEventsToNotificationContents() {
         let pr = TestData.pr(id: "A", title: "Fix bug", repository: "o/r", number: 12)
         let issue = TestData.issue(id: "B", title: "Broken", repository: "o/r", number: 34)
-        let notif = TestData.notification(id: "X", title: "You were mentioned", repository: "o/r")
         let events: [Event] = [
             .newMatch(section: sec, item: .pullRequest(pr)),
             .newMatch(section: sec, item: .issue(issue)),
             .ciFailed(section: sec, pr: pr),
-            .newNotification(notif),
         ]
 
-        let contents = Notifier.contents(
-            for: events, channels: [channel],
-            newNotificationEnabledHostIDs: [GitHubHost.dotCom.id]
-        )
+        let contents = Notifier.contents(for: events, channels: [channel])
 
-        XCTAssertEqual(contents.count, 4)
+        XCTAssertEqual(contents.count, 3)
         XCTAssertEqual(contents[0].title, "レビューに追加", "newMatchのタイトルはチャンネル名")
         XCTAssertEqual(contents[0].body, "o/r#12 Fix bug")
         XCTAssertEqual(contents[0].url, pr.url)
         XCTAssertEqual(contents[1].body, "o/r#34 Broken")
         XCTAssertEqual(contents[1].url, issue.url)
         XCTAssertEqual(contents[2].title, "CI失敗")
-        XCTAssertEqual(contents[3].title, "新着通知")
-        XCTAssertEqual(contents[3].body, "o/r You were mentioned")
-        XCTAssertEqual(contents[3].url, notif.webURL)
     }
 
     func testNewCommentRoutedByChannelToggle() {
@@ -53,7 +45,7 @@ final class NotifierTests: XCTestCase {
             .newComment(section: commentSec, item: .pullRequest(pr), comment: comment),
         ]
 
-        let contents = Notifier.contents(for: events, channels: [channel, commentChannel], newNotificationEnabledHostIDs: [])
+        let contents = Notifier.contents(for: events, channels: [channel, commentChannel])
 
         XCTAssertEqual(contents.count, 1)
         XCTAssertEqual(contents[0].title, "新しいコメント")
@@ -69,7 +61,7 @@ final class NotifierTests: XCTestCase {
             .changesRequested(section: sec, pr: pr),
         ]
 
-        let contents = Notifier.contents(for: events, channels: [channel], newNotificationEnabledHostIDs: [])
+        let contents = Notifier.contents(for: events, channels: [channel])
 
         XCTAssertEqual(contents.map(\.title), ["CI回復", "承認されました", "修正リクエスト"])
     }
@@ -90,10 +82,7 @@ final class NotifierTests: XCTestCase {
             .newMatch(section: sec, item: .pullRequest(pr)),
         ]
 
-        let contents = Notifier.contents(
-            for: events, channels: [channel, mutedChannel],
-            newNotificationEnabledHostIDs: []
-        )
+        let contents = Notifier.contents(for: events, channels: [channel, mutedChannel])
 
         XCTAssertEqual(contents.map(\.title), ["レビューに追加"],
                        "全トグルOFFのチャンネルのイベントは全て落ちる")
@@ -107,7 +96,7 @@ final class NotifierTests: XCTestCase {
             .ciFailed(section: dangling, pr: pr),
         ]
 
-        let contents = Notifier.contents(for: events, channels: [channel], newNotificationEnabledHostIDs: [])
+        let contents = Notifier.contents(for: events, channels: [channel])
 
         XCTAssertTrue(contents.isEmpty, "チャンネル一覧に無いID(削除済み参照)のイベントは通知しない")
     }
@@ -121,7 +110,7 @@ final class NotifierTests: XCTestCase {
             .newMatch(section: secB, item: .pullRequest(pr)),
         ]
 
-        let contents = Notifier.contents(for: events, channels: [channel], newNotificationEnabledHostIDs: [])
+        let contents = Notifier.contents(for: events, channels: [channel])
 
         XCTAssertEqual(contents.count, 1, "同一チャンネル内の同一アイテム同種イベントは1件にまとめる")
     }
@@ -138,35 +127,9 @@ final class NotifierTests: XCTestCase {
             .ciFailed(section: sec, pr: pr),
         ]
 
-        let contents = Notifier.contents(
-            for: events, channels: [channel, other],
-            newNotificationEnabledHostIDs: []
-        )
+        let contents = Notifier.contents(for: events, channels: [channel, other])
 
         XCTAssertEqual(contents.map(\.title), ["レビューに追加", "別枠に追加", "CI失敗"],
                        "チャンネルやイベント種別が違えば間引かない")
-    }
-
-    func testNewNotificationIsFilteredPerHost() {
-        let ghesID = UUID()
-        let events: [Event] = [
-            .newNotification(TestData.notification(id: "C1", title: "dotCom side")),
-            .newNotification(TestData.notification(id: "G1", hostID: ghesID, title: "GHES side")),
-        ]
-
-        let contents = Notifier.contents(for: events, channels: [], newNotificationEnabledHostIDs: [ghesID])
-
-        XCTAssertEqual(contents.map(\.body), ["octocat/hello GHES side"],
-                       "通知ONのホストの新着だけがmacOS通知になる")
-    }
-
-    func testNewNotificationCanBeDisabledForAllHosts() {
-        let contents = Notifier.contents(
-            for: [.newNotification(TestData.notification())],
-            channels: [],
-            newNotificationEnabledHostIDs: []
-        )
-
-        XCTAssertTrue(contents.isEmpty)
     }
 }

@@ -1680,16 +1680,17 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `Event.newNotification` と SnapshotDiff の通知検出、`TimelineEvent.make` の `.newNotification` 分岐、Notifier の `newNotificationEnabledHostIDs` パラメータを削除し、AppController の結線(notifyingHostIDs)も外す。この時点では取得(PollingService/GitHubClient)は残る(Snapshot.notificationsは運ばれるが誰も読まない)。
 
 **Acceptance criteria:**
-- [ ] `Event` に newNotification が無く、SnapshotDiff は通知を比較しない
-- [ ] `Notifier.contents(for:channels:)` になり、ホストid集合を受け取らない
-- [ ] AppController から通知ホスト集合の組み立てが消えている
+- [x] `Event` に newNotification が無く、SnapshotDiff は通知を比較しない
+- [x] `Notifier.contents(for:channels:)` になり、ホストid集合を受け取らない
+- [x] AppController から通知ホスト集合の組み立てが消えている
+- [x] 旧 `.notification` 行のデコード保証テストを追加(生JSON)
 
 **Verification:**
-- [ ] `cd Core && swift test` 全件パス + ビルド成功
+- [x] `cd Core && swift test` 全件パス(158テスト)+ ビルド成功 + アプリ再起動
 
-**Dependencies:** Task 94 / **Files:** `Core/Sources/Core/Polling/SnapshotDiff.swift`, `Core/Sources/Core/Notifier.swift`, `Core/Sources/Core/Timeline.swift`, `App/AppController.swift`, テスト3本 / **Scope:** M
+**Dependencies:** Task 94 / **Files:** `Core/Sources/Core/Polling/SnapshotDiff.swift`, `Core/Sources/Core/Notifier.swift`, `Core/Sources/Core/Timeline.swift`, `App/AppController.swift`, テスト4本 / **Scope:** M
 
-- [ ] 完了 → コミット: `refactor: drop the notification event source`
+- [x] 完了 → コミット: `refactor: drop the notification event source`
 
 ### Task 96: 通知の取得・モデルを撤去(2026-07-28追加)
 

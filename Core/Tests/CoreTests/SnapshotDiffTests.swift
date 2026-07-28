@@ -23,13 +23,12 @@ final class SnapshotDiffTests: XCTestCase {
         let sec = Self.sec
         let prA = WorkItem.pullRequest(TestData.pr(id: "A"))
         let issueB = WorkItem.issue(TestData.issue(id: "B"))
-        let notifX = TestData.notification(id: "X")
 
         let cases: [Case] = [
             Case(
                 name: "初回(old nil)はイベントなし",
                 old: nil,
-                new: TestData.snapshot(sections: [section([prA])], notifications: [notifX]),
+                new: TestData.snapshot(sections: [section([prA])]),
                 expected: []
             ),
             Case(
@@ -102,12 +101,6 @@ final class SnapshotDiffTests: XCTestCase {
                 old: TestData.snapshot(sections: [section([])]),
                 new: TestData.snapshot(sections: [section([.pullRequest(TestData.pr(id: "M", ci: .failure, review: .approved))])]),
                 expected: [.newMatch(section: sec, item: .pullRequest(TestData.pr(id: "M", ci: .failure, review: .approved)))]
-            ),
-            Case(
-                name: "新着通知で発火、既存では発火しない",
-                old: TestData.snapshot(notifications: [notifX]),
-                new: TestData.snapshot(notifications: [notifX, TestData.notification(id: "Y")]),
-                expected: [.newNotification(TestData.notification(id: "Y"))]
             ),
             Case(
                 name: "コメント: 会話コメントのid変化(nil→C1含む)で発火",

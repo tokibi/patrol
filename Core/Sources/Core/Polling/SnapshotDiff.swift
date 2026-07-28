@@ -8,14 +8,13 @@ public enum Event: Equatable, Sendable {
     case reviewApproved(section: SectionConfig, pr: PullRequest)
     case changesRequested(section: SectionConfig, pr: PullRequest)
     case newComment(section: SectionConfig, item: WorkItem, comment: LatestComment)
-    case newNotification(NotificationItem)
 }
 
 public enum SnapshotDiff {
     /// 新旧スナップショットを比較してイベントを検出する。
     /// - セクションはidで対応付ける。oldに存在しないセクション(新規/定義変更直後)はイベントを出さない
     /// - 初回(old == nil)は空
-    /// - 発火順: セクション順(newMatch → CI → レビューの順) → 通知
+    /// - 発火順: セクション順(newMatch → アイテムごとにCI → レビュー → コメントの順)
     public static func events(old: Snapshot?, new: Snapshot, configs: [SectionConfig]) -> [Event] {
         guard let old else { return [] }
         var events: [Event] = []
@@ -69,11 +68,6 @@ public enum SnapshotDiff {
                     events.append(.newComment(section: config, item: item, comment: comment))
                 }
             }
-        }
-
-        let knownNotifications = Set(old.notifications.map(\.id))
-        for notification in new.notifications where !knownNotifications.contains(notification.id) {
-            events.append(.newNotification(notification))
         }
 
         return events

@@ -856,7 +856,7 @@ final class MultiHostPollingServiceTests: XCTestCase {
         }
         XCTAssertEqual(Set(snapshot.notifications.map(\.threadID)), ["C1", "C2", "G1"],
                        "失敗ホストの通知は前回分を維持し、他ホストは更新される")
-        XCTAssertEqual(events, [.newNotification(nCom2)], "維持された通知は再通知しない")
+        XCTAssertEqual(events, [], "通知はイベントを生まない(通知イベントは2026-07廃止。取得レッグはTask 96で撤去)")
     }
 
     func testConditionalNotificationRequestsArePerHost() async {

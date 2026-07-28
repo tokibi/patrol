@@ -269,12 +269,7 @@ final class AppController: NSObject {
             if !timelineEvents.isEmpty {
                 state.timelineEvents = timelineStore.append(timelineEvents)
             }
-            // 新着通知のmacOS通知は「通知する」がONのホストの分だけ(state.hosts/channelsは同tickで更新済み)
-            let notifyingHostIDs = Set(state.hosts.filter(\.notifyOnNewNotification).map(\.id))
-            for content in Notifier.contents(
-                for: events, channels: state.channels,
-                newNotificationEnabledHostIDs: notifyingHostIDs
-            ) {
+            for content in Notifier.contents(for: events, channels: state.channels) {
                 print("notification: [\(content.title)] \(content.body)")
                 notificationPresenter.present(content)
             }

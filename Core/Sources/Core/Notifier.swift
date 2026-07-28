@@ -13,15 +13,13 @@ public struct NotificationContent: Equatable, Sendable {
 }
 
 public enum Notifier {
-    /// PR/issue系イベントを発生元フィルタの所属チャンネルへルーティングし、
+    /// イベントを発生元フィルタの所属チャンネルへルーティングし、
     /// チャンネルのトグルでフィルタしてmacOS通知向けの内容に変換する。
     /// 一覧に無いチャンネルid(削除済み参照)のイベントは通知しない。
     /// 同一チャンネル×同一アイテム×同種イベントは最初の1件だけ残す(複数フィルタの重複マッチ対策)。
-    /// 未読通知の新着はチャンネル外なので、通知を出すホストのid集合で制御する。
     public static func contents(
         for events: [Event],
-        channels: [ChannelConfig],
-        newNotificationEnabledHostIDs: Set<UUID>
+        channels: [ChannelConfig]
     ) -> [NotificationContent] {
         let channelByID = Dictionary(channels.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var emitted = Set<EmissionKey>()
@@ -63,13 +61,6 @@ public enum Notifier {
                     title: "新しいコメント",
                     body: "\(reference(of: item)) \(comment.author): \(comment.excerpt)",
                     url: comment.url ?? url(of: item)
-                )
-            case let .newNotification(item):
-                guard newNotificationEnabledHostIDs.contains(item.hostID) else { return nil }
-                return NotificationContent(
-                    title: "新着通知",
-                    body: "\(item.repository) \(item.title)",
-                    url: item.webURL
                 )
             }
         }
