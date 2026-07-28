@@ -109,6 +109,95 @@ final class SnapshotDiffTests: XCTestCase {
                 new: TestData.snapshot(notifications: [notifX, TestData.notification(id: "Y")]),
                 expected: [.newNotification(TestData.notification(id: "Y"))]
             ),
+            Case(
+                name: "コメント: 会話コメントのid変化(nil→C1含む)で発火",
+                old: TestData.snapshot(sections: [section([.pullRequest(TestData.pr(id: "M"))])]),
+                new: TestData.snapshot(sections: [section([
+                    .pullRequest(TestData.pr(id: "M", comment: TestData.latestComment(id: "C1"))),
+                ])]),
+                expected: [.newComment(
+                    section: sec,
+                    item: .pullRequest(TestData.pr(id: "M", comment: TestData.latestComment(id: "C1"))),
+                    comment: TestData.latestComment(id: "C1")
+                )]
+            ),
+            Case(
+                name: "コメント: COMMENTEDレビューのid変化でも発火",
+                old: TestData.snapshot(sections: [section([
+                    .pullRequest(TestData.pr(id: "M", commentedReview: TestData.latestComment(id: "R1"))),
+                ])]),
+                new: TestData.snapshot(sections: [section([
+                    .pullRequest(TestData.pr(id: "M", commentedReview: TestData.latestComment(id: "R2"))),
+                ])]),
+                expected: [.newComment(
+                    section: sec,
+                    item: .pullRequest(TestData.pr(id: "M", commentedReview: TestData.latestComment(id: "R2"))),
+                    comment: TestData.latestComment(id: "R2")
+                )]
+            ),
+            Case(
+                name: "コメント: 両ストリーム同時変化はcreatedAtの新しい方の1件だけ",
+                old: TestData.snapshot(sections: [section([.pullRequest(TestData.pr(id: "M"))])]),
+                new: TestData.snapshot(sections: [section([
+                    .pullRequest(TestData.pr(
+                        id: "M",
+                        comment: TestData.latestComment(id: "C1", createdAt: 1_700_000_100),
+                        commentedReview: TestData.latestComment(id: "R1", createdAt: 1_700_000_200)
+                    )),
+                ])]),
+                expected: [.newComment(
+                    section: sec,
+                    item: .pullRequest(TestData.pr(
+                        id: "M",
+                        comment: TestData.latestComment(id: "C1", createdAt: 1_700_000_100),
+                        commentedReview: TestData.latestComment(id: "R1", createdAt: 1_700_000_200)
+                    )),
+                    comment: TestData.latestComment(id: "R1", createdAt: 1_700_000_200)
+                )]
+            ),
+            Case(
+                name: "コメント: 自分のコメント(isMine)では発火しない",
+                old: TestData.snapshot(sections: [section([.pullRequest(TestData.pr(id: "M"))])]),
+                new: TestData.snapshot(sections: [section([
+                    .pullRequest(TestData.pr(id: "M", comment: TestData.latestComment(id: "C1", isMine: true))),
+                ])]),
+                expected: []
+            ),
+            Case(
+                name: "コメント: 新規アイテムはnewMatchのみ(コメント付きでも)",
+                old: TestData.snapshot(sections: [section([])]),
+                new: TestData.snapshot(sections: [section([
+                    .pullRequest(TestData.pr(id: "M", comment: TestData.latestComment(id: "C1"))),
+                ])]),
+                expected: [.newMatch(
+                    section: sec,
+                    item: .pullRequest(TestData.pr(id: "M", comment: TestData.latestComment(id: "C1")))
+                )]
+            ),
+            Case(
+                name: "コメント: 変化なし・消えた(X→nil)は発火しない",
+                old: TestData.snapshot(sections: [section([
+                    .pullRequest(TestData.pr(id: "M", comment: TestData.latestComment(id: "C1"))),
+                    .pullRequest(TestData.pr(id: "N", comment: TestData.latestComment(id: "C2"))),
+                ])]),
+                new: TestData.snapshot(sections: [section([
+                    .pullRequest(TestData.pr(id: "M", comment: TestData.latestComment(id: "C1"))),
+                    .pullRequest(TestData.pr(id: "N")),
+                ])]),
+                expected: []
+            ),
+            Case(
+                name: "コメント: issueの会話コメントでも発火",
+                old: TestData.snapshot(sections: [section([.issue(TestData.issue(id: "B"))])]),
+                new: TestData.snapshot(sections: [section([
+                    .issue(TestData.issue(id: "B", comment: TestData.latestComment(id: "C3", author: "dave"))),
+                ])]),
+                expected: [.newComment(
+                    section: sec,
+                    item: .issue(TestData.issue(id: "B", comment: TestData.latestComment(id: "C3", author: "dave"))),
+                    comment: TestData.latestComment(id: "C3", author: "dave")
+                )]
+            ),
         ]
 
         for c in cases {

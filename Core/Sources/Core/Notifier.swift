@@ -56,6 +56,9 @@ public enum Notifier {
                 return prContent(section, pr, kind: .reviewApproved, isEnabled: \.notifyOnReviewDecision, title: "承認されました")
             case let .changesRequested(section, pr):
                 return prContent(section, pr, kind: .changesRequested, isEnabled: \.notifyOnReviewDecision, title: "修正リクエスト")
+            case .newComment:
+                // TODO(Task 93): notifyOnNewComment トグルでルーティングする。それまでは通知しない
+                return nil
             case let .newNotification(item):
                 guard newNotificationEnabledHostIDs.contains(item.hostID) else { return nil }
                 return NotificationContent(

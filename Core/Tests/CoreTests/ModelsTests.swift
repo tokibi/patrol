@@ -11,7 +11,9 @@ enum TestData {
         number: Int = 12,
         isDraft: Bool = false,
         ci: PullRequest.CIState = .none,
-        review: PullRequest.ReviewDecision = .none
+        review: PullRequest.ReviewDecision = .none,
+        comment: LatestComment? = nil,
+        commentedReview: LatestComment? = nil
     ) -> PullRequest {
         PullRequest(
             id: id,
@@ -22,7 +24,9 @@ enum TestData {
             updatedAt: Date(timeIntervalSince1970: 1_700_000_000),
             isDraft: isDraft,
             ciState: ci,
-            reviewDecision: review
+            reviewDecision: review,
+            latestComment: comment,
+            latestCommentedReview: commentedReview
         )
     }
 
@@ -30,7 +34,8 @@ enum TestData {
         id: String = "I_1",
         title: String = "Something is broken",
         repository: String = "octocat/hello",
-        number: Int = 34
+        number: Int = 34,
+        comment: LatestComment? = nil
     ) -> Issue {
         Issue(
             id: id,
@@ -38,7 +43,25 @@ enum TestData {
             url: URL(string: "https://github.com/\(repository)/issues/\(number)")!,
             repository: repository,
             number: number,
-            updatedAt: Date(timeIntervalSince1970: 1_700_000_000)
+            updatedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            latestComment: comment
+        )
+    }
+
+    static func latestComment(
+        id: String = "IC_1",
+        author: String = "alice",
+        excerpt: String = "nice work",
+        isMine: Bool = false,
+        createdAt: TimeInterval = 1_700_000_100
+    ) -> LatestComment {
+        LatestComment(
+            id: id,
+            author: author,
+            excerpt: excerpt,
+            url: URL(string: "https://github.com/octocat/hello/pull/12#issuecomment-\(id)"),
+            isMine: isMine,
+            createdAt: Date(timeIntervalSince1970: createdAt)
         )
     }
 

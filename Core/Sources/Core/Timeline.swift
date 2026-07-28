@@ -103,6 +103,9 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
             return make(id: id, at: date, kind: .reviewApproved, section: section, channel: channel(for: section), pr: pr)
         case let .changesRequested(section, pr):
             return make(id: id, at: date, kind: .changesRequested, section: section, channel: channel(for: section), pr: pr)
+        case .newComment:
+            // TODO(Task 94): Kind.newComment を追加してアクティビティに記録する。それまでは記録しない
+            return nil
         case let .newNotification(item):
             guard let url = item.commentWebURL ?? item.webURL else { return nil }
             return TimelineEvent(

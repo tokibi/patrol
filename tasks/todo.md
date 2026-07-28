@@ -1628,18 +1628,18 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 **Description:** `Event.newComment(section:item:comment:)` を追加し、差分検出に「同一基準・既知アイテムで最新コメントidが変化(どちらかのストリーム)、新値が非nilかつ !isMine」の規則を足す。両ストリーム同時変化はcreatedAtの新しい方1件に集約。初回マッチ・フィルタ定義変更直後は発火しない(既存の基準機構に乗る)。
 
 **Acceptance criteria:**
-- [ ] 会話コメントのid変化で newComment が出る(コメント内容を内包)
-- [ ] COMMENTEDレビューのid変化でも出る。両方変化したら新しい方の1件だけ
-- [ ] isMine のコメントでは出ない
-- [ ] 初回マッチのアイテムでは出ない(newMatchのみ)。コメントがnil→nil、X→nil(削除)でも出ない
-- [ ] 基準不一致のフィルタでは出ない(既存規則の継承)
+- [x] 会話コメントのid変化で newComment が出る(コメント内容を内包)
+- [x] COMMENTEDレビューのid変化でも出る。両方変化したら新しい方の1件だけ
+- [x] isMine のコメントでは出ない
+- [x] 初回マッチのアイテムでは出ない(newMatchのみ)。コメントがnil→nil、X→nil(削除)でも出ない
+- [x] 基準不一致のフィルタでは出ない(既存規則の継承)
 
 **Verification:**
-- [ ] `cd Core && swift test` 全件パス(SnapshotDiffTestsのテーブル駆動ケース追加)
+- [x] `cd Core && swift test` 全件パス(157テスト。テーブル駆動に7ケース追加。Notifier/TimelineはTask 93-94まで明示のno-op)
 
-**Dependencies:** Task 91 / **Files:** `Core/Sources/Core/Polling/SnapshotDiff.swift`, `Core/Tests/CoreTests/SnapshotDiffTests.swift` / **Scope:** M
+**Dependencies:** Task 91 / **Files:** `Core/Sources/Core/Polling/SnapshotDiff.swift`, `Core/Tests/CoreTests/SnapshotDiffTests.swift`, `Core/Tests/CoreTests/ModelsTests.swift` / **Scope:** M
 
-- [ ] 完了 → コミット: `feat: detect new comments in the snapshot diff`
+- [x] 完了 → コミット: `feat: detect new comments in the snapshot diff`
 
 ### Task 93: ChannelConfig.notifyOnNewComment + Notifier ルーティング(2026-07-28追加)
 
