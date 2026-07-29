@@ -206,8 +206,8 @@ struct PopoverView: View {
                 // LazyLayoutViewCache.updateItemPhasesがpropagate_dirtyの連鎖から収束せず、
                 // メインスレッドがGraphHost.flushTransactions()に張り付くlivelockを起こす
                 // (docs/freeze-diagnostics.md)。項目数は最大でも数十のためVStackで十分
-                // グループはツリーとして示す: チャンネル行の開閉シェブロン+
-                // クエリ列の左に垂直レール(親アイコンの真下)。
+                // グループはツリーとして示す: クエリ列の左に垂直レール(親アイコンの真下)。
+                // 開閉シェブロンはホバー時に行右端へ出す(常設だと左端のアイコンが並びすぎる)。
                 // 包含が線で明示されるので、カード(色面)や大きな余白には頼らない
                 VStack(alignment: .leading, spacing: 8) {
                     let groups = channelGroups(state.configs)
@@ -256,8 +256,8 @@ struct PopoverView: View {
                                             onEdit: { openEditor(config.id) },
                                             onToggleVisibility: { toggleVisibility(config.id) }
                                         )
-                                        // 子はシェブロン列の右隣から始める(テキスト左端=20+行pad8=28)。
-                                        // 包含はレールが語るので、親名(48)まで下げない
+                                        // 子は親名の左端に揃える(テキスト左端=20+行pad8=28
+                                        // =親のアイコン列14+間隔6の右)。包含はレールが語る
                                         .padding(.leading, 20)
                                         .opacity(draggingQueryID == config.id.uuidString ? 0.5 : 1)
                                         .background(GeometryReader { geometry in
@@ -279,7 +279,7 @@ struct PopoverView: View {
                                         }
                                     }
                                 }
-                                // レールは親の開閉シェブロンの中心(行pad8+シェブロン列14の中央=15)
+                                // レールは親アイコンの中心(行pad8+アイコン列14の中央=15)
                                 // から下ろす。子テキスト(28)との間隔は12。
                                 // 選択中チャンネルのレールは濃く・わずかに太くする(選択の表現。背景色は使わない)。
                                 // 太らせても中心x=15を保つようleadingで補正し、overlayなので文字位置は動かない
@@ -1420,8 +1420,9 @@ private struct SidebarNavRow: View {
 }
 
 /// サイドバー最上位のチャンネル行。クリックで選択し、フィード・アクティビティの
-/// 表示スコープをそのチャンネルに切り替える。先頭のシェブロンで配下クエリを開閉、
-/// ホバーで右端に「+」(クエリ追加)。
+/// 表示スコープをそのチャンネルに切り替える。ホバーで右端に「+」(クエリ追加)と
+/// シェブロン(配下クエリの開閉)。折りたたみ中はシェブロンを非ホバーでも薄く残す
+/// (クエリ0件のチャンネルと見分けるため。クエリ行の眼アイコンと同じ流儀)。
 /// nilチャンネルは削除済みチャンネルを参照するクエリの受け皿(選択・追加は不可)。
 private struct SidebarChannelRow: View {
     let channel: ChannelConfig?
@@ -1436,18 +1437,6 @@ private struct SidebarChannelRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            // 開閉トグル(行クリック=選択と役割を分ける。内側Buttonが行タップより優先される)。
-            // 配色はアイコン・名前と同じ選択連動(ここだけ据え置くと浮く)
-            Button(action: onToggleCollapse) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                    .rotationEffect(isCollapsed ? .zero : .degrees(90))
-                    .frame(width: 14)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(isCollapsed ? "クエリを表示" : "クエリを隠す")
             Image(systemName: channel?.symbolName ?? "questionmark.circle.dashed")
                 .font(.system(size: 12))
                 .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
@@ -1471,6 +1460,22 @@ private struct SidebarChannelRow: View {
                 }
                 .buttonStyle(.plain)
                 .help("このチャンネルにクエリを追加")
+            }
+            if isHovering || isCollapsed {
+                // 開閉トグル(行クリック=選択と役割を分ける。内側Buttonが行タップより優先される)。
+                // 折りたたみ中の非ホバー表示は状態表示なのでtertiaryまで落とす
+                Button(action: onToggleCollapse) {
+                    // 折りたたみ中は左向き(右端に置くコントロールなので「中身が仕舞われている」
+                    // 側=行の内側を向ける)。展開中は下向き
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(isHovering ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+                        .rotationEffect(isCollapsed ? .zero : .degrees(-90))
+                        .frame(width: 14)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(isCollapsed ? "クエリを表示" : "クエリを隠す")
             }
         }
         .padding(.horizontal, 8)
