@@ -83,6 +83,18 @@ final class AppController: NSObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.togglePanel() }
         }
+        // 開発用: パネル内容をPNGへ保存する(画面収録権限なしの見た目検証に使う)。
+        // objectで保存先パスを指定できる(省略時は/tmp/ghmenubar-panel.png)
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.tokibi.GHMenubar.debug.snapshotPanel"),
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            let path = (note.object as? String) ?? "/tmp/ghmenubar-panel.png"
+            MainActor.assumeIsolated {
+                self?.centeredPanel.snapshotPanel(to: path)
+            }
+        }
         // 開発用: メインスレッドを8秒間ビジーループで塞ぎ、HangWatchdogの検知〜採取を検証する。
         // 検知閾値2秒+sample起動の約1秒を差し引いても採取窓に確実に入る長さにしている
         DistributedNotificationCenter.default().addObserver(

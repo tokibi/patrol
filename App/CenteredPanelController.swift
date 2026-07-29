@@ -29,6 +29,18 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
         panel?.orderOut(nil)
     }
 
+    #if DEBUG
+    /// 開発用: パネル内容を自己描画でPNG保存する(画面収録権限なしで見た目を検証するため)。
+    /// 未表示なら何もしない
+    func snapshotPanel(to path: String) {
+        guard let view = panel?.contentView,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?
+            .write(to: URL(fileURLWithPath: path))
+    }
+    #endif
+
     private func show() {
         let panel = self.panel ?? makePanel()
         self.panel = panel
