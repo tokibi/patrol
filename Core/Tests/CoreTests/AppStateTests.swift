@@ -96,18 +96,20 @@ final class AppStateTests: XCTestCase {
     }
 
     private func timelineEvent(
-        id: String, kind: TimelineEvent.Kind = .newMatch, channelID: UUID? = nil, channelName: String? = nil
+        id: String,
+        kind: TimelineEvent.Kind = .newMatch,
+        queryID: UUID?,
+        at seconds: TimeInterval = 1_800_000_000,
+        number: Int? = 1
     ) -> TimelineEvent {
         TimelineEvent(
             id: UUID(uuidString: "EEEEEEEE-0000-4000-8000-00000000000\(id)")!,
-            occurredAt: Date(timeIntervalSince1970: 1_800_000_000),
+            occurredAt: Date(timeIntervalSince1970: seconds),
             kind: kind,
-            queryName: kind == .notification ? nil : "クエリ",
-            channelID: channelID,
-            channelName: channelName,
+            queryID: queryID,
             title: "t",
             repository: "o/r",
-            number: kind == .notification ? nil : 1,
+            number: number,
             url: URL(string: "https://github.com/o/r/pull/1")!
         )
     }
@@ -160,27 +162,106 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(state.queryConfigs(inChannel: UUID()), [])
     }
 
-    func testTimelineEventsInChannelScopesToChannelOnly() {
+    func testTimelineEventsInChannelResolveViaCurrentQueryChannel() {
         let state = AppState(defaults: makeDefaults())
-        let inA = timelineEvent(id: "1", channelID: visible.id)
-        let inB = timelineEvent(id: "2", channelID: hidden.id)
-        let legacy = timelineEvent(id: "4") // 旧データ: channelID nil(スナップショット導入前)
+        state.configs = [secA, secC]
+        let inA = timelineEvent(id: "1", queryID: secA.id)
+        let inB = timelineEvent(id: "2", queryID: secC.id)
+        let legacy = timelineEvent(id: "4", queryID: nil) // クエリ紐付け導入前の旧データ
         state.timelineEvents = [inA, inB, legacy]
 
         XCTAssertEqual(
             state.timelineEvents(inChannel: visible.id), [inA],
-            "選択チャンネル帰属のみ。nil帰属の旧データは出さない"
+            "クエリの現在の所属チャンネルで解決する。queryIDなしの旧データは出さない"
         )
         XCTAssertEqual(state.timelineEvents(inChannel: hidden.id), [inB])
     }
 
+    func testTimelineEventsFollowQueryChannelMove() {
+        let state = AppState(defaults: makeDefaults())
+        state.configs = [secA]
+        let event = timelineEvent(id: "1", queryID: secA.id)
+        state.timelineEvents = [event]
+        XCTAssertEqual(state.timelineEvents(inChannel: visible.id), [event])
+
+        var moved = secA
+        moved.channelID = hidden.id // クエリをチャンネル移動
+        state.configs = [moved]
+
+        XCTAssertEqual(state.timelineEvents(inChannel: visible.id), [], "移動元からは消える")
+        XCTAssertEqual(state.timelineEvents(inChannel: hidden.id), [event], "過去のイベントも移動先へ付いていく")
+    }
+
+    func testTimelineEventsHiddenWhenQueryDeleted() {
+        let state = AppState(defaults: makeDefaults())
+        state.configs = [secA]
+        state.timelineEvents = [timelineEvent(id: "1", queryID: secA.id)]
+
+        state.configs = [] // クエリ削除
+
+        XCTAssertEqual(state.timelineEvents(inChannel: visible.id), [], "削除済みクエリのイベントは出さない")
+    }
+
     func testTimelineEventsInChannelNilFallsBackToDefaultChannel() {
         let state = AppState(defaults: makeDefaults())
-        let inDefault = timelineEvent(id: "5", channelID: ChannelConfig.defaultChannel.id)
-        let inA = timelineEvent(id: "6", channelID: visible.id)
+        let defaultQuery = TestData.query(
+            id: UUID(uuidString: "00000000-0000-0000-0000-00000000000E")!,
+            channelID: ChannelConfig.defaultChannel.id
+        )
+        state.configs = [defaultQuery, secA]
+        let inDefault = timelineEvent(id: "5", queryID: defaultQuery.id)
+        let inA = timelineEvent(id: "6", queryID: secA.id)
         state.timelineEvents = [inDefault, inA]
 
         XCTAssertEqual(state.timelineEvents(inChannel: nil), [inDefault])
+    }
+
+    func testTimelineEntriesCollapseSameDetectionAcrossQueries() {
+        let state = AppState(defaults: makeDefaults())
+        state.configs = [secA, secB] // どちらもvisibleチャンネル所属
+        let byA = timelineEvent(id: "1", queryID: secA.id)
+        let byB = timelineEvent(id: "2", queryID: secB.id) // 同時刻・同種・同一アイテム
+        state.timelineEvents = [byA, byB]
+
+        let entries = state.timelineEntries(inChannel: visible.id)
+
+        XCTAssertEqual(entries.count, 1, "同じ検知は1行に畳む")
+        XCTAssertEqual(entries.first?.event, byA, "保存順の先頭が代表になる")
+        XCTAssertEqual(
+            entries.first?.queryNames, ["レビュー依頼", "メンション"],
+            "拾ったクエリの現在名を併記する"
+        )
+    }
+
+    func testTimelineEntriesKeepSeparateDetections() {
+        let state = AppState(defaults: makeDefaults())
+        state.configs = [secA, secB]
+        let first = timelineEvent(id: "1", queryID: secA.id, at: 100)
+        let laterSameItem = timelineEvent(id: "2", queryID: secB.id, at: 200) // 別時刻=別の出来事
+        let otherItem = timelineEvent(id: "3", queryID: secB.id, at: 100, number: 9) // 同時刻でも別アイテム
+        state.timelineEvents = [laterSameItem, otherItem, first]
+
+        let entries = state.timelineEntries(inChannel: visible.id)
+
+        XCTAssertEqual(entries.count, 3, "時刻かアイテムが違えば畳まない")
+        XCTAssertEqual(entries.map(\.queryNames), [["メンション"], ["メンション"], ["レビュー依頼"]])
+    }
+
+    func testTimelineEntriesMergeDuplicateQueryNames() {
+        let state = AppState(defaults: makeDefaults())
+        let sameName = TestData.query(
+            id: UUID(uuidString: "00000000-0000-0000-0000-00000000000F")!,
+            name: secA.name, channelID: visible.id
+        )
+        state.configs = [secA, sameName]
+        state.timelineEvents = [
+            timelineEvent(id: "1", queryID: secA.id),
+            timelineEvent(id: "2", queryID: sameName.id),
+        ]
+
+        let entries = state.timelineEntries(inChannel: visible.id)
+
+        XCTAssertEqual(entries.first?.queryNames, [secA.name], "同名クエリの併記は1つにまとめる")
     }
 
     func testHasCIFailureLooksOnlyAtCINotifyingChannels() {

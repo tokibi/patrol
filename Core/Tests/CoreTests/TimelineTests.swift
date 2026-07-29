@@ -5,66 +5,40 @@ import Core
 final class TimelineEventTests: XCTestCase {
     private let date = Date(timeIntervalSince1970: 1_800_000_000)
 
-    func testMakeFromNewMatchWithPullRequest() {
+    func testMakeFromNewMatchWithPullRequestBindsSourceQuery() {
         let query = TestData.query(name: "レビュー待ち")
         let pr = TestData.pr(id: "PR_9", title: "Add feature", repository: "octocat/hello", number: 42)
 
         let event = TimelineEvent.make(
-            from: .newMatch(query: query, item: .pullRequest(pr)), at: date, channels: []
+            from: .newMatch(query: query, item: .pullRequest(pr)), at: date
         )
 
-        XCTAssertEqual(event?.kind, .newMatch)
-        XCTAssertEqual(event?.occurredAt, date)
-        XCTAssertEqual(event?.queryName, "レビュー待ち")
-        XCTAssertEqual(event?.title, "Add feature")
-        XCTAssertEqual(event?.repository, "octocat/hello")
-        XCTAssertEqual(event?.number, 42)
-        XCTAssertEqual(event?.url, pr.url)
+        XCTAssertEqual(event.kind, .newMatch)
+        XCTAssertEqual(event.occurredAt, date)
+        XCTAssertEqual(event.queryID, query.id, "発生元クエリのIDに紐付ける")
+        XCTAssertEqual(event.title, "Add feature")
+        XCTAssertEqual(event.repository, "octocat/hello")
+        XCTAssertEqual(event.number, 42)
+        XCTAssertEqual(event.url, pr.url)
     }
 
     func testMakeFromNewMatchWithIssue() {
+        let query = TestData.query()
         let issue = TestData.issue(id: "I_9", title: "Broken", repository: "octocat/hello", number: 7)
 
         let event = TimelineEvent.make(
-            from: .newMatch(query: TestData.query(), item: .issue(issue)), at: date, channels: []
+            from: .newMatch(query: query, item: .issue(issue)), at: date
         )
 
-        XCTAssertEqual(event?.kind, .newMatch)
-        XCTAssertEqual(event?.title, "Broken")
-        XCTAssertEqual(event?.number, 7)
-        XCTAssertEqual(event?.url, issue.url)
-    }
-
-    func testMakeSnapshotsChannelIdentityAtRecordTime() {
-        let channel = TestData.channel(name: "レビュー")
-        let query = TestData.query(name: "レビュー待ち", channelID: channel.id)
-        let pr = TestData.pr(id: "PR_9")
-
-        let event = TimelineEvent.make(
-            from: .newMatch(query: query, item: .pullRequest(pr)), at: date,
-            channels: [.defaultChannel, channel]
-        )
-
-        XCTAssertEqual(event?.channelID, channel.id)
-        XCTAssertEqual(event?.channelName, "レビュー", "記録時点のチャンネル名をコピーする")
-    }
-
-    func testMakeWithUnknownChannelReferenceLeavesChannelNil() {
-        // 削除済みチャンネルへの参照はどのチャンネルにも帰属させない
-        let query = TestData.query(channelID: UUID())
-
-        let event = TimelineEvent.make(
-            from: .ciFailed(query: query, pr: TestData.pr()), at: date,
-            channels: [.defaultChannel]
-        )
-
-        XCTAssertNil(event?.channelID)
-        XCTAssertNil(event?.channelName)
+        XCTAssertEqual(event.kind, .newMatch)
+        XCTAssertEqual(event.queryID, query.id)
+        XCTAssertEqual(event.title, "Broken")
+        XCTAssertEqual(event.number, 7)
+        XCTAssertEqual(event.url, issue.url)
     }
 
     func testMakeMapsPullRequestEventKinds() {
-        let channel = TestData.channel(name: "レビュー")
-        let query = TestData.query(channelID: channel.id)
+        let query = TestData.query()
         let pr = TestData.pr()
         let cases: [(Event, TimelineEvent.Kind)] = [
             (.ciFailed(query: query, pr: pr), .ciFailed),
@@ -74,37 +48,33 @@ final class TimelineEventTests: XCTestCase {
         ]
 
         for (source, expected) in cases {
-            let event = TimelineEvent.make(from: source, at: date, channels: [channel])
-            XCTAssertEqual(event?.kind, expected)
-            XCTAssertEqual(event?.title, pr.title)
-            XCTAssertEqual(event?.repository, pr.repository)
-            XCTAssertEqual(event?.number, pr.number)
-            XCTAssertEqual(event?.url, pr.url)
-            XCTAssertEqual(event?.channelID, channel.id, "PR系イベントは所属チャンネルをスナップショットする")
+            let event = TimelineEvent.make(from: source, at: date)
+            XCTAssertEqual(event.kind, expected)
+            XCTAssertEqual(event.queryID, query.id, "PR系イベントも発生元クエリに紐付ける")
+            XCTAssertEqual(event.title, pr.title)
+            XCTAssertEqual(event.repository, pr.repository)
+            XCTAssertEqual(event.number, pr.number)
+            XCTAssertEqual(event.url, pr.url)
         }
     }
 
-    func testMakeFromNewCommentSnapshotsCommentAndChannel() {
-        let channel = TestData.channel(name: "レビュー")
-        let query = TestData.query(name: "自分のPR", channelID: channel.id)
+    func testMakeFromNewCommentRecordsCommentSnapshot() {
+        let query = TestData.query(name: "自分のPR")
         let pr = TestData.pr(id: "PR_9", title: "T", repository: "o/r", number: 9)
         let comment = TestData.latestComment(id: "C1", author: "alice", excerpt: "nice")
 
         let event = TimelineEvent.make(
-            from: .newComment(query: query, item: .pullRequest(pr), comment: comment),
-            at: date, channels: [channel]
+            from: .newComment(query: query, item: .pullRequest(pr), comment: comment), at: date
         )
 
-        XCTAssertEqual(event?.kind, .newComment)
-        XCTAssertEqual(event?.queryName, "自分のPR")
-        XCTAssertEqual(event?.channelID, channel.id)
-        XCTAssertEqual(event?.channelName, "レビュー")
-        XCTAssertEqual(event?.title, "T")
-        XCTAssertEqual(event?.repository, "o/r")
-        XCTAssertEqual(event?.number, 9)
-        XCTAssertEqual(event?.url, comment.url, "開き先はコメント位置")
-        XCTAssertEqual(event?.commentAuthor, "alice")
-        XCTAssertEqual(event?.commentExcerpt, "nice")
+        XCTAssertEqual(event.kind, .newComment)
+        XCTAssertEqual(event.queryID, query.id)
+        XCTAssertEqual(event.title, "T")
+        XCTAssertEqual(event.repository, "o/r")
+        XCTAssertEqual(event.number, 9)
+        XCTAssertEqual(event.url, comment.url, "開き先はコメント位置")
+        XCTAssertEqual(event.commentAuthor, "alice")
+        XCTAssertEqual(event.commentExcerpt, "nice")
     }
 
     func testMakeFromNewCommentFallsBackToItemURLWhenCommentHasNone() {
@@ -116,10 +86,10 @@ final class TimelineEventTests: XCTestCase {
 
         let event = TimelineEvent.make(
             from: .newComment(query: TestData.query(), item: .issue(issue), comment: comment),
-            at: date, channels: []
+            at: date
         )
 
-        XCTAssertEqual(event?.url, issue.url)
+        XCTAssertEqual(event.url, issue.url)
     }
 
     func testLegacyNotificationRowsStillDecode() throws {
@@ -137,6 +107,23 @@ final class TimelineEventTests: XCTestCase {
         XCTAssertEqual(events.first?.kind, .notification)
         XCTAssertEqual(events.first?.reason, "mention")
     }
+
+    func testLegacyRowsWithoutQueryBindingStillDecode() throws {
+        // クエリ紐付け導入(2026-07)前の行。queryIDが無くてもデコード自体は成功する
+        // (channelID等の廃止済みキーは無視され、行はloadが破棄する)
+        let legacy = """
+        [{"id":"11111111-1111-1111-1111-111111111111","occurredAt":700000000,\
+        "kind":"newMatch","sectionName":"旧クエリ","channelID":"CCCCCCCC-0000-4000-8000-000000000001",\
+        "channelName":"旧チャンネル","title":"t","repository":"o/r","number":1,\
+        "url":"https://github.com/o/r/pull/1"}]
+        """
+
+        let events = try JSONDecoder().decode([TimelineEvent].self, from: Data(legacy.utf8))
+
+        XCTAssertEqual(events.count, 1)
+        XCTAssertNil(events.first?.queryID)
+        XCTAssertEqual(events.first?.number, 1)
+    }
 }
 
 @MainActor
@@ -149,12 +136,13 @@ final class TimelineStoreTests: XCTestCase {
         defaults.removePersistentDomain(forName: "TimelineStoreTests")
     }
 
-    private func event(number: Int, at seconds: TimeInterval) -> TimelineEvent {
+    private func event(
+        number: Int, at seconds: TimeInterval, query: QueryConfig = TestData.query()
+    ) -> TimelineEvent {
         TimelineEvent.make(
-            from: .newMatch(query: TestData.query(), item: .pullRequest(TestData.pr(id: "PR_\(number)", number: number))),
-            at: Date(timeIntervalSince1970: seconds),
-            channels: []
-        )!
+            from: .newMatch(query: query, item: .pullRequest(TestData.pr(id: "PR_\(number)", number: number))),
+            at: Date(timeIntervalSince1970: seconds)
+        )
     }
 
     func testLoadReturnsEmptyWhenNothingSaved() {
@@ -167,36 +155,34 @@ final class TimelineStoreTests: XCTestCase {
         XCTAssertEqual(TimelineStore(defaults: defaults).load(), [])
     }
 
-    func testLoadDecodesLegacyFormatWithoutNotificationFields() {
-        // 通知統合(reason等の追加・queryName等のオプショナル化)前に保存された形式
+    func testLoadDropsRowsWithoutQueryBinding() {
+        // クエリ紐付け導入(2026-07)前の行はチャンネル解決ができず、どのチャンネルにも
+        // 表示されないまま残り続けるため、読み込み時に破棄する
         let legacy = """
         [{"id":"11111111-1111-1111-1111-111111111111","occurredAt":700000000,\
-        "kind":"newMatch","sectionName":"旧クエリ","sectionSymbolName":"tray.full",\
-        "title":"t","repository":"o/r","number":1,"url":"https://github.com/o/r/pull/1"}]
+        "kind":"newMatch","sectionName":"旧クエリ","title":"t","repository":"o/r",\
+        "number":1,"url":"https://github.com/o/r/pull/1"},\
+        {"id":"22222222-2222-2222-2222-222222222222","occurredAt":700000001,\
+        "kind":"newMatch","queryID":"00000000-0000-0000-0000-000000000001","title":"t2",\
+        "repository":"o/r","number":2,"url":"https://github.com/o/r/pull/2"}]
         """
         defaults.set(Data(legacy.utf8), forKey: "timeline.v1")
 
         let events = TimelineStore(defaults: defaults).load()
 
-        XCTAssertEqual(events.count, 1)
-        XCTAssertEqual(events.first?.queryName, "旧クエリ")
-        XCTAssertEqual(events.first?.number, 1)
-        XCTAssertNil(events.first?.reason)
-        XCTAssertNil(events.first?.commentExcerpt)
-        XCTAssertNil(events.first?.channelID, "チャンネルスナップショット導入前のデータはnil帰属")
-        XCTAssertNil(events.first?.channelName)
+        XCTAssertEqual(events.map(\.number), [2], "queryIDを持つ行だけが残る")
     }
 
     func testLoadDropsRetiredNotificationRows() {
-        // 廃止済み通知系統の残骸はどのチャンネルにも属さず表示だけ残り続けるため、
-        // 読み込み時に破棄する(PR/issue系の行は残す)
+        // 廃止済み通知系統の残骸はどのクエリにも属さず表示だけ残り続けるため、
+        // 読み込み時に破棄する(クエリ紐付け済みの行は残す)
         let legacy = """
         [{"id":"11111111-1111-1111-1111-111111111111","occurredAt":700000001,\
         "kind":"notification","title":"You were mentioned","repository":"o/r",\
         "url":"https://github.com/o/r/pull/1","reason":"mention"},\
         {"id":"22222222-2222-2222-2222-222222222222","occurredAt":700000000,\
-        "kind":"newMatch","sectionName":"旧クエリ","title":"t","repository":"o/r",\
-        "number":1,"url":"https://github.com/o/r/pull/1"}]
+        "kind":"newMatch","queryID":"00000000-0000-0000-0000-000000000001","title":"t",\
+        "repository":"o/r","number":1,"url":"https://github.com/o/r/pull/1"}]
         """
         defaults.set(Data(legacy.utf8), forKey: "timeline.v1")
 
@@ -205,20 +191,14 @@ final class TimelineStoreTests: XCTestCase {
         XCTAssertEqual(events.map(\.kind), [.newMatch], "通知行だけが落ち、他の行は残る")
     }
 
-    func testChannelSnapshotRoundTripsThroughPersistence() {
+    func testQueryBindingRoundTripsThroughPersistence() {
         let store = TimelineStore(defaults: defaults)
-        let channel = TestData.channel(name: "レビュー")
-        let recorded = TimelineEvent.make(
-            from: .newMatch(query: TestData.query(channelID: channel.id), item: .pullRequest(TestData.pr())),
-            at: Date(timeIntervalSince1970: 100),
-            channels: [channel]
-        )!
+        let query = TestData.query()
 
-        _ = store.append([recorded])
+        _ = store.append([event(number: 1, at: 100, query: query)])
         let loaded = TimelineStore(defaults: defaults).load()
 
-        XCTAssertEqual(loaded.first?.channelID, channel.id)
-        XCTAssertEqual(loaded.first?.channelName, "レビュー")
+        XCTAssertEqual(loaded.first?.queryID, query.id)
     }
 
     func testAppendPrependsAndPersistsAcrossInstances() {
@@ -242,6 +222,17 @@ final class TimelineStoreTests: XCTestCase {
         XCTAssertEqual(result.last?.number, TimelineStore.maxEvents - 2, "末尾(最古)の1件が捨てられる")
         XCTAssertFalse(result.contains { $0.number == TimelineStore.maxEvents - 1 })
         XCTAssertEqual(TimelineStore(defaults: defaults).load().count, TimelineStore.maxEvents)
+    }
+
+    func testRemoveDeletesOnlyMatchingIDsAndPersists() {
+        let store = TimelineStore(defaults: defaults)
+        let events = [event(number: 3, at: 300), event(number: 2, at: 200), event(number: 1, at: 100)]
+        _ = store.append(events)
+
+        let result = store.remove(ids: [events[0].id, events[2].id])
+
+        XCTAssertEqual(result.map(\.number), [2], "指定したID以外は残る")
+        XCTAssertEqual(TimelineStore(defaults: defaults).load().map(\.number), [2])
     }
 
     func testClearRemovesEverything() {

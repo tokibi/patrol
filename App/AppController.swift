@@ -211,10 +211,11 @@ final class AppController: NSObject {
         state.channels = channelStore.load()
     }
 
-    /// タイムラインの履歴を全消去する(保存データと表示の両方)。
-    func clearTimeline() {
-        timelineStore.clear()
-        state.timelineEvents = []
+    /// 指定チャンネルのアクティビティを消去する(保存データと表示の両方)。
+    /// 消えるのはそのチャンネル所属クエリに紐づくイベントだけで、他チャンネルの履歴は残る
+    func clearTimeline(inChannel channelID: UUID?) {
+        let ids = Set(state.timelineEvents(inChannel: channelID).map(\.id))
+        state.timelineEvents = timelineStore.remove(ids: ids)
     }
 
     // MARK: - Private
@@ -274,10 +275,9 @@ final class AppController: NSObject {
             let counts = snapshot.queries.map { "\($0.items.count)" }.joined(separator: "/")
             print("polled: queries=[\(counts)] events=\(events.count)")
             // タイムラインはNotifierの前段の生イベントを記録する(macOS通知トグルと独立)。
-            // 所属チャンネルは記録時点の値でスナップショットされる(state.channelsは同tickで更新済み)
-            let timelineEvents = events.compactMap {
-                TimelineEvent.make(from: $0, at: Date(), channels: state.channels)
-            }
+            // 検知時刻はtickで1つに揃える(同時検知の重複を表示時に畳む際の判定キーになる)
+            let now = Date()
+            let timelineEvents = events.map { TimelineEvent.make(from: $0, at: now) }
             if !timelineEvents.isEmpty {
                 state.timelineEvents = timelineStore.append(timelineEvents)
             }

@@ -847,31 +847,30 @@ struct PopoverView: View {
     }
 
     /// 右ペイン: アクティビティ(検知イベントの履歴)。開閉はフィード列ヘッダのボタンから。
+    /// イベントはクエリ紐付けなので、クエリのチャンネル移動に過去の行も追従する
     private var rightPane: some View {
-        VStack(spacing: 0) {
+        let entries = state.timelineEntries(inChannel: state.effectiveSelectedChannelID)
+        return VStack(spacing: 0) {
             zoneHeader(
                 title: "アクティビティ",
                 countText: nil
             ) {
-                clearTimelineAccessory(count: state.timelineEvents.count)
+                clearTimelineAccessory(count: entries.count)
             }
-            activityList
+            activityList(entries)
         }
         .frame(width: rightPaneWidth)
     }
 
-    /// アクティビティの一覧。選択中チャンネルにスコープされる
-    /// (通知由来はチャンネルに属さないため常に含まれる)
-    private var activityList: some View {
+    /// アクティビティの一覧。選択中チャンネルにスコープされ、
+    /// 複数クエリが同時に拾った同一イベントは1行に畳まれている
+    private func activityList(_ entries: [TimelineEntry]) -> some View {
         ScrollView {
             // 通常のVStack。理由はサイドバー・フィードと同じ(SwiftUIのlivelock回避)。
             // タイムラインは上限200件(TimelineStore.maxEvents)なのでVStackで十分
             VStack(alignment: .leading, spacing: 0) {
-                rows(
-                    of: state.timelineEvents(inChannel: state.effectiveSelectedChannelID),
-                    emptyText: "なし"
-                ) { event in
-                    timelineRow(event)
+                rows(of: entries, emptyText: "なし") { entry in
+                    timelineRow(entry)
                 }
             }
             .padding(.horizontal, 6)
@@ -879,7 +878,8 @@ struct PopoverView: View {
         }
     }
 
-    /// 履歴の全消去は取り消せない操作なので、2段階クリックで確定する。
+    /// 履歴の消去は取り消せない操作なので、2段階クリックで確定する。
+    /// 消えるのは選択中チャンネルの分だけ(他チャンネルの履歴は残る)。
     /// 確認状態は4秒で自動キャンセル。
     @ViewBuilder
     private func clearTimelineAccessory(count: Int) -> some View {
@@ -887,7 +887,7 @@ struct PopoverView: View {
             if confirmingClearTimeline {
                 Button {
                     confirmingClearTimeline = false
-                    controller.clearTimeline()
+                    controller.clearTimeline(inChannel: state.effectiveSelectedChannelID)
                 } label: {
                     Text("履歴を消去する")
                         .font(.system(size: 12, weight: .medium))
@@ -904,7 +904,7 @@ struct PopoverView: View {
                     confirmingClearTimeline = false
                 }
             } else {
-                RowIconButton(symbol: "trash", help: "履歴をすべて消去") {
+                RowIconButton(symbol: "trash", help: "このチャンネルの履歴を消去") {
                     confirmingClearTimeline = true
                 }
             }
@@ -912,10 +912,12 @@ struct PopoverView: View {
     }
 
     /// タイムライン行: クリックで該当PR/issueをブラウザで開く。
-    /// 通知由来の行は番号・クエリ名を持たず、取得済みのコメント抜粋を1行で添える。
-    private func timelineRow(_ event: TimelineEvent) -> some View {
+    /// クエリ名は現在名で表示し、複数クエリが同時に拾ったイベントは併記になる。
+    /// コメントイベントは取得済みの抜粋を1行で添える。
+    private func timelineRow(_ entry: TimelineEntry) -> some View {
+        let event = entry.event
         var metaParts = [meta(event.number.map { "\(event.repository)#\($0)" } ?? event.repository)]
-        if let queryName = event.queryName {
+        for queryName in entry.queryNames {
             metaParts.append(meta(queryName))
         }
         metaParts.append(relativeTime(event.occurredAt))

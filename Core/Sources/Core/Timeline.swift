@@ -1,7 +1,9 @@
 import Foundation
 
-/// タイムラインに記録する1件のイベント。表示に必要な値を記録時点で切り出して持つ
-/// (クエリの改名・削除やアイテムの後続変化の影響を受けない)。
+/// タイムラインに記録する1件のイベント。発生元クエリのIDに紐づき、チャンネル帰属は
+/// 表示時にクエリの「現在の」所属で解決する(クエリがチャンネルを移動すると過去の
+/// イベントも一緒に移る)。タイトル等の表示値は記録時点で切り出して持つ
+/// (アイテムの後続変化の影響を受けない)。
 public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
     public enum Kind: String, Sendable, Codable {
         case newMatch
@@ -11,48 +13,35 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         case changesRequested
         /// 既知のPR/issueに他人のコメントが付いた(会話・レビュー提出)
         case newComment
-        /// 旧・未読になった通知(通知系統は2026-07廃止。保存済み履歴の表示のためkindを残す)
+        /// 旧・未読になった通知(通知系統は2026-07廃止)。kindを消すと保存済み配列の
+        /// デコードが丸ごと失敗するため、デコード互換のためだけに残す(行はloadが破棄する)
         case notification
     }
 
     public let id: UUID
-    /// 検知時刻(記録側が付与する)
+    /// 検知時刻(記録側が付与する。同一tickで検知されたイベントは同時刻になる)
     public let occurredAt: Date
     public let kind: Kind
-    /// 通知由来のイベントはクエリに属さないためnil
-    public let queryName: String?
-    /// 記録時点の所属チャンネル。通知由来・削除済みチャンネル参照はnil。
-    /// スナップショット導入(Phase 17)前の保存データもnilでデコードされる
-    public let channelID: UUID?
-    /// 記録時点のチャンネル名(改名・削除に耐える)
-    public let channelName: String?
+    /// 発生元クエリ。クエリ紐付け導入(2026-07)前の保存データはnilでデコードされ、
+    /// loadが破棄する
+    public let queryID: UUID?
     public let title: String
     /// "owner/name" 形式
     public let repository: String
-    /// 通知はPR/issue番号を持たないためnil
+    /// 通知由来のイベントはPR/issue番号を持たないためnil
     public let number: Int?
     public let url: URL
     /// 通知由来のイベントのGitHub reason(mention / review_requested 等)。PR/issue系はnil
     public let reason: String?
-    /// 記録時点で取得済みだった最新コメントの投稿者・本文抜粋(通知由来のみ、未取得はnil)
+    /// newComment・通知由来のイベントのコメント投稿者・本文抜粋(未取得はnil)
     public let commentAuthor: String?
     public let commentExcerpt: String?
-
-    // 保存キーは旧名(セクション→フィルタ→クエリと改名してきた)のまま。
-    // 既存の保存データ(timeline.v1)と互換を保つため、コード上の名前だけを変えている
-    private enum CodingKeys: String, CodingKey {
-        case id, occurredAt, kind, channelID, channelName, title, repository, number, url
-        case reason, commentAuthor, commentExcerpt
-        case queryName = "sectionName"
-    }
 
     public init(
         id: UUID,
         occurredAt: Date,
         kind: Kind,
-        queryName: String?,
-        channelID: UUID? = nil,
-        channelName: String? = nil,
+        queryID: UUID?,
         title: String,
         repository: String,
         number: Int?,
@@ -64,9 +53,7 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         self.id = id
         self.occurredAt = occurredAt
         self.kind = kind
-        self.queryName = queryName
-        self.channelID = channelID
-        self.channelName = channelName
+        self.queryID = queryID
         self.title = title
         self.repository = repository
         self.number = number
@@ -76,28 +63,19 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         self.commentExcerpt = commentExcerpt
     }
 
-    /// 差分イベントからの変換。発生元クエリの所属チャンネルを記録時点の値で
-    /// スナップショットする(一覧に無いid=削除済み参照はnil帰属)。
-    public static func make(
-        from event: Event, at date: Date, channels: [ChannelConfig], id: UUID = UUID()
-    ) -> TimelineEvent? {
-        func channel(for query: QueryConfig) -> ChannelConfig? {
-            channels.first { $0.id == query.channelID }
-        }
+    /// 差分イベントからの変換。発生元クエリのIDに紐付ける
+    public static func make(from event: Event, at date: Date, id: UUID = UUID()) -> TimelineEvent {
         switch event {
         case let .newMatch(query, item):
             switch item {
             case let .pullRequest(pr):
-                return make(id: id, at: date, kind: .newMatch, query: query, channel: channel(for: query), pr: pr)
+                return make(id: id, at: date, kind: .newMatch, query: query, pr: pr)
             case let .issue(issue):
-                let channel = channel(for: query)
                 return TimelineEvent(
                     id: id,
                     occurredAt: date,
                     kind: .newMatch,
-                    queryName: query.name,
-                    channelID: channel?.id,
-                    channelName: channel?.name,
+                    queryID: query.id,
                     title: issue.title,
                     repository: issue.repository,
                     number: issue.number,
@@ -105,15 +83,14 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
                 )
             }
         case let .ciFailed(query, pr):
-            return make(id: id, at: date, kind: .ciFailed, query: query, channel: channel(for: query), pr: pr)
+            return make(id: id, at: date, kind: .ciFailed, query: query, pr: pr)
         case let .ciRecovered(query, pr):
-            return make(id: id, at: date, kind: .ciRecovered, query: query, channel: channel(for: query), pr: pr)
+            return make(id: id, at: date, kind: .ciRecovered, query: query, pr: pr)
         case let .reviewApproved(query, pr):
-            return make(id: id, at: date, kind: .reviewApproved, query: query, channel: channel(for: query), pr: pr)
+            return make(id: id, at: date, kind: .reviewApproved, query: query, pr: pr)
         case let .changesRequested(query, pr):
-            return make(id: id, at: date, kind: .changesRequested, query: query, channel: channel(for: query), pr: pr)
+            return make(id: id, at: date, kind: .changesRequested, query: query, pr: pr)
         case let .newComment(query, item, comment):
-            let channel = channel(for: query)
             let (title, repository, number, itemURL): (String, String, Int, URL) = switch item {
             case let .pullRequest(pr): (pr.title, pr.repository, pr.number, pr.url)
             case let .issue(issue): (issue.title, issue.repository, issue.number, issue.url)
@@ -122,9 +99,7 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
                 id: id,
                 occurredAt: date,
                 kind: .newComment,
-                queryName: query.name,
-                channelID: channel?.id,
-                channelName: channel?.name,
+                queryID: query.id,
                 title: title,
                 repository: repository,
                 number: number,
@@ -136,21 +111,34 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
     }
 
     private static func make(
-        id: UUID, at date: Date, kind: Kind,
-        query: QueryConfig, channel: ChannelConfig?, pr: PullRequest
+        id: UUID, at date: Date, kind: Kind, query: QueryConfig, pr: PullRequest
     ) -> TimelineEvent {
         TimelineEvent(
             id: id,
             occurredAt: date,
             kind: kind,
-            queryName: query.name,
-            channelID: channel?.id,
-            channelName: channel?.name,
+            queryID: query.id,
             title: pr.title,
             repository: pr.repository,
             number: pr.number,
             url: pr.url
         )
+    }
+}
+
+/// アクティビティの表示1行。同じ検知(同時刻・同種・同一アイテム)を複数クエリが
+/// 拾った場合は1行に畳み、拾ったクエリの現在名を併記する。
+public struct TimelineEntry: Equatable, Identifiable, Sendable {
+    /// 代表イベント(畳んだ中で保存順の先頭)
+    public let event: TimelineEvent
+    /// このイベントを拾ったクエリの現在名(保存順。同名は1つにまとめる)
+    public let queryNames: [String]
+
+    public var id: UUID { event.id }
+
+    public init(event: TimelineEvent, queryNames: [String]) {
+        self.event = event
+        self.queryNames = queryNames
     }
 }
 
@@ -171,10 +159,10 @@ public final class TimelineStore {
               let events = try? JSONDecoder().decode([TimelineEvent].self, from: data) else {
             return []
         }
-        // 廃止済み通知系統(2026-07)の残骸は読み込み時に破棄する。
-        // どのチャンネルにも属さないまま表示だけ残り続けるため(200件の自然入れ替わりを
-        // 待つ設計だったが、イベントが少ないと長期間残るので破棄に変更)
-        return events.filter { $0.kind != .notification }
+        // 旧形式の残骸は読み込み時に破棄する:
+        // - 廃止済み通知系統(2026-07)の行(どのクエリにも属さず表示だけ残るため)
+        // - クエリ紐付け導入(2026-07)前の行(queryIDがなくチャンネル解決不能)
+        return events.filter { $0.kind != .notification && $0.queryID != nil }
     }
 
     /// 新規イベントを先頭(新しい側)に追加し、上限で切り詰めて保存する。保存後の全体を返す。
@@ -182,6 +170,13 @@ public final class TimelineStore {
         let merged = Array((events + load()).prefix(Self.maxEvents))
         save(merged)
         return merged
+    }
+
+    /// 指定IDのイベントを取り除いて保存する。保存後の全体を返す。
+    public func remove(ids: Set<UUID>) -> [TimelineEvent] {
+        let remaining = load().filter { !ids.contains($0.id) }
+        save(remaining)
+        return remaining
     }
 
     public func clear() {

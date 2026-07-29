@@ -57,11 +57,42 @@ public final class AppState {
         configs.filter { $0.channelID == channelID }
     }
 
-    /// 指定チャンネルにスコープしたアクティビティ。
-    /// nil帰属(スナップショット導入前の旧データ)は出さない。nil指定はデフォルト扱い
+    /// 指定チャンネルにスコープしたアクティビティ(畳み前)。イベントはクエリに紐づき、
+    /// チャンネル帰属はクエリの「現在の」所属で解決する(クエリのチャンネル移動に過去の
+    /// イベントも追従する)。削除済みクエリのイベントは出さない。nil指定はデフォルト扱い
     public func timelineEvents(inChannel channelID: UUID?) -> [TimelineEvent] {
         let resolved = channelID ?? ChannelConfig.defaultChannel.id
-        return timelineEvents.filter { $0.channelID == resolved }
+        let channelByQueryID = Dictionary(
+            configs.map { ($0.id, $0.channelID) }, uniquingKeysWith: { first, _ in first }
+        )
+        return timelineEvents.filter { event in
+            guard let queryID = event.queryID else { return false }
+            return channelByQueryID[queryID] == resolved
+        }
+    }
+
+    /// 指定チャンネルのアクティビティを表示1行単位に畳む。同じ検知(同時刻・同種・
+    /// 同一アイテム)を複数クエリが拾った場合は1行にまとめ、クエリの現在名を併記する。
+    /// 時刻が違えば別の出来事として畳まない
+    public func timelineEntries(inChannel channelID: UUID?) -> [TimelineEntry] {
+        let nameByQueryID = Dictionary(
+            configs.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first }
+        )
+        var groups: [(event: TimelineEvent, names: [String])] = []
+        var indexByKey: [TimelineDedupKey: Int] = [:]
+        for event in timelineEvents(inChannel: channelID) {
+            guard let queryID = event.queryID, let name = nameByQueryID[queryID] else { continue }
+            let key = TimelineDedupKey(event)
+            if let index = indexByKey[key] {
+                if !groups[index].names.contains(name) {
+                    groups[index].names.append(name)
+                }
+            } else {
+                indexByKey[key] = groups.count
+                groups.append((event, [name]))
+            }
+        }
+        return groups.map { TimelineEntry(event: $0.event, queryNames: $0.names) }
     }
 
     /// メニューバーに並べるセグメント(アイコン+件数)。
@@ -111,5 +142,25 @@ public final class AppState {
         if let raw = defaults.string(forKey: Self.selectedChannelKey) {
             selectedChannelID = UUID(uuidString: raw)
         }
+    }
+}
+
+/// 「同じ検知」の判定キー(クエリ違いの重複畳みに使う)。GitHubのPR/issue番号は
+/// 同一リポジトリ内で番号空間を共有するため、repository+numberでアイテムが定まる
+private struct TimelineDedupKey: Hashable {
+    let occurredAt: Date
+    let kind: TimelineEvent.Kind
+    let repository: String
+    let number: Int?
+    let commentAuthor: String?
+    let commentExcerpt: String?
+
+    init(_ event: TimelineEvent) {
+        occurredAt = event.occurredAt
+        kind = event.kind
+        repository = event.repository
+        number = event.number
+        commentAuthor = event.commentAuthor
+        commentExcerpt = event.commentExcerpt
     }
 }
