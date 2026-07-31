@@ -24,16 +24,16 @@ final class AppController: NSObject {
         static let collapsedSidebarChannels = "collapsedSidebarChannels"  // [String](折りたたみ中のサイドバーグループ。チャンネルのuuidString)
         static let collapsedNotificationHosts = "collapsedNotificationHosts"  // [String](旧通知タブのホスト折りたたみ。タブ廃止後は未使用)
         static let notificationGroupHeights = "notificationGroupHeights"  // [String: Double](旧通知タブのグループ高さ配分。タブ廃止後は未使用)
-        static let notificationsPaneVisible = "notificationsPaneVisible"  // Bool(旧2ペイン開閉。rightPane*への初回移行にのみ読む)
+        static let notificationsPaneVisible = "notificationsPaneVisible"  // Bool(旧2ペイン開閉。activityVisibleへの初回移行にのみ読む)
         static let timelinePaneVisible = "timelinePaneVisible"      // Bool(同上)
         static let timelineColumnWidth = "timelineColumnWidth"      // Double(旧タイムライン列幅。移行後は未使用)
-        static let popoverWidth = "popoverWidth"                    // Double。旧モデルの全体幅(workColumnWidthへの初回移行にのみ読む)
+        static let popoverWidth = "popoverWidth"                    // Double。旧モデルの全体幅(feedWidthへの初回移行にのみ読む)
         static let sidebarWidth = "sidebarWidth"                    // Double、デフォルト200
-        static let workColumnWidth = "workColumnWidth"              // Double、デフォルト390(未保存なら旧popoverWidthから逆算)
-        static let notificationColumnWidth = "notificationColumnWidth"  // Double(旧通知列幅。rightPaneWidthへの初回移行にのみ読む)
-        static let rightPaneVisible = "rightPaneVisible"            // Bool(未保存なら旧2ペインの開閉から移行)
+        static let feedWidth = "workColumnWidth"                    // Double、デフォルト390(未保存なら旧popoverWidthから逆算。キーは旧名のまま)
+        static let notificationColumnWidth = "notificationColumnWidth"  // Double(旧通知列幅。activityWidthへの初回移行にのみ読む)
+        static let activityVisible = "rightPaneVisible"             // Bool(未保存なら旧2ペインの開閉から移行。キーは旧名のまま)
         static let rightPaneTab = "rightPaneTab"                    // String(旧タブ選択。通知タブ廃止後は未使用)
-        static let rightPaneWidth = "rightPaneWidth"                // Double(未保存なら旧通知列幅から移行、デフォルト390)
+        static let activityWidth = "rightPaneWidth"                 // Double(未保存なら旧通知列幅から移行、デフォルト390。キーは旧名のまま)
         // クエリ定義は QueryConfig(sections.v1。キーは旧名のまま)、チャンネル定義は ChannelConfig(channels.v1)
     }
 

@@ -3,7 +3,7 @@
 GitHubのPR・issue・通知をMacのメニューバーから監視する常駐アプリ。
 
 実装計画は `tasks/plan.md`、タスクリストは `tasks/todo.md` を参照。
-内部のデータ取得からイベント生成までの解説は `docs/event-pipeline.md`、クエリとチャンネルの関係の解説は `docs/queries-and-channels.md` にある。
+内部のデータ取得からイベント生成までの解説は `docs/event-pipeline.md`、クエリとチャンネルの関係の解説は `docs/queries-and-channels.md`、用語とコンポーネントの対応は `docs/ubiquitous-language.md` にある。
 
 ## Objective
 
@@ -40,6 +40,7 @@ GitHubのPR/issueをメニューバーから常時監視し、重要イベント
   - サイドバーのクエリ行はホバーで ⚙(クエリ設定)/ 👁(表示・非表示切り替え)を出す。ドラッグで並び替えでき、**チャンネル間をまたいでドロップすると所属チャンネルも付け替わる**(挿入位置は対象行の上半分=前・下半分=後ろ。チャンネル見出しへのドロップ=そのチャンネルの先頭へ)
   - 非表示(`isVisible = false`)は**表示専用**のフラグ: 一覧から消えるが、ポーリングとチャンネルへのルーティング(メニューバー件数・通知)は従来通り動く
   - フィード列のクエリ見出しはクリックで折りたたみでき、状態は記憶される。見出しには件数・警告を常に表示
+  - checkを持つPR行は、行コンテンツの**末尾**(ラベルの下)に**check領域**を常設する。見出しは**checkサマリ**(開閉シェブロン+**状態グリフと件数の対**を要行動順に並べたもの。例 `✗2 ◌1 ✓8`)で、ラベル文字は持たない — 数字の意味は隣のグリフが自己記述し、合計は全状態の和として読める(0件の状態は出さない)。クリック可能域は薄い面(角丸)を常時敷いて示し、**サマリのクリックで一覧がその直下に展開**される(トリガーと内容が隣接。行クリックのブラウザ遷移とは領域で分離)。位置はテキスト長に依存せず、全行で同じインデント(タイトル左端のレール)に揃う。サマリはすべてグレー階層で描き、**赤いビーコンは行頭のCIグリフに一本化する**(同じPRに赤を2箇所灯さない)。一覧はCI状態の集約値(行頭グリフ)の内訳として、PRの全check(GitHub ActionsのCheckRun・外部CIのcommit status。取得は1PRあたり100件までで、超過分は件数付きの行からGitHubのChecksタブへ)を**要行動順**(失敗→実行中→キャンセル→成功→スキップ。同順位はAPI順)に並べる。各check行のクリックで**ジョブの結果ページ**をブラウザで開き、結果ページを持たないcheckは操作に見せない。checkの状態は5値に正規化して形で示し、彩色は失敗のみ(色=要行動)。展開状態はセッション内のみ保持する
   - サイドバー・フィード列・右ペインは各自の幅を持ち、ウィンドウ幅は合計から導出される。ペイン境界のドラッグは隣接2ペイン間で幅を移し(ウィンドウ幅不変)、ウィンドウ左右端のドラッグはフィード列の幅を増減する。右ペインの開閉はウィンドウ幅の増減として現れ、他ペインの幅は変わらない。幅は記憶される
 - **メニューバー表示**: 表示がオンのチャンネルを**それぞれのアイコン+件数で個別に**表示(チャンネルの並び順、0件も「0」と表示)。件数はチャンネル内のユニークなPR/issue数(複数クエリが同一アイテムにマッチしても1件と数える)。CI通知がオンのチャンネル内にCI失敗PRがあるときは警告アイコン(メニューバー全体で1つ)。**各アイコンをクリックするとパネルが開き、そのチャンネルがサイドバーで選択された状態になる**(前回選択を上書き)
 - **通知(macOS)**: チャンネルごとに4トグル — ①新しくクエリにマッチした ②CI失敗・回復 ③承認・要修正 ④新しいコメント(既定OFF。既存チャンネルもデコード時にOFFで補完)。同一アイテムの同種イベントは**チャンネル内で1回だけ**通知する(複数クエリが同時にマッチしても重複しない)。初回取得時と**クエリ定義の変更直後の1tick**は発火しない(クエリ変更による通知爆発の防止)
@@ -78,7 +79,7 @@ GitHubのPR/issueをメニューバーから常時監視し、重要イベント
 - Swift 6.3(Swift 6言語モード、strict concurrency)/ SwiftUI / macOS 14+(`@Observable` 使用のため)
 - AppKitライフサイクル(`NSApplicationDelegate`)+ `LSUIElement` でメニューバー常駐。SwiftUIのSceneは使わない
   - アイコンは `NSStatusItem`(左クリック=トグル、右クリック=終了メニュー。ラベルの `MenuBarLabel` はボタン上のNSHostingViewで、クリックは素通しする)
-  - ウィンドウは自前の `NSPanel`(`NSHostingView` で `PopoverView` をホスト)1つだけ。`sizingOptions = []` でAppKitへのintrinsic計測供給を止め、サイズはコンテンツがstateから自己決定して `onGeometryChange` → `setFrame` で追従させる
+  - ウィンドウは自前の `NSPanel`(`NSHostingView` で `PanelView` をホスト)1つだけ。`sizingOptions = []` でAppKitへのintrinsic計測供給を止め、サイズはコンテンツがstateから自己決定して `onGeometryChange` → `setFrame` で追従させる
 - GitHub GraphQL API(PR/issue)+ REST API(通知)のハイブリッド
 - 外部依存はApp層の [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts)(グローバルホットキー登録+キー録画UI)のみ。**CoreはFoundationのみを維持**する。ビルドツールにXcodeGen(`project.yml` の `packages:` にSPM依存を定義)
 - テストはXCTest
@@ -110,7 +111,8 @@ gh-menubar/
 │   └── todo.md
 ├── docs/                    # 開発者向け解説
 │   ├── event-pipeline.md    # 取得データからイベント生成までのデータフロー
-│   └── queries-and-channels.md  # クエリとチャンネルの関係(出口の構造)
+│   ├── queries-and-channels.md  # クエリとチャンネルの関係(出口の構造)
+│   └── ubiquitous-language.md   # 用語とコンポーネント名の対応表
 ├── project.yml              # XcodeGen定義(xcodeprojは生成物)
 ├── Core/                    # ローカルSwift Package(ロジック全部)
 │   ├── Package.swift
@@ -128,7 +130,11 @@ gh-menubar/
     ├── AppDelegate.swift            # @main(AppKitライフサイクル)
     ├── AppController.swift          # 起動処理・ポーリングループ・通知発火・NSStatusItem
     ├── CenteredPanelController.swift # 浮遊パネル(アプリ唯一のウィンドウ)
-    ├── MenuBarLabel.swift / PopoverView.swift / SettingsView.swift
+    ├── PanelView.swift              # パネルのシェル
+    ├── SidebarView.swift / ChannelBar.swift / FeedView.swift / ActivityView.swift  # 3ペイン+共有バー
+    ├── ItemRows.swift / CheckViews.swift / SharedViews.swift  # 行と部品
+    ├── DesignTokens.swift           # デザイントークン
+    ├── MenuBarLabel.swift / SettingsView.swift / QueryEditorView.swift
     └── UserNotificationPresenter.swift
 ```
 
@@ -190,6 +196,7 @@ public actor PollingService {
 - `cd Core && swift test` が全件パスする
 - `xcodegen generate` + `xcodebuild` でアプリがビルドでき、起動するとDockに出ずメニューバーに常駐する
 - 実アカウントで定義済みクエリとアクティビティが表示され、行クリックでブラウザが開く
+- checkを持つPRの行末尾にcheckサマリ(状態グリフ+件数の対、例 `✗2 ✓8`)が常設され、クリックするとcheck一覧が失敗を先頭にサマリの直下へ展開される。check行のクリックでジョブの結果ページが開く
 - パネルを開いた直後、選択中チャンネル配下の全クエリの件数と警告状態(CI失敗など)がスクロールせず確認できる
 - メニューバーの表示だけでチャンネルごとの件数・CI失敗の有無が分かる
 - メニューバーの特定チャンネルのアイコンをクリックすると、そのチャンネルがサイドバーで選択された状態でパネルが開く

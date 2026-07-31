@@ -2,6 +2,8 @@
 
 macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥して「自分が行動すべきものがあるか」を判断するためのトリアージ盤面。
 
+具体値の正は `App/DesignTokens.swift`。本書はトークン名で参照する。
+
 ## Direction & Feel
 
 - **「色は行動が必要なものにだけ灯る」** — これが本プロダクトのシグネチャ。開いた瞬間、彩度のあるピクセルを探せば自分のやることが見つかる。色は表示で終わらせず**行動への入口**にする(列ヘッダの警告三角はクリックでCI失敗中の先頭PRへジャンプ)
@@ -16,77 +18,85 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 
 | 色 | 意味 | 使用箇所 |
 |---|---|---|
-| `.red` | CI失敗・認証エラー | 失敗CIグリフ `xmark.circle.fill`、列ヘッダ警告 `exclamationmark.triangle.fill`(クリックで該当PRへ)、authErrorメッセージ |
-| `.orange` | 要修正・レート制限 | レビュワーアバターの状態リング、rateLimitedメッセージ |
-| `.green` | 承認 | レビュワーアバターの状態リング(1.5px)のみ。**CI成功には使わない** |
+| `Color.critical` | CI失敗・認証エラー | 失敗CIグリフ `xmark.circle.fill`、列ヘッダ警告 `exclamationmark.triangle.fill`(クリックで該当PRへ)、authErrorメッセージ |
+| `Color.caution` | 要修正・レート制限 | レビュワーアバターの状態リング、rateLimitedメッセージ |
+| `Color.positive` | 承認・CI成功(詳細のみ) | レビュワーアバターの状態リング(`Metrics.reviewerRing`)、**展開したcheck一覧のsuccessグリフ**。集約側(行頭CIグリフ・サマリ)には使わない |
 
-- CI成功 = `checkmark.circle` を `.tertiary`、保留 = `circle.dotted` を `.tertiary`。**成功に緑を使わない**
-- 「承認済み」はグレーのメタテキスト。要修正だけ橙
-- **ホスト障害(VPN外のGHES到達不能・ホスト別の認証切れ)は灯さない** — アプリ内で行動できない継続状態のため。サイドバーのホスト見出しに `· 接続エラー` のグレー注記(常設)、セクション内の注記は `.tertiary` 12px・アイコンなし(leading 38で行テキストに揃える)。上部バナーには出さない(見出し注記と重複するため)。**クエリ不正だけは赤テキスト**(ユーザーが直すもの)。赤三角アイコンはCIジャンプ専用なのでエラー表示に流用しない
+- CI成功 = `checkmark.circle` を `.tertiary`、保留 = `circle.dotted` を `.tertiary`。**集約側は成功に緑を使わない**(一覧を開く前の盤面では「色=要行動」を守る)
+- 個別check(rollupの内訳、展開一覧): 失敗=`xmark.circle.fill` `Color.critical`、**成功=`checkmark.circle` `Color.positive`**(ユーザーが意図して開く詳細ビューなので状態色を灯す)、実行中=`circle.dotted`・スキップ=`minus.circle`・キャンセル=`stop.circle` はtertiary
+- **赤いビーコンは行動対象1つにつき1つ**: 失敗PRの赤は行頭のCIグリフが所有し、checkサマリチップは失敗数も形(`xmark`)+グレーで伝える。赤の物語は「行頭グリフ(この行に問題)→展開→失敗check行の赤(どれか)」の2段で完結させる
+- 「承認済み」はグレーのメタテキスト。要修正だけ `Color.caution`
+- **ホスト障害(VPN外のGHES到達不能・ホスト別の認証切れ)は灯さない** — アプリ内で行動できない継続状態のため。クエリ行に控えめな警告アイコン(`exclamationmark.triangle`、10pt、tertiary)を出し、ホバーで注記を表示する(サイドバー最上位はチャンネルのみで、ホスト別の見出しは持たない)。上部バナーには出さない(行の警告と重複するため)。**クエリ不正だけは赤テキスト**(`Color.critical`。ユーザーが直すもの)。赤三角アイコンはCIジャンプ専用なのでエラー表示に流用しない
 - アクティビティのイベント種別はグリフの形で伝える(コメント=`bubble.left` tertiary)。旧・通知由来の行のreason別アイコン(mention=`at` 等)は履歴表示専用のレガシー
 
 ## Iconography(意味の衝突を避ける)
 
 - **checkmark系はCI成功専用**(`checkmark.circle` tertiary)。他の意味に流用しない
-- 開く=`arrow.up.right`、編集=`gearshape`、表示切り替え=`eye`/`eye.slash`、フィルタ追加=`plus`(チャンネル行ホバー)
+- 開く=`arrow.up.right`、編集=`gearshape`、表示切り替え=`eye`/`eye.slash`、クエリ追加=`plus`(チャンネル行ホバー)
+- checkの状態: スキップ=`minus.circle`、キャンセル=`stop.circle`(いずれもtertiary。成功・失敗・実行中はCIグリフと同形を12ptで)。スキップに斜線(`slash.circle`)を使わない — 小サイズのグレーでは成功のチェック(同じ斜め軸)と見分けがつかない。横棒は軸が直交するので紛れない
 
-## Typography(基準14px・比率1.2の3段スケール。階層はウェイトと不透明度で作る)
+## Typography(`TypeScale.lead` → `TypeScale.support` → `TypeScale.annotation` の3段。基準14・比率1.2。階層はウェイトと不透明度で作る)
 
 | 段 | 用途 | 指定 |
 |---|---|---|
-| **主役 14** | 行タイトル | 14px / medium / primary(Draftは secondary)、`lineLimit(2)` |
-| | サイドバーのセクション名・ナビ | 14px / regular(ナビは内容と対等)、`lineLimit(1)` + `.help(名前)` で全文提示 |
-| **副 13** | コメント抜粋 | 13px / secondary(投稿者は medium) |
-| | 構造見出し(セクション/列/設定/ダイアログ) | 13px / semibold / secondary、アイコン12px、シェブロン11px |
-| | 空表示「なし」 | 13px / tertiary(アクティビティ列。行テキスト開始位置 leading 38 に揃える) |
-| **注釈 12** | メタ行・相対時刻 | 12px / secondary・tertiary、区切り `·` は quaternary |
-| | 件数・チップ・+N・バナー・小操作アイコン | 12px(件数は `monospacedDigit()`) |
+| **lead(14)** | 行タイトル(PR/issue・アクティビティ) | `Font.rowTitle`、primary(Draftはsecondary)、`lineLimit(2)` |
+| | サイドバー見出し「クエリ」・クエリ行の名前・ナビ「設定」 | `Font.sidebarItem`(ナビは内容と対等なのでregular)、`lineLimit(1)` + `.help(名前)` で全文提示 |
+| | チャンネルバーの選択中チャンネル名 | `Font.channelTitle`、primary(配下の構造見出しの一段上) |
+| **support(13)** | 構造見出し(クエリ見出し・アクティビティ見出し・設定見出し・ダイアログ見出し) | `Font.heading`、secondary |
+| | check名 | `Font.supportText`、secondary |
+| | 空表示「なし」 | `Font.supportText`、tertiary(アクティビティ列。行テキスト開始位置 `Metrics.textRail` に揃える) |
+| | サイドバーのチャンネル行名 | `TypeScale.support` の生サイズ(状態でウェイトを切り替えるためFontトークン化していない。選択時semibold/primary、非選択時medium/secondary) |
+| **annotation(12)** | メタ行・相対時刻・エラーメッセージ・バナー・コメント抜粋 | `Font.annotation`、secondary・tertiary(コメント抜粋はtertiary。投稿者名を特に強調しない)、区切り `·` は quaternary |
+| | 件数・チップ・+N・イベント種別ラベル | `Font.annotationStrong`(件数は `monospacedDigit()`) |
+| | check一覧の状態見出し | `Font.annotationHeading`(check名の一段下) |
 
-- 行グリフ(CI・イベント種別): 14px、幅18固定。Dividerインセットは38
-- レビュワーアバター20px、サイドバー幅200(デフォルト)、コンテンツ高600
+- 開閉シェブロンのランプ(11→10→9): クエリ見出し `Font.sectionChevron` → チャンネル行 `Font.channelChevron` → checkサマリ `Font.summaryChevron`
+- 行グリフ(CI・イベント種別): `Font.rowGlyph`、幅 `Metrics.glyphColumnWidth` 固定。Dividerインセットは `Metrics.textRail`
+- レビュワーアバター `Metrics.avatarSize`、サイドバー幅 `Metrics.sidebarDefaultWidth`(デフォルト)、コンテンツ高 `Metrics.contentHeight`
 
 ## Layout & Spacing
 
-- パネル: **3ペイン**(デフォルト: サイドバー200 / フィード390 / アクティビティ390)、間は `Divider()`、コンテンツ高600
+- パネル: **3ペイン**(デフォルト: サイドバー`Metrics.sidebarDefaultWidth` / フィード`Metrics.feedDefaultWidth` / アクティビティ`Metrics.activityDefaultWidth`)、間は `Divider()`、コンテンツ高`Metrics.contentHeight`
   - **各ペインが自分の幅を持ち、ウィンドウ幅は合計から導出**する。右ペインのトグルはウィンドウ幅の増減として現れ、他ペインを圧迫しない(残り幅方式にすると、右ペインを閉じて調整した一覧が再表示で潰れる)
-  - **幅はドラッグでリサイズ可**: ペイン境界は `ResizableDivider`(1px見た目のまま±5pxの不可視ハンドル)で**隣接2ペイン間の転送**(ウィンドウ幅不変)、ウィンドウ左右端の8pxハンドルは**一覧のみ増減**。クランプ: サイドバー160〜400 / 一覧300以上 / 通知260〜700 / 導出合計の上限1680。確定時にUserDefaultsへ保存(`sidebarWidth` / `workColumnWidth` / `notificationColumnWidth`)
+  - **幅はドラッグでリサイズ可**: ペイン境界は `ResizableDivider`(1px見た目のまま±5pxの不可視ハンドル)で**隣接2ペイン間の転送**(ウィンドウ幅不変)、ウィンドウ左右端の`Metrics.edgeHandleWidth`ハンドルは**一覧のみ増減**。クランプ: サイドバー`Metrics.sidebarWidthRange` / 一覧`Metrics.feedMinWidth`以上 / アクティビティ`Metrics.activityWidthRange` / 導出合計の上限`Metrics.maxPanelWidth`。確定時にUserDefaultsへ保存(`sidebarWidth` / `workColumnWidth` / `rightPaneWidth`。キーは旧称のまま)
   - カーソルは**NSTrackingAreaで管理**し、ハンドル上のマウス移動のたびに設定し直す(SwiftUIのonHover + push/popは再描画で矢印に戻り、cursor rectはSwiftUIホスティング下で機能しない)。移動量は**スクリーン座標**で取る(ウィンドウ幅変更中はウィンドウ座標系がずれる)
-  - サイドバー: ヘッダ「フィルタ」(高さ38=チャンネルバーと揃える)+ **チャンネルのツリー** + 配下のフィルタ行:
-    - **チャンネル行**: 開閉シェブロン(10pt semibold tertiary、幅14。クリックで開閉、状態は記憶)+アイコン12pt+名前13pt。**行クリックで選択、フィード・アクティビティをそのチャンネルに絞り込む**。ホバーで右端に「+」(そのチャンネルにフィルタ追加。行高に収まるグリフのみ=ガタつき防止)。選択状態は起動間で保持、メニューバーの各チャンネルセグメントのクリックで上書き
+  - サイドバー: ヘッダ「クエリ」(高さ`Metrics.barHeight`=チャンネルバーと揃える)+ **チャンネルのツリー** + 配下のクエリ行:
+    - **チャンネル行**: 開閉シェブロン(`Font.channelChevron`、幅14。クリックで開閉、状態は記憶)+アイコン(`Font.inlineIcon`)+名前(`TypeScale.support`)。**行クリックで選択、フィード・アクティビティをそのチャンネルに絞り込む**。ホバーで右端に「+」(そのチャンネルにクエリ追加。行高に収まるグリフのみ=ガタつき防止)。選択状態は起動間で保持、メニューバーの各チャンネルセグメントのクリックで上書き
     - **ツリーレール**: 展開中はシェブロン中心(x=15)から垂直レールを下ろし配下を束ねる。子テキストは28(レールとの間隔12)
-    - **選択の表現は面ではなく線と文字、明暗は行単位ではなくグループ単位**(配下フィルタも一緒に沈む/浮く):
-      選択中=シェブロン・アイコン・名前primary(名前semibold)+配下フィルタ名primary、レールsecondary・3px /
-      非選択=シェブロン・アイコン・名前secondary(名前medium)+配下フィルタ名secondary、レールquaternary・2px。
-      レールは太さが変わっても中心x=15を保つ(overlayなので文字位置に影響しない)。行背景はホバー(6%)のみ。
-      表示OFFのフィルタ名はtertiary(グループの明暗より優先)
-    - **フィルタ行**: 名前+件数(0のときは非表示)。**クリックはフィード列の該当グループへのスクロール**(選択外チャンネルのフィルタは先に選択を切り替える)。ホバーで⚙(設定)/👁(表示ON/OFF)
-    - **ドラッグ並び替え**: チャンネル内は順序変更、チャンネル間をまたぐドロップで所属チャンネルが付け替わる。挿入位置は対象行の上半分=前・下半分=後ろ、チャンネル見出しへのドロップ=そのチャンネルの先頭
+    - **選択の表現は面ではなく線と文字、明暗は行単位ではなくグループ単位**(配下クエリも一緒に沈む/浮く):
+      選択中=シェブロン・アイコン・名前primary(名前semibold)+配下クエリ名primary、レールsecondary・`Metrics.railWidthSelected` /
+      非選択=シェブロン・アイコン・名前secondary(名前medium)+配下クエリ名secondary、レールquaternary・`Metrics.railWidth`。
+      レールは太さが変わっても中心x=15を保つ(overlayなので文字位置に影響しない)。行背景はホバー(`Color.rowHoverFill`)のみ。
+      表示OFFのクエリ名はtertiary(グループの明暗より優先)
+    - **クエリ行**: 名前+件数(0のときは非表示)。**クリックはフィード列の該当グループへのスクロール**(選択外チャンネルのクエリは先に選択を切り替える)。ホバーで⚙(設定)/👁(表示ON/OFF)
+    - **ドラッグ並び替え**: チャンネル内は順序変更、チャンネル間をまたぐドロップで所属チャンネルが付け替わる。挿入位置は対象行の上半分=前・下半分=後ろ、チャンネル見出しへのドロップ=そのチャンネルの先頭。ドロップ先はアクセント色2pxライン(角丸`Radius.indicator`)
     - **チャンネル1個のときも常にチャンネル列を出す**(構造の一貫性優先)
-  - **チャンネルバー**: フィード+アクティビティの上にまたがる共有バー(高さ38)。選択中チャンネルのアイコン13pt+名前14pt semibold primary(配下の役割見出し13/semibold/secondaryの一段上)。右端に右ペイン開閉ボタン。フィード列は役割見出しを持たない(文脈はバーが掲げる。アクティビティ側は名前+全消去の仕事があるので残す)
-  - ホスト情報はフィルタ行の補助情報として扱う(取得元ホストの障害は該当フィルタ行に控えめな警告アイコン、ホバーで注記)。**サイドバー最上位はチャンネル**であり、ホスト別のグルーピング見出しは持たない
-  - アイテム一覧: 単一スクロールに表示ONセクションをグループ表示。見出しクリックで折りたたみ(150ms ease-out、状態は `collapsedSections` に記憶)、ドラッグで並び替え(ドロップ先はアクセント色2pxライン)。ジャンプは `ScrollViewReader` + `jumpTargetID`(セクション=uuidString、行=WorkItem.id。レイアウト前スクロールを避けるため1tick遅らせる)
-  - **空セクション(0件)は見出しのみ**。「なし」行は出さない(見出しの件数0で十分。空セクションが一等地を占有しない)
-  - 上部バーは持たない。認証エラー・レート制限・ネットワーク断時のみ上部に薄いバナーが現れる(オフラインはグレー、認証=赤、レート制限=橙)。ホスト単位の障害はバナーではなくサイドバーのホスト見出しに出す
-- **横インセットの規律**: 列の見出しテキストは列端から**14px**、行コンテナは6px+行padding。全列で揃える
-- セクション見出し(一覧): シェブロン11px(**幅18固定=行グリフ列と中心を縦に揃える**)+アイコン12px+名前13px semibold+件数+警告(クリック可能なButton)。padding: 横10(行と同じ)・上14・下6。見出し行自体は `onTapGesture` で折りたたみ(内側の警告Buttonが優先される)
-- 行: padding 横10・縦10、hover時 `Color.primary.opacity(0.06)` の**角丸6px**(サイドバー行と統一)
-- **行区切りはインセットDivider**(`.padding(.leading, 38)` でテキスト先頭に揃える)。行間スペースは0
-- グリフ列: 幅18固定(アイコン14px)、テキストとの間隔10
+  - **チャンネルバー**: フィード+アクティビティの上にまたがる共有バー(高さ`Metrics.barHeight`)。選択中チャンネルのアイコン(`Font.barIcon`)+名前(`Font.channelTitle`、primary。配下の役割見出し`Font.heading`の一段上)。右端に右ペイン開閉ボタン。フィード列は役割見出しを持たない(文脈はバーが掲げる。アクティビティ側は名前+全消去の仕事があるので残す)
+  - ホスト情報はクエリ行の補助情報として扱う(取得元ホストの障害は該当クエリ行に控えめな警告アイコン、ホバーで注記)。**サイドバー最上位はチャンネル**であり、ホスト別のグルーピング見出しは持たない
+  - フィード: 単一スクロールにクエリをグループ表示。見出しクリックで折りたたみ(`Motion.standard`、状態は `collapsedSections` に記憶。保存キーは旧称「セクション」のまま)。ジャンプは `ScrollViewReader` + `jumpTargetID`(クエリ見出し=uuidString、行=WorkItem.id。レイアウト前スクロールを避けるため1tick遅らせる)。並び替えはこの列では行わない(サイドバーのドラッグに一本化)
+  - **空クエリ(0件)は見出しのみ**。「なし」行は出さない(見出しの件数0で十分。空クエリが一等地を占有しない)
+  - 上部バーは持たない。認証エラー・レート制限・ネットワーク断時のみ上部に薄いバナーが現れる(オフラインはグレー、認証=`Color.critical`、レート制限=`Color.caution`)。ホスト単位の障害はバナーではなくサイドバーのクエリ行に出す
+- **横インセットの規律**: 列の見出しテキストは列端から `Metrics.headerInset`、行コンテナは `Metrics.listInset`+行padding(`Metrics.rowPadding`)。全列で揃える
+- クエリ見出し(フィード): シェブロン`Font.sectionChevron`(幅`Metrics.glyphColumnWidth`固定=行グリフ列と中心を縦に揃える)+名前`Font.heading`+件数(`Font.annotationStrong`)+警告(CI失敗時のみ、`Font.inlineIcon`、クリック可能なButtonで先頭失敗PRへジャンプ)。クエリ自体はアイコンを持たない(アイコンを持つのはチャンネルだけ)。padding: 横`Metrics.rowPadding`(行と同じ)・上14・下6。見出し行自体は `onTapGesture` で折りたたみ(内側の警告Buttonが優先される)
+- 行: padding `Metrics.rowPadding`(横縦とも)、hover時 `Color.rowHoverFill` の角丸`Radius.row`(サイドバー行と統一)
+- **行区切りはインセットDivider**(`.padding(.leading, Metrics.textRail)` でテキスト先頭に揃える)。行間スペースは0
+- グリフ列: 幅`Metrics.glyphColumnWidth`固定(アイコンは`Font.rowGlyph`)、テキストとの間隔`Metrics.glyphTextGap`
 
 ## Depth Strategy
 
 **不透明背景 + Dividerのみ**。影・マテリアル・色違いサーフェスは使わない。
 
-- ルートに `.background(Color(nsColor: .windowBackgroundColor))`(壁紙の透過を殺す。ユーザー要望)
+- ルートに `.background(Color.panelBackground)`(壁紙の透過を殺す。ユーザー要望)
 - 区切りはすべて標準 `Divider()`。ボーダーの自作はしない
-- アバターの重なり縁取りは `windowBackgroundColor` 3px。**行ホバー中は `primary.opacity(0.06)` のstrokeを重ねて**行背景の合成色と一致させる(白い輪の浮きを防ぐ)
+- アバターの重なり縁取りは `Color.panelBackground`・`Metrics.avatarStroke`。**行ホバー中は `Color.rowHoverFill` のstrokeを重ねて**行背景の合成色と一致させる(白い輪の浮きを防ぐ)
 
 ## Component Patterns
 
-- **ItemRow / HoverRow** — hover状態を持つ行。contentクロージャに `isHovering: Bool` を渡す(ホバー時のみの操作表示・アバター縁取り補正に使う)。クリックで `NSWorkspace.shared.open(url)` / 展開トグル。内側のButtonが優先される
-- **zone(title:symbolName:countText:accessory:content:)** — 固定ヘッダ+ScrollViewの列ゾーン。件数は文字列(キャップ表記のため)、右端はaccessoryビルダー
+- **HoverRow** — hover状態を持つ行。contentクロージャに `isHovering: Bool` を渡す(ホバー時のみの操作表示・アバター縁取り補正に使う)。クリックで `NSWorkspace.shared.open(url)`。内側のButton(checkサマリの展開トグルなど)が優先される
+- **固定ヘッダ+ScrollViewの列ゾーン** — アクティビティのヘッダ(タイトル+全消去アクセサリ)はスクロール外に固定する。使う列が1つになったため共通関数には切り出さず、ActivityViewが直接持つ
+- **CheckSummary / check一覧** — checkを持つPR行の**メタ行右端(行の右下)**に常設するcheckサマリ(**状態グリフ(`Font.summaryGlyph`)+件数(`Font.annotationStrong`、`monospacedDigit()`)の対**を一覧と同じ要行動順に。0件の状態は出さず、**全てグレー階層のsecondary**)。**行の解剖はタイトル(+アバター)→ラベル→メタ**(PR行・Issue行とも同順): ラベルがメタの上にあるため、メタ行が行の最下行になり、展開一覧が**トリガーの直下**に開く(トリガーと内容の隣接)。クリック可能域はサマリ自身(面はhoverのみ: padding `Metrics.controlPaddingH`・`Metrics.controlPaddingV`+角丸`Radius.inline`、`Color.controlHoverFill`)。**常時塗りにしない** — 深度戦略(面を持たない)に反し、ラベルチップ(カプセル塗り)と同じ服になって開閉操作がタグに化けるため。**シェブロンは対の左・行ホバー時のみ**(secondary)でクエリ見出しと同じ開閉言語: 閉=右向き→開=下向き(`Font.summaryChevron`。サイズのランプは`Font.sectionChevron`→`Font.channelChevron`→ここ)。出し入れは**不透明度で行う**(幅は常に確保。ifでの出現は右詰めの対を横へズラす。空きはSpacer側に落ちるので非ホバー時も目立たない。check行の`arrow.up.right`と同じ方式)。「check」等のラベル文字は使わない — 数字の意味は隣のグリフが自己記述し、合計は和として読める。クリックでcheck一覧を行内に展開(`Motion.standard`、状態はセッション内のみ)。**行クリック=ブラウザ遷移とは領域で役割を分ける**(行全体をトグルにしない)。**展開一覧の包含は縦レールが語る**(展開中のみ。サマリがメタ行に入ったため閉時の置き場はない): quaternary・`Metrics.railWidth`・角丸`Radius.rail`・上下インセット3のレールをテキスト・Dividerと同じ`Metrics.textRail`レールに載せ、一覧はその右へ退避(check行の左端46、グリフ52。レール右端とcheck行の間隔6。サイドバーのツリーレールと同じ包含の言語)。行本文から一覧までの間隔は4(タイトル→ラベルの行間3と同じ密度圏)。一覧は要行動順(失敗→実行中→キャンセル→成功→スキップ)で、**状態ごとの塊にグループ見出し**(`Font.annotationHeading` — check行の名前`Font.supportText`の一段下。tertiaryは間隙の中で埋没して読めない。行内容の左端=グリフ列に揃え、塊の間は間隙6)。見出し文言は**GitHub公式のステータス名を英語のまま**使う: Failure / Pending / Cancelled / Success / Skipped(Checks APIのconclusion・commit statusのstate。GitHubの用語なので「UI文言は日本語」の例外として翻訳しない。pendingはqueued/in_progress等を束ねたバケットの代表名)。check行はグリフ(`Font.inlineIcon`)幅14+名前(`Font.supportText`)secondary、行内padding(`Metrics.controlPaddingH`・`Metrics.controlPaddingV`)。hoverで行末に`arrow.up.right`。結果ページを持たないcheckはボタンにせずhoverも灯さない。取得上限(100件)超過分は「残りN件をGitHubで表示」行でChecksタブへ
 - **取り消せない操作は2段階クリック** — 例: アクティビティの全消去。1クリック目でカプセルボタンに変わり、4秒で自動キャンセル
-- **reasonSymbol / timelineKindLabel** — 旧・通知由来の行のreasonアイコン・日本語ラベル(履歴表示専用のレガシー)
+- **ActivityRow.reasonSymbol / ActivityRow.kindLabel** — 旧・通知由来の行のreasonアイコン・日本語ラベル(履歴表示専用のレガシー)
 - **metaLine([Text])** — `·` 区切りでText連結
 - **MenuBarLabel** — 複数アイコンは `ImageRenderer` で1枚のテンプレート画像に焼く(13px medium・高さ18pt)(`isTemplate = true` + `.fixedSize()` 必須。直接HStackを渡すと最初のアイコンしか描画されない)
 
@@ -97,4 +107,4 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 - `MenuBarExtra(.window)` はコンテンツの理想サイズでウィンドウを決める。**ScrollViewは固定高さ必須**(maxHeightだけだと高さ0に潰れる)
 - LSUIElementアプリのパネルは `.nonactivatingPanel` でパネル単体にキーを取らせる。`NSApp.activate()` はcooperative activation(macOS 14+)で拒否され得て、「キー扱いだが非アクティブ」の宙吊り状態になるとパネル内クリックでdeactivate→キー喪失→誤closeが起きる(2026-07-28実測)
 - sticky header(`pinnedViews`)は背景がポップオーバーの色と合わず視覚事故になる。固定ゾーン方式を使う
-- 旧・通知由来の行のreasonは日本語化テーブル(`PopoverView.timelineKindLabel`)を通す
+- 旧・通知由来の行のreasonは日本語化テーブル(`ActivityRow.kindLabel`)を通す

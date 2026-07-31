@@ -1,0 +1,238 @@
+import Core
+import SwiftUI
+
+// アイテム(クエリにマッチしたPR/issue)1件の行。クリックでブラウザの該当ページを開く。
+
+/// PR行。checkを持つPRはメタ行の**checkサマリ**が展開の入口になる(領域で役割を分ける)
+struct PullRequestRow: View {
+    let pr: PullRequest
+    /// check一覧を展開中か(状態は同一PRの重複表示間で共有するため、フィード側が持つ)
+    let isChecksExpanded: Bool
+    let onToggleChecks: () -> Void
+
+    var body: some View {
+        HoverRow(url: pr.url) { hovering in
+            // spacing 4: 展開一覧が行本文から浮かない(タイトル→ラベルの行間3と同じ密度圏)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
+                    ciGlyph(pr.ciState)
+                    // 行の解剖: タイトル(+アバター)→ラベル→メタ。
+                    // ラベルをメタの上に置くので、メタ行=行の最下行になり、
+                    // 展開一覧がトリガー(サマリ)の直下に開く
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
+                            titleText(pr.title, dimmed: pr.isDraft)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if !pr.reviewers.isEmpty {
+                                ReviewerStack(reviewers: pr.reviewers, rowHovered: hovering)
+                            }
+                        }
+                        if !pr.labels.isEmpty {
+                            LabelChips(labels: pr.labels)
+                        }
+                        // checkサマリの定位置はメタ行の右端=行の右下
+                        HStack(spacing: 6) {
+                            metaLine(prMeta)
+                            Spacer(minLength: 6)
+                            if !pr.checks.isEmpty {
+                                CheckSummary(
+                                    checks: pr.checks,
+                                    isExpanded: isChecksExpanded,
+                                    rowHovered: hovering,
+                                    onToggle: onToggleChecks
+                                )
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                // 展開一覧: 左界の縦レールが包含を示す(サイドバーのツリーレールと
+                // 同じ言語)。レールはテキスト・Dividerと同じtextRailに載せ、内容は
+                // その右へ退避(レール右端40+間隔6でcheck行の左端46、グリフ52)。
+                // サマリがメタ行に入ったため、レールは展開中のみ(閉時の置き場がない)
+                if isChecksExpanded, !pr.checks.isEmpty {
+                    CheckList(pr: pr)
+                        .padding(.leading, 14)
+                        .overlay(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: Radius.rail)
+                                .fill(.quaternary)
+                                .frame(width: Metrics.railWidth)
+                                .padding(.leading, 6)
+                                .padding(.vertical, 3)
+                        }
+                        .padding(.leading, 22)
+                }
+            }
+        }
+    }
+
+    private var prMeta: [Text] {
+        var parts: [Text] = [metaText("\(pr.repository)#\(pr.number)")]
+        if pr.isDraft {
+            parts.append(metaText("Draft"))
+        }
+        parts.append(relativeTimeText(pr.updatedAt))
+        return parts
+    }
+
+    /// 彩色は失敗のみ。成功・保留は灰色に沈めて「色 = 要行動」を保つ
+    @ViewBuilder
+    private func ciGlyph(_ ciState: PullRequest.CIState) -> some View {
+        switch ciState {
+        case .failure, .error:
+            rowGlyph("xmark.circle.fill", style: AnyShapeStyle(Color.critical))
+        case .success:
+            rowGlyph("checkmark.circle", style: AnyShapeStyle(.tertiary))
+        case .pending, .expected:
+            rowGlyph("circle.dotted", style: AnyShapeStyle(.tertiary))
+        case .none:
+            Color.clear.frame(width: 20, height: 20)
+        }
+    }
+}
+
+/// Issue行。行の解剖はPR行と同じ順(タイトル→ラベル→メタ)
+struct IssueRow: View {
+    let issue: Issue
+
+    var body: some View {
+        HoverRow(url: issue.url) { _ in
+            HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
+                rowGlyph("smallcircle.filled.circle", style: AnyShapeStyle(.tertiary))
+                VStack(alignment: .leading, spacing: 3) {
+                    titleText(issue.title)
+                    if !issue.labels.isEmpty {
+                        LabelChips(labels: issue.labels)
+                    }
+                    metaLine([
+                        metaText("\(issue.repository)#\(issue.number)"),
+                        relativeTimeText(issue.updatedAt),
+                    ])
+                }
+            }
+        }
+    }
+}
+
+/// ラベルチップ: PR/issue行の3行目に出すラベルの一覧。色はドットで示し、チップ自体は静かに保つ。
+struct LabelChips: View {
+    let labels: [LabelTag]
+
+    private static let maxChips = 4
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(labels.prefix(Self.maxChips), id: \.name) { label in
+                HStack(spacing: 3) {
+                    Circle()
+                        .fill(Color(labelHex: label.colorHex))
+                        .frame(width: 7, height: 7)
+                    Text(label.name)
+                        .font(.annotationStrong)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, Metrics.controlPaddingH)
+                .padding(.vertical, 2)
+                .background(Color.chipFill, in: Capsule())
+            }
+            if labels.count > Self.maxChips {
+                Text("+\(labels.count - Self.maxChips)")
+                    .font(.annotationStrong)
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+}
+
+private extension Color {
+    /// GitHubのラベル色("d73a4a" 形式の6桁hex)から生成する
+    init(labelHex: String) {
+        var value: UInt64 = 0
+        guard labelHex.count == 6, Scanner(string: labelHex).scanHexInt64(&value) else {
+            self = .gray
+            return
+        }
+        self.init(
+            red: Double((value >> 16) & 0xFF) / 255,
+            green: Double((value >> 8) & 0xFF) / 255,
+            blue: Double(value & 0xFF) / 255
+        )
+    }
+}
+
+/// レビュワースタック: レビュー済みは通常表示+状態リング(承認=緑/要修正=橙)、
+/// 依頼中(再依頼含む)は半透明。重ねて並べ、多い場合は+Nで省略する。
+struct ReviewerStack: View {
+    let reviewers: [PullRequest.Reviewer]
+    let rowHovered: Bool
+
+    private static let maxAvatars = 4
+
+    var body: some View {
+        HStack(spacing: -5) {
+            ForEach(reviewers.prefix(Self.maxAvatars), id: \.login) { reviewer in
+                ReviewerAvatar(reviewer: reviewer, rowHovered: rowHovered)
+            }
+            if reviewers.count > Self.maxAvatars {
+                Text("+\(reviewers.count - Self.maxAvatars)")
+                    .font(.annotationStrong)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 8)
+            }
+        }
+        .padding(.top, 1)
+    }
+}
+
+private struct ReviewerAvatar: View {
+    let reviewer: PullRequest.Reviewer
+    let rowHovered: Bool
+
+    var body: some View {
+        AsyncImage(url: reviewer.avatarURL) { image in
+            image.resizable()
+        } placeholder: {
+            Circle().fill(.quaternary)
+        }
+        .frame(width: Metrics.avatarSize, height: Metrics.avatarSize)
+        .clipShape(Circle())
+        // 重なりの境界: 背景色の縁取りの上に状態リングを重ねる(重ねても弧が見えて状態が分かる)
+        .overlay(Circle().stroke(Color.panelBackground, lineWidth: Metrics.avatarStroke))
+        .overlay {
+            // 行ホバー中は背景がrowHoverFillで塗られるので、縁取りにも同じ色を重ねて合成色を一致させる
+            if rowHovered {
+                Circle().stroke(Color.rowHoverFill, lineWidth: Metrics.avatarStroke)
+            }
+        }
+        .overlay {
+            if let ringColor {
+                Circle().stroke(ringColor, lineWidth: Metrics.reviewerRing)
+            }
+        }
+        .opacity(reviewer.state == .requested ? 0.4 : 1)
+        .help(helpText)
+    }
+
+    /// レビュー結果を示すリング色(承認=緑 / 要修正=橙 / コメント=灰、依頼中=なし)
+    private var ringColor: Color? {
+        switch reviewer.state {
+        case .approved: .positive
+        case .changesRequested: .caution
+        case .commented: .gray
+        case .requested: nil
+        }
+    }
+
+    private var helpText: String {
+        let stateLabel = switch reviewer.state {
+        case .requested: "レビュー待ち"
+        case .approved: "承認済み"
+        case .changesRequested: "要修正"
+        case .commented: "コメント済み"
+        }
+        return "\(reviewer.login)(\(stateLabel))"
+    }
+}

@@ -1,0 +1,164 @@
+import SwiftUI
+
+/// デザイントークン。値の正はこのファイルで、`.interface-design/system.md` はトークン名で参照する。
+/// トークン化するのはスケールを持つ値(タイプスケール・状態色・面・角丸・標準の余白・ペイン寸法・アニメーション)。
+/// 部品固有の位置合わせ(レール中心x=15など)は各コンポーネントの実測値として残す。
+
+// MARK: - タイプスケール(基準14・比率1.2の3段。階層はウェイトと不透明度で作る)
+
+/// ウェイトを状態で切り替える箇所(チャンネル行など)が使う生のサイズ。
+/// 固定の組み合わせは `Font` のトークンを使う。
+enum TypeScale {
+    /// 主役: 行タイトル・サイドバーの名前
+    static let lead: CGFloat = 14
+    /// 副: 抜粋・構造見出し・チャンネル行の名前
+    static let support: CGFloat = 13
+    /// 注釈: メタ行・件数・チップ
+    static let annotation: CGFloat = 12
+}
+
+extension Font {
+    // 主役 14
+    /// 行タイトル(PR/issue・アクティビティ)
+    static let rowTitle = Font.system(size: TypeScale.lead, weight: .medium)
+    /// サイドバーの名前・ナビ(内容と対等なのでregular)
+    static let sidebarItem = Font.system(size: TypeScale.lead)
+    /// チャンネルバーの選択中チャンネル名(配下の構造見出しの一段上)
+    static let channelTitle = Font.system(size: TypeScale.lead, weight: .semibold)
+
+    // 副 13
+    /// 構造見出し(クエリ見出し・列見出し・ダイアログ見出し・設定見出し)
+    static let heading = Font.system(size: TypeScale.support, weight: .semibold)
+    /// 副の本文(check名・空表示「なし」)
+    static let supportText = Font.system(size: TypeScale.support)
+
+    // 注釈 12
+    /// メタ行・相対時刻・エラーメッセージ・バナー
+    static let annotation = Font.system(size: TypeScale.annotation)
+    /// 件数・チップ・+N・イベント種別ラベル(件数は呼び出し側で `monospacedDigit()`)
+    static let annotationStrong = Font.system(size: TypeScale.annotation, weight: .medium)
+    /// check一覧の状態見出し(check名13pxの一段下)
+    static let annotationHeading = Font.system(size: TypeScale.annotation, weight: .semibold)
+}
+
+// MARK: - グリフ(アイコンのサイズ段階)
+
+extension Font {
+    /// 行頭グリフ(CI状態・イベント種別)。全シンボル一律14pt
+    static let rowGlyph = Font.system(size: 14)
+    /// バー・列見出しのアイコン(チャンネルバー13pt・右ペイン開閉ボタン)
+    static let barIcon = Font.system(size: 13)
+    /// 見出し・行内の小アイコン(セクションアイコン・⚙・👁・+・check行グリフ)
+    static let inlineIcon = Font.system(size: 12)
+    /// 小操作ボタンのアイコン(ゴミ箱など。regularより半歩立てる)
+    static let controlIcon = Font.system(size: 12, weight: .medium)
+    /// 開閉シェブロンのランプ: クエリ見出し11 → チャンネル行10 → checkサマリ9
+    static let sectionChevron = Font.system(size: 11, weight: .semibold)
+    static let channelChevron = Font.system(size: 10, weight: .semibold)
+    static let summaryChevron = Font.system(size: 9, weight: .semibold)
+    /// checkサマリの状態グリフ(件数12pxと対になる)
+    static let summaryGlyph = Font.system(size: 9, weight: .medium)
+    /// hover時に行末へ出す `arrow.up.right`
+    static let linkOutGlyph = Font.system(size: 10, weight: .semibold)
+}
+
+// MARK: - 色(彩色は「色=要行動」の3色のみ。ほかはグレー階層とホバー面)
+
+extension Color {
+    /// 赤: CI失敗・認証エラー・検索式不正(ユーザーが直すもの)
+    static let critical = Color.red
+    /// 橙: 要修正・レート制限
+    static let caution = Color.orange
+    /// 緑: 承認・CI成功(ユーザーが意図して開く詳細ビューのみ。集約側には使わない)
+    static let positive = Color.green
+
+    /// 行のホバー面(サイドバー行・アイテム行・行内ボタンで共通)
+    static let rowHoverFill = Color.primary.opacity(0.06)
+    /// 小さな操作対象のホバー面(checkサマリ・小操作ボタン。行より半歩濃い)
+    static let controlHoverFill = Color.primary.opacity(0.08)
+    /// ナビ行の選択面(サイドバー「設定」)
+    static let navSelectedFill = Color.primary.opacity(0.09)
+    /// ラベルチップ・確認カプセルの常時面
+    static let chipFill = Color.primary.opacity(0.05)
+    /// 2段階クリックの確認カプセルの面
+    static let capsuleFill = Color.primary.opacity(0.08)
+
+    /// パネルの不透明背景(壁紙の透過を殺す)。アバターの縁取りにも使う
+    static let panelBackground = Color(nsColor: .windowBackgroundColor)
+}
+
+// MARK: - 寸法
+
+enum Metrics {
+    // パネル
+    /// コンテンツ高(バナー分は表示後に追従)
+    static let contentHeight: CGFloat = 600
+    /// サイドバー見出し・チャンネルバーの高さ(上端の帯を1本に揃える)
+    static let barHeight: CGFloat = 38
+    /// 導出される全体幅の上限
+    static let maxPanelWidth: CGFloat = 1680
+    /// ウィンドウ左右端の不可視リサイズハンドル幅
+    static let edgeHandleWidth: CGFloat = 8
+
+    // ペイン幅(各ペインが自分の幅を持ち、全体幅は合計から導出)
+    static let sidebarDefaultWidth: CGFloat = 200
+    static let sidebarWidthRange: ClosedRange<CGFloat> = 160...400
+    static let feedDefaultWidth: CGFloat = 390
+    static let feedMinWidth: CGFloat = 300
+    static let activityDefaultWidth: CGFloat = 390
+    static let activityWidthRange: ClosedRange<CGFloat> = 260...700
+
+    // 行の解剖
+    /// 行頭グリフ列の幅(開閉シェブロンと中心を縦に揃える)
+    static let glyphColumnWidth: CGFloat = 18
+    /// グリフ列とテキストの間隔
+    static let glyphTextGap: CGFloat = 10
+    /// 行テキストの開始位置 = Dividerのインセット = 空文言の左端
+    static let textRail: CGFloat = 38
+    /// 行コンテナのpadding(縦横とも)
+    static let rowPadding: CGFloat = 10
+    /// 一覧コンテナのインセット(行コンテナの外側)
+    static let listInset: CGFloat = 6
+    /// 列見出しテキストの列端からのインセット
+    static let headerInset: CGFloat = 14
+    /// 行内の小さな操作対象のpadding(checkサマリ・check行)
+    static let controlPaddingH: CGFloat = 6
+    static let controlPaddingV: CGFloat = 3
+
+    // 部品
+    /// レビュワーアバターの直径
+    static let avatarSize: CGFloat = 20
+    /// アバターの重なり縁取り
+    static let avatarStroke: CGFloat = 3
+    /// レビュー状態リング
+    static let reviewerRing: CGFloat = 1.5
+    /// 包含レール(ツリーレール・check展開レール)。選択中チャンネルは半歩太い
+    static let railWidth: CGFloat = 2
+    static let railWidthSelected: CGFloat = 3
+}
+
+// MARK: - 角丸
+
+enum Radius {
+    /// 行のホバー面(サイドバー行・アイテム行)
+    static let row: CGFloat = 6
+    /// 小操作ボタン
+    static let control: CGFloat = 5
+    /// 行内の小さな面(チップ・checkサマリ・check行)
+    static let inline: CGFloat = 4
+    /// 包含レール
+    static let rail: CGFloat = 1.5
+    /// ドロップ挿入線
+    static let indicator: CGFloat = 1
+    /// パネル内ダイアログ
+    static let dialog: CGFloat = 10
+}
+
+// MARK: - アニメーション
+
+enum Motion {
+    /// 開閉・折りたたみ・ダイアログの標準(150ms ease-out)
+    static let standard = Animation.easeOut(duration: 0.15)
+    /// ジャンプスクロールの初動
+    static let scroll = Animation.easeOut(duration: 0.2)
+}

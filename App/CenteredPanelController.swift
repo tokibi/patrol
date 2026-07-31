@@ -4,7 +4,7 @@ import SwiftUI
 /// アプリ唯一のウィンドウである浮遊パネル(SPEC「表示」)。Spotlight風に、
 /// 呼び出し時点でマウスのある画面の横中央・上辺=可視領域の上から1/4へ表示する。
 /// 閉じる経路はキー喪失(パネル外クリック・他アプリへの切り替え)とESC。
-/// パネルと中のPopoverViewは初回表示時に作って使い回す(スクロール位置等の
+/// パネルと中のPanelViewは初回表示時に作って使い回す(スクロール位置等の
 /// UI状態を保つ)。
 @MainActor
 final class CenteredPanelController: NSObject, NSWindowDelegate {
@@ -79,7 +79,7 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
         let panel = CenteredPanel(
             // sizingOptionsを空にするとfittingSizeが使えないため、初期サイズは
             // 保存済みペイン幅から導出する(表示後はonGeometryChangeが追従させる)
-            contentRect: NSRect(origin: .zero, size: PopoverView.initialPreferredSize()),
+            contentRect: NSRect(origin: .zero, size: PanelView.initialPreferredSize()),
             // nonactivatingPanel: アプリをアクティブにせずパネル自身がキーフォーカスを
             // 取る(Spotlightと同じ)。キー入力はキーウィンドウに配送されるため
             // アプリが非アクティブでもテキスト入力・ESCは機能する
@@ -92,7 +92,7 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
         panel.level = .floating
         // どのSpace・フルスクリーンアプリの上にも出す
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        // 角丸の外側を透過させる(不透明背景はPopoverView自身が持つ)
+        // 角丸の外側を透過させる(不透明背景はPanelView自身が持つ)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -147,7 +147,7 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
     }
 }
 
-/// パネルにホストするルート。PopoverViewのコンテンツサイズ変化を親へ通知する
+/// パネルにホストするルート。PanelViewのコンテンツサイズ変化を親へ通知する
 /// (パネルはウィンドウ自身がサイズ追従しないため、自前でフレームを合わせる)。
 ///
 /// 計測はGeometryReader+PreferenceKeyではなくonGeometryChangeで行う。
@@ -159,7 +159,7 @@ private struct PanelRoot: View {
     var onSizeChange: @MainActor (CGSize) -> Void
 
     var body: some View {
-        PopoverView(controller: controller)
+        PanelView(controller: controller)
             .onGeometryChange(for: CGSize.self) { proxy in
                 proxy.size
             } action: { size in
