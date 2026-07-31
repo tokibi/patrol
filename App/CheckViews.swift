@@ -72,6 +72,9 @@ struct CheckSummary: View {
         .buttonStyle(.plain)
         // メタ行で幅が競っても件数を潰さない
         .fixedSize()
+        // ホバー面のpadding(縦3)はレイアウト高に影響させない(面は視覚のみ)。
+        // 帯が膨らむとメタ行が縦に太り、ラベル無し行でタイトルとメタの間が空く
+        .padding(.vertical, -Metrics.controlPaddingV)
         .onHover { isHovering = $0 }
         .help(isExpanded ? "checkを隠す" : "checkの一覧を表示")
     }

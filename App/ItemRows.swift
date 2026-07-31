@@ -82,9 +82,9 @@ struct PullRequestRow: View {
         case .failure, .error:
             rowGlyph("xmark.circle.fill", style: AnyShapeStyle(Color.critical))
         case .success:
-            rowGlyph("checkmark.circle", style: AnyShapeStyle(.tertiary))
+            rowGlyph("checkmark.circle", style: AnyShapeStyle(.secondary))
         case .pending, .expected:
-            rowGlyph("circle.dotted", style: AnyShapeStyle(.tertiary))
+            rowGlyph("circle.dotted", style: AnyShapeStyle(.secondary))
         case .none:
             Color.clear.frame(width: 20, height: 20)
         }
@@ -98,7 +98,7 @@ struct IssueRow: View {
     var body: some View {
         HoverRow(url: issue.url) { _ in
             HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
-                rowGlyph("smallcircle.filled.circle", style: AnyShapeStyle(.tertiary))
+                rowGlyph("smallcircle.filled.circle", style: AnyShapeStyle(.secondary))
                 VStack(alignment: .leading, spacing: 3) {
                     titleText(issue.title)
                     if !issue.labels.isEmpty {
@@ -183,7 +183,9 @@ struct ReviewerStack: View {
                     .padding(.leading, 8)
             }
         }
-        .padding(.top, 1)
+        // アバター(20px)がタイトル行の高さを押し広げないよう、レイアウト高を
+        // タイトル1行(15pt≈18px)に固定する。はみ出しは上下1pxずつ余白へ逃がす
+        .frame(height: 18)
     }
 }
 

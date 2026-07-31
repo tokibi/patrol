@@ -18,9 +18,12 @@ enum TypeScale {
 }
 
 extension Font {
-    // 主役 14
+    // 主役 15(行タイトルだけleadの半歩上。行間Divider廃止後、行の区切りを
+    // タイトルのリズムが担うため立てた。2026-07-31ユーザー要望)
     /// 行タイトル(PR/issue・アクティビティ)
-    static let rowTitle = Font.system(size: TypeScale.lead, weight: .medium)
+    static let rowTitle = Font.system(size: 15, weight: .medium)
+
+    // 主役 14
     /// サイドバーの名前・ナビ(内容と対等なのでregular)
     static let sidebarItem = Font.system(size: TypeScale.lead)
     /// チャンネルバーの選択中チャンネル名(配下の構造見出しの一段上)
@@ -119,6 +122,7 @@ enum Metrics {
     static let rowPadding: CGFloat = 10
     /// 一覧コンテナのインセット(行コンテナの外側)
     static let listInset: CGFloat = 6
+
     /// 列見出しテキストの列端からのインセット
     static let headerInset: CGFloat = 14
     /// 行内の小さな操作対象のpadding(checkサマリ・check行)
@@ -140,7 +144,7 @@ enum Metrics {
 // MARK: - 角丸
 
 enum Radius {
-    /// 行のホバー面(サイドバー行・アイテム行)
+    /// 行のホバー面(サイドバー行・アイテム行)・クエリ見出しの帯
     static let row: CGFloat = 6
     /// 小操作ボタン
     static let control: CGFloat = 5

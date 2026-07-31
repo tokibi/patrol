@@ -6,6 +6,10 @@ import SwiftUI
 /// 主内容の列にラベルは不要(クエリ見出しから直接始める)。
 /// 列全体の件数も出さない — 各クエリ見出しに件数があり、複数クエリに
 /// 重複マッチしたアイテムを含む合計は誤解を招くため。
+/// グループ境界は見出しから右端まで伸びる罫線が示す。行間のDividerはこの列では使わない —
+/// 線の意味を「グループ境界」と一対一にするため(行区切りの線が混在すると、スクロール中に
+/// 境界の線が行の線に紛れる)。行の区切りは余白と、行頭グリフ・タイトルのリズムが担う。
+/// 経緯はsystem.md。
 struct FeedView: View {
     let state: AppState
     /// ジャンプ先(クエリのuuidString、またはアイテムid)。サイドバーやクエリ見出しの警告が
@@ -103,6 +107,21 @@ struct FeedView: View {
             else { return }
             toggleChecks(pr.id)
         }
+        // UI検証用: 指定名のクエリへジャンプする(サイドバー行クリックの合成ができない環境で
+        // スクロール追従の文脈表示を検証するため)。objectにクエリ名を渡す
+        .onReceive(
+            DistributedNotificationCenter.default()
+                .publisher(for: .init("com.tokibi.GHMenubar.debug.jumpToQuery"))
+                .receive(on: DispatchQueue.main)
+        ) { note in
+            guard let name = note.object as? String,
+                  let config = state
+                      .queryConfigs(inChannel: state.effectiveSelectedChannelID)
+                      .filter(\.isVisible)
+                      .first(where: { $0.name == name })
+            else { return }
+            jumpTargetID = config.id.uuidString
+        }
         #endif
     }
 
@@ -161,7 +180,8 @@ struct FeedView: View {
 }
 
 /// クエリグループ: フィード内の1クエリ分のまとまり(クエリ見出し+アイテム行の束)。
-/// 見出しクリックで折りたたみ、警告クリックでCI失敗中の先頭PRへジャンプする。
+/// 見出しの右端まで伸びる罫線がグループの始まりを示す。見出しクリックで折りたたみ
+/// (見出し+罫線だけが残る)、警告クリックでCI失敗中の先頭PRへジャンプする。
 /// 0件のときは見出しのみ(件数0で十分。空クエリが一等地を占有しない)
 struct QueryGroup: View {
     let config: QueryConfig
@@ -188,7 +208,9 @@ struct QueryGroup: View {
                     .padding(.bottom, 4)
             }
             if !isCollapsed {
-                DividedRows(items: items) { item in
+                // 行間にDividerを挟まない(横線=グループ境界の一対一を守る)。
+                // 行の区切りは余白と、行頭グリフ(secondary)・タイトル(15px)のリズムが担う
+                ForEach(items) { item in
                     itemRow(item)
                         .id(item.id)
                 }
@@ -204,9 +226,11 @@ struct QueryGroup: View {
                 .foregroundStyle(.tertiary)
                 .rotationEffect(isCollapsed ? .zero : .degrees(90))
                 .frame(width: Metrics.glyphColumnWidth)
+            // 行タイトル(14 medium primary)の縞の中で境界として立つようprimary
+            // (secondaryではスクロール中に埋没する)。役割見出し(アクティビティ等)はsecondaryのまま
             Text(config.name)
                 .font(.heading)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.primary)
             Text("\(items.count)")
                 .font(.annotationStrong)
                 .monospacedDigit()
@@ -222,16 +246,19 @@ struct QueryGroup: View {
                 .buttonStyle(.plain)
                 .help("CI失敗中のPRへ移動")
             }
-            Spacer()
+            // 見出しから右端まで伸びる罫線 — フィード内の線はこれだけ(=グループ境界)
+            Rectangle()
+                .fill(.separator)
+                .frame(height: 1)
         }
+        // 行(rowPadding)とインセットを揃える
+        .padding(.horizontal, Metrics.rowPadding)
         .contentShape(Rectangle())
         // クリック=折りたたみ(内側の警告ボタンが優先される)。
         // 並び替えはサイドバーのドラッグ(SidebarReorderHandle)で行う
         .onTapGesture(perform: onToggleCollapse)
-        // 行(rowPadding)とインセットを揃える
-        .padding(.horizontal, Metrics.rowPadding)
         .padding(.top, 14)
-        .padding(.bottom, 6)
+        .padding(.bottom, 4)
         .id(config.id.uuidString)
     }
 
