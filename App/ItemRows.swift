@@ -75,7 +75,8 @@ struct PullRequestRow: View {
         return parts
     }
 
-    /// 彩色は失敗のみ。成功・保留は灰色に沈めて「色 = 要行動」を保つ
+    /// 彩色は失敗のみ。成功・保留は灰色に沈めて「色 = 要行動」を保つ。
+    /// CI未実行(none)は空円で示す — 空白はグリフ列を欠けたまま並ばせ、行の頭が揃わない
     @ViewBuilder
     private func ciGlyph(_ ciState: PullRequest.CIState) -> some View {
         switch ciState {
@@ -86,7 +87,7 @@ struct PullRequestRow: View {
         case .pending, .expected:
             rowGlyph("circle.dotted", style: AnyShapeStyle(.secondary))
         case .none:
-            Color.clear.frame(width: 20, height: 20)
+            rowGlyph("circle", style: AnyShapeStyle(.tertiary))
         }
     }
 }

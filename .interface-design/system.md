@@ -22,7 +22,7 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 | `Color.caution` | 要修正・レート制限 | レビュワーアバターの状態リング、rateLimitedメッセージ |
 | `Color.positive` | 承認・CI成功(詳細のみ) | レビュワーアバターの状態リング(`Metrics.reviewerRing`)、**展開したcheck一覧のsuccessグリフ**。集約側(行頭CIグリフ・サマリ)には使わない |
 
-- CI成功 = `checkmark.circle` を `.secondary`、保留 = `circle.dotted` を `.secondary`(issue行グリフも同じ。行間Divider廃止後、行のリズムをグリフが担うためtertiaryから半歩立てた。2026-07-31)。**集約側は成功に緑を使わない**(一覧を開く前の盤面では「色=要行動」を守る)
+- CI成功 = `checkmark.circle` を `.secondary`、保留 = `circle.dotted` を `.secondary`、CI未実行(rollup無し) = `circle` を `.tertiary`(未実行は集約が「まだ無い」状態なので保留より一段沈める。空白にするとグリフ列が欠けて行頭の縦揃いが崩れる — 2026-07-31)。issue行グリフはPR成功と同じsecondary。**集約側は成功に緑を使わない**(一覧を開く前の盤面では「色=要行動」を守る)
 - 個別check(rollupの内訳、展開一覧): 失敗=`xmark.circle.fill` `Color.critical`、**成功=`checkmark.circle` `Color.positive`**(ユーザーが意図して開く詳細ビューなので状態色を灯す)、実行中=`circle.dotted`・スキップ=`minus.circle`・キャンセル=`stop.circle` はtertiary
 - **赤いビーコンは行動対象1つにつき1つ**: 失敗PRの赤は行頭のCIグリフが所有し、checkサマリチップは失敗数も形(`xmark`)+グレーで伝える。赤の物語は「行頭グリフ(この行に問題)→展開→失敗check行の赤(どれか)」の2段で完結させる
 - 「承認済み」はグレーのメタテキスト。要修正だけ `Color.caution`
