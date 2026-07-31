@@ -15,10 +15,10 @@ struct ChannelBar: View {
         HStack(spacing: 6) {
             Image(systemName: channel?.symbolName ?? ChannelConfig.defaultSymbolName)
                 .font(.barIcon)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
             Text(channel?.name ?? "—")
                 .font(.channelTitle)
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.textPrimary)
                 .lineLimit(1)
             Spacer(minLength: 4)
             ActivityToggleButton(isOn: activityVisible, action: onToggleActivity)
@@ -39,7 +39,7 @@ private struct ActivityToggleButton: View {
         Button(action: action) {
             Image(systemName: "sidebar.right")
                 .font(.barIcon)
-                .foregroundStyle(isOn ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+                .foregroundStyle(isOn ? AnyShapeStyle(Color.textSecondary) : AnyShapeStyle(Color.textTertiary))
                 .frame(width: 22, height: 22)
                 .contentShape(RoundedRectangle(cornerRadius: Radius.control))
         }

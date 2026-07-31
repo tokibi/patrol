@@ -143,7 +143,7 @@ struct PanelView: View {
                 HStack {
                     Text("クエリ設定")
                         .font(.heading)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                     Spacer()
                     FooterIconButton(symbol: "xmark", help: "閉じる") {
                         closeEditor()
@@ -175,10 +175,10 @@ struct PanelView: View {
                 .keyboardShortcut(.cancelAction)
                 Image(systemName: "gearshape")
                     .font(.inlineIcon)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                 Text("設定")
                     .font(.heading)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                 Spacer()
             }
             .padding(.leading, 8)
@@ -417,7 +417,7 @@ struct InlineQueryEditor: View {
                 )
             } else {
                 Text("クエリが見つかりません")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

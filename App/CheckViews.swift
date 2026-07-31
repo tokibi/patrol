@@ -47,7 +47,7 @@ struct CheckSummary: View {
                 // 横へズラす。空きはSpacer側に落ちるので非ホバー時も目立たない)
                 Image(systemName: "chevron.right")
                     .font(.summaryChevron)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .rotationEffect(isExpanded ? .degrees(90) : .zero)
                     .opacity(rowHovered ? 1 : 0)
                 ForEach(segments, id: \.symbol) { segment in
@@ -58,7 +58,7 @@ struct CheckSummary: View {
                             .font(.annotationStrong)
                             .monospacedDigit()
                     }
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                 }
             }
             .padding(.horizontal, Metrics.controlPaddingH)
@@ -102,7 +102,7 @@ struct CheckList: View {
                         // check行の名前の一段下・secondary(tertiaryは間隙の中で埋没する)
                         Text(Self.stateLabel(state))
                             .font(.annotationHeading)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .padding(.horizontal, Metrics.controlPaddingH)
                     }
                     VStack(alignment: .leading, spacing: 0) {
@@ -170,13 +170,13 @@ struct CheckRow: View {
                 .frame(width: 14)
             Text(check.name)
                 .font(.supportText)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 0)
             Image(systemName: "arrow.up.right")
                 .font(.linkOutGlyph)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.textTertiary)
                 .opacity(showsOpenIcon ? 1 : 0)
         }
         .padding(.horizontal, Metrics.controlPaddingH)
@@ -202,7 +202,7 @@ struct CheckRow: View {
         switch check.state {
         case .failure: AnyShapeStyle(Color.critical)
         case .success: AnyShapeStyle(Color.positive)
-        default: AnyShapeStyle(.tertiary)
+        default: AnyShapeStyle(Color.textTertiary)
         }
     }
 }
@@ -223,11 +223,11 @@ struct CheckListMoreRow: View {
                 Color.clear.frame(width: 14, height: 1)
                 Text("残り\(count)件をGitHubで表示")
                     .font(.supportText)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up.right")
                     .font(.linkOutGlyph)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.textTertiary)
                     .opacity(isHovering ? 1 : 0)
             }
             .padding(.horizontal, Metrics.controlPaddingH)

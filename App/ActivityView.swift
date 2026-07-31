@@ -23,7 +23,7 @@ struct ActivityView: View {
         HStack(spacing: 6) {
             Text("アクティビティ")
                 .font(.heading)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
             Spacer()
             clearAccessory(count: entryCount)
         }
@@ -62,7 +62,7 @@ struct ActivityView: View {
                 } label: {
                     Text("履歴を消去する")
                         .font(.annotationStrong)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .padding(.horizontal, 8)
                         .padding(.vertical, Metrics.controlPaddingV)
                         .background(Color.capsuleFill, in: Capsule())
@@ -102,12 +102,12 @@ struct ActivityRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(Self.kindLabel(event))
                         .font(.annotationStrong)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                     titleText(event.title)
                     if let excerpt = event.commentExcerpt, !excerpt.isEmpty {
                         Text("\(event.commentAuthor.map { "\($0): " } ?? "")\(excerpt)")
                             .font(.annotation)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(Color.textTertiary)
                             .lineLimit(1)
                     }
                     metaLine(metaParts)
@@ -123,19 +123,19 @@ struct ActivityRow: View {
     private func glyph(_ event: TimelineEvent) -> some View {
         switch event.kind {
         case .newMatch:
-            rowGlyph("plus.circle", style: AnyShapeStyle(.tertiary))
+            rowGlyph("plus.circle", style: AnyShapeStyle(Color.textTertiary))
         case .ciFailed:
             rowGlyph("xmark.circle.fill", style: AnyShapeStyle(Color.critical))
         case .ciRecovered:
-            rowGlyph("checkmark.circle", style: AnyShapeStyle(.tertiary))
+            rowGlyph("checkmark.circle", style: AnyShapeStyle(Color.textTertiary))
         case .reviewApproved:
             rowGlyph("checkmark.seal", style: AnyShapeStyle(Color.positive))
         case .changesRequested:
             rowGlyph("exclamationmark.bubble", style: AnyShapeStyle(Color.caution))
         case .newComment:
-            rowGlyph("bubble.left", style: AnyShapeStyle(.tertiary))
+            rowGlyph("bubble.left", style: AnyShapeStyle(Color.textTertiary))
         case .notification:
-            rowGlyph(Self.reasonSymbol(event.reason ?? ""), style: AnyShapeStyle(.tertiary))
+            rowGlyph(Self.reasonSymbol(event.reason ?? ""), style: AnyShapeStyle(Color.textTertiary))
         }
     }
 

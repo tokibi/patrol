@@ -88,6 +88,19 @@ extension Color {
 
     /// パネルの不透明背景(壁紙の透過を殺す)。アバターの縁取りにも使う
     static let panelBackground = Color(nsColor: .windowBackgroundColor)
+
+    // テキスト・グリフの階層色。SwiftUIの `.secondary` / `.tertiary` / `.quaternary`
+    // (HierarchicalShapeStyle)はシステム定義の不透明度で個別に微調整できない。この4つは
+    // 各段に明示した個別opacityなので独立に濃度を上下できる(2026-07-31ユーザー要望で
+    // 半歩濃くした。system色より濃いが「ほぼ黒に薄く沈んだ段」に収まる)
+    /// 主役(primary相当)。行タイトル・チャンネル名など
+    static let textPrimary = Color.primary
+    /// 副(secondary相当)。構造見出し・グリフのsuccess/pending・メタの一部・チップ本文
+    static let textSecondary = Color.primary.opacity(0.72)
+    /// 注釈(tertiary相当)。CI未実行グリフ・相対時刻・コメント抜粋
+    static let textTertiary = Color.primary.opacity(0.5)
+    /// 微(quaternary相当)。メタ行の `·` 区切り・空表示のごく薄い注記
+    static let textQuaternary = Color.primary.opacity(0.28)
 }
 
 // MARK: - 寸法

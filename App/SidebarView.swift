@@ -34,11 +34,11 @@ struct SidebarView: View {
             HStack(spacing: 6) {
                 Image(systemName: "line.3.horizontal.decrease")
                     .font(.inlineIcon)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(width: Metrics.glyphColumnWidth)
                 Text("クエリ")
                     .font(.sidebarItem)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
                 Spacer()
             }
@@ -175,8 +175,8 @@ struct SidebarView: View {
                         group.channel?.id == state.effectiveSelectedChannelID
                     RoundedRectangle(cornerRadius: Radius.rail)
                         .fill(isSelectedGroup
-                            ? AnyShapeStyle(.secondary)
-                            : AnyShapeStyle(.quaternary))
+                            ? AnyShapeStyle(Color.textSecondary)
+                            : AnyShapeStyle(Color.textQuaternary))
                         .frame(width: isSelectedGroup ? Metrics.railWidthSelected : Metrics.railWidth)
                         .padding(.leading, isSelectedGroup ? 13.5 : 14)
                         .padding(.vertical, 3)
@@ -335,13 +335,13 @@ struct SidebarChannelRow: View {
         HStack(spacing: 6) {
             Image(systemName: channel?.symbolName ?? "questionmark.circle.dashed")
                 .font(.inlineIcon)
-                .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                .foregroundStyle(isSelected ? AnyShapeStyle(Color.textPrimary) : AnyShapeStyle(Color.textSecondary))
                 .frame(width: 14)
             // 選択は背景ではなくウェイトと明度で示す(レールの濃さと合わせて「今ここ」を作る)。
             // 明暗の主役はグループ全体(配下クエリも一緒に沈む)なので、見出し単体はsecondaryで足りる
             Text(channel?.name ?? "不明なチャンネル")
                 .font(.system(size: TypeScale.support, weight: isSelected ? .semibold : .medium))
-                .foregroundStyle(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                .foregroundStyle(isSelected ? AnyShapeStyle(Color.textPrimary) : AnyShapeStyle(Color.textSecondary))
                 .lineLimit(1)
             Spacer(minLength: 4)
             if isHovering, canAddQuery, channel != nil {
@@ -351,7 +351,7 @@ struct SidebarChannelRow: View {
                 Button(action: onAddQuery) {
                     Image(systemName: "plus")
                         .font(.controlIcon)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -365,7 +365,7 @@ struct SidebarChannelRow: View {
                     // 側=行の内側を向ける)。展開中は下向き
                     Image(systemName: "chevron.left")
                         .font(.channelChevron)
-                        .foregroundStyle(isHovering ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+                        .foregroundStyle(isHovering ? AnyShapeStyle(Color.textSecondary) : AnyShapeStyle(Color.textTertiary))
                         .rotationEffect(isCollapsed ? .zero : .degrees(-90))
                         .frame(width: 14)
                         .contentShape(Rectangle())
@@ -406,8 +406,8 @@ struct SidebarQueryRow: View {
     @State private var isHovering = false
 
     private var titleStyle: AnyShapeStyle {
-        if !config.isVisible { return AnyShapeStyle(.tertiary) }
-        return isInSelectedChannel ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)
+        if !config.isVisible { return AnyShapeStyle(Color.textTertiary) }
+        return isInSelectedChannel ? AnyShapeStyle(Color.textPrimary) : AnyShapeStyle(Color.textSecondary)
     }
 
     var body: some View {
@@ -422,7 +422,7 @@ struct SidebarQueryRow: View {
                 // 障害は行動できない継続状態なので灯さない(色=要行動)。詳細はホバーで示す
                 Image(systemName: "exclamationmark.triangle")
                     .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.textTertiary)
                     .help(hostIssueMessage)
             }
             Spacer(minLength: 4)
@@ -430,26 +430,26 @@ struct SidebarQueryRow: View {
                 Button(action: onEdit) {
                     Image(systemName: "gearshape")
                         .font(.inlineIcon)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
                 .buttonStyle(.plain)
                 .help("クエリ設定")
                 Button(action: onToggleVisibility) {
                     Image(systemName: config.isVisible ? "eye" : "eye.slash")
                         .font(.inlineIcon)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
                 .buttonStyle(.plain)
                 .help(config.isVisible ? "一覧から隠す" : "一覧に表示する")
             } else if !config.isVisible {
                 Image(systemName: "eye.slash")
                     .font(.inlineIcon)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.textTertiary)
             } else if count > 0 {
                 Text("\(count)")
                     .font(.annotationStrong)
                     .monospacedDigit()
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.textTertiary)
             }
         }
         .padding(.horizontal, 8)
@@ -479,11 +479,11 @@ struct SidebarNavRow: View {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
                     .font(.inlineIcon)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(width: Metrics.glyphColumnWidth)
                 Text(title)
                     .font(.sidebarItem)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.textPrimary)
                 Spacer()
             }
             .padding(.horizontal, 8)

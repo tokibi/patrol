@@ -37,7 +37,7 @@ struct FeedView: View {
                     if visibleConfigs.isEmpty {
                         Text("表示中のクエリがありません(チャンネル行の+で追加できます)")
                             .font(.annotation)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(Color.textTertiary)
                             .padding(12)
                     } else {
                         ForEach(visibleConfigs) { config in
@@ -201,7 +201,7 @@ struct QueryGroup: View {
             if let errorMessage {
                 Text(errorMessage)
                     .font(.annotation)
-                    .foregroundStyle(isHostIssue ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Color.critical))
+                    .foregroundStyle(isHostIssue ? AnyShapeStyle(Color.textTertiary) : AnyShapeStyle(Color.critical))
                     .lineLimit(2)
                     .padding(.leading, Metrics.textRail)
                     .padding(.trailing, Metrics.rowPadding)
@@ -223,18 +223,18 @@ struct QueryGroup: View {
             // 行グリフと同じ幅の列に載せて、開閉シェブロンとCIアイコンの中心を縦に揃える
             Image(systemName: "chevron.right")
                 .font(.sectionChevron)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.textTertiary)
                 .rotationEffect(isCollapsed ? .zero : .degrees(90))
                 .frame(width: Metrics.glyphColumnWidth)
             // 行タイトル(14 medium primary)の縞の中で境界として立つようprimary
             // (secondaryではスクロール中に埋没する)。役割見出し(アクティビティ等)はsecondaryのまま
             Text(config.name)
                 .font(.heading)
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.textPrimary)
             Text("\(items.count)")
                 .font(.annotationStrong)
                 .monospacedDigit()
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.textTertiary)
             if items.contains(where: { $0.pullRequest?.isCIFailing == true }) {
                 // 警告は表示だけでなく行動への入口にする(色=要行動、を最後まで案内する)
                 Button(action: onJumpToFirstFailure) {

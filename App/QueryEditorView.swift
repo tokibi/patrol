@@ -67,7 +67,7 @@ struct QueryEditorView: View {
                     } footer: {
                         Text(query.searchQuery)
                             .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                 } else {
                     Section {
@@ -77,7 +77,7 @@ struct QueryEditorView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("GitHubの検索構文が使えます(例: is:open is:pr review-requested:@me label:need_review)")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                             if showsFormUnavailableHint {
                                 Text("この検索式はフォームで表現できないため、詳細モードでのみ編集できます")
                                     .font(.caption)

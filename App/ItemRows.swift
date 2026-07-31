@@ -83,11 +83,11 @@ struct PullRequestRow: View {
         case .failure, .error:
             rowGlyph("xmark.circle.fill", style: AnyShapeStyle(Color.critical))
         case .success:
-            rowGlyph("checkmark.circle", style: AnyShapeStyle(.secondary))
+            rowGlyph("checkmark.circle", style: AnyShapeStyle(Color.textSecondary))
         case .pending, .expected:
-            rowGlyph("circle.dotted", style: AnyShapeStyle(.secondary))
+            rowGlyph("circle.dotted", style: AnyShapeStyle(Color.textSecondary))
         case .none:
-            rowGlyph("circle", style: AnyShapeStyle(.tertiary))
+            rowGlyph("circle", style: AnyShapeStyle(Color.textTertiary))
         }
     }
 }
@@ -99,7 +99,7 @@ struct IssueRow: View {
     var body: some View {
         HoverRow(url: issue.url) { _ in
             HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
-                rowGlyph("smallcircle.filled.circle", style: AnyShapeStyle(.secondary))
+                rowGlyph("smallcircle.filled.circle", style: AnyShapeStyle(Color.textSecondary))
                 VStack(alignment: .leading, spacing: 3) {
                     titleText(issue.title)
                     if !issue.labels.isEmpty {
@@ -130,7 +130,7 @@ struct LabelChips: View {
                         .frame(width: 7, height: 7)
                     Text(label.name)
                         .font(.annotationStrong)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .lineLimit(1)
                 }
                 .padding(.horizontal, Metrics.controlPaddingH)
@@ -141,7 +141,7 @@ struct LabelChips: View {
                 Text("+\(labels.count - Self.maxChips)")
                     .font(.annotationStrong)
                     .monospacedDigit()
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.textTertiary)
             }
         }
     }
@@ -180,7 +180,7 @@ struct ReviewerStack: View {
                 Text("+\(reviewers.count - Self.maxAvatars)")
                     .font(.annotationStrong)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .padding(.leading, 8)
             }
         }

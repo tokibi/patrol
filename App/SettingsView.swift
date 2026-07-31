@@ -42,7 +42,7 @@ struct GeneralSettingsView: View {
             } footer: {
                 Text("メニューバー表示とmacOS通知の単位です。クエリの編集画面で所属チャンネルを選べます。並び順がメニューバーの表示順になります")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
             // APIホストは1つのカードにまとめ、ホストごとの区切りは
             // サブ見出し(semiboldのホスト名)+設定行のインデントの階層で示す
@@ -56,7 +56,7 @@ struct GeneralSettingsView: View {
             } footer: {
                 Text("追加したホストはクエリの編集画面で選べます。トークンは gh auth login --hostname <ホスト名> で取得してください")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
         .formStyle(.grouped)
@@ -98,12 +98,12 @@ struct GeneralSettingsView: View {
             if isDefault {
                 Text("デフォルト")
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.textTertiary)
             }
             if !value.showsInMenuBar {
                 Text("通知のみ")
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.textTertiary)
             }
             Spacer()
             moveChannelButtons(value)
@@ -140,7 +140,7 @@ struct GeneralSettingsView: View {
                 Toggle("承認・要修正で通知", isOn: channel.notifyOnReviewDecision)
                 Toggle("新しいコメントで通知", isOn: channel.notifyOnNewComment)
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.textSecondary)
             .padding(.leading, 16)
         }
     }
@@ -177,7 +177,7 @@ struct GeneralSettingsView: View {
             editingChannelID = new.id
         } label: {
             Label("チャンネルを追加", systemImage: "plus")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
         }
         .buttonStyle(.borderless)
     }
@@ -206,7 +206,7 @@ struct GeneralSettingsView: View {
             if host.wrappedValue.id == GitHubHost.dotCom.id {
                 Text("デフォルト")
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.textTertiary)
             }
             Spacer()
             if host.wrappedValue.id != GitHubHost.dotCom.id {
@@ -228,7 +228,7 @@ struct GeneralSettingsView: View {
             }
         }
         // ホスト名(primary/semibold)に対し設定項目はsecondary+インデントで従属を示す
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.textSecondary)
         .padding(.leading, 16)
     }
 
@@ -254,7 +254,7 @@ struct GeneralSettingsView: View {
                 addingHost = true
             } label: {
                 Label("ホストを追加", systemImage: "plus")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
             .buttonStyle(.borderless)
         }

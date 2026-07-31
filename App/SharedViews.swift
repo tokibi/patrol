@@ -43,7 +43,7 @@ struct DividedRows<Item: Identifiable, Row: View>: View {
             if let emptyText {
                 Text(emptyText)
                     .font(.supportText)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.textTertiary)
                     .padding(.leading, Metrics.textRail)
                     .padding(.top, 8)
             }
@@ -72,7 +72,7 @@ struct RowIconButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.controlIcon)
-                .foregroundStyle(isHovering ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+                .foregroundStyle(isHovering ? AnyShapeStyle(Color.textSecondary) : AnyShapeStyle(Color.textTertiary))
                 .frame(width: 22, height: 22)
                 .contentShape(RoundedRectangle(cornerRadius: Radius.control))
         }
@@ -98,7 +98,7 @@ struct FooterIconButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.inlineIcon)
-                .foregroundStyle(isHovering ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+                .foregroundStyle(isHovering ? AnyShapeStyle(Color.textSecondary) : AnyShapeStyle(Color.textTertiary))
                 .frame(width: 24, height: 24)
                 .contentShape(RoundedRectangle(cornerRadius: Radius.control))
         }
@@ -118,7 +118,7 @@ struct FooterIconButton: View {
 func titleText(_ title: String, dimmed: Bool = false) -> some View {
     Text(title)
         .font(.rowTitle)
-        .foregroundStyle(dimmed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+        .foregroundStyle(dimmed ? AnyShapeStyle(Color.textSecondary) : AnyShapeStyle(Color.textPrimary))
         .lineLimit(2)
 }
 
@@ -126,7 +126,7 @@ func titleText(_ title: String, dimmed: Bool = false) -> some View {
 func metaLine(_ parts: [Text]) -> some View {
     parts
         .reduce(nil as Text?) { joined, part in
-            joined.map { $0 + Text(" · ").foregroundStyle(.quaternary) + part } ?? part
+            joined.map { $0 + Text(" · ").foregroundStyle(Color.textQuaternary) + part } ?? part
         }
         .map {
             $0.lineLimit(1)
@@ -138,14 +138,14 @@ func metaLine(_ parts: [Text]) -> some View {
 func metaText(_ string: String) -> Text {
     Text(string)
         .font(.annotation)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.textSecondary)
 }
 
 /// メタ行の相対時刻
 func relativeTimeText(_ date: Date) -> Text {
     Text(date, format: .relative(presentation: .named))
         .font(.annotation)
-        .foregroundStyle(.tertiary)
+        .foregroundStyle(Color.textTertiary)
 }
 
 /// 行頭グリフ。全シンボル一律14pt(SF Symbolsの標準的な光学バランスに任せる。
