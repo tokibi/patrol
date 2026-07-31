@@ -11,6 +11,7 @@ enum TestData {
         number: Int = 12,
         isDraft: Bool = false,
         ci: PullRequest.CIState = .none,
+        checks: [PullRequest.Check] = [],
         review: PullRequest.ReviewDecision = .none,
         comment: LatestComment? = nil,
         commentedReview: LatestComment? = nil
@@ -24,6 +25,8 @@ enum TestData {
             updatedAt: Date(timeIntervalSince1970: 1_700_000_000),
             isDraft: isDraft,
             ciState: ci,
+            checks: checks,
+            checksTotalCount: checks.count,
             reviewDecision: review,
             latestComment: comment,
             latestCommentedReview: commentedReview
@@ -119,5 +122,32 @@ final class ModelsTests: XCTestCase {
         XCTAssertEqual(PullRequest.ReviewDecision(rawValue: "APPROVED"), .approved)
         XCTAssertEqual(PullRequest.ReviewDecision(rawValue: "CHANGES_REQUESTED"), .changesRequested)
         XCTAssertEqual(PullRequest.ReviewDecision(rawValue: "REVIEW_REQUIRED"), .reviewRequired)
+    }
+
+    func testCheckStateFromCheckRunUsesConclusionOnlyWhenCompleted() {
+        typealias State = PullRequest.Check.State
+        XCTAssertEqual(State(checkRunStatus: "COMPLETED", conclusion: "SUCCESS"), .success)
+        XCTAssertEqual(State(checkRunStatus: "COMPLETED", conclusion: "FAILURE"), .failure)
+        XCTAssertEqual(State(checkRunStatus: "COMPLETED", conclusion: "TIMED_OUT"), .failure)
+        XCTAssertEqual(State(checkRunStatus: "COMPLETED", conclusion: "STARTUP_FAILURE"), .failure)
+        XCTAssertEqual(State(checkRunStatus: "COMPLETED", conclusion: "ACTION_REQUIRED"), .failure,
+                       "対応が必要な結末は失敗に寄せる(色=要行動)")
+        XCTAssertEqual(State(checkRunStatus: "COMPLETED", conclusion: "CANCELLED"), .cancelled)
+        XCTAssertEqual(State(checkRunStatus: "COMPLETED", conclusion: "SKIPPED"), .skipped)
+        XCTAssertEqual(State(checkRunStatus: "COMPLETED", conclusion: "NEUTRAL"), .skipped)
+        // 未完了はconclusionがまだ無い(信用しない)
+        XCTAssertEqual(State(checkRunStatus: "IN_PROGRESS", conclusion: nil), .pending)
+        XCTAssertEqual(State(checkRunStatus: "QUEUED", conclusion: nil), .pending)
+        XCTAssertEqual(State(checkRunStatus: nil, conclusion: "SUCCESS"), .pending)
+    }
+
+    func testCheckStateFromStatusContext() {
+        typealias State = PullRequest.Check.State
+        XCTAssertEqual(State(statusContextState: "SUCCESS"), .success)
+        XCTAssertEqual(State(statusContextState: "FAILURE"), .failure)
+        XCTAssertEqual(State(statusContextState: "ERROR"), .failure)
+        XCTAssertEqual(State(statusContextState: "PENDING"), .pending)
+        XCTAssertEqual(State(statusContextState: "EXPECTED"), .pending)
+        XCTAssertEqual(State(statusContextState: nil), .pending)
     }
 }

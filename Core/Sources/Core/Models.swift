@@ -56,6 +56,66 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
         case none = "NONE"
     }
 
+    /// PRの1つのcheck(GitHub ActionsのCheckRun、または外部CIのcommit status)。
+    /// ciStateはrollupの集約値、こちらはその内訳。表示専用でイベント判定には使わない
+    public struct Check: Equatable, Sendable {
+        /// CheckRun(status+conclusion)とStatusContext(state)の両方をこの5値に正規化する。
+        /// 彩色方針(色=要行動)に合わせ、対応が必要な結末はすべてfailureに寄せる
+        public enum State: Equatable, Sendable {
+            case success
+            case failure
+            case pending
+            case skipped
+            case cancelled
+
+            /// CheckRunから。未完了(status != COMPLETED)はconclusionがまだ無いのでpending
+            public init(checkRunStatus: String?, conclusion: String?) {
+                guard checkRunStatus == "COMPLETED" else {
+                    self = .pending
+                    return
+                }
+                self = switch conclusion {
+                case "SUCCESS": .success
+                case "FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED": .failure
+                case "CANCELLED": .cancelled
+                default: .skipped  // SKIPPED / NEUTRAL / STALE / 未知
+                }
+            }
+
+            /// StatusContextから。
+            public init(statusContextState: String?) {
+                self = switch statusContextState {
+                case "SUCCESS": .success
+                case "FAILURE", "ERROR": .failure
+                default: .pending  // PENDING / EXPECTED / 未知
+                }
+            }
+
+            /// 一覧の並び順。展開する動機は「どれが失敗したか」なので、要行動が先頭に来る
+            var triageRank: Int {
+                switch self {
+                case .failure: 0
+                case .pending: 1
+                case .cancelled: 2
+                case .success: 3
+                case .skipped: 4
+                }
+            }
+        }
+
+        /// 表示名。GitHub Actions由来は「ワークフロー名 / ジョブ名」、commit statusはcontext
+        public let name: String
+        public let state: State
+        /// ジョブの結果ページ(CheckRunのdetailsUrl / StatusContextのtargetUrl)
+        public let url: URL?
+
+        public init(name: String, state: State, url: URL?) {
+            self.name = name
+            self.state = state
+            self.url = url
+        }
+    }
+
     /// PRに関わるレビュワー1人分の状態。
     public struct Reviewer: Equatable, Sendable {
         public enum State: Equatable, Sendable {
@@ -86,6 +146,10 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
     public let updatedAt: Date
     public let isDraft: Bool
     public let ciState: CIState
+    /// ciStateの内訳(取得は1PRあたり100件まで)。空 = checkが無い、またはciState == .none
+    public let checks: [Check]
+    /// checkの総数。checks.countより大きければ取得上限で切れている
+    public let checksTotalCount: Int
     public let reviewDecision: ReviewDecision
     /// レビュー済み(再依頼中を除く)が先、依頼中が後
     public let reviewers: [Reviewer]
@@ -108,6 +172,8 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
         updatedAt: Date,
         isDraft: Bool,
         ciState: CIState,
+        checks: [Check] = [],
+        checksTotalCount: Int = 0,
         reviewDecision: ReviewDecision,
         reviewers: [Reviewer] = [],
         labels: [LabelTag] = [],
@@ -122,6 +188,8 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
         self.updatedAt = updatedAt
         self.isDraft = isDraft
         self.ciState = ciState
+        self.checks = checks
+        self.checksTotalCount = checksTotalCount
         self.reviewDecision = reviewDecision
         self.reviewers = reviewers
         self.labels = labels

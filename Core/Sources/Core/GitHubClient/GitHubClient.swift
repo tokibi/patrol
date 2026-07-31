@@ -88,7 +88,20 @@ public struct GitHubClient: Sendable {
             ... on Team { name }
           } } }
           latestOpinionatedReviews(first: 10) { nodes { state author { login avatarUrl } } }
-          commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+          commits(last: 1) { nodes { commit { statusCheckRollup {
+            state
+            contexts(first: 100) {
+              totalCount
+              nodes {
+                __typename
+                ... on CheckRun {
+                  name status conclusion detailsUrl
+                  checkSuite { workflowRun { workflow { name } } }
+                }
+                ... on StatusContext { context state targetUrl }
+              }
+            }
+          } } } }
           comments(last: 1) { nodes { ...commentFields url } }
           reviews(last: 1) { nodes {
             ...commentFields url state
@@ -259,7 +272,61 @@ private struct SearchResult: Decodable {
         struct Commits: Decodable { let nodes: [CommitNode]? }
         struct CommitNode: Decodable { let commit: Commit? }
         struct Commit: Decodable { let statusCheckRollup: Rollup? }
-        struct Rollup: Decodable { let state: String? }
+        struct Rollup: Decodable {
+            let state: String?
+            let contexts: CheckContexts?
+        }
+        struct CheckContexts: Decodable {
+            let totalCount: Int?
+            let nodes: [CheckContextNode]?
+        }
+        /// CheckRunとStatusContextのフィールドを全てoptionalで持つ共用ノード。
+        struct CheckContextNode: Decodable {
+            let typename: String?
+            // CheckRun
+            let name: String?
+            let status: String?
+            let conclusion: String?
+            let detailsUrl: URL?
+            let checkSuite: CheckSuite?
+            // StatusContext
+            let context: String?
+            let state: String?
+            let targetUrl: URL?
+
+            private enum CodingKeys: String, CodingKey {
+                case typename = "__typename"
+                case name, status, conclusion, detailsUrl, checkSuite, context, state, targetUrl
+            }
+
+            struct CheckSuite: Decodable { let workflowRun: WorkflowRun? }
+            struct WorkflowRun: Decodable { let workflow: Workflow? }
+            struct Workflow: Decodable { let name: String? }
+
+            var check: PullRequest.Check? {
+                switch typename {
+                case "CheckRun":
+                    guard let name else { return nil }
+                    // GitHubのChecks UIと同じ「ワークフロー名 / ジョブ名」。外部checkアプリは
+                    // ジョブ名のみ、ワークフロー名とジョブ名が同じときも1つに畳む
+                    let workflow = checkSuite?.workflowRun?.workflow?.name
+                    return PullRequest.Check(
+                        name: workflow.map { $0 == name ? name : "\($0) / \(name)" } ?? name,
+                        state: .init(checkRunStatus: status, conclusion: conclusion),
+                        url: detailsUrl
+                    )
+                case "StatusContext":
+                    guard let context else { return nil }
+                    return PullRequest.Check(
+                        name: context,
+                        state: .init(statusContextState: state),
+                        url: targetUrl
+                    )
+                default:
+                    return nil
+                }
+            }
+        }
         struct ReviewRequests: Decodable { let nodes: [ReviewRequestNode]? }
         struct ReviewRequestNode: Decodable { let requestedReviewer: RequestedReviewer? }
         struct RequestedReviewer: Decodable {
@@ -367,7 +434,13 @@ private struct SearchResult: Decodable {
         var pullRequest: PullRequest? {
             guard let id, let title, let url, let number, let updatedAt,
                   let repository else { return nil }
-            let rollupState = commits?.nodes?.first?.commit?.statusCheckRollup?.state
+            let rollup = commits?.nodes?.first?.commit?.statusCheckRollup
+            // 要行動順(失敗→実行中→キャンセル→成功→スキップ)。同順位はAPIの返却順を保つ
+            // (Swiftのsortは安定ソートを保証しないためインデックスで固定する)
+            let checks = (rollup?.contexts?.nodes ?? []).compactMap(\.check)
+                .enumerated()
+                .sorted { ($0.element.state.triageRank, $0.offset) < ($1.element.state.triageRank, $1.offset) }
+                .map(\.element)
             return PullRequest(
                 id: id,
                 title: title,
@@ -376,7 +449,9 @@ private struct SearchResult: Decodable {
                 number: number,
                 updatedAt: updatedAt,
                 isDraft: isDraft ?? false,
-                ciState: rollupState.flatMap(PullRequest.CIState.init(rawValue:)) ?? .none,
+                ciState: rollup?.state.flatMap(PullRequest.CIState.init(rawValue:)) ?? .none,
+                checks: checks,
+                checksTotalCount: rollup?.contexts?.totalCount ?? checks.count,
                 reviewDecision: reviewDecision.flatMap(PullRequest.ReviewDecision.init(rawValue:)) ?? .none,
                 reviewers: mergedReviewers,
                 labels: labelTags,
