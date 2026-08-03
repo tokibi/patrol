@@ -81,6 +81,15 @@ extension Color {
             ? NSColor(red: 0.98, green: 0.58, blue: 0.58, alpha: 1.0)  // #fa9494 相当
             : NSColor(red: 0.86, green: 0.44, blue: 0.44, alpha: 1.0)  // #db7070 相当
     }))
+    /// `Color.critical`より一段濃い赤。ペアで面と記号を分けるバッジの記号側に使い、
+    /// 面(critical.opacity(x))との明度差で「バッジ上の×」が読めるようにする
+    /// (2026-08-03: paletteレンダのCI失敗バッジで×が面に紛れるため導入)
+    static let criticalStrong = Color(nsColor: NSColor(name: nil, dynamicProvider: { appearance in
+        let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return isDark
+            ? NSColor(red: 1.00, green: 0.62, blue: 0.62, alpha: 1.0)  // #ff9e9e 相当
+            : NSColor(red: 0.62, green: 0.18, blue: 0.18, alpha: 1.0)  // #9e2e2e 相当
+    }))
     /// 橙: 要修正・レート制限
     static let caution = Color.orange
     /// 緑: 承認・CI成功(ユーザーが意図して開く詳細ビューのみ。集約側には使わない)
