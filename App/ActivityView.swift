@@ -165,24 +165,27 @@ struct ActivityRow: View {
         let event = entry.event
         let repoLabel = event.number.map { "\(event.repository)#\($0)" } ?? event.repository
         return HoverRow { hovering in
-            HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
-                glyph(event)
-                VStack(alignment: .leading, spacing: 3) {
-                    // 1行目: 種別(左)+ Spacer +[クエリ名 時刻](右)。
-                    // 種別=イベントの分類、右クラスター=いつ・どのクエリで検知したかの
-                    // 手掛かり。区切りは`·`を使わず空白で(色と位置が既に群を分けている)
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(Self.kindLabel(event))
-                            .font(.annotationStrong)
-                            .foregroundStyle(Color.textSecondary)
-                        Spacer(minLength: 6)
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            ForEach(Array(entry.queryNames.enumerated()), id: \.offset) { _, name in
-                                metaText(name)
-                            }
-                            relativeTimeText(event.occurredAt)
+            VStack(alignment: .leading, spacing: 3) {
+                // 1行目: グリフ + 種別(左)+ Spacer +[クエリ名 時刻](右)。
+                // グリフを1行目のHStackに入れることで種別テキストとベースラインが揃う
+                // (以前は外側HStackで.top揃えだったため、14ptグリフが12ptテキストの
+                // 下にはみ出して重心がズレていた。2026-08-03ユーザー指摘)
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.glyphTextGap) {
+                    glyph(event)
+                    Text(Self.kindLabel(event))
+                        .font(.annotationStrong)
+                        .foregroundStyle(Color.textSecondary)
+                    Spacer(minLength: 6)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        ForEach(Array(entry.queryNames.enumerated()), id: \.offset) { _, name in
+                            metaText(name)
                         }
+                        relativeTimeText(event.occurredAt)
                     }
+                }
+                // 2行目以降はグリフ列の右へ寄せる(タイトル・抜粋・メタが1行目のテキストと
+                // 縦揃いする)。インデント幅 = グリフ列 + テキストとの間隔
+                Group {
                     titleText(event.title)
                     if let excerpt = event.commentExcerpt, !excerpt.isEmpty {
                         Text("\(event.commentAuthor.map { "\($0): " } ?? "")\(excerpt)")
@@ -195,7 +198,7 @@ struct ActivityRow: View {
                         rest: []
                     )
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, Metrics.glyphColumnWidth + Metrics.glyphTextGap)
             }
         }
     }
