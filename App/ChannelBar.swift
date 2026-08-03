@@ -40,8 +40,10 @@ struct ChannelNameHeader: View {
     }
 }
 
-/// アクティビティ(右ペイン)の開閉ボタン。表示状態は濃淡で示す(表示中=濃、非表示=淡)。
-/// ChannelNameHeader と ActivityView.header から共通利用する
+/// アクティビティ(右ペイン)の開閉ボタン。開閉で見た目を明確に変える(2026-08-03:
+/// 以前は `sidebar.right` 一種で濃淡だけの差だったため状態が分かりづらかった)。
+/// 表示中=`chevron.right.2`(次クリックで右へ畳む方向)、
+/// 非表示=`sidebar.right`(そこに右パネルが待機している旨を掲げる)
 struct ActivityToggleButton: View {
     let isOn: Bool
     let action: () -> Void
@@ -50,9 +52,9 @@ struct ActivityToggleButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "sidebar.right")
+            Image(systemName: isOn ? "chevron.right.2" : "sidebar.right")
                 .font(.barIcon)
-                .foregroundStyle(isOn ? AnyShapeStyle(Color.textSecondary) : AnyShapeStyle(Color.textTertiary))
+                .foregroundStyle(Color.textSecondary)
                 .frame(width: 22, height: 22)
                 .contentShape(RoundedRectangle(cornerRadius: Radius.control))
         }
