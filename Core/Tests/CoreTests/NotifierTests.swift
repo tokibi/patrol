@@ -63,7 +63,7 @@ final class NotifierTests: XCTestCase {
 
         let contents = Notifier.contents(for: events, channels: [channel])
 
-        XCTAssertEqual(contents.map(\.title), ["チェック回復", "承認されました", "修正リクエスト"])
+        XCTAssertEqual(contents.map(\.title), ["チェック回復", "承認", "修正リクエスト"])
     }
 
     func testChannelTogglesFilterEachEventKind() {

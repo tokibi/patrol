@@ -51,7 +51,7 @@ public enum Notifier {
             case let .ciRecovered(query, pr):
                 return prContent(query, pr, kind: .ciRecovered, isEnabled: \.notifyOnCIChange, title: "チェック回復")
             case let .reviewApproved(query, pr):
-                return prContent(query, pr, kind: .reviewApproved, isEnabled: \.notifyOnReviewDecision, title: "承認されました")
+                return prContent(query, pr, kind: .reviewApproved, isEnabled: \.notifyOnReviewDecision, title: "承認")
             case let .changesRequested(query, pr):
                 return prContent(query, pr, kind: .changesRequested, isEnabled: \.notifyOnReviewDecision, title: "修正リクエスト")
             case let .newComment(query, item, comment):

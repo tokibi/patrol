@@ -244,7 +244,7 @@ struct ActivityRow: View {
         case .newMatch: "追加"
         case .ciFailed: "チェック失敗"
         case .ciRecovered: "チェック回復"
-        case .reviewApproved: "承認されました"
+        case .reviewApproved: "承認"
         case .changesRequested: "修正リクエスト"
         case .newComment: "新しいコメント"
         case .notification:
