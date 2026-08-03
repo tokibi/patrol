@@ -33,20 +33,92 @@ struct ActivityView: View {
     }
 
     /// アクティビティの一覧。選択中チャンネルにスコープされ、
-    /// 複数クエリが同時に拾った同一イベントは1行に畳まれている
+    /// 複数クエリが同時に拾った同一イベントは1行に畳まれている。
+    /// 発生日でグルーピング(今日/昨日/曜日/月日)して境界を掲げる(フィードのクエリ見出し
+    /// と同じ罫線+`Font.heading`の文法。折りたたみは持たない — 履歴は流し読み前提で、
+    /// 隠す価値のある単位でもない)
     private func list(_ entries: [TimelineEntry]) -> some View {
         ScrollView {
             // 通常のVStack。理由はサイドバー・フィードと同じ(SwiftUIのlivelock回避。
             // docs/freeze-diagnostics.md)。タイムラインは上限200件(TimelineStore.maxEvents)
-            // なのでVStackで十分
+            // なのでVStackで十分。
+            // 行間にDividerを挟まない(フィードと同じ文法。行の区切りは行頭グリフ・
+            // 種別ラベル・タイトル15pxのリズムが担う)
             VStack(alignment: .leading, spacing: 0) {
-                DividedRows(items: entries, emptyText: "なし") { entry in
-                    ActivityRow(entry: entry)
+                if entries.isEmpty {
+                    Text("なし")
+                        .font(.supportText)
+                        .foregroundStyle(Color.textTertiary)
+                        .padding(.leading, Metrics.textRail)
+                        .padding(.top, 8)
+                } else {
+                    ForEach(groupedByDay(entries)) { group in
+                        dayHeader(group.label)
+                        ForEach(group.entries) { entry in
+                            ActivityRow(entry: entry)
+                        }
+                    }
                 }
             }
             .padding(.horizontal, Metrics.listInset)
             .padding(.bottom, 12)
         }
+    }
+
+    /// 日付グループの見出し。フィードのクエリ見出しと同じ罫線+`Font.heading`の文法
+    /// (シェブロン列は無し=折りたたみを持たない)。左端は列端揃え(rowPadding)
+    private func dayHeader(_ label: String) -> some View {
+        HStack(spacing: 6) {
+            Text(label)
+                .font(.heading)
+                .foregroundStyle(Color.textPrimary)
+            Rectangle()
+                .fill(.separator)
+                .frame(height: 1)
+        }
+        .padding(.horizontal, Metrics.rowPadding)
+        .padding(.top, 14)
+        .padding(.bottom, 4)
+    }
+
+    /// 発生日で連続する範囲をまとめる(entriesはoccurredAt降順の前提)。
+    /// バケット: 今日 / 昨日 / 直近6日は曜日 / それ以前はM月D日(年をまたぐと年も出す)
+    private func groupedByDay(_ entries: [TimelineEntry]) -> [DayGroup] {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = Date()
+        var groups: [DayGroup] = []
+        for entry in entries {
+            let label = dayBucket(entry.event.occurredAt, now: now, calendar: calendar)
+            if var last = groups.last, last.label == label {
+                last.entries.append(entry)
+                groups[groups.count - 1] = last
+            } else {
+                groups.append(DayGroup(label: label, entries: [entry]))
+            }
+        }
+        return groups
+    }
+
+    private func dayBucket(_ date: Date, now: Date, calendar: Calendar) -> String {
+        if calendar.isDateInToday(date) { return "今日" }
+        if calendar.isDateInYesterday(date) { return "昨日" }
+        let daysAgo = calendar.dateComponents(
+            [.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)
+        ).day ?? 0
+        let ja = Locale(identifier: "ja_JP")
+        if daysAgo < 7 {
+            return date.formatted(.dateTime.locale(ja).weekday(.wide))
+        }
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
+        return sameYear
+            ? date.formatted(.dateTime.locale(ja).month().day())
+            : date.formatted(.dateTime.locale(ja).year().month().day())
+    }
+
+    private struct DayGroup: Identifiable {
+        let label: String
+        var entries: [TimelineEntry]
+        var id: String { label }
     }
 
     /// 履歴の消去は取り消せない操作なので、2段階クリックで確定する。
@@ -91,12 +163,10 @@ struct ActivityRow: View {
 
     var body: some View {
         let event = entry.event
-        var metaParts = [metaText(event.number.map { "\(event.repository)#\($0)" } ?? event.repository)]
-        for queryName in entry.queryNames {
-            metaParts.append(metaText(queryName))
-        }
-        metaParts.append(relativeTimeText(event.occurredAt))
-        return HoverRow(url: event.url) { _ in
+        let repoLabel = event.number.map { "\(event.repository)#\($0)" } ?? event.repository
+        var rest: [Text] = entry.queryNames.map { metaText($0) }
+        rest.append(relativeTimeText(event.occurredAt))
+        return HoverRow { hovering in
             HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
                 glyph(event)
                 VStack(alignment: .leading, spacing: 3) {
@@ -110,32 +180,36 @@ struct ActivityRow: View {
                             .foregroundStyle(Color.textTertiary)
                             .lineLimit(1)
                     }
-                    metaLine(metaParts)
+                    metaLine(
+                        RepoLink(text: repoLabel, url: event.url, rowHovered: hovering),
+                        rest: rest
+                    )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
-    /// 彩色は既存方針(色=要行動)に従う: CI失敗=赤、要修正=橙、承認=緑、他は灰。
-    /// 通知由来はreasonごとのアイコンを灰で出す(履歴表示専用のレガシー)
+    /// 彩色は既存方針(色=要行動)に従う: CI失敗=赤、要修正=橙、承認=緑、他は灰(textSecondary)。
+    /// グレー階層はPR/issue行のグリフと揃える(2026-07-31: 行間Divider廃止に合わせ、
+    /// 行のリズムをグリフが担うためtextTertiaryから半歩立てた)。通知由来はreasonごとのアイコン
     @ViewBuilder
     private func glyph(_ event: TimelineEvent) -> some View {
         switch event.kind {
         case .newMatch:
-            rowGlyph("plus.circle", style: AnyShapeStyle(Color.textTertiary))
+            rowGlyph("plus.circle", style: AnyShapeStyle(Color.textSecondary))
         case .ciFailed:
             rowGlyph("xmark.circle.fill", style: AnyShapeStyle(Color.critical))
         case .ciRecovered:
-            rowGlyph("checkmark.circle", style: AnyShapeStyle(Color.textTertiary))
+            rowGlyph("checkmark.circle", style: AnyShapeStyle(Color.textSecondary))
         case .reviewApproved:
             rowGlyph("checkmark.seal", style: AnyShapeStyle(Color.positive))
         case .changesRequested:
             rowGlyph("exclamationmark.bubble", style: AnyShapeStyle(Color.caution))
         case .newComment:
-            rowGlyph("bubble.left", style: AnyShapeStyle(Color.textTertiary))
+            rowGlyph("bubble.left", style: AnyShapeStyle(Color.textSecondary))
         case .notification:
-            rowGlyph(Self.reasonSymbol(event.reason ?? ""), style: AnyShapeStyle(Color.textTertiary))
+            rowGlyph(Self.reasonSymbol(event.reason ?? ""), style: AnyShapeStyle(Color.textSecondary))
         }
     }
 

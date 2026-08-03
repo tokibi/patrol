@@ -3,11 +3,11 @@ import SwiftUI
 
 // 複数のペインで使う共有部品。用語は docs/ubiquitous-language.md の「行と部品」に対応する。
 
-/// ホバー行: hover背景を持ち、クリックでURLをブラウザで開く行の基底。
-/// contentにはホバー状態を渡す(ホバー時のみの操作表示・アバター縁取りの背景色補正に使う)。
-/// 行はonTapGestureなので、content内のButton(checkサマリ等)が優先される
+/// ホバー行: hover背景と、contentへホバー状態の受け渡しを担う基底。
+/// **行クリックではURLを開かない** — 明示的なリンクはメタ行の`RepoLink`が担う(2026-07-31)。
+/// content内のホバー状態は、ホバー時のみの操作表示・アバター縁取りの背景色補正・
+/// `RepoLink`の外部リンクアイコン出し入れなどに使う
 struct HoverRow<Content: View>: View {
-    let url: URL?
     @ViewBuilder let content: (Bool) -> Content
 
     @State private var isHovering = false
@@ -17,12 +17,6 @@ struct HoverRow<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Metrics.rowPadding)
             .padding(.vertical, Metrics.rowPadding)
-            .contentShape(RoundedRectangle(cornerRadius: Radius.row))
-            .onTapGesture {
-                if let url {
-                    NSWorkspace.shared.open(url)
-                }
-            }
             .background(
                 isHovering ? Color.rowHoverFill : Color.clear,
                 in: RoundedRectangle(cornerRadius: Radius.row)
@@ -122,16 +116,63 @@ func titleText(_ title: String, dimmed: Bool = false) -> some View {
         .lineLimit(2)
 }
 
-/// メタ行: 部品を `·` 区切りで連結した注釈行
-func metaLine(_ parts: [Text]) -> some View {
-    parts
-        .reduce(nil as Text?) { joined, part in
-            joined.map { $0 + Text(" · ").foregroundStyle(Color.textQuaternary) + part } ?? part
+/// メタ行: 左端のRepoLink(クリック可能な `repo#number`)+ `·` 区切りの残りパーツ。
+/// 残りはText連結なので一続きに切り詰まる(切り詰めるのはテール)
+func metaLine<Link: View>(_ link: Link, rest: [Text]) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 0) {
+        link
+        if !rest.isEmpty {
+            let separator = Text(" · ").foregroundStyle(Color.textQuaternary)
+            rest.reduce(nil as Text?) { acc, part in
+                if let acc { return acc + separator + part }
+                return separator + part
+            }?
+            .lineLimit(1)
+            .truncationMode(.tail)
         }
-        .map {
-            $0.lineLimit(1)
-                .truncationMode(.middle)
+    }
+}
+
+/// メタ行の左端に置く**外部リンク付きテキスト**。行全体のクリックは廃止したため、
+/// リンクへの入口はこの部品に集約する(2026-07-31):
+/// - 行ホバー中は右横に外部リンクアイコン(`arrow.up.right`、textTertiary)を出す。
+///   出し入れは不透明度で行う(幅は常に確保。中身が横にズレるのを防ぐ)
+/// - テキスト自体をホバーすると下線+ポインタカーソル、クリックでURLを開く
+struct RepoLink: View {
+    let text: String
+    let url: URL?
+    let rowHovered: Bool
+
+    @State private var isTextHovered = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(text)
+                .font(.annotation)
+                .foregroundStyle(Color.textSecondary)
+                .underline(isTextHovered && url != nil)
+                .contentShape(Rectangle())
+                .onHover { hovering in
+                    guard url != nil else { return }
+                    isTextHovered = hovering
+                    if hovering {
+                        NSCursor.pointingHand.push()
+                    } else {
+                        NSCursor.pop()
+                    }
+                }
+                .onTapGesture {
+                    if let url { NSWorkspace.shared.open(url) }
+                }
+            // 非ホバー時は幅を確保しない(不透明度で消すと `·` との間隙が広く残る)。
+            // 出現時のわずかな横シフトは許容する
+            if rowHovered, url != nil {
+                Image(systemName: "arrow.up.right")
+                    .font(.linkOutGlyph)
+                    .foregroundStyle(Color.textTertiary)
+            }
         }
+    }
 }
 
 /// メタ行の部品(リポジトリ#番号・クエリ名など)

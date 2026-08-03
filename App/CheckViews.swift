@@ -7,20 +7,12 @@ import SwiftUI
 /// checkサマリ: PR行のメタ行右端(行の右下)に常設する、展開一覧と同じ
 /// 状態グリフ+件数の対の列(`✗2 ◌1 ✓8`)。ラベル文字は持たない —
 /// 数字の意味は隣のグリフが自己記述し、合計は全状態の和として読める。
-/// クリックするとメタ行の直下(=行の末尾)に一覧が開く。
-/// シェブロンは対の左でクエリ見出しと同じ開閉言語(閉=右向き→開=下向き)、
-/// **行ホバー時のみ**出す(常設の状態表示は件数の対が担う)。
-/// 常時塗りにしない — 深度戦略(面を持たない)に反し、ラベルチップと
-/// 同じ服になって開閉操作がタグに化けるため(面はhover時のみ)。
-/// 赤いビーコンは行頭のCIグリフに一本化するため、ここは全てグレー階層。
-/// 行クリック(ブラウザ遷移)と役割を分けるため、check一覧の展開はこのボタンだけが入口
+/// **クリック操作は持たない**(2026-07-31: 開閉はアイテム行全体のクリックに移動。
+/// 開閉状態は行頭のグリフがCI状態→シェブロンに切り替わって示す)。
+/// 常時塗りにしない — 深度戦略(面を持たない)に反し、ラベルチップと同じ服になるため。
+/// 赤いビーコンは行頭のCIグリフに一本化するため、ここは全てグレー階層
 struct CheckSummary: View {
     let checks: [PullRequest.Check]
-    let isExpanded: Bool
-    let rowHovered: Bool
-    let onToggle: () -> Void
-
-    @State private var isHovering = false
 
     /// 状態グリフと件数の対。一覧と同じ要行動順で、0件の状態は出さない。
     /// 成功・失敗は素のグリフ(小さくても潰れない)、他は一覧と同じ円形
@@ -39,44 +31,20 @@ struct CheckSummary: View {
     }
 
     var body: some View {
-        Button(action: onToggle) {
-            HStack(spacing: 6) {
-                // leading配置なのでクエリ見出しと同じ開閉言語(閉=右向き→開=下向き)。
-                // サイズはアプリ内ランプの末端(sectionChevron→channelChevron→summaryChevron)。
-                // 幅を常に確保し不透明度で出し入れする(ifでの出現は右詰めの対を
-                // 横へズラす。空きはSpacer側に落ちるので非ホバー時も目立たない)
-                Image(systemName: "chevron.right")
-                    .font(.summaryChevron)
-                    .foregroundStyle(Color.textSecondary)
-                    .rotationEffect(isExpanded ? .degrees(90) : .zero)
-                    .opacity(rowHovered ? 1 : 0)
-                ForEach(segments, id: \.symbol) { segment in
-                    HStack(spacing: 2) {
-                        Image(systemName: segment.symbol)
-                            .font(.summaryGlyph)
-                        Text("\(segment.count)")
-                            .font(.annotationStrong)
-                            .monospacedDigit()
-                    }
-                    .foregroundStyle(Color.textSecondary)
+        HStack(spacing: 6) {
+            ForEach(segments, id: \.symbol) { segment in
+                HStack(spacing: 2) {
+                    Image(systemName: segment.symbol)
+                        .font(.summaryGlyph)
+                    Text("\(segment.count)")
+                        .font(.annotationStrong)
+                        .monospacedDigit()
                 }
+                .foregroundStyle(Color.textSecondary)
             }
-            .padding(.horizontal, Metrics.controlPaddingH)
-            .padding(.vertical, Metrics.controlPaddingV)
-            .background(
-                isHovering ? Color.controlHoverFill : Color.clear,
-                in: RoundedRectangle(cornerRadius: Radius.inline)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: Radius.inline))
         }
-        .buttonStyle(.plain)
         // メタ行で幅が競っても件数を潰さない
         .fixedSize()
-        // ホバー面のpadding(縦3)はレイアウト高に影響させない(面は視覚のみ)。
-        // 帯が膨らむとメタ行が縦に太り、ラベル無し行でタイトルとメタの間が空く
-        .padding(.vertical, -Metrics.controlPaddingV)
-        .onHover { isHovering = $0 }
-        .help(isExpanded ? "checkを隠す" : "checkの一覧を表示")
     }
 }
 

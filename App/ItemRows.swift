@@ -11,14 +11,17 @@ struct PullRequestRow: View {
     let onToggleChecks: () -> Void
 
     var body: some View {
-        HoverRow(url: pr.url) { hovering in
+        HoverRow { hovering in
             // spacing 4: 展開一覧が行本文から浮かない(タイトル→ラベルの行間3と同じ密度圏)
             VStack(alignment: .leading, spacing: 4) {
+                // 行の見出し(グリフ+タイトル+ラベル+メタ)。ここをクリックすると
+                // check展開をトグルする(checkを持つPRのみ。外部リンクは
+                // RepoLinkのonTapGestureが横取りするので発火しない)
                 HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
-                    ciGlyph(pr.ciState)
+                    leadingGlyph(hovering: hovering)
                     // 行の解剖: タイトル(+アバター)→ラベル→メタ。
                     // ラベルをメタの上に置くので、メタ行=行の最下行になり、
-                    // 展開一覧がトリガー(サマリ)の直下に開く
+                    // 展開一覧がトリガー直下に開く
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
                             titleText(pr.title, dimmed: pr.isDraft)
@@ -32,24 +35,29 @@ struct PullRequestRow: View {
                         }
                         // checkサマリの定位置はメタ行の右端=行の右下
                         HStack(spacing: 6) {
-                            metaLine(prMeta)
+                            metaLine(
+                                RepoLink(
+                                    text: "\(pr.repository)#\(pr.number)",
+                                    url: pr.url,
+                                    rowHovered: hovering
+                                ),
+                                rest: prMetaRest
+                            )
                             Spacer(minLength: 6)
                             if !pr.checks.isEmpty {
-                                CheckSummary(
-                                    checks: pr.checks,
-                                    isExpanded: isChecksExpanded,
-                                    rowHovered: hovering,
-                                    onToggle: onToggleChecks
-                                )
+                                CheckSummary(checks: pr.checks)
                             }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    if !pr.checks.isEmpty { onToggleChecks() }
+                }
                 // 展開一覧: 左界の縦レールが包含を示す(サイドバーのツリーレールと
                 // 同じ言語)。レールはテキスト・Dividerと同じtextRailに載せ、内容は
                 // その右へ退避(レール右端40+間隔6でcheck行の左端46、グリフ52)。
-                // サマリがメタ行に入ったため、レールは展開中のみ(閉時の置き場がない)
                 if isChecksExpanded, !pr.checks.isEmpty {
                     CheckList(pr: pr)
                         .padding(.leading, 14)
@@ -66,8 +74,9 @@ struct PullRequestRow: View {
         }
     }
 
-    private var prMeta: [Text] {
-        var parts: [Text] = [metaText("\(pr.repository)#\(pr.number)")]
+    /// メタ行の右側(RepoLink以降の追加パーツ)
+    private var prMetaRest: [Text] {
+        var parts: [Text] = []
         if pr.isDraft {
             parts.append(metaText("Draft"))
         }
@@ -75,19 +84,32 @@ struct PullRequestRow: View {
         return parts
     }
 
+    /// 行頭のグリフ。通常はCI状態、行ホバー中(かつcheckを持つPR)は開閉シェブロンに
+    /// 切り替わる — 展開の入口が行全体になったので、そのアフォーダンスをここが担う。
     /// 彩色は失敗のみ。成功・保留は灰色に沈めて「色 = 要行動」を保つ。
     /// CI未実行(none)は空円で示す — 空白はグリフ列を欠けたまま並ばせ、行の頭が揃わない
     @ViewBuilder
-    private func ciGlyph(_ ciState: PullRequest.CIState) -> some View {
-        switch ciState {
-        case .failure, .error:
-            rowGlyph("xmark.circle.fill", style: AnyShapeStyle(Color.critical))
-        case .success:
-            rowGlyph("checkmark.circle", style: AnyShapeStyle(Color.textSecondary))
-        case .pending, .expected:
-            rowGlyph("circle.dotted", style: AnyShapeStyle(Color.textSecondary))
-        case .none:
-            rowGlyph("circle", style: AnyShapeStyle(Color.textTertiary))
+    private func leadingGlyph(hovering: Bool) -> some View {
+        if hovering, !pr.checks.isEmpty {
+            // 行ホバー時の開閉シェブロン。クエリ見出しと同じ言語(閉=右向き→開=下向き)。
+            // サイズはrowGlyphに合わせる(周辺グリフとの縦揃い)。ウェイトはfilled circle
+            // 相当の視覚重量に近づけるためsemibold
+            Image(systemName: isChecksExpanded ? "chevron.down" : "chevron.right")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Color.textSecondary)
+                .frame(width: Metrics.glyphColumnWidth)
+                .padding(.top, 1)
+        } else {
+            switch pr.ciState {
+            case .failure, .error:
+                rowGlyph("xmark.circle.fill", style: AnyShapeStyle(Color.critical))
+            case .success:
+                rowGlyph("checkmark.circle", style: AnyShapeStyle(Color.textSecondary))
+            case .pending, .expected:
+                rowGlyph("circle.dotted", style: AnyShapeStyle(Color.textSecondary))
+            case .none:
+                rowGlyph("circle", style: AnyShapeStyle(Color.textTertiary))
+            }
         }
     }
 }
@@ -97,7 +119,7 @@ struct IssueRow: View {
     let issue: Issue
 
     var body: some View {
-        HoverRow(url: issue.url) { _ in
+        HoverRow { hovering in
             HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
                 rowGlyph("smallcircle.filled.circle", style: AnyShapeStyle(Color.textSecondary))
                 VStack(alignment: .leading, spacing: 3) {
@@ -105,10 +127,14 @@ struct IssueRow: View {
                     if !issue.labels.isEmpty {
                         LabelChips(labels: issue.labels)
                     }
-                    metaLine([
-                        metaText("\(issue.repository)#\(issue.number)"),
-                        relativeTimeText(issue.updatedAt),
-                    ])
+                    metaLine(
+                        RepoLink(
+                            text: "\(issue.repository)#\(issue.number)",
+                            url: issue.url,
+                            rowHovered: hovering
+                        ),
+                        rest: [relativeTimeText(issue.updatedAt)]
+                    )
                 }
             }
         }
