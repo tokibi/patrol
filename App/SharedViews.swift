@@ -198,3 +198,15 @@ func rowGlyph(_ systemName: String, style: AnyShapeStyle) -> some View {
         .frame(width: Metrics.glyphColumnWidth)
         .padding(.top, 1)
 }
+
+/// パレットレンダの行頭グリフ(2色分けシンボル)。**背景の円は薄く、記号は少し濃く**の
+/// バッジ風に使う(CI失敗の`xmark.circle.fill`が典型)。単色の`rowGlyph`より柔らかい
+/// 存在感になり、一覧の中で刺さりすぎない
+func rowGlyph(_ systemName: String, primary: Color, secondary: Color) -> some View {
+    Image(systemName: systemName)
+        .symbolRenderingMode(.palette)
+        .foregroundStyle(primary, secondary)
+        .font(.rowGlyph)
+        .frame(width: Metrics.glyphColumnWidth)
+        .padding(.top, 1)
+}

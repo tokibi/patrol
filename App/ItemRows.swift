@@ -88,7 +88,9 @@ struct PullRequestRow: View {
         } else {
             switch pr.ciState {
             case .failure, .error:
-                rowGlyph("xmark.circle.fill", style: AnyShapeStyle(Color.critical))
+                // パレットレンダ: × は critical、円背景は同色の薄い面。バッジ風の柔らかい存在感で、
+                // グリフだけで「失敗」を主張しすぎないようにする(2026-08-03ユーザー要望)
+                rowGlyph("xmark.circle.fill", primary: Color.critical, secondary: Color.critical.opacity(0.15))
             case .success:
                 rowGlyph("checkmark.circle", style: AnyShapeStyle(Color.textSecondary))
             case .pending, .expected:
