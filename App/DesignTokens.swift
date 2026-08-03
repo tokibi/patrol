@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// デザイントークン。値の正はこのファイルで、`.interface-design/system.md` はトークン名で参照する。
@@ -89,10 +90,17 @@ extension Color {
     /// メインコンテンツ(フィード+アクティビティの内側カード)の不透明背景。
     /// アバターの重なり縁取りにも使う(この色を敷いた面の上で走るため)
     static let panelBackground = Color(nsColor: .windowBackgroundColor)
-    /// 外周(サイドバー・チャンネルバー帯・カード外側の余白)。カード内=panelBackgroundより
-    /// 半歩沈めて、フィード+アクティビティが「今ここ見る面」として浮き上がるようにする
-    /// (2026-08-03: インセットレイアウト導入)
-    static let chromeBackground = Color(nsColor: .underPageBackgroundColor)
+    /// 外周(サイドバー・チャンネルバー帯・カード外側の余白)。カードとの差は薄いグレー1段。
+    /// underPageBackgroundColorは環境によって透過を持ち壁紙が透けるため、
+    /// alpha=1固定のdynamic NSColorで明示する(2026-08-03: インセットレイアウト。
+    /// 当初underPageBackgroundColorだったが透けと濃さで刷新)
+    static let chromeBackground = Color(nsColor: NSColor(name: nil, dynamicProvider: { appearance in
+        let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        // 実効値: light 235/255=0.92(windowBg ~236 と半歩の差)/ dark 38/255=0.15(windowBg ~40 と半歩)
+        return isDark
+            ? NSColor(white: 0.15, alpha: 1.0)
+            : NSColor(white: 0.92, alpha: 1.0)
+    }))
 
     // テキスト・グリフの階層色。SwiftUIの `.secondary` / `.tertiary` / `.quaternary`
     // (HierarchicalShapeStyle)はシステム定義の不透明度で個別に微調整できない。この4つは
