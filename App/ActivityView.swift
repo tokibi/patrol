@@ -169,9 +169,15 @@ struct ActivityRow: View {
             HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
                 glyph(event)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(Self.kindLabel(event))
-                        .font(.annotationStrong)
-                        .foregroundStyle(Color.textSecondary)
+                    // 1行目: 種別ラベル(左)+ 発生時刻(右)。時刻を右上に置くことで
+                    // 各イベントの開始位置が視覚的に読み取りやすくなる(2026-08-03ユーザー要望)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(Self.kindLabel(event))
+                            .font(.annotationStrong)
+                            .foregroundStyle(Color.textSecondary)
+                        Spacer(minLength: 6)
+                        relativeTimeText(event.occurredAt)
+                    }
                     titleText(event.title)
                     if let excerpt = event.commentExcerpt, !excerpt.isEmpty {
                         Text("\(event.commentAuthor.map { "\($0): " } ?? "")\(excerpt)")
@@ -179,14 +185,10 @@ struct ActivityRow: View {
                             .foregroundStyle(Color.textTertiary)
                             .lineLimit(1)
                     }
-                    HStack(alignment: .center, spacing: 6) {
-                        metaLine(
-                            RepoLink(text: repoLabel, url: event.url, rowHovered: hovering),
-                            rest: queryNameParts
-                        )
-                        Spacer(minLength: 6)
-                        relativeTimeText(event.occurredAt)
-                    }
+                    metaLine(
+                        RepoLink(text: repoLabel, url: event.url, rowHovered: hovering),
+                        rest: queryNameParts
+                    )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

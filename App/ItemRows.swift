@@ -33,10 +33,9 @@ struct PullRequestRow: View {
                         if !pr.labels.isEmpty {
                             LabelChips(labels: pr.labels)
                         }
-                        // メタ行: 左に RepoLink[· Draft]、右に [check summary] 時刻。
-                        // 時刻は右端の固定位置に置く — 左クラスターがhoverでRepoLinkの
-                        // 外部リンクアイコン分だけ広がっても、Spacerが吸収して右クラスターは
-                        // 動かない(時刻の位置が安定する。2026-08-03ユーザー要望)
+                        // メタ行: 左に RepoLink[· Draft]、右にCheckSummary(あれば)。
+                        // PR行では相対時刻を出さない — 一覧の主内容は「今何をすべきか」で
+                        // あって「いつ動いたか」ではないため(2026-08-03ユーザー要望)
                         HStack(alignment: .center, spacing: 6) {
                             metaLine(
                                 RepoLink(
@@ -47,13 +46,8 @@ struct PullRequestRow: View {
                                 rest: pr.isDraft ? [metaText("Draft")] : []
                             )
                             Spacer(minLength: 6)
-                            // CheckSummaryはアイコン+数字を視覚中央で並べる部品なので、
-                            // 隣の時刻テキストと合わせる基準は`.firstTextBaseline`ではなく`.center`
-                            HStack(alignment: .center, spacing: 8) {
-                                if !pr.checks.isEmpty {
-                                    CheckSummary(checks: pr.checks)
-                                }
-                                relativeTimeText(pr.updatedAt)
+                            if !pr.checks.isEmpty {
+                                CheckSummary(checks: pr.checks)
                             }
                         }
                     }
@@ -124,18 +118,14 @@ struct IssueRow: View {
                     if !issue.labels.isEmpty {
                         LabelChips(labels: issue.labels)
                     }
-                    HStack(alignment: .center, spacing: 6) {
-                        metaLine(
-                            RepoLink(
-                                text: "\(issue.repository)#\(issue.number)",
-                                url: issue.url,
-                                rowHovered: hovering
-                            ),
-                            rest: []
-                        )
-                        Spacer(minLength: 6)
-                        relativeTimeText(issue.updatedAt)
-                    }
+                    metaLine(
+                        RepoLink(
+                            text: "\(issue.repository)#\(issue.number)",
+                            url: issue.url,
+                            rowHovered: hovering
+                        ),
+                        rest: []
+                    )
                 }
             }
         }
