@@ -1,17 +1,37 @@
 import Core
 import SwiftUI
 
-/// チャンネルバー: フィードとアクティビティにまたがる共有バー。選択中チャンネルの名前を掲げ、
-/// 下の2ペインがまとめてこのチャンネルにスコープされていることを示す。
-/// 名前はchannelTitle — 配下の役割見出し(heading)の一段上をサイズ・ウェイト・明度の三軸で作る。
+/// チャンネルバー: フィードとアクティビティの上を占めるchrome帯の見出し行。
+/// カードの外(外周)に置くことで、下の2ペインがまとめてこのチャンネルにスコープされて
+/// いることを示す。活動列が開いている時は、左半分=フィード列の見出し(チャンネル名)、
+/// 右半分=アクティビティ列の見出し(「アクティビティ」+開閉トグル)にレイアウトを二分する。
+/// 幅はカード内のFeed|Activityと厳密に揃える(feedWidth・activityWidthはPanelViewから受ける)。
 /// 高さbarHeightはサイドバー見出しと揃える(上端の帯を1本に)。
-/// 右端にアクティビティ(右ペイン)の開閉ボタンを置く(スコープ全体の操作なのでバーに属する)
 struct ChannelBar: View {
     let channel: ChannelConfig?
+    let feedWidth: CGFloat
     let activityVisible: Bool
+    let activityWidth: CGFloat
     let onToggleActivity: () -> Void
 
     var body: some View {
+        HStack(spacing: 0) {
+            channelHeader
+                .frame(width: activityVisible ? feedWidth : nil, alignment: .leading)
+            if activityVisible {
+                // カード内 Feed|Activity の Divider(1pt)と等幅の隙間で列境界を揃える
+                Color.clear.frame(width: 1)
+                activityHeader
+                    .frame(width: activityWidth, alignment: .leading)
+            }
+        }
+        .frame(height: Metrics.barHeight)
+    }
+
+    /// 左半分: 選択中チャンネル名(icon + name)。フィード列の上に置く見出し。
+    /// 単独表示(アクティビティ非表示)時は右端に開閉トグルも同居し、フルバーの
+    /// レイアウトになる
+    private var channelHeader: some View {
         HStack(spacing: 6) {
             Image(systemName: channel?.symbolName ?? ChannelConfig.defaultSymbolName)
                 .font(.barIcon)
@@ -21,10 +41,24 @@ struct ChannelBar: View {
                 .foregroundStyle(Color.textPrimary)
                 .lineLimit(1)
             Spacer(minLength: 4)
-            ActivityToggleButton(isOn: activityVisible, action: onToggleActivity)
+            if !activityVisible {
+                ActivityToggleButton(isOn: false, action: onToggleActivity)
+            }
         }
         .padding(.horizontal, Metrics.headerInset)
-        .frame(height: Metrics.barHeight)
+    }
+
+    /// 右半分: アクティビティ列の見出し(「アクティビティ」+開閉トグル)。
+    /// activityVisibleのときだけ出す
+    private var activityHeader: some View {
+        HStack(spacing: 6) {
+            Text("アクティビティ")
+                .font(.heading)
+                .foregroundStyle(Color.textSecondary)
+            Spacer(minLength: 4)
+            ActivityToggleButton(isOn: true, action: onToggleActivity)
+        }
+        .padding(.horizontal, Metrics.headerInset)
     }
 }
 

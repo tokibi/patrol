@@ -103,7 +103,9 @@ struct PanelView: View {
                 // 「今どのチャンネルを見ているか」を外周が掲げる形にする
                 ChannelBar(
                     channel: state.channels.first { $0.id == state.effectiveSelectedChannelID },
+                    feedWidth: feedWidth,
                     activityVisible: activityVisible,
+                    activityWidth: activityWidth,
                     onToggleActivity: {
                         withAnimation(Motion.standard) { activityVisible.toggle() }
                         UserDefaults.standard.set(
@@ -111,6 +113,8 @@ struct PanelView: View {
                         )
                     }
                 )
+                // 右端のchromeインセット。カード(padding.trailing)と幅を揃える
+                .padding(.trailing, Metrics.cardInset)
             } else {
                 // 設定画面ではChannelBarは出さない(チャンネル文脈を持たない画面のため)。
                 // ただし高さだけはmain画面と揃えて、カード上端の位置がぶれないようにする
