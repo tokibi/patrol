@@ -175,10 +175,10 @@ struct ActivityRow: View {
         let repoLabel = event.number.map { "\(event.repository)#\($0)" } ?? event.repository
         return HoverRow { hovering in
             VStack(alignment: .leading, spacing: 3) {
-                // 1行目: グリフ + 種別(左)+ Spacer +[クエリ名 時刻](右)。
-                // グリフを1行目のHStackに入れることで種別テキストとベースラインが揃う
-                // (以前は外側HStackで.top揃えだったため、14ptグリフが12ptテキストの
-                // 下にはみ出して重心がズレていた。2026-08-03ユーザー指摘)
+                // 1行目: グリフ + 種別(左)+ Spacer + 相対時刻(右)。
+                // クエリ名はメタ行(RepoLinkの後ろ)に移した(2026-08-03: 1行目の情報密度を
+                // 下げ、時刻だけを右上に置く)。グリフを1行目のHStackに入れることで
+                // 種別テキストとベースラインが揃う
                 HStack(alignment: .firstTextBaseline, spacing: Metrics.glyphTextGap) {
                     glyph(event)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -194,12 +194,7 @@ struct ActivityRow: View {
                         }
                     }
                     Spacer(minLength: 6)
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        ForEach(Array(entry.queryNames.enumerated()), id: \.offset) { _, name in
-                            metaText(name)
-                        }
-                        relativeTimeText(event.occurredAt)
-                    }
+                    relativeTimeText(event.occurredAt)
                 }
                 // 2行目以降はグリフ列の右へ寄せる(タイトル・抜粋・メタが1行目のテキストと
                 // 縦揃いする)。インデント幅 = グリフ列 + テキストとの間隔
@@ -211,9 +206,10 @@ struct ActivityRow: View {
                             .foregroundStyle(Color.textTertiary)
                             .lineLimit(1)
                     }
+                    // repo#number の後ろにクエリ名(複数なら " · " 区切りで)を添える
                     metaLine(
                         RepoLink(text: repoLabel, url: event.url, rowHovered: hovering),
-                        rest: []
+                        rest: entry.queryNames.map { metaText($0) }
                     )
                 }
                 .padding(.leading, Metrics.glyphColumnWidth + Metrics.glyphTextGap)
