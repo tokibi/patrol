@@ -231,22 +231,24 @@ struct QueryGroup: View {
             Text(config.name)
                 .font(.heading)
                 .foregroundStyle(Color.textPrimary)
-            Text("\(items.count)")
-                .font(.annotationStrong)
-                .monospacedDigit()
-                .foregroundStyle(Color.textTertiary)
-            // CI失敗件数のインジケータ。警告アイコンは行/CIグリフの赤と噛み合いにくいので、
-            // 件数の対(11 と ×3)として素直に読める形にする。クリックで先頭失敗PRへジャンプ
+            // 件数はチップ状のバッジで示す(ラベルチップと同じ Capsule + chipFill の
+             // 文法。名前と件数が対に並ぶことで「これは総数」が視覚的に自明になる)
+            HeaderBadge(
+                text: "\(items.count)",
+                foreground: AnyShapeStyle(Color.textSecondary),
+                background: Color.chipFill
+            )
+            // CI失敗件数のインジケータ。ロゼ寄りの Capsule に×+件数を載せて、
+            // 総件数バッジとの対で「12 中 6 が失敗」と読める。クリックで先頭失敗PRへジャンプ
             let failCount = items.filter { $0.pullRequest?.isCIFailing == true }.count
             if failCount > 0 {
                 Button(action: onJumpToFirstFailure) {
-                    HStack(spacing: 2) {
-                        Image(systemName: "xmark")
-                        Text("\(failCount)")
-                            .monospacedDigit()
-                    }
-                    .font(.annotationStrong)
-                    .foregroundStyle(Color.critical)
+                    HeaderBadge(
+                        symbol: "xmark",
+                        text: "\(failCount)",
+                        foreground: AnyShapeStyle(Color.criticalStrong),
+                        background: Color.critical.opacity(0.18)
+                    )
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -280,5 +282,29 @@ struct QueryGroup: View {
         case let .issue(issue):
             IssueRow(issue: issue)
         }
+    }
+}
+
+/// クエリ見出しに載せる小さなカプセルバッジ(総件数・CI失敗件数)。ラベルチップと
+/// 同じ Capsule + `Metrics.controlPaddingH`/2 の文法で、名前の右横に対で並ぶ
+private struct HeaderBadge: View {
+    var symbol: String?
+    let text: String
+    let foreground: AnyShapeStyle
+    let background: Color
+
+    var body: some View {
+        HStack(spacing: 2) {
+            if let symbol {
+                Image(systemName: symbol)
+            }
+            Text(text)
+                .monospacedDigit()
+        }
+        .font(.annotationStrong)
+        .foregroundStyle(foreground)
+        .padding(.horizontal, Metrics.controlPaddingH)
+        .padding(.vertical, 2)
+        .background(background, in: Capsule())
     }
 }
