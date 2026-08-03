@@ -78,8 +78,8 @@ extension Color {
     static let critical = Color(nsColor: NSColor(name: nil, dynamicProvider: { appearance in
         let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         return isDark
-            ? NSColor(red: 0.95, green: 0.42, blue: 0.42, alpha: 1.0)  // #f26a6a 相当
-            : NSColor(red: 0.78, green: 0.26, blue: 0.26, alpha: 1.0)  // #c74343 相当
+            ? NSColor(red: 0.98, green: 0.58, blue: 0.58, alpha: 1.0)  // #fa9494 相当
+            : NSColor(red: 0.86, green: 0.44, blue: 0.44, alpha: 1.0)  // #db7070 相当
     }))
     /// 橙: 要修正・レート制限
     static let caution = Color.orange
