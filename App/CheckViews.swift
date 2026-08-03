@@ -31,9 +31,12 @@ struct CheckSummary: View {
     }
 
     var body: some View {
-        HStack(spacing: 6) {
+        // 種類が多いときにタイトル行を圧迫しないよう、セグメント間もグリフ↔件数間も
+        // 極力詰める(2026-08-03: 6 / 2 から 4 / 1 に。件数のmonospacedDigitで縦の
+        // 桁揃えは保つ)
+        HStack(spacing: 4) {
             ForEach(segments, id: \.symbol) { segment in
-                HStack(spacing: 2) {
+                HStack(spacing: 1) {
                     Image(systemName: segment.symbol)
                         .font(.summaryGlyph)
                     Text("\(segment.count)")
