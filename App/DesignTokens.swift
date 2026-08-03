@@ -86,8 +86,13 @@ extension Color {
     /// 2段階クリックの確認カプセルの面
     static let capsuleFill = Color.primary.opacity(0.08)
 
-    /// パネルの不透明背景(壁紙の透過を殺す)。アバターの縁取りにも使う
+    /// メインコンテンツ(フィード+アクティビティの内側カード)の不透明背景。
+    /// アバターの重なり縁取りにも使う(この色を敷いた面の上で走るため)
     static let panelBackground = Color(nsColor: .windowBackgroundColor)
+    /// 外周(サイドバー・チャンネルバー帯・カード外側の余白)。カード内=panelBackgroundより
+    /// 半歩沈めて、フィード+アクティビティが「今ここ見る面」として浮き上がるようにする
+    /// (2026-08-03: インセットレイアウト導入)
+    static let chromeBackground = Color(nsColor: .underPageBackgroundColor)
 
     // テキスト・グリフの階層色。SwiftUIの `.secondary` / `.tertiary` / `.quaternary`
     // (HierarchicalShapeStyle)はシステム定義の不透明度で個別に微調整できない。この4つは
@@ -142,6 +147,11 @@ enum Metrics {
     static let controlPaddingH: CGFloat = 6
     static let controlPaddingV: CGFloat = 3
 
+    // インセットカード(フィード+アクティビティを外周から浮かせる)
+    /// カード外周のchrome色帯の幅(sidebarの右・card上・right・bottom)。
+    /// 対称に敷いて「浮いている」印象を作る
+    static let cardInset: CGFloat = 8
+
     // 部品
     /// レビュワーアバターの直径
     static let avatarSize: CGFloat = 20
@@ -169,6 +179,8 @@ enum Radius {
     static let indicator: CGFloat = 1
     /// パネル内ダイアログ
     static let dialog: CGFloat = 10
+    /// メインコンテンツカード(フィード+アクティビティ)
+    static let card: CGFloat = 8
 }
 
 // MARK: - アニメーション

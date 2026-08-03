@@ -87,11 +87,24 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 
 ## Depth Strategy
 
-**不透明背景 + Dividerのみ**。影・マテリアル・色違いサーフェスは使わない。
+**外周chrome + 内側カード**の2面構成。影・マテリアルは使わず、色の1段差だけで面を分ける(2026-08-03:
+以前の「不透明背景+Dividerのみ、列やグループを面で囲わない」から方針転換。ChannelBarをカードの外へ
+出したことで、カードの意味が「フィード+アクティビティ=このチャンネルの中身」に絞られる点が、
+以前却下した「沈んだカンバス+白カード(境界の試行錯誤④)」との違い)。
 
-- ルートに `.background(Color.panelBackground)`(壁紙の透過を殺す。ユーザー要望)
-- 常時の面はラベルチップだけ。列やグループを面や枠で囲わない(Layout & Spacingの「境界の試行錯誤」参照)
-- 区切りはすべて標準 `Divider()`。ボーダーの自作はしない
+- 外周(root) = `Color.chromeBackground`(NSColor.underPageBackgroundColor。窓・サイドバー・
+  ChannelBar帯・カード外側の余白すべて)。**サイドバーは外周に直に乗る**(独自の面や枠は持たない)
+- 内側カード = `Color.panelBackground`(NSColor.windowBackgroundColor)+ 角丸`Radius.card`。
+  フィード+アクティビティを内包し、右・下・**チャンネルバー下**の3方向に`Metrics.cardInset`のchrome
+  余白を持って浮く(leadingはサイドバー|カード境界のchrome帯が既に埋めているので追加余白なし)
+- サイドバー|カード境界 = 見えるDividerは置かない(chromeの色差そのものが境界)。`Metrics.cardInset`
+  幅のchrome帯にリサイズハンドルを重ねる
+- **ChannelBarは外周に含める**: フィード+アクティビティは同じチャンネルにスコープされ、カードが
+  「今このチャンネルを見ている中身」を表す。バーはカードの上・外周(chrome)側に置き、名前と
+  右ペイン開閉ボタンを掲げる。設定画面ではChannelBarを出さず、代わりに同じ高さの空chrome帯を
+  置いてカードの上端yを揃える
+- 常時の色面は他に無い(ラベルチップ・checkサマリのグリフ色等はグレー階層の透過)。
+  区切りは標準 `Divider()`(カード内のフィード|アクティビティ境界)。ボーダーの自作はしない
 - アバターの重なり縁取りは `Color.panelBackground`・`Metrics.avatarStroke`。**行ホバー中は `Color.rowHoverFill` のstrokeを重ねて**行背景の合成色と一致させる(白い輪の浮きを防ぐ)
 
 ## Component Patterns

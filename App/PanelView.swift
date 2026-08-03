@@ -36,6 +36,8 @@ struct PanelView: View {
                     Divider()
                 }
                 HStack(alignment: .top, spacing: 0) {
+                    // サイドバーはchrome色の外周にそのまま乗る(独自の面や枠は持たない)。
+                    // 選択チャンネルの中身(フィード+アクティビティ)だけがカードとして浮く
                     SidebarView(
                         state: state,
                         isSettingsSelected: screen == .settings,
@@ -46,44 +48,17 @@ struct PanelView: View {
                         onJumpToQuery: { jumpToQuery($0) }
                     )
                     .frame(width: sidebarWidth)
-                    ResizableDivider(
-                        onDrag: { resizeSidebarBoundary(by: $0) },
-                        onCommit: endPaneDrag
-                    )
-                    if screen == .settings {
-                        settingsPane
-                    } else {
-                        // フィードとアクティビティは同じチャンネルにスコープされる。
-                        // その同属を1本の共有バーで示す(バーの下の2ペイン=このチャンネルの中身)
-                        VStack(spacing: 0) {
-                            ChannelBar(
-                                channel: state.channels.first { $0.id == state.effectiveSelectedChannelID },
-                                activityVisible: activityVisible,
-                                onToggleActivity: {
-                                    withAnimation(Motion.standard) {
-                                        activityVisible.toggle()
-                                    }
-                                    UserDefaults.standard.set(
-                                        activityVisible,
-                                        forKey: AppController.DefaultsKey.activityVisible
-                                    )
-                                }
+                    // サイドバー|カード境界: chromeの帯そのものがリサイズハンドル面。
+                    // 見えるDividerは置かない(chromeの色差が既にサイドバーの終わりを示す)
+                    Color.clear
+                        .frame(width: Metrics.cardInset)
+                        .overlay {
+                            WidthDragHandle(
+                                onDrag: { resizeSidebarBoundary(by: $0) },
+                                onCommit: endPaneDrag
                             )
-                            Divider()
-                            HStack(alignment: .top, spacing: 0) {
-                                FeedView(state: state, jumpTargetID: $jumpTargetID)
-                                    .frame(width: feedWidth)
-                                if activityVisible {
-                                    ResizableDivider(
-                                        onDrag: { resizeActivityBoundary(by: $0) },
-                                        onCommit: endPaneDrag
-                                    )
-                                    ActivityView(controller: controller)
-                                        .frame(width: activityWidth)
-                                }
-                            }
                         }
-                    }
+                    rightColumn
                 }
                 // ScrollViewの理想高さは0になるため固定高さが必要
                 // (コンテンツが自己サイズを決め、パネルのフレームがそれに追従する)
@@ -111,10 +86,64 @@ struct PanelView: View {
             WidthDragHandle(onDrag: { resizeFeed(by: $0) }, onCommit: endPaneDrag)
                 .frame(width: Metrics.edgeHandleWidth)
         }
-        // 枠なしパネルは背景を持たないので、コンテンツ側で不透明な背景を敷いて読みやすくする
-        .background(Color.panelBackground)
+        // 外周(サイドバー・chrome帯)のbg。中央のカードはpanelBackgroundを自前で敷く
+        .background(Color.chromeBackground)
         // UI文言は日本語ハードコードなので、相対時刻などのロケール依存文字列も日本語に固定する
         .environment(\.locale, Locale(identifier: "ja_JP"))
+    }
+
+    /// 右カラム: chrome帯(上部=ChannelBarまたは空)+ カード(フィード+アクティビティ or 設定)。
+    /// カードはpanelBackgroundと角丸を持ち、右・下・上の3方向にchromeの余白を出して浮かせる
+    /// (leadingはサイドバー|カード境界のchromeが既に埋めているので追加余白なし)
+    @ViewBuilder
+    private var rightColumn: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if screen == .main {
+                // フィード+アクティビティの共有バー。カードの外(chrome内)に配置し、
+                // 「今どのチャンネルを見ているか」を外周が掲げる形にする
+                ChannelBar(
+                    channel: state.channels.first { $0.id == state.effectiveSelectedChannelID },
+                    activityVisible: activityVisible,
+                    onToggleActivity: {
+                        withAnimation(Motion.standard) { activityVisible.toggle() }
+                        UserDefaults.standard.set(
+                            activityVisible, forKey: AppController.DefaultsKey.activityVisible
+                        )
+                    }
+                )
+            } else {
+                // 設定画面ではChannelBarは出さない(チャンネル文脈を持たない画面のため)。
+                // ただし高さだけはmain画面と揃えて、カード上端の位置がぶれないようにする
+                Color.clear.frame(height: Metrics.barHeight)
+            }
+            card
+                .padding(.trailing, Metrics.cardInset)
+                .padding(.bottom, Metrics.cardInset)
+        }
+    }
+
+    @ViewBuilder
+    private var card: some View {
+        Group {
+            if screen == .settings {
+                settingsPane
+            } else {
+                HStack(alignment: .top, spacing: 0) {
+                    FeedView(state: state, jumpTargetID: $jumpTargetID)
+                        .frame(width: feedWidth)
+                    if activityVisible {
+                        ResizableDivider(
+                            onDrag: { resizeActivityBoundary(by: $0) },
+                            onCommit: endPaneDrag
+                        )
+                        ActivityView(controller: controller)
+                            .frame(width: activityWidth)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.panelBackground, in: RoundedRectangle(cornerRadius: Radius.card))
     }
 
     // MARK: - Query editor dialog(同一ウィンドウ内のモーダル。シートはポップオーバーを閉じてしまう)
@@ -232,12 +261,13 @@ struct PanelView: View {
 
     // MARK: - Pane resizing(各ペインが自分の幅を持ち、全体幅は導出する)
 
-    /// 全体幅 = 各ペイン幅 + Divider(各1px)の合計。アクティビティの開閉は
-    /// ウィンドウ幅の増減として現れ、他ペインの幅には影響しない。
-    /// 「全ペインが収まる」が構造的に成立するため、再クランプ処理は不要
+    /// 全体幅 = 各ペイン幅 + サイドバー|カード間のchrome帯 + カード右のchrome余白
+    /// + (フィード|アクティビティ間のDivider1px)。
+    /// アクティビティの開閉はウィンドウ幅の増減として現れ、他ペインの幅には影響しない
     private var derivedPanelWidth: CGFloat {
-        sidebarWidth + 1 + feedWidth
+        sidebarWidth + Metrics.cardInset + feedWidth
             + (activityVisible ? 1 + activityWidth : 0)
+            + Metrics.cardInset
     }
 
     /// パネル起動時の初期サイズ。sizingOptionsを空にしたNSHostingViewはfittingSizeを
@@ -247,7 +277,8 @@ struct PanelView: View {
         let sidebar = storedWidth(forKey: AppController.DefaultsKey.sidebarWidth, default: Metrics.sidebarDefaultWidth)
         let feed = initialFeedWidth()
         let activity = initialActivityVisible() ? 1 + initialActivityWidth() : 0
-        return CGSize(width: sidebar + 1 + feed + activity, height: Metrics.contentHeight)
+        let width = sidebar + Metrics.cardInset + feed + activity + Metrics.cardInset
+        return CGSize(width: width, height: Metrics.contentHeight)
     }
 
     /// 保存値は丸めて読む。過去のバージョンが端数のまま永続化した幅を無害化する
