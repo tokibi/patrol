@@ -206,11 +206,14 @@ struct ActivityRow: View {
                             .foregroundStyle(Color.textTertiary)
                             .lineLimit(1)
                     }
-                    // repo#number の後ろにクエリ名(複数なら " · " 区切りで)を添える
-                    metaLine(
-                        RepoLink(text: repoLabel, url: event.url, rowHovered: hovering),
-                        rest: entry.queryNames.map { metaText($0) }
-                    )
+                    // repo#number の後ろにクエリ名を添える。区切り記号は使わず spacing で
+                    // 群を分ける(PR/Issue行のメタ行と同じ文法)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        RepoLink(text: repoLabel, url: event.url, rowHovered: hovering)
+                        ForEach(entry.queryNames, id: \.self) { name in
+                            metaText(name)
+                        }
+                    }
                 }
                 .padding(.leading, Metrics.glyphColumnWidth + Metrics.glyphTextGap)
             }
