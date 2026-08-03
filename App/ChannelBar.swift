@@ -42,7 +42,7 @@ struct ChannelNameHeader: View {
 
 /// アクティビティ(右ペイン)の開閉ボタン。開閉で見た目を明確に変える(2026-08-03:
 /// 以前は `sidebar.right` 一種で濃淡だけの差だったため状態が分かりづらかった)。
-/// 表示中=`chevron.right.2`(次クリックで右へ畳む方向)、
+/// 表示中=`chevron.left.2`(パネルが右へ畳まれることを、シェブロンが指す先で示唆)、
 /// 非表示=`list.bullet.rectangle`(パネルの中に活動履歴が控えている旨を掲げる)
 struct ActivityToggleButton: View {
     let isOn: Bool
@@ -52,7 +52,7 @@ struct ActivityToggleButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: isOn ? "chevron.right.2" : "list.bullet.rectangle")
+            Image(systemName: isOn ? "chevron.left.2" : "list.bullet.rectangle")
                 .font(.barIcon)
                 .foregroundStyle(Color.textSecondary)
                 .frame(width: 22, height: 22)
