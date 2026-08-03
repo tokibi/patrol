@@ -8,6 +8,10 @@ import SwiftUI
 /// 揃った位置関係だけで示される)
 struct ChannelNameHeader: View {
     let channel: ChannelConfig?
+    /// このチャンネル配下の表示中クエリ数(見出しの右横に "Nクエリ" として出す)
+    let queryCount: Int
+    /// 表示中クエリを横断したユニークなアイテム件数(メニューバー badge と同じ算法)
+    let itemCount: Int
     let showsActivityToggle: Bool
     let onToggleActivity: () -> Void
 
@@ -19,6 +23,12 @@ struct ChannelNameHeader: View {
             Text(channel?.name ?? "—")
                 .font(.channelTitle)
                 .foregroundStyle(Color.textPrimary)
+                .lineLimit(1)
+            // チャンネルの粒度サマリ。テキストの厚みで階層をつけて、名前の右横に添える形にする
+            Text("\(queryCount)クエリ · \(itemCount)件")
+                .font(.annotation)
+                .monospacedDigit()
+                .foregroundStyle(Color.textTertiary)
                 .lineLimit(1)
             Spacer(minLength: 4)
             if showsActivityToggle {

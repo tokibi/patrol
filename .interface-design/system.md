@@ -6,7 +6,7 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 
 ## Direction & Feel
 
-- **「色は行動が必要なものにだけ灯る」** — これが本プロダクトのシグネチャ。開いた瞬間、彩度のあるピクセルを探せば自分のやることが見つかる。色は表示で終わらせず**行動への入口**にする(列ヘッダの警告三角はクリックでCI失敗中の先頭PRへジャンプ)
+- **「色は行動が必要なものにだけ灯る」** — これが本プロダクトのシグネチャ。開いた瞬間、彩度のあるピクセルを探せば自分のやることが見つかる。色は表示で終わらせず**行動への入口**にする(クエリ見出しの`×N`カウンタはクリックでCI失敗中の先頭PRへジャンプ)
 - macOSネイティブの静けさ。SF Pro(システムフォント)、システムセマンティックカラー、控えめな構造
 - 密度は**ゆとり寄り**(ユーザー要望で当初のタイトから変更)。行タイトルは**2行まで**(日本語は文末に要点が来るため1行だと肝心な部分が切れる)。行の区切りは、フィードは余白+行頭グリフとタイトルのリズム(横線はグループ境界に専有させる)、アクティビティはインセットDivider
 - **操作アイコンはホバーで現れる** — サイドバー行(⚙/👁)・チャンネル行(+)とも常時表示しない
@@ -18,7 +18,7 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 
 | 色 | 意味 | 使用箇所 |
 |---|---|---|
-| `Color.critical` | CI失敗・認証エラー | 失敗CIグリフ `xmark.circle.fill`、列ヘッダ警告 `exclamationmark.triangle.fill`(クリックで該当PRへ)、authErrorメッセージ |
+| `Color.critical` | CI失敗・認証エラー | 失敗CIグリフ `xmark.circle.fill`、クエリ見出しの`×N`カウンタ(クリックで該当PRへ)、authErrorメッセージ |
 | `Color.caution` | 要修正・レート制限 | レビュワーアバターの状態リング、rateLimitedメッセージ |
 | `Color.positive` | 承認・CI成功(詳細のみ) | レビュワーアバターの状態リング(`Metrics.reviewerRing`)、**展開したcheck一覧のsuccessグリフ**。集約側(行頭CIグリフ・サマリ)には使わない |
 
@@ -26,7 +26,7 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 - 個別check(rollupの内訳、展開一覧): 失敗=`xmark.circle.fill` `Color.critical`、**成功=`checkmark.circle` `Color.positive`**(ユーザーが意図して開く詳細ビューなので状態色を灯す)、実行中=`circle.dotted`・スキップ=`minus.circle`・キャンセル=`stop.circle` はtertiary
 - **赤いビーコンは行動対象1つにつき1つ**: 失敗PRの赤は行頭のCIグリフが所有し、checkサマリチップは失敗数も形(`xmark`)+グレーで伝える。赤の物語は「行頭グリフ(この行に問題)→展開→失敗check行の赤(どれか)」の2段で完結させる
 - 「承認済み」はグレーのメタテキスト。要修正だけ `Color.caution`
-- **ホスト障害(VPN外のGHES到達不能・ホスト別の認証切れ)は灯さない** — アプリ内で行動できない継続状態のため。クエリ行に控えめな警告アイコン(`exclamationmark.triangle`、10pt、tertiary)を出し、ホバーで注記を表示する(サイドバー最上位はチャンネルのみで、ホスト別の見出しは持たない)。上部バナーには出さない(行の警告と重複するため)。**クエリ不正だけは赤テキスト**(`Color.critical`。ユーザーが直すもの)。赤三角アイコンはCIジャンプ専用なのでエラー表示に流用しない
+- **ホスト障害(VPN外のGHES到達不能・ホスト別の認証切れ)は灯さない** — アプリ内で行動できない継続状態のため。クエリ行に控えめな警告アイコン(`exclamationmark.triangle`、10pt、tertiary)を出し、ホバーで注記を表示する(サイドバー最上位はチャンネルのみで、ホスト別の見出しは持たない)。上部バナーには出さない(行の警告と重複するため)。**クエリ不正だけは赤テキスト**(`Color.critical`。ユーザーが直すもの)。CI失敗への赤いジャンプ入口はクエリ見出し末尾の`×N`カウンタが持つ(`Font.annotationStrong`、赤。件数と同じ厚みで並べ、11 と ×3 が「対」として読める)
 - アクティビティのイベント種別はグリフの形で伝える(コメント=`bubble.left` textSecondary。PR/issue行のグレー階層と揃える)。旧・通知由来の行のreason別アイコン(mention=`at` 等)は履歴表示専用のレガシー
 
 ## Iconography(意味の衝突を避ける)
@@ -73,13 +73,17 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
     - **ドラッグ並び替え**: チャンネル内は順序変更、チャンネル間をまたぐドロップで所属チャンネルが付け替わる。挿入位置は対象行の上半分=前・下半分=後ろ、チャンネル見出しへのドロップ=そのチャンネルの先頭。ドロップ先はアクセント色2pxライン(角丸`Radius.indicator`)
     - **チャンネル1個のときも常にチャンネル列を出す**(構造の一貫性優先)
   - アクティビティ: 発生日で連続する範囲をまとめて**日付見出し**(今日 / 昨日 / 直近6日は曜日 / それ以前はM月D日、年をまたぐと年も出す)を掲げる。見出しはフィードのクエリ見出しと同じ文法(`Font.heading`+textPrimary+右端までの罫線)で、シェブロン・折りたたみは持たない(履歴は流し読み前提)
-  - **チャンネルバー**: フィード+アクティビティの上にまたがる共有バー(高さ`Metrics.barHeight`)。選択中チャンネルのアイコン(`Font.barIcon`)+名前(`Font.channelTitle`、primary。配下の役割見出し`Font.heading`の一段上)。右端に右ペイン開閉ボタン。フィード列は役割見出しを持たない(文脈はバーが掲げる。アクティビティ側は名前+全消去の仕事があるので残す)  - ホスト情報はクエリ行の補助情報として扱う(取得元ホストの障害は該当クエリ行に控えめな警告アイコン、ホバーで注記)。**サイドバー最上位はチャンネル**であり、ホスト別のグルーピング見出しは持たない
+  - **列固定ヘッダ**(2026-08-03: 以前は外周chrome上の共有バーだった。ChannelBar→列別固定ヘッダへ): カード内の各列上端に高さ`Metrics.barHeight`の固定ヘッダを敷く。
+    - **Feed列: `ChannelNameHeader`** — 選択中チャンネルのアイコン(`Font.barIcon`)+名前(`Font.channelTitle`、primary)+「Nクエリ · M件」のサマリ(`Font.annotation`、textTertiary。itemCountはmenubar badgeと同じユニーク算法)。activity非表示時は右端に開閉トグル
+    - **Activity列: `ActivityView.header`** — 「アクティビティ」(`Font.heading`、textSecondary)+ hover時の全消去アクセサリ + 開閉トグル
+    - トグルはactivity表示中はActivity側、非表示時はFeed側に出る。どちらの状態でも1箇所には必ずいる
+  - ホスト情報はクエリ行の補助情報として扱う(取得元ホストの障害は該当クエリ行に控えめな警告アイコン、ホバーで注記)。**サイドバー最上位はチャンネル**であり、ホスト別のグルーピング見出しは持たない
   - フィード: 単一スクロールにクエリをグループ表示。グループの始まりは**見出しの罫線**が示す(下記)。見出しクリックで折りたたみ=見出し+罫線だけが残る(`Motion.standard`、状態は `collapsedSections` に記憶。保存キーは旧称「セクション」のまま)。ジャンプは `ScrollViewReader` + `jumpTargetID`(クエリ見出し=uuidString、行=WorkItem.id。レイアウト前スクロールを避けるため1tick遅らせる)。並び替えはこの列では行わない(サイドバーのドラッグに一本化)
   - **空クエリ(0件)は見出しのみ**。「なし」行は出さない(見出しの件数0で十分。空クエリが一等地を占有しない)
   - 上部バーは持たない。認証エラー・レート制限・ネットワーク断時のみ上部に薄いバナーが現れる(オフラインはグレー、認証=`Color.critical`、レート制限=`Color.caution`)。ホスト単位の障害はバナーではなくサイドバーのクエリ行に出す
 - **横インセットの規律**: 列の見出しテキストは列端から `Metrics.headerInset`、行コンテナは `Metrics.listInset`+行padding(`Metrics.rowPadding`)。全列で揃える
 - **グループ境界は見出しの罫線で示す**: 見出し(シェブロン+名前+件数+警告)の後ろから行コンテナ右端まで1pxの罫線(`.separator`)を伸ばす。**フィード内の線はこれだけ** — 行間のDividerは廃止し、「線=グループ境界」を一対一にする(行区切りの線が混在すると、スクロール中に境界の線が行の線に紛れる)。アイテムの区切りは**余白と、行頭グリフ(textSecondary)・タイトル(15px)のリズム**が担う(行左端の縦レール切片も試作したが不要と判断し、代わりにグリフと文字を半歩立てた)。**境界の試行錯誤**(2026-07-31): ①グループ間フル幅Divider+余白拡大 ②見出しのprimary昇格(単体) ③チャンネルバーへの現在クエリ追従表示 ④沈んだカンバス+白カード(隣接列からフィードだけ浮く) ⑤ヘアライン枠(線が多すぎる) ⑥見出しの帯 ⑦ツリーレール+字下げ — いずれもユーザー体感で却下。本案はユーザー発案で、境界装置を足すのではなく**競合する線を引き算**した点が①との違い
-- クエリ見出し(フィード): シェブロン`Font.sectionChevron`(幅`Metrics.glyphColumnWidth`固定=行グリフ列と中心を縦に揃える)+名前`Font.heading`(primary)+件数(`Font.annotationStrong`)+警告(CI失敗時のみ、`Font.inlineIcon`、クリック可能なButtonで先頭失敗PRへジャンプ)。クエリ自体はアイコンを持たない(アイコンを持つのはチャンネルだけ)。名前・件数・警告の後ろから右端まで罫線を伸ばす(前項)。padding: 横`Metrics.rowPadding`・上14・下4。見出し行自体は `onTapGesture` で折りたたみ(内側の警告Buttonが優先される)
+- クエリ見出し(フィード): シェブロン`Font.sectionChevron`(幅`Metrics.glyphColumnWidth`固定=行グリフ列と中心を縦に揃える)+名前`Font.heading`(primary)+件数(`Font.annotationStrong`)+**CI失敗カウンタ**(失敗が1件以上あるとき、`xmark` + 件数を`Font.annotationStrong`赤で。クリック可能なButtonで先頭失敗PRへジャンプ。件数(11)と対の形で並ぶので、視覚的に「11のうち3が失敗」と読める)。クエリ自体はアイコンを持たない(アイコンを持つのはチャンネルだけ)。名前・件数・警告の後ろから右端まで罫線を伸ばす(前項)。padding: 横`Metrics.rowPadding`・上14・下4。見出し行自体は `onTapGesture` で折りたたみ(内側の警告Buttonが優先される)
 - 行: padding `Metrics.rowPadding`(横縦とも)、hover時 `Color.rowHoverFill` の角丸`Radius.row`(サイドバー行と統一)
 - **行内の要素はタイトル行の高さを押し広げない**: アバター列はレイアウト高をタイトル1行(18px)に固定(はみ出しは上下の余白へ)、checkサマリのホバー面padding(縦3)は負のpaddingで相殺。どちらも放置するとラベル無し行でタイトルとメタの間が空き、行のまとまりが崩れる(2026-07-31ユーザー指摘)
 - **行区切り**: フィード・アクティビティとも**線なし**。余白と行頭グリフ(textSecondary)・タイトル(15px)のリズムで区切る。フィードは横線をグループ境界の罫線に専有させる文法、アクティビティは単一ストリームなのでもとから境界を必要としない(2026-07-31: PR/issueの調整と揃えるためインセットDividerを廃止)。行間スペースは0
@@ -111,10 +115,14 @@ macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥
 
 - **HoverRow** — hover状態を持つ行。contentクロージャに `isHovering: Bool` を渡す(ホバー時のみの操作表示・アバター縁取り補正に使う)。クリックで `NSWorkspace.shared.open(url)`。内側のButton(checkサマリの展開トグルなど)が優先される
 - **固定ヘッダ+ScrollViewの列ゾーン** — アクティビティのヘッダ(タイトル+全消去アクセサリ)はスクロール外に固定する。使う列が1つになったため共通関数には切り出さず、ActivityViewが直接持つ
-- **メタ行の構成**: PR行は左`RepoLink[· Draft]`+右クラスターに`CheckSummary`(あれば。checkがなければ右クラスターは空でSpacerが吸収)。Issue行は`RepoLink`のみ。Activity行は`RepoLink`のみ(クエリ名は1行目へ、相対時刻も1行目へ)。**PR/Issue行に相対時刻は出さない**(2026-08-03ユーザー判断: 一覧の主内容は「今何をすべきか」で、「いつ動いたか」は行動選択に寄与しないため)
+- **PR/Issue行の2行構成**(2026-08-03): タイトルの直下1行にreference(repo#number)とラベルをまとめて詰める(以前は「タイトル / ラベル / メタ(RepoLink)」の3段だった)。
+  - **line 1**: `titleText` + 右クラスター(PRのみ)= `CheckSummary`(checkがあれば)+ `ReviewerStack`(reviewerがいれば)
+  - **line 2**: `RepoLink` + Draft注記(PR行のみ) + `LabelChips`(あれば)。spacing=8で `RepoLink → Labels` は自然な連なりに
+  - Activity行は独立(`[種別 補足]` + Spacer + `[クエリ名 相対時刻]` → タイトル/抜粋 → `RepoLink`)
+  - **PR/Issue行に相対時刻は出さない**(2026-08-03ユーザー判断: 一覧の主内容は「今何をすべきか」で、「いつ動いたか」は行動選択に寄与しないため)
 - **Activity行の1行目**: `[種別 補足]` + Spacer + `[クエリ名 相対時刻]`(いずれも右寄せ)。種別=動詞(`Font.annotationStrong` textSecondary)+ 補足(`Font.annotation` textTertiary、spacing 6)。補足は「誰が/何件」を出す — 承認・修正リクエストは`@login`、失敗は`N件`、コメントは`@login`(2026-08-03: 動詞だけでは行動判断できないケースがあるため)。右クラスターはクエリ名(textSecondary)と時刻(textTertiary)を spacing 8 で。区切りは`·`を使わず空白で表現(色と位置で群が既に分かれているため、点は視覚ノイズになる)。メタ行(行の最下)は`RepoLink`のみ
 - **kindLabelはNotifier(macOS通知)の文言と揃える**: `チェック失敗`・`チェック回復`・`承認`・`修正リクエスト`・`新しいコメント`・`追加`。「失敗・復旧・コメント」の動詞だけでは何が起きたかが抜け落ちるためNotifier表記に合わせて情報を補う。**「CI」の枕詞は使わない** — GitHubの日本語UI(「すべてのチェックに失敗しました」)と、アプリ内部でも一貫して使っている check / CheckSummary / CheckList の語彙に揃える。**承認だけは動詞のみ** — 「承認されました」は行内で冗長(右横に`@login`が続く)。右横のkindDetail(@login・N件)が補足情報を担う
-- **CheckSummary / check一覧** — checkを持つPR行の**メタ行右クラスターの内側**に常設するcheckサマリ(**状態グリフ(`Font.summaryGlyph`)+件数(`Font.annotationStrong`、`monospacedDigit()`)の対**を一覧と同じ要行動順に。0件の状態は出さず、**全てグレー階層のtextSecondary**)。**行の解剖はタイトル(+アバター)→ラベル→メタ**(PR行・Issue行とも同順): ラベルがメタの上にあるため、メタ行が行の最下行になり、展開一覧が**トリガーの直下**に開く。「check」等のラベル文字は使わない — 数字の意味は隣のグリフが自己記述し、合計は和として読める。**開閉はPR行全体のクリックで行う**(2026-08-03: RepoLink領域の外部リンク遷移を除く。行ホバー中は**行頭のCIグリフがシェブロンに切り替わって**開閉操作のアフォーダンスを示す。閉=`chevron.right`→開=`chevron.down`、`.rowGlyph`(14pt regular)+textSecondary=CI状態グリフとフォント完全一致(semiboldにすると細線が太って周辺のcircleより大きく見えるため))。サマリ自身はクリック操作を持たず、状態表示のみ(以前は`buttonStyle(.plain)`+ホバー面を持っていたが、開閉が行全体に移ったため撤去)。**展開一覧の包含は縦レールが語る**(展開中のみ。サマリがメタ行に入ったため閉時の置き場はない): quaternary・`Metrics.railWidth`・角丸`Radius.rail`・上下インセット3のレールをテキスト・Dividerと同じ`Metrics.textRail`レールに載せ、一覧はその右へ退避(check行の左端46、グリフ52。レール右端とcheck行の間隔6。サイドバーのツリーレールと同じ包含の言語)。行本文から一覧までの間隔は4(タイトル→ラベルの行間3と同じ密度圏)。一覧は要行動順(失敗→実行中→キャンセル→成功→スキップ)で、**状態ごとの塊にグループ見出し**(`Font.annotationHeading` — check行の名前`Font.supportText`の一段下。tertiaryは間隙の中で埋没して読めない。行内容の左端=グリフ列に揃え、塊の間は間隙6)。見出し文言は**GitHub公式のステータス名を英語のまま**使う: Failure / Pending / Cancelled / Success / Skipped(Checks APIのconclusion・commit statusのstate。GitHubの用語なので「UI文言は日本語」の例外として翻訳しない。pendingはqueued/in_progress等を束ねたバケットの代表名)。check行はグリフ(`Font.inlineIcon`)幅14+名前(`Font.supportText`)textSecondary、行内padding(`Metrics.controlPaddingH`・`Metrics.controlPaddingV`)。hoverで行末に`arrow.up.right`。結果ページを持たないcheckはボタンにせずhoverも灯さない。取得上限(100件)超過分は「残りN件をGitHubで表示」行でChecksタブへ
+- **CheckSummary / check一覧** — checkを持つPR行の**タイトル行右クラスターの内側**に常設するcheckサマリ(**状態グリフ(`Font.summaryGlyph`)+件数(`Font.annotationStrong`、`monospacedDigit()`)の対**を一覧と同じ要行動順に。0件の状態は出さず、**全てグレー階層のtextSecondary**)。行の解剖はタイトル(+CheckSummary+アバター)→ reference+ラベル(PR行・Issue行とも同順): 展開一覧が**トリガー(タイトル行〜ラベル行)の直下**に開く。「check」等のラベル文字は使わない — 数字の意味は隣のグリフが自己記述し、合計は和として読める。**開閉はPR行全体のクリックで行う**(2026-08-03: RepoLink領域の外部リンク遷移を除く。行ホバー中は**行頭のCIグリフがシェブロンに切り替わって**開閉操作のアフォーダンスを示す。閉=`chevron.right`→開=`chevron.down`、`.rowGlyph`(14pt regular)+textSecondary=CI状態グリフとフォント完全一致(semiboldにすると細線が太って周辺のcircleより大きく見えるため))。サマリ自身はクリック操作を持たず、状態表示のみ(以前は`buttonStyle(.plain)`+ホバー面を持っていたが、開閉が行全体に移ったため撤去)。**展開一覧の包含は縦レールが語る**(展開中のみ。サマリがメタ行に入ったため閉時の置き場はない): quaternary・`Metrics.railWidth`・角丸`Radius.rail`・上下インセット3のレールをテキスト・Dividerと同じ`Metrics.textRail`レールに載せ、一覧はその右へ退避(check行の左端46、グリフ52。レール右端とcheck行の間隔6。サイドバーのツリーレールと同じ包含の言語)。行本文から一覧までの間隔は4(タイトル→ラベルの行間3と同じ密度圏)。一覧は要行動順(失敗→実行中→キャンセル→成功→スキップ)で、**状態ごとの塊にグループ見出し**(`Font.annotationHeading` — check行の名前`Font.supportText`の一段下。tertiaryは間隙の中で埋没して読めない。行内容の左端=グリフ列に揃え、塊の間は間隙6)。見出し文言は**GitHub公式のステータス名を英語のまま**使う: Failure / Pending / Cancelled / Success / Skipped(Checks APIのconclusion・commit statusのstate。GitHubの用語なので「UI文言は日本語」の例外として翻訳しない。pendingはqueued/in_progress等を束ねたバケットの代表名)。check行はグリフ(`Font.inlineIcon`)幅14+名前(`Font.supportText`)textSecondary、行内padding(`Metrics.controlPaddingH`・`Metrics.controlPaddingV`)。hoverで行末に`arrow.up.right`。結果ページを持たないcheckはボタンにせずhoverも灯さない。取得上限(100件)超過分は「残りN件をGitHubで表示」行でChecksタブへ
 - **取り消せない操作は2段階クリック** — 例: アクティビティの全消去。1クリック目でカプセルボタンに変わり、4秒で自動キャンセル
 - **ActivityRow.reasonSymbol / ActivityRow.kindLabel** — 旧・通知由来の行のreasonアイコン・日本語ラベル(履歴表示専用のレガシー)
 - **metaLine([Text])** — `·` 区切りでText連結

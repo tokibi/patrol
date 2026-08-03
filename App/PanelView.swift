@@ -119,6 +119,8 @@ struct PanelView: View {
                     VStack(spacing: 0) {
                         ChannelNameHeader(
                             channel: state.channels.first { $0.id == state.effectiveSelectedChannelID },
+                            queryCount: channelSummary.queries,
+                            itemCount: channelSummary.items,
                             showsActivityToggle: !activityVisible,
                             onToggleActivity: toggleActivity
                         )
@@ -145,6 +147,19 @@ struct PanelView: View {
     private func toggleActivity() {
         withAnimation(Motion.standard) { activityVisible.toggle() }
         UserDefaults.standard.set(activityVisible, forKey: AppController.DefaultsKey.activityVisible)
+    }
+
+    /// 選択中チャンネルに属する表示中クエリの数と、そこに含まれるユニークなアイテム件数。
+    /// itemCount は menubar badge と同じ算法(複数クエリの同一アイテムは1件に畳む)
+    private var channelSummary: (queries: Int, items: Int) {
+        let channelID = state.effectiveSelectedChannelID
+        let visible = state.queryConfigs(inChannel: channelID).filter(\.isVisible)
+        let itemsByQueryID = Dictionary(
+            (state.snapshot?.queries ?? []).map { ($0.id, $0.items) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let itemIDs = Set(visible.flatMap { itemsByQueryID[$0.id] ?? [] }.map(\.id))
+        return (visible.count, itemIDs.count)
     }
 
     // MARK: - Query editor dialog(同一ウィンドウ内のモーダル。シートはポップオーバーを閉じてしまう)

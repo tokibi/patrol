@@ -12,42 +12,39 @@ struct PullRequestRow: View {
 
     var body: some View {
         HoverRow { hovering in
-            // spacing 4: 展開一覧が行本文から浮かない(タイトル→ラベルの行間3と同じ密度圏)
+            // spacing 4: 展開一覧が行本文から浮かない(タイトル→メタの行間3と同じ密度圏)
             VStack(alignment: .leading, spacing: 4) {
-                // 行の見出し(グリフ+タイトル+ラベル+メタ)。ここをクリックすると
-                // check展開をトグルする(checkを持つPRのみ。外部リンクは
-                // RepoLinkのonTapGestureが横取りするので発火しない)
+                // 行の見出し(グリフ+2行構成)。ここをクリックするとcheck展開をトグルする
+                // (checkを持つPRのみ。外部リンクはRepoLinkのonTapGestureが横取りするので発火しない)
                 HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
                     leadingGlyph(hovering: hovering)
-                    // 行の解剖: タイトル(+アバター)→ラベル→メタ。
-                    // ラベルをメタの上に置くので、メタ行=行の最下行になり、
-                    // 展開一覧がトリガー直下に開く
+                    // 2行構成(2026-08-03):
+                    //   line1: タイトル + CheckSummary + Reviewers(右クラスター)
+                    //   line2: repo#number + Labels(+ Draft注記)
+                    // 以前はラベルを独立行として持っていたが、メタ側と統合してタイトル直下1行に
+                    // 詰め、視覚的な塊を「タイトル」/「参照+属性」の2段に整理した
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
                             titleText(pr.title, dimmed: pr.isDraft)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                            if !pr.checks.isEmpty {
+                                CheckSummary(checks: pr.checks)
+                            }
                             if !pr.reviewers.isEmpty {
                                 ReviewerStack(reviewers: pr.reviewers, rowHovered: hovering)
                             }
                         }
-                        if !pr.labels.isEmpty {
-                            LabelChips(labels: pr.labels)
-                        }
-                        // メタ行: 左に RepoLink[· Draft]、右にCheckSummary(あれば)。
-                        // PR行では相対時刻を出さない — 一覧の主内容は「今何をすべきか」で
-                        // あって「いつ動いたか」ではないため(2026-08-03ユーザー要望)
-                        HStack(alignment: .center, spacing: 6) {
-                            metaLine(
-                                RepoLink(
-                                    text: "\(pr.repository)#\(pr.number)",
-                                    url: pr.url,
-                                    rowHovered: hovering
-                                ),
-                                rest: pr.isDraft ? [metaText("Draft")] : []
+                        HStack(alignment: .center, spacing: 8) {
+                            RepoLink(
+                                text: "\(pr.repository)#\(pr.number)",
+                                url: pr.url,
+                                rowHovered: hovering
                             )
-                            Spacer(minLength: 6)
-                            if !pr.checks.isEmpty {
-                                CheckSummary(checks: pr.checks)
+                            if pr.isDraft {
+                                metaText("Draft")
+                            }
+                            if !pr.labels.isEmpty {
+                                LabelChips(labels: pr.labels)
                             }
                         }
                     }
@@ -105,7 +102,7 @@ struct PullRequestRow: View {
     }
 }
 
-/// Issue行。行の解剖はPR行と同じ順(タイトル→ラベル→メタ)
+/// Issue行。PR行と同じ2行構成(タイトル / repo#number + ラベル)
 struct IssueRow: View {
     let issue: Issue
 
@@ -115,17 +112,16 @@ struct IssueRow: View {
                 rowGlyph("smallcircle.filled.circle", style: AnyShapeStyle(Color.textSecondary))
                 VStack(alignment: .leading, spacing: 3) {
                     titleText(issue.title)
-                    if !issue.labels.isEmpty {
-                        LabelChips(labels: issue.labels)
-                    }
-                    metaLine(
+                    HStack(alignment: .center, spacing: 8) {
                         RepoLink(
                             text: "\(issue.repository)#\(issue.number)",
                             url: issue.url,
                             rowHovered: hovering
-                        ),
-                        rest: []
-                    )
+                        )
+                        if !issue.labels.isEmpty {
+                            LabelChips(labels: issue.labels)
+                        }
+                    }
                 }
             }
         }

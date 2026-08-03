@@ -235,13 +235,19 @@ struct QueryGroup: View {
                 .font(.annotationStrong)
                 .monospacedDigit()
                 .foregroundStyle(Color.textTertiary)
-            if items.contains(where: { $0.pullRequest?.isCIFailing == true }) {
-                // 警告は表示だけでなく行動への入口にする(色=要行動、を最後まで案内する)
+            // CI失敗件数のインジケータ。警告アイコンは行/CIグリフの赤と噛み合いにくいので、
+            // 件数の対(11 と ×3)として素直に読める形にする。クリックで先頭失敗PRへジャンプ
+            let failCount = items.filter { $0.pullRequest?.isCIFailing == true }.count
+            if failCount > 0 {
                 Button(action: onJumpToFirstFailure) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.inlineIcon)
-                        .foregroundStyle(Color.critical)
-                        .contentShape(Rectangle())
+                    HStack(spacing: 2) {
+                        Image(systemName: "xmark")
+                        Text("\(failCount)")
+                            .monospacedDigit()
+                    }
+                    .font(.annotationStrong)
+                    .foregroundStyle(Color.critical)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("チェック失敗中のPRへ移動")
