@@ -96,10 +96,11 @@ extension Color {
     /// 当初underPageBackgroundColorだったが透けと濃さで刷新)
     static let chromeBackground = Color(nsColor: NSColor(name: nil, dynamicProvider: { appearance in
         let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        // 実効値: light 235/255=0.92(windowBg ~236 と半歩の差)/ dark 38/255=0.15(windowBg ~40 と半歩)
+        // カードとの対比は最小限にし、chromeを「近くて薄い一段」に留める。
+        // light 0.965≈246 / dark 0.20≈51(いずれもカードの反対側にごく薄く寄せる)
         return isDark
-            ? NSColor(white: 0.15, alpha: 1.0)
-            : NSColor(white: 0.92, alpha: 1.0)
+            ? NSColor(white: 0.20, alpha: 1.0)
+            : NSColor(white: 0.965, alpha: 1.0)
     }))
 
     // テキスト・グリフの階層色。SwiftUIの `.secondary` / `.tertiary` / `.quaternary`
