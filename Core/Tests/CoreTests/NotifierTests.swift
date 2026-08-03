@@ -25,7 +25,7 @@ final class NotifierTests: XCTestCase {
         XCTAssertEqual(contents[0].url, pr.url)
         XCTAssertEqual(contents[1].body, "o/r#34 Broken")
         XCTAssertEqual(contents[1].url, issue.url)
-        XCTAssertEqual(contents[2].title, "CI失敗")
+        XCTAssertEqual(contents[2].title, "チェック失敗")
     }
 
     func testNewCommentRoutedByChannelToggle() {
@@ -63,7 +63,7 @@ final class NotifierTests: XCTestCase {
 
         let contents = Notifier.contents(for: events, channels: [channel])
 
-        XCTAssertEqual(contents.map(\.title), ["CI回復", "承認されました", "修正リクエスト"])
+        XCTAssertEqual(contents.map(\.title), ["チェック回復", "承認されました", "修正リクエスト"])
     }
 
     func testChannelTogglesFilterEachEventKind() {
@@ -129,7 +129,7 @@ final class NotifierTests: XCTestCase {
 
         let contents = Notifier.contents(for: events, channels: [channel, other])
 
-        XCTAssertEqual(contents.map(\.title), ["レビューに追加", "別枠に追加", "CI失敗"],
+        XCTAssertEqual(contents.map(\.title), ["レビューに追加", "別枠に追加", "チェック失敗"],
                        "チャンネルやイベント種別が違えば間引かない")
     }
 }

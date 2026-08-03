@@ -47,9 +47,9 @@ public enum Notifier {
                       isFirstEmission(channel, .newMatch, item.id) else { return nil }
                 return NotificationContent(title: "\(channel.name)に追加", body: body(of: item), url: url(of: item))
             case let .ciFailed(query, pr):
-                return prContent(query, pr, kind: .ciFailed, isEnabled: \.notifyOnCIChange, title: "CI失敗")
+                return prContent(query, pr, kind: .ciFailed, isEnabled: \.notifyOnCIChange, title: "チェック失敗")
             case let .ciRecovered(query, pr):
-                return prContent(query, pr, kind: .ciRecovered, isEnabled: \.notifyOnCIChange, title: "CI回復")
+                return prContent(query, pr, kind: .ciRecovered, isEnabled: \.notifyOnCIChange, title: "チェック回復")
             case let .reviewApproved(query, pr):
                 return prContent(query, pr, kind: .reviewApproved, isEnabled: \.notifyOnReviewDecision, title: "承認されました")
             case let .changesRequested(query, pr):

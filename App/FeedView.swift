@@ -244,7 +244,7 @@ struct QueryGroup: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("CI失敗中のPRへ移動")
+                .help("チェック失敗中のPRへ移動")
             }
             // 見出しから右端まで伸びる罫線 — フィード内の線はこれだけ(=グループ境界)
             Rectangle()

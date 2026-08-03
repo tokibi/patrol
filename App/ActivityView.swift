@@ -242,8 +242,8 @@ struct ActivityRow: View {
     static func kindLabel(_ event: TimelineEvent) -> String {
         switch event.kind {
         case .newMatch: "追加"
-        case .ciFailed: "CI失敗"
-        case .ciRecovered: "CI回復"
+        case .ciFailed: "チェック失敗"
+        case .ciRecovered: "チェック回復"
         case .reviewApproved: "承認されました"
         case .changesRequested: "修正リクエスト"
         case .newComment: "新しいコメント"

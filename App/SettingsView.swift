@@ -136,7 +136,7 @@ struct GeneralSettingsView: View {
                 Toggle("メニューバーに表示", isOn: channel.showsInMenuBar)
                     .disabled(isLastVisibleChannel(value))
                 Toggle("新しくマッチしたら通知", isOn: channel.notifyOnNewMatch)
-                Toggle("CI失敗・回復で通知", isOn: channel.notifyOnCIChange)
+                Toggle("チェック失敗・回復で通知", isOn: channel.notifyOnCIChange)
                 Toggle("承認・要修正で通知", isOn: channel.notifyOnReviewDecision)
                 Toggle("新しいコメントで通知", isOn: channel.notifyOnNewComment)
             }
