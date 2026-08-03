@@ -37,7 +37,7 @@ struct PullRequestRow: View {
                         // 時刻は右端の固定位置に置く — 左クラスターがhoverでRepoLinkの
                         // 外部リンクアイコン分だけ広がっても、Spacerが吸収して右クラスターは
                         // 動かない(時刻の位置が安定する。2026-08-03ユーザー要望)
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        HStack(alignment: .center, spacing: 6) {
                             metaLine(
                                 RepoLink(
                                     text: "\(pr.repository)#\(pr.number)",
@@ -47,7 +47,9 @@ struct PullRequestRow: View {
                                 rest: pr.isDraft ? [metaText("Draft")] : []
                             )
                             Spacer(minLength: 6)
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            // CheckSummaryはアイコン+数字を視覚中央で並べる部品なので、
+                            // 隣の時刻テキストと合わせる基準は`.firstTextBaseline`ではなく`.center`
+                            HStack(alignment: .center, spacing: 8) {
                                 if !pr.checks.isEmpty {
                                     CheckSummary(checks: pr.checks)
                                 }
@@ -122,7 +124,7 @@ struct IssueRow: View {
                     if !issue.labels.isEmpty {
                         LabelChips(labels: issue.labels)
                     }
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    HStack(alignment: .center, spacing: 6) {
                         metaLine(
                             RepoLink(
                                 text: "\(issue.repository)#\(issue.number)",

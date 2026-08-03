@@ -179,7 +179,7 @@ struct ActivityRow: View {
                             .foregroundStyle(Color.textTertiary)
                             .lineLimit(1)
                     }
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    HStack(alignment: .center, spacing: 6) {
                         metaLine(
                             RepoLink(text: repoLabel, url: event.url, rowHovered: hovering),
                             rest: queryNameParts
