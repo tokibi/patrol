@@ -232,7 +232,7 @@ struct ActivityRow: View {
             rowGlyph("plus.circle", style: AnyShapeStyle(Color.textSecondary))
         case .ciFailed:
             // ItemRowsのfailureグリフと同じパレットバッジで揃える
-            rowGlyph("xmark.circle.fill", primary: Color.critical, secondary: Color.critical.opacity(0.15))
+            rowGlyph("xmark.circle.fill", primary: Color.critical, secondary: Color.critical.opacity(0.28))
         case .ciRecovered:
             rowGlyph("checkmark.circle", style: AnyShapeStyle(Color.textSecondary))
         case .reviewApproved:
