@@ -164,8 +164,7 @@ struct ActivityRow: View {
     var body: some View {
         let event = entry.event
         let repoLabel = event.number.map { "\(event.repository)#\($0)" } ?? event.repository
-        var rest: [Text] = entry.queryNames.map { metaText($0) }
-        rest.append(relativeTimeText(event.occurredAt))
+        let queryNameParts: [Text] = entry.queryNames.map { metaText($0) }
         return HoverRow { hovering in
             HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
                 glyph(event)
@@ -180,10 +179,14 @@ struct ActivityRow: View {
                             .foregroundStyle(Color.textTertiary)
                             .lineLimit(1)
                     }
-                    metaLine(
-                        RepoLink(text: repoLabel, url: event.url, rowHovered: hovering),
-                        rest: rest
-                    )
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        metaLine(
+                            RepoLink(text: repoLabel, url: event.url, rowHovered: hovering),
+                            rest: queryNameParts
+                        )
+                        Spacer(minLength: 6)
+                        relativeTimeText(event.occurredAt)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

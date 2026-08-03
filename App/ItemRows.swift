@@ -33,19 +33,25 @@ struct PullRequestRow: View {
                         if !pr.labels.isEmpty {
                             LabelChips(labels: pr.labels)
                         }
-                        // checkサマリの定位置はメタ行の右端=行の右下
-                        HStack(spacing: 6) {
+                        // メタ行: 左に RepoLink[· Draft]、右に [check summary] 時刻。
+                        // 時刻は右端の固定位置に置く — 左クラスターがhoverでRepoLinkの
+                        // 外部リンクアイコン分だけ広がっても、Spacerが吸収して右クラスターは
+                        // 動かない(時刻の位置が安定する。2026-08-03ユーザー要望)
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
                             metaLine(
                                 RepoLink(
                                     text: "\(pr.repository)#\(pr.number)",
                                     url: pr.url,
                                     rowHovered: hovering
                                 ),
-                                rest: prMetaRest
+                                rest: pr.isDraft ? [metaText("Draft")] : []
                             )
                             Spacer(minLength: 6)
-                            if !pr.checks.isEmpty {
-                                CheckSummary(checks: pr.checks)
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                if !pr.checks.isEmpty {
+                                    CheckSummary(checks: pr.checks)
+                                }
+                                relativeTimeText(pr.updatedAt)
                             }
                         }
                     }
@@ -74,16 +80,6 @@ struct PullRequestRow: View {
         }
     }
 
-    /// メタ行の右側(RepoLink以降の追加パーツ)
-    private var prMetaRest: [Text] {
-        var parts: [Text] = []
-        if pr.isDraft {
-            parts.append(metaText("Draft"))
-        }
-        parts.append(relativeTimeText(pr.updatedAt))
-        return parts
-    }
-
     /// 行頭のグリフ。通常はCI状態、行ホバー中(かつcheckを持つPR)は開閉シェブロンに
     /// 切り替わる — 展開の入口が行全体になったので、そのアフォーダンスをここが担う。
     /// 彩色は失敗のみ。成功・保留は灰色に沈めて「色 = 要行動」を保つ。
@@ -92,13 +88,12 @@ struct PullRequestRow: View {
     private func leadingGlyph(hovering: Bool) -> some View {
         if hovering, !pr.checks.isEmpty {
             // 行ホバー時の開閉シェブロン。クエリ見出しと同じ言語(閉=右向き→開=下向き)。
-            // サイズはrowGlyphに合わせる(周辺グリフとの縦揃い)。ウェイトはfilled circle
-            // 相当の視覚重量に近づけるためsemibold
-            Image(systemName: isChecksExpanded ? "chevron.down" : "chevron.right")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Color.textSecondary)
-                .frame(width: Metrics.glyphColumnWidth)
-                .padding(.top, 1)
+            // フォントは`.rowGlyph`(14pt regular)に完全に揃える — semiboldにすると
+            // chevronの細い線が太って周辺のcircleグリフより大きく見える
+            rowGlyph(
+                isChecksExpanded ? "chevron.down" : "chevron.right",
+                style: AnyShapeStyle(Color.textSecondary)
+            )
         } else {
             switch pr.ciState {
             case .failure, .error:
@@ -127,14 +122,18 @@ struct IssueRow: View {
                     if !issue.labels.isEmpty {
                         LabelChips(labels: issue.labels)
                     }
-                    metaLine(
-                        RepoLink(
-                            text: "\(issue.repository)#\(issue.number)",
-                            url: issue.url,
-                            rowHovered: hovering
-                        ),
-                        rest: [relativeTimeText(issue.updatedAt)]
-                    )
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        metaLine(
+                            RepoLink(
+                                text: "\(issue.repository)#\(issue.number)",
+                                url: issue.url,
+                                rowHovered: hovering
+                            ),
+                            rest: []
+                        )
+                        Spacer(minLength: 6)
+                        relativeTimeText(issue.updatedAt)
+                    }
                 }
             }
         }
