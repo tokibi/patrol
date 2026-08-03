@@ -206,14 +206,10 @@ struct ActivityRow: View {
                             .foregroundStyle(Color.textTertiary)
                             .lineLimit(1)
                     }
-                    // repo#number の後ろにクエリ名を添える。区切り記号は使わず spacing で
-                    // 群を分ける(PR/Issue行のメタ行と同じ文法)
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        RepoLink(text: repoLabel, url: event.url, rowHovered: hovering)
-                        ForEach(entry.queryNames, id: \.self) { name in
-                            metaText(name)
-                        }
-                    }
+                    // メタ行は repo#number のみ。クエリ名は表示しない
+                    // (2026-08-03: どのクエリが拾ったかは行動判断に寄与しないため撤去。
+                    // 複数クエリが同じイベントを拾った際の畳み込みロジックは維持)
+                    RepoLink(text: repoLabel, url: event.url, rowHovered: hovering)
                 }
                 .padding(.leading, Metrics.glyphColumnWidth + Metrics.glyphTextGap)
             }
