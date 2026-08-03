@@ -5,6 +5,9 @@ import SwiftUI
 /// イベントはクエリ紐付けなので、クエリのチャンネル移動に過去の行も追従する
 struct ActivityView: View {
     let controller: AppController
+    /// Activity列の固定ヘッダに載せる開閉トグルのハンドラ。ChannelNameHeaderと役割を
+    /// 分担しており、activityVisible時のみこちら側に出る(非表示時はFeed側の右端に出る)
+    let onToggleActivity: () -> Void
 
     @State private var confirmingClear = false
     @State private var isHovering = false
@@ -13,21 +16,29 @@ struct ActivityView: View {
 
     var body: some View {
         let entries = state.timelineEntries(inChannel: state.effectiveSelectedChannelID)
-        // Feedとスクロール開始位置を揃えるため固定ヘッダは持たない
-        // (「アクティビティ」ラベルはChannelBarの右ペイントグルで既に文脈が示されており冗長。
-        // 全消去の入口はhoverで右上に現れる=system.mdの「操作アイコンはホバーで現れる」原則。
-        // 2026-08-03: インセットレイアウト導入でFeed|Activityが同一カードに並ぶようになり、
-        // 見出し有無のズレが目立つようになったため撤去)
-        list(entries)
-            .overlay(alignment: .topTrailing) {
-                if entries.count > 0, isHovering || confirmingClear {
-                    clearAccessory(count: entries.count)
-                        // 1行目(dayHeaderのpadding.top=14)と縦位置を揃える。右は列端インセットに揃える
-                        .padding(.top, 14)
-                        .padding(.trailing, Metrics.headerInset)
-                }
+        VStack(spacing: 0) {
+            header(entryCount: entries.count)
+            list(entries)
+        }
+        .onHover { isHovering = $0 }
+    }
+
+    /// Activity列の固定ヘッダ: 「アクティビティ」ラベル(左)+ hoverまたは確認中の全消去(中央右)
+    /// + 開閉トグル(右端)。カードのprimary領域内に置く。高さはFeed側 ChannelNameHeader と
+    /// 揃えて barHeight
+    private func header(entryCount: Int) -> some View {
+        HStack(spacing: 6) {
+            Text("アクティビティ")
+                .font(.heading)
+                .foregroundStyle(Color.textSecondary)
+            Spacer()
+            if entryCount > 0, isHovering || confirmingClear {
+                clearAccessory(count: entryCount)
             }
-            .onHover { isHovering = $0 }
+            ActivityToggleButton(isOn: true, action: onToggleActivity)
+        }
+        .padding(.horizontal, Metrics.headerInset)
+        .frame(height: Metrics.barHeight)
     }
 
     /// アクティビティの一覧。選択中チャンネルにスコープされ、

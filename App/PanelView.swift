@@ -92,38 +92,15 @@ struct PanelView: View {
         .environment(\.locale, Locale(identifier: "ja_JP"))
     }
 
-    /// 右カラム: chrome帯(上部=ChannelBarまたは空)+ カード(フィード+アクティビティ or 設定)。
-    /// カードはpanelBackgroundと角丸を持ち、右・下・上の3方向にchromeの余白を出して浮かせる
-    /// (leadingはサイドバー|カード境界のchromeが既に埋めているので追加余白なし)
+    /// 右カラム: カードだけを内包する。以前は上部chrome帯(ChannelBar)を持っていたが、
+    /// チャンネル名とアクティビティのラベルはカード内の各列固定ヘッダへ移した。
+    /// カードは上端まで伸び、Feed列は`ChannelNameHeader`、Activity列は`ActivityView.header`が
+    /// それぞれ`Metrics.barHeight`の固定ヘッダを持つ
     @ViewBuilder
     private var rightColumn: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if screen == .main {
-                // フィード+アクティビティの共有バー。カードの外(chrome内)に配置し、
-                // 「今どのチャンネルを見ているか」を外周が掲げる形にする
-                ChannelBar(
-                    channel: state.channels.first { $0.id == state.effectiveSelectedChannelID },
-                    feedWidth: feedWidth,
-                    activityVisible: activityVisible,
-                    activityWidth: activityWidth,
-                    onToggleActivity: {
-                        withAnimation(Motion.standard) { activityVisible.toggle() }
-                        UserDefaults.standard.set(
-                            activityVisible, forKey: AppController.DefaultsKey.activityVisible
-                        )
-                    }
-                )
-                // 右端のchromeインセット。カード(padding.trailing)と幅を揃える
-                .padding(.trailing, Metrics.cardInset)
-            } else {
-                // 設定画面ではChannelBarは出さない(チャンネル文脈を持たない画面のため)。
-                // ただし高さだけはmain画面と揃えて、カード上端の位置がぶれないようにする
-                Color.clear.frame(height: Metrics.barHeight)
-            }
-            card
-                .padding(.trailing, Metrics.cardInset)
-                .padding(.bottom, Metrics.cardInset)
-        }
+        card
+            .padding(.trailing, Metrics.cardInset)
+            .padding(.bottom, Metrics.cardInset)
     }
 
     @ViewBuilder
@@ -133,14 +110,24 @@ struct PanelView: View {
                 settingsPane
             } else {
                 HStack(alignment: .top, spacing: 0) {
-                    FeedView(state: state, jumpTargetID: $jumpTargetID)
-                        .frame(width: feedWidth)
+                    // Feed列 = 固定ヘッダ(ChannelNameHeader)+ スクロール本体(FeedView)
+                    VStack(spacing: 0) {
+                        ChannelNameHeader(
+                            channel: state.channels.first { $0.id == state.effectiveSelectedChannelID },
+                            showsActivityToggle: !activityVisible,
+                            onToggleActivity: toggleActivity
+                        )
+                        FeedView(state: state, jumpTargetID: $jumpTargetID)
+                    }
+                    .frame(width: feedWidth)
                     if activityVisible {
                         ResizableDivider(
                             onDrag: { resizeActivityBoundary(by: $0) },
                             onCommit: endPaneDrag
                         )
-                        ActivityView(controller: controller)
+                        // Activity列 = 固定ヘッダ(内部)+ スクロール本体。ヘッダにトグルと
+                        // 全消去アクセサリを持つため、ここでは onToggleActivity だけ渡す
+                        ActivityView(controller: controller, onToggleActivity: toggleActivity)
                             .frame(width: activityWidth)
                     }
                 }
@@ -148,6 +135,11 @@ struct PanelView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.panelBackground, in: RoundedRectangle(cornerRadius: Radius.card))
+    }
+
+    private func toggleActivity() {
+        withAnimation(Motion.standard) { activityVisible.toggle() }
+        UserDefaults.standard.set(activityVisible, forKey: AppController.DefaultsKey.activityVisible)
     }
 
     // MARK: - Query editor dialog(同一ウィンドウ内のモーダル。シートはポップオーバーを閉じてしまう)
