@@ -19,10 +19,12 @@ enum TypeScale {
 }
 
 extension Font {
-    // 主役 15(行タイトルだけleadの半歩上。行間Divider廃止後、行の区切りを
-    // タイトルのリズムが担うため立てた。2026-07-31ユーザー要望)
-    /// 行タイトル(PR/issue・アクティビティ)
-    static let rowTitle = Font.system(size: 15, weight: .medium)
+    /// 行タイトル(PR/issue・アクティビティ)。lead サイズで medium(サイドバー名は
+    /// regular、チャンネル名は semibold と重みで差別化)。
+    /// 2026-08-03: 以前は 15pt(leadより半歩上げて行区切りを担わせていた)。
+    /// インセットレイアウトの導入でカードとchromeの色差が境界を担うようになり、
+    /// タイトル側は密度優先に戻した
+    static let rowTitle = Font.system(size: TypeScale.lead, weight: .medium)
 
     // 主役 14
     /// サイドバーの名前・ナビ(内容と対等なのでregular)
@@ -107,8 +109,9 @@ extension Color {
     // (HierarchicalShapeStyle)はシステム定義の不透明度で個別に微調整できない。この4つは
     // 各段に明示した個別opacityなので独立に濃度を上下できる(2026-07-31ユーザー要望で
     // 半歩濃くした。system色より濃いが「ほぼ黒に薄く沈んだ段」に収まる)
-    /// 主役(primary相当)。行タイトル・チャンネル名など
-    static let textPrimary = Color.primary
+    /// 主役(primary相当)。行タイトル・チャンネル名など。真っ黒(=`Color.primary`)は
+    /// 一覧に対して重すぎるので半歩落とす(2026-08-03ユーザー要望)
+    static let textPrimary = Color.primary.opacity(0.87)
     /// 副(secondary相当)。構造見出し・グリフのsuccess/pending・メタの一部・チップ本文
     static let textSecondary = Color.primary.opacity(0.72)
     /// 注釈(tertiary相当)。CI未実行グリフ・相対時刻・コメント抜粋
