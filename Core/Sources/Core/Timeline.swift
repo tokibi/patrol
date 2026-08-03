@@ -36,6 +36,11 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
     /// newComment・通知由来のイベントのコメント投稿者・本文抜粋(未取得はnil)
     public let commentAuthor: String?
     public let commentExcerpt: String?
+    /// reviewApproved / changesRequested の際に該当ステートのレビュワーがいれば先頭のlogin。
+    /// 過去データ(この列追加以前)はnil
+    public let approvedBy: String?
+    /// ciFailed の際の失敗check件数(検知時点)。過去データや取得不能時はnil
+    public let failedCheckCount: Int?
 
     public init(
         id: UUID,
@@ -48,7 +53,9 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         url: URL,
         reason: String? = nil,
         commentAuthor: String? = nil,
-        commentExcerpt: String? = nil
+        commentExcerpt: String? = nil,
+        approvedBy: String? = nil,
+        failedCheckCount: Int? = nil
     ) {
         self.id = id
         self.occurredAt = occurredAt
@@ -61,6 +68,8 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         self.reason = reason
         self.commentAuthor = commentAuthor
         self.commentExcerpt = commentExcerpt
+        self.approvedBy = approvedBy
+        self.failedCheckCount = failedCheckCount
     }
 
     /// 差分イベントからの変換。発生元クエリのIDに紐付ける
@@ -83,13 +92,22 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
                 )
             }
         case let .ciFailed(query, pr):
-            return make(id: id, at: date, kind: .ciFailed, query: query, pr: pr)
+            return make(
+                id: id, at: date, kind: .ciFailed, query: query, pr: pr,
+                failedCheckCount: pr.checks.count { $0.state == .failure }
+            )
         case let .ciRecovered(query, pr):
             return make(id: id, at: date, kind: .ciRecovered, query: query, pr: pr)
         case let .reviewApproved(query, pr):
-            return make(id: id, at: date, kind: .reviewApproved, query: query, pr: pr)
+            return make(
+                id: id, at: date, kind: .reviewApproved, query: query, pr: pr,
+                approvedBy: pr.reviewers.first { $0.state == .approved }?.login
+            )
         case let .changesRequested(query, pr):
-            return make(id: id, at: date, kind: .changesRequested, query: query, pr: pr)
+            return make(
+                id: id, at: date, kind: .changesRequested, query: query, pr: pr,
+                approvedBy: pr.reviewers.first { $0.state == .changesRequested }?.login
+            )
         case let .newComment(query, item, comment):
             let (title, repository, number, itemURL): (String, String, Int, URL) = switch item {
             case let .pullRequest(pr): (pr.title, pr.repository, pr.number, pr.url)
@@ -111,7 +129,9 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
     }
 
     private static func make(
-        id: UUID, at date: Date, kind: Kind, query: QueryConfig, pr: PullRequest
+        id: UUID, at date: Date, kind: Kind, query: QueryConfig, pr: PullRequest,
+        approvedBy: String? = nil,
+        failedCheckCount: Int? = nil
     ) -> TimelineEvent {
         TimelineEvent(
             id: id,
@@ -121,7 +141,9 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
             title: pr.title,
             repository: pr.repository,
             number: pr.number,
-            url: pr.url
+            url: pr.url,
+            approvedBy: approvedBy,
+            failedCheckCount: failedCheckCount
         )
     }
 }

@@ -172,9 +172,18 @@ struct ActivityRow: View {
                 // 下にはみ出して重心がズレていた。2026-08-03ユーザー指摘)
                 HStack(alignment: .firstTextBaseline, spacing: Metrics.glyphTextGap) {
                     glyph(event)
-                    Text(Self.kindLabel(event))
-                        .font(.annotationStrong)
-                        .foregroundStyle(Color.textSecondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(Self.kindLabel(event))
+                            .font(.annotationStrong)
+                            .foregroundStyle(Color.textSecondary)
+                        if let detail = Self.kindDetail(event) {
+                            Text(detail)
+                                .font(.annotation)
+                                .foregroundStyle(Color.textTertiary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                    }
                     Spacer(minLength: 6)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         ForEach(Array(entry.queryNames.enumerated()), id: \.offset) { _, name in
@@ -227,14 +236,14 @@ struct ActivityRow: View {
         }
     }
 
-    /// イベント種別の日本語ラベル。macOS通知(Notifier)の文言と揃える
-    /// (「承認されました」は行ラベルには長いので短縮)。
+    /// イベント種別の日本語ラベル。**動詞のみ**(件数や誰かはkindDetailで補足)。
+    /// 「CI失敗」→「失敗」・「CI回復」→「復旧」で"CI"は落とす(2026-08-03ユーザー要望)。
     /// 通知由来(レガシー)は主要reasonに専用ラベル、その他は「通知」
     static func kindLabel(_ event: TimelineEvent) -> String {
         switch event.kind {
         case .newMatch: "追加"
-        case .ciFailed: "CI失敗"
-        case .ciRecovered: "CI回復"
+        case .ciFailed: "失敗"
+        case .ciRecovered: "復旧"
         case .reviewApproved: "承認"
         case .changesRequested: "修正リクエスト"
         case .newComment: "コメント"
@@ -246,6 +255,21 @@ struct ActivityRow: View {
             case "comment": "コメント"
             default: "通知"
             }
+        }
+    }
+
+    /// ラベル右横の補足(誰が承認したか・何件失敗したか・誰のコメントか)。textTertiaryで
+    /// 一段沈める(2026-08-03: ラベルだけでは分からない「主体・件数」を出す)
+    static func kindDetail(_ event: TimelineEvent) -> String? {
+        switch event.kind {
+        case .reviewApproved, .changesRequested:
+            return event.approvedBy.map { "@\($0)" }
+        case .ciFailed:
+            return event.failedCheckCount.map { "\($0)件" }
+        case .newComment:
+            return event.commentAuthor.map { "@\($0)" }
+        default:
+            return nil
         }
     }
 
