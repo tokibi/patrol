@@ -45,6 +45,7 @@ final class AppController: NSObject {
     private let channelStore = ChannelConfigStore()
     private let hostStore = HostStore()
     private let timelineStore = TimelineStore()
+    private let snapshotStore = SnapshotStore()
     private let notificationPresenter = UserNotificationPresenter()
     private let tokenProvider = TokenProvider()
     /// VPN外のGHESなど到達不能ホストがtick全体を長時間ブロックしないよう、
@@ -72,6 +73,10 @@ final class AppController: NSObject {
         state.hosts = hostStore.load()
         state.channels = channelStore.load()
         state.timelineEvents = timelineStore.load()
+        // 前回tickの取得結果を即座に画面へ出す(初回tick完了まで空表示だった穴を塞ぐ)。
+        // 差分検出には渡さない(ダウンタイム中の変化を再起動時に一斉通知しないため。
+        // 初回tickではPollingService内のprevious==nilなのでイベント発火なし)
+        state.snapshot = snapshotStore.load()
         notificationPresenter.requestAuthorization()
         installStatusItem()
         #if DEBUG
@@ -221,17 +226,9 @@ final class AppController: NSObject {
     // MARK: - Private
 
     private func run() async {
-        // gh CLI自体がなければ全ホストで取得不能なのでここで止める。
-        // ホスト個別の未ログインはtick側でクエリ単位のエラーとして表面化する。
-        do {
-            _ = try await tokenProvider.token()
-        } catch TokenError.ghNotInstalled {
-            state.status = .authError(message: Self.authMessage(for: TokenError.ghNotInstalled))
-            return
-        } catch {
-            // github.com未ログイン等。GHESのみ使う構成もあるため起動は続ける
-        }
-
+        // gh CLIやghログインの事前チェックはしない。ホスト個別の未ログイン・gh未インストールは
+        // 1回目のtickで .failed(.auth) として表面化し、以降のtickで自動リトライされる
+        // (再起動しなくても、gh auth login を済ませた次のtickで自然に復旧する)
         let session = session
         let tokenProvider = tokenProvider
         let service = PollingService(
@@ -255,9 +252,6 @@ final class AppController: NSObject {
             state.channels = channelStore.load()
             let outcome = await service.tick(configs: configs, hosts: hosts)
             apply(outcome)
-            if case .failed(.auth) = outcome {
-                return
-            }
             let interval = await service.nextTickDelay()
             // refreshNow()で中断できるよう、sleepを独立したTaskにする
             let sleep = Task { _ = try? await Task.sleep(for: .seconds(interval)) }
@@ -272,6 +266,8 @@ final class AppController: NSObject {
             state.snapshot = snapshot
             state.lastUpdated = Date()
             state.status = .ok
+            // 次回起動時の即時表示用。SnapshotDiffには渡さない(コメント: state.snapshot初期化箇所)
+            snapshotStore.save(snapshot)
             let counts = snapshot.queries.map { "\($0.items.count)" }.joined(separator: "/")
             print("polled: queries=[\(counts)] events=\(events.count)")
             // タイムラインはNotifierの前段の生イベントを記録する(macOS通知トグルと独立)。
@@ -357,19 +353,9 @@ final class AppController: NSObject {
 
     // MARK: - Messages
 
-    static let reloginMessage = "GitHubの認証が切れています。ターミナルで gh auth login を実行して、アプリを再起動してください。"
-
-    private static func authMessage(for error: any Error) -> String {
-        switch error {
-        case TokenError.ghNotInstalled:
-            return "gh CLIが見つかりません。brew install gh でインストールし、gh auth login 後にアプリを再起動してください。"
-        case let TokenError.notLoggedIn(detail):
-            let hint = detail.isEmpty ? "" : "(\(detail))"
-            return "ghにログインしていません\(hint)。gh auth login 後にアプリを再起動してください。"
-        default:
-            return "トークン取得に失敗しました: \(error.localizedDescription)"
-        }
-    }
+    // ポーリングは認証エラー中も走り続け、gh auth login 後の次tickで自動復旧するので
+    // 「再起動」は指示しない(以前は事前チェックで停止していたためこの文言だった)
+    static let reloginMessage = "GitHubの認証が切れています。ターミナルで gh auth login を実行してください。"
 }
 
 /// リダイレクトに追従しない。URLSessionはデフォルトでAuthorizationヘッダーごと

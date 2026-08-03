@@ -1,7 +1,7 @@
 import Foundation
 
 /// PR/issueに付いたラベル。
-public struct LabelTag: Equatable, Sendable {
+public struct LabelTag: Equatable, Sendable, Codable {
     public let name: String
     /// GitHubのラベル色(#なしの6桁hex)
     public let colorHex: String
@@ -14,7 +14,7 @@ public struct LabelTag: Equatable, Sendable {
 
 /// アイテムに付いた最新コメント1件のスナップショット。新規コメントの差分検出に使う。
 /// 会話コメント(IssueComment)とレビュー提出(PullRequestReview)の両ストリームで共用する。
-public struct LatestComment: Equatable, Sendable {
+public struct LatestComment: Equatable, Sendable, Codable {
     /// コメント/レビューのGraphQL global id。差分検出はこのidの変化で行う
     public let id: String
     public let author: String
@@ -37,9 +37,9 @@ public struct LatestComment: Equatable, Sendable {
     }
 }
 
-public struct PullRequest: Equatable, Identifiable, Sendable {
+public struct PullRequest: Equatable, Identifiable, Sendable, Codable {
     /// GraphQLの `StatusState` に対応。rawValueはデコードに使う。
-    public enum CIState: String, Sendable {
+    public enum CIState: String, Sendable, Codable {
         case success = "SUCCESS"
         case failure = "FAILURE"
         case pending = "PENDING"
@@ -49,7 +49,7 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
     }
 
     /// GraphQLの `PullRequestReviewDecision` に対応。
-    public enum ReviewDecision: String, Sendable {
+    public enum ReviewDecision: String, Sendable, Codable {
         case approved = "APPROVED"
         case changesRequested = "CHANGES_REQUESTED"
         case reviewRequired = "REVIEW_REQUIRED"
@@ -58,10 +58,10 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
 
     /// PRの1つのcheck(GitHub ActionsのCheckRun、または外部CIのcommit status)。
     /// ciStateはrollupの集約値、こちらはその内訳。表示専用でイベント判定には使わない
-    public struct Check: Equatable, Sendable {
+    public struct Check: Equatable, Sendable, Codable {
         /// CheckRun(status+conclusion)とStatusContext(state)の両方をこの5値に正規化する。
         /// 彩色方針(色=要行動)に合わせ、対応が必要な結末はすべてfailureに寄せる
-        public enum State: Equatable, Sendable {
+        public enum State: String, Equatable, Sendable, Codable {
             case success
             case failure
             case pending
@@ -117,8 +117,8 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
     }
 
     /// PRに関わるレビュワー1人分の状態。
-    public struct Reviewer: Equatable, Sendable {
-        public enum State: Equatable, Sendable {
+    public struct Reviewer: Equatable, Sendable, Codable {
+        public enum State: String, Equatable, Sendable, Codable {
             /// レビュー依頼中(再依頼を含む)
             case requested
             case approved
@@ -198,7 +198,7 @@ public struct PullRequest: Equatable, Identifiable, Sendable {
     }
 }
 
-public struct Issue: Equatable, Identifiable, Sendable {
+public struct Issue: Equatable, Identifiable, Sendable, Codable {
     public let id: String
     public let title: String
     public let url: URL
@@ -232,7 +232,7 @@ public struct Issue: Equatable, Identifiable, Sendable {
 }
 
 /// クエリのアイテム。検索式はPRとissueのどちらもマッチしうる。
-public enum WorkItem: Equatable, Identifiable, Sendable {
+public enum WorkItem: Equatable, Identifiable, Sendable, Codable {
     case pullRequest(PullRequest)
     case issue(Issue)
 
@@ -247,10 +247,37 @@ public enum WorkItem: Equatable, Identifiable, Sendable {
         if case let .pullRequest(pr) = self { return pr }
         return nil
     }
+
+    // Codable: 判別子付きJSON({"type": "pullRequest", "value": {...}})。
+    // 保存後にケースを追加/リネームすると旧データが復号できないので、キー名は固定する
+    private enum CodingKeys: String, CodingKey { case type, value }
+    private enum ItemType: String, Codable { case pullRequest, issue }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        switch try container.decode(ItemType.self, forKey: .type) {
+        case .pullRequest:
+            self = .pullRequest(try container.decode(PullRequest.self, forKey: .value))
+        case .issue:
+            self = .issue(try container.decode(Issue.self, forKey: .value))
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .pullRequest(pr):
+            try container.encode(ItemType.pullRequest, forKey: .type)
+            try container.encode(pr, forKey: .value)
+        case let .issue(issue):
+            try container.encode(ItemType.issue, forKey: .type)
+            try container.encode(issue, forKey: .value)
+        }
+    }
 }
 
 /// あるtickでの1クエリの状態。idは `QueryConfig.id` に対応する。
-public struct QuerySnapshot: Equatable, Identifiable, Sendable {
+public struct QuerySnapshot: Equatable, Identifiable, Sendable, Codable {
     public let id: UUID
     public var items: [WorkItem]
     /// 検索式不正等、このクエリだけの取得エラー(他クエリは動作継続)
@@ -264,7 +291,7 @@ public struct QuerySnapshot: Equatable, Identifiable, Sendable {
 }
 
 /// 取得に失敗しているホスト。UIが「前回の内容を表示中」であることを示すのに使う。
-public struct HostIssue: Equatable, Identifiable, Sendable {
+public struct HostIssue: Equatable, Identifiable, Sendable, Codable {
     public let hostID: UUID
     public let hostname: String
     /// 例: "接続エラー(ghes.example.com)"
@@ -280,7 +307,7 @@ public struct HostIssue: Equatable, Identifiable, Sendable {
 }
 
 /// 1回のポーリングで取得した監視対象の完全な状態。差分検出の入力になる。
-public struct Snapshot: Equatable, Sendable {
+public struct Snapshot: Equatable, Sendable, Codable {
     /// クエリ定義(configs)の順に並ぶ
     public var queries: [QuerySnapshot]
     /// このtickで取得に失敗したホスト(hostname順)。該当ホストのクエリは前回値
