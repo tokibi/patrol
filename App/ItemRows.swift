@@ -25,13 +25,13 @@ struct PullRequestRow: View {
                         HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
                             titleText(pr.title, dimmed: pr.isDraft)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            if !pr.checks.isEmpty {
-                                CheckSummary(checks: pr.checks)
-                            }
                             if !pr.reviewers.isEmpty {
                                 ReviewerStack(reviewers: pr.reviewers, rowHovered: hovering)
                             }
                         }
+                        // reference/ラベル行の右端に CheckSummary を寄せる。タイトル行の
+                        // 右クラスターに載せていたが、種類が多いとタイトルを圧迫するため、
+                        // 相対的に密度に余裕のあるラベル行側へ移した(2026-08-03)
                         HStack(alignment: .center, spacing: 8) {
                             RepoLink(
                                 text: "\(pr.repository)#\(pr.number)",
@@ -43,6 +43,10 @@ struct PullRequestRow: View {
                             }
                             if !pr.labels.isEmpty {
                                 LabelChips(labels: pr.labels)
+                            }
+                            Spacer(minLength: 6)
+                            if !pr.checks.isEmpty {
+                                CheckSummary(checks: pr.checks)
                             }
                         }
                     }
