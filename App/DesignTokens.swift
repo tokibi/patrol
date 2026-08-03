@@ -71,8 +71,16 @@ extension Font {
 // MARK: - 色(彩色は「色=要行動」の3色のみ。ほかはグレー階層とホバー面)
 
 extension Color {
-    /// 赤: CI失敗・認証エラー・検索式不正(ユーザーが直すもの)
-    static let critical = Color.red
+    /// 赤: CI失敗・認証エラー・検索式不正(ユーザーが直すもの)。
+    /// `Color.red`(systemRed)は彩度が高く一覧の中で刺さりすぎるため、
+    /// 半歩くすませた赤に(2026-08-03ユーザー要望)。dark/lightで別値を用意し、
+    /// どちらのモードでも面から浮き上がりつつ「柔らかい」印象に収める
+    static let critical = Color(nsColor: NSColor(name: nil, dynamicProvider: { appearance in
+        let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return isDark
+            ? NSColor(red: 0.95, green: 0.42, blue: 0.42, alpha: 1.0)  // #f26a6a 相当
+            : NSColor(red: 0.78, green: 0.26, blue: 0.26, alpha: 1.0)  // #c74343 相当
+    }))
     /// 橙: 要修正・レート制限
     static let caution = Color.orange
     /// 緑: 承認・CI成功(ユーザーが意図して開く詳細ビューのみ。集約側には使わない)
@@ -111,7 +119,7 @@ extension Color {
     // 半歩濃くした。system色より濃いが「ほぼ黒に薄く沈んだ段」に収まる)
     /// 主役(primary相当)。行タイトル・チャンネル名など。真っ黒(=`Color.primary`)は
     /// 一覧に対して重すぎるので半歩落とす(2026-08-03ユーザー要望)
-    static let textPrimary = Color.primary.opacity(0.92)
+    static let textPrimary = Color.primary.opacity(0.94)
     /// 副(secondary相当)。構造見出し・グリフのsuccess/pending・メタの一部・チップ本文
     static let textSecondary = Color.primary.opacity(0.72)
     /// 注釈(tertiary相当)。CI未実行グリフ・相対時刻・コメント抜粋
