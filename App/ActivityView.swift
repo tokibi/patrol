@@ -168,15 +168,20 @@ struct ActivityRow: View {
             HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
                 glyph(event)
                 VStack(alignment: .leading, spacing: 3) {
-                    // 1行目: 種別ラベル + `·` + クエリ名(左)+ 発生時刻(右)。
-                    // 種別とクエリを一組にまとめることで、その行が「どのイベントか」を
-                    // 一目で示す(2026-08-03: クエリ名をメタ行から1行目へ)
+                    // 1行目: 種別(左)+ Spacer +[クエリ名 時刻](右)。
+                    // 種別=イベントの分類、右クラスター=いつ・どのクエリで検知したかの
+                    // 手掛かり。区切りは`·`を使わず空白で(色と位置が既に群を分けている)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        kindAndQueryText(event)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
+                        Text(Self.kindLabel(event))
+                            .font(.annotationStrong)
+                            .foregroundStyle(Color.textSecondary)
                         Spacer(minLength: 6)
-                        relativeTimeText(event.occurredAt)
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            ForEach(Array(entry.queryNames.enumerated()), id: \.offset) { _, name in
+                                metaText(name)
+                            }
+                            relativeTimeText(event.occurredAt)
+                        }
                     }
                     titleText(event.title)
                     if let excerpt = event.commentExcerpt, !excerpt.isEmpty {
@@ -195,17 +200,6 @@ struct ActivityRow: View {
         }
     }
 
-    /// 「種別 · クエリ名 · クエリ名」を1つのTextとして組み立てる。区切りは`·`(quaternary)
-    private func kindAndQueryText(_ event: TimelineEvent) -> Text {
-        var result = Text(Self.kindLabel(event))
-            .font(.annotationStrong)
-            .foregroundStyle(Color.textSecondary)
-        let sep = Text(" · ").foregroundStyle(Color.textQuaternary)
-        for name in entry.queryNames {
-            result = result + sep + metaText(name)
-        }
-        return result
-    }
 
     /// 彩色は既存方針(色=要行動)に従う: CI失敗=赤、要修正=橙、承認=緑、他は灰(textSecondary)。
     /// グレー階層はPR/issue行のグリフと揃える(2026-07-31: 行間Divider廃止に合わせ、
