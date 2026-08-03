@@ -14,17 +14,24 @@ struct PullRequestRow: View {
         HoverRow { hovering in
             // spacing 4: 展開一覧が行本文から浮かない(タイトル→メタの行間3と同じ密度圏)
             VStack(alignment: .leading, spacing: 4) {
-                // 行の見出し(グリフ+2行構成+右クラスター)。ここをクリックするとcheck展開を
-                // トグルする(checkを持つPRのみ。外部リンクはRepoLinkのonTapGestureが横取り)
-                // 2行構成(2026-08-03):
-                //   line1: タイトル
-                //   line2: repo#number + Draft注記 + Labels
-                //   glyph / CheckSummary / ReviewerStack は行全体に対して縦中央揃え
-                //   (以前はタイトル行に載せて上寄せだったが、2行目とのバランスが取れなかった)
-                HStack(alignment: .center, spacing: Metrics.glyphTextGap) {
+                // 行の見出し(グリフ+2行構成)。ここをクリックするとcheck展開をトグルする
+                // (checkを持つPRのみ。外部リンクはRepoLinkのonTapGestureが横取りするので発火しない)
+                // 2行構成: line1 タイトル + CheckSummary + Reviewers / line2 repo#number + Labels
+                // グリフ・右クラスターは.topでタイトル行にベースライン揃え(中央揃えは
+                // 2行目とのバランスが崩れたため2026-08-03に戻した)
+                HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
                     leadingGlyph(hovering: hovering)
                     VStack(alignment: .leading, spacing: 3) {
-                        titleText(pr.title, dimmed: pr.isDraft)
+                        HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
+                            titleText(pr.title, dimmed: pr.isDraft)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if !pr.checks.isEmpty {
+                                CheckSummary(checks: pr.checks)
+                            }
+                            if !pr.reviewers.isEmpty {
+                                ReviewerStack(reviewers: pr.reviewers, rowHovered: hovering)
+                            }
+                        }
                         HStack(alignment: .center, spacing: 8) {
                             RepoLink(
                                 text: "\(pr.repository)#\(pr.number)",
@@ -40,12 +47,6 @@ struct PullRequestRow: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if !pr.checks.isEmpty {
-                        CheckSummary(checks: pr.checks)
-                    }
-                    if !pr.reviewers.isEmpty {
-                        ReviewerStack(reviewers: pr.reviewers, rowHovered: hovering)
-                    }
                 }
                 .contentShape(Rectangle())
                 .onTapGesture {
@@ -105,7 +106,7 @@ struct IssueRow: View {
 
     var body: some View {
         HoverRow { hovering in
-            HStack(alignment: .center, spacing: Metrics.glyphTextGap) {
+            HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
                 rowGlyph("smallcircle.filled.circle", style: AnyShapeStyle(Color.textSecondary))
                 VStack(alignment: .leading, spacing: 3) {
                     titleText(issue.title)
@@ -120,7 +121,6 @@ struct IssueRow: View {
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -195,6 +195,9 @@ struct ReviewerStack: View {
                     .padding(.leading, 8)
             }
         }
+        // アバター(20px)がタイトル行の高さを押し広げないよう、レイアウト高を
+        // タイトル1行(14pt≈18px)に固定する。はみ出しは上下1pxずつ余白へ逃がす
+        .frame(height: 18)
     }
 }
 

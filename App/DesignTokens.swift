@@ -111,7 +111,7 @@ extension Color {
     // 半歩濃くした。system色より濃いが「ほぼ黒に薄く沈んだ段」に収まる)
     /// 主役(primary相当)。行タイトル・チャンネル名など。真っ黒(=`Color.primary`)は
     /// 一覧に対して重すぎるので半歩落とす(2026-08-03ユーザー要望)
-    static let textPrimary = Color.primary.opacity(0.87)
+    static let textPrimary = Color.primary.opacity(0.92)
     /// 副(secondary相当)。構造見出し・グリフのsuccess/pending・メタの一部・チップ本文
     static let textSecondary = Color.primary.opacity(0.72)
     /// 注釈(tertiary相当)。CI未実行グリフ・相対時刻・コメント抜粋
