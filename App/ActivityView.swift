@@ -164,17 +164,17 @@ struct ActivityRow: View {
     var body: some View {
         let event = entry.event
         let repoLabel = event.number.map { "\(event.repository)#\($0)" } ?? event.repository
-        let queryNameParts: [Text] = entry.queryNames.map { metaText($0) }
         return HoverRow { hovering in
             HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
                 glyph(event)
                 VStack(alignment: .leading, spacing: 3) {
-                    // 1行目: 種別ラベル(左)+ 発生時刻(右)。時刻を右上に置くことで
-                    // 各イベントの開始位置が視覚的に読み取りやすくなる(2026-08-03ユーザー要望)
+                    // 1行目: 種別ラベル + `·` + クエリ名(左)+ 発生時刻(右)。
+                    // 種別とクエリを一組にまとめることで、その行が「どのイベントか」を
+                    // 一目で示す(2026-08-03: クエリ名をメタ行から1行目へ)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(Self.kindLabel(event))
-                            .font(.annotationStrong)
-                            .foregroundStyle(Color.textSecondary)
+                        kindAndQueryText(event)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                         Spacer(minLength: 6)
                         relativeTimeText(event.occurredAt)
                     }
@@ -187,12 +187,24 @@ struct ActivityRow: View {
                     }
                     metaLine(
                         RepoLink(text: repoLabel, url: event.url, rowHovered: hovering),
-                        rest: queryNameParts
+                        rest: []
                     )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    /// 「種別 · クエリ名 · クエリ名」を1つのTextとして組み立てる。区切りは`·`(quaternary)
+    private func kindAndQueryText(_ event: TimelineEvent) -> Text {
+        var result = Text(Self.kindLabel(event))
+            .font(.annotationStrong)
+            .foregroundStyle(Color.textSecondary)
+        let sep = Text(" · ").foregroundStyle(Color.textQuaternary)
+        for name in entry.queryNames {
+            result = result + sep + metaText(name)
+        }
+        return result
     }
 
     /// 彩色は既存方針(色=要行動)に従う: CI失敗=赤、要修正=橙、承認=緑、他は灰(textSecondary)。
