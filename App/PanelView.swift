@@ -60,8 +60,13 @@ struct PanelView: View {
                         }
                     rightColumn
                 }
+                // 上端も chrome の帯で囲む(右・下と対称。カードもサイドバーも
+                // ここで一緒に押し下がるので、両ヘッダ("クエリ" と ChannelNameHeader)は
+                // 同じ y 位置から始まる)
+                .padding(.top, Metrics.cardInset)
                 // ScrollViewの理想高さは0になるため固定高さが必要
-                // (コンテンツが自己サイズを決め、パネルのフレームがそれに追従する)
+                // (コンテンツが自己サイズを決め、パネルのフレームがそれに追従する)。
+                // 上のcardInsetは frame の内側に入るため、パネル全体の高さは contentHeight のまま
                 .frame(height: Metrics.contentHeight)
             }
             if let queryID = editingQueryID {
