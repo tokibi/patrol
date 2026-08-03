@@ -1,7 +1,7 @@
 APP_NAME := GHMenubar
 APP_PATH := build/Build/Products/Debug/$(APP_NAME).app
 
-.PHONY: help gen build test run stop restart clean monitor
+.PHONY: help gen build test run stop restart clean monitor snap
 
 help: ## この一覧を表示
 	@awk 'BEGIN { FS = ":.*## " } /^[a-zA-Z_-]+:.*## / { printf "  %-8s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -32,3 +32,6 @@ clean: ## build ディレクトリを削除
 
 monitor: ## CPU 張り付きを監視して sample を採取
 	./scripts/freeze-monitor.sh
+
+snap: ## パネル内容を build/panel.png に保存(DEBUGビルドのフック経由)
+	./scripts/snap.sh
