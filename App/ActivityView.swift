@@ -236,17 +236,17 @@ struct ActivityRow: View {
         }
     }
 
-    /// イベント種別の日本語ラベル。**動詞のみ**(件数や誰かはkindDetailで補足)。
-    /// 「CI失敗」→「失敗」・「CI回復」→「復旧」で"CI"は落とす(2026-08-03ユーザー要望)。
+    /// イベント種別の日本語ラベル。macOS通知(Notifier)の文言と揃える(2026-08-03:
+    /// 「失敗・復旧」だけでは何が起きたか読み取れず、Notifierとの表記統一もユーザー要望)。
     /// 通知由来(レガシー)は主要reasonに専用ラベル、その他は「通知」
     static func kindLabel(_ event: TimelineEvent) -> String {
         switch event.kind {
         case .newMatch: "追加"
-        case .ciFailed: "失敗"
-        case .ciRecovered: "復旧"
-        case .reviewApproved: "承認"
+        case .ciFailed: "CI失敗"
+        case .ciRecovered: "CI回復"
+        case .reviewApproved: "承認されました"
         case .changesRequested: "修正リクエスト"
-        case .newComment: "コメント"
+        case .newComment: "新しいコメント"
         case .notification:
             switch event.reason {
             case "mention", "team_mention": "メンション"
