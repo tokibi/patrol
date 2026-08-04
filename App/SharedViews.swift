@@ -108,12 +108,39 @@ struct FooterIconButton: View {
 
 // MARK: - テキスト部品
 
-/// 行タイトル。日本語タイトルは文末に要点が来ることが多いので2行まで許容する
-func titleText(_ title: String, dimmed: Bool = false) -> some View {
-    Text(title)
-        .font(.rowTitle)
-        .foregroundStyle(dimmed ? AnyShapeStyle(Color.textSecondary) : AnyShapeStyle(Color.textPrimary))
-        .lineLimit(2)
+/// 行タイトル(PR/Issue/Activity)。URLを持てば `RepoLink` と同じ流儀で
+/// クリック可能なリンクになる: テキストホバーで下線+ポインタカーソル、
+/// クリックで `NSWorkspace.shared.open`。URLなし(呼び側が nil を渡した場合)は
+/// 単なるテキストとしてふるまう。日本語タイトルは文末に要点が来ることが多いので
+/// 2行まで許容する
+struct TitleLink: View {
+    let text: String
+    let url: URL?
+    /// Draft PR などタイトルを一段沈める場合に true
+    var dimmed: Bool = false
+
+    @State private var isTextHovered = false
+
+    var body: some View {
+        Text(text)
+            .font(.rowTitle)
+            .foregroundStyle(dimmed ? AnyShapeStyle(Color.textSecondary) : AnyShapeStyle(Color.textPrimary))
+            .underline(isTextHovered && url != nil)
+            .lineLimit(2)
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                guard url != nil else { return }
+                isTextHovered = hovering
+                if hovering {
+                    NSCursor.pointingHand.push()
+                } else {
+                    NSCursor.pop()
+                }
+            }
+            .onTapGesture {
+                if let url { NSWorkspace.shared.open(url) }
+            }
+    }
 }
 
 /// メタ行: 左端のRepoLink(クリック可能な `repo#number`)+ `·` 区切りの残りパーツ。

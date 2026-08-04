@@ -23,7 +23,7 @@ struct PullRequestRow: View {
                     leadingGlyph(hovering: hovering)
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
-                            titleText(pr.title, dimmed: pr.isDraft)
+                            TitleLink(text: pr.title, url: pr.url, dimmed: pr.isDraft)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             if !pr.reviewers.isEmpty {
                                 ReviewerStack(reviewers: pr.reviewers, rowHovered: hovering)
@@ -115,7 +115,7 @@ struct IssueRow: View {
             HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
                 rowGlyph("smallcircle.filled.circle", style: AnyShapeStyle(Color.textSecondary))
                 VStack(alignment: .leading, spacing: 3) {
-                    titleText(issue.title)
+                    TitleLink(text: issue.title, url: issue.url)
                     HStack(alignment: .center, spacing: 8) {
                         RepoLink(
                             text: "\(issue.repository)#\(issue.number)",

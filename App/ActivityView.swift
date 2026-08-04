@@ -199,7 +199,7 @@ struct ActivityRow: View {
                 // 2行目以降はグリフ列の右へ寄せる(タイトル・抜粋・メタが1行目のテキストと
                 // 縦揃いする)。インデント幅 = グリフ列 + テキストとの間隔
                 Group {
-                    titleText(event.title)
+                    TitleLink(text: event.title, url: event.url)
                     if let excerpt = event.commentExcerpt, !excerpt.isEmpty {
                         Text("\(event.commentAuthor.map { "\($0): " } ?? "")\(excerpt)")
                             .font(.annotation)
