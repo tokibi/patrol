@@ -18,11 +18,11 @@ struct CheckSummary: View {
     /// 成功・失敗は素のグリフ(小さくても潰れない)、他は一覧と同じ円形
     private var segments: [(symbol: String, count: Int)] {
         let pairs: [(PullRequest.Check.State, String)] = [
-            (.failure, "xmark"),
-            (.pending, "circle.dotted"),
-            (.cancelled, "stop.circle"),
-            (.success, "checkmark"),
-            (.skipped, "minus.circle"),
+            (.failure, Glyph.CISummary.failure),
+            (.pending, Glyph.CI.pending),
+            (.cancelled, Glyph.CI.cancelled),
+            (.success, Glyph.CISummary.success),
+            (.skipped, Glyph.CI.skipped),
         ]
         return pairs.compactMap { state, symbol in
             let count = checks.count { $0.state == state }
@@ -145,7 +145,7 @@ struct CheckRow: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 0)
-            Image(systemName: "arrow.up.right")
+            Image(systemName: Glyph.externalLink)
                 .font(.linkOutGlyph)
                 .foregroundStyle(Color.textTertiary)
                 .opacity(showsOpenIcon ? 1 : 0)
@@ -158,11 +158,11 @@ struct CheckRow: View {
     /// スキップは横棒(minus) — 斜線(slash)は小サイズで成功のチェックと紛れる
     private var stateSymbol: String {
         switch check.state {
-        case .success: "checkmark.circle"
-        case .failure: "xmark.circle.fill"
-        case .pending: "circle.dotted"
-        case .skipped: "minus.circle"
-        case .cancelled: "stop.circle"
+        case .success: Glyph.CI.success
+        case .failure: Glyph.CI.failure
+        case .pending: Glyph.CI.pending
+        case .skipped: Glyph.CI.skipped
+        case .cancelled: Glyph.CI.cancelled
         }
     }
 
@@ -196,7 +196,7 @@ struct CheckListMoreRow: View {
                     .font(.supportText)
                     .foregroundStyle(Color.textSecondary)
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right")
+                Image(systemName: Glyph.externalLink)
                     .font(.linkOutGlyph)
                     .foregroundStyle(Color.textTertiary)
                     .opacity(isHovering ? 1 : 0)

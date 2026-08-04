@@ -88,21 +88,22 @@ struct PullRequestRow: View {
             // フォントは`.rowGlyph`(14pt regular)に完全に揃える — semiboldにすると
             // chevronの細い線が太って周辺のcircleグリフより大きく見える
             rowGlyph(
-                isChecksExpanded ? "chevron.down" : "chevron.right",
+                isChecksExpanded ? Glyph.Chevron.open : Glyph.Chevron.closed,
                 style: AnyShapeStyle(Color.textSecondary)
             )
         } else {
             switch pr.ciState {
             case .failure, .error:
-                // パレットレンダ: × は critical、円背景は同色の薄い面。バッジ風の柔らかい存在感で、
-                // グリフだけで「失敗」を主張しすぎないようにする(2026-08-03ユーザー要望)
-                rowGlyph("xmark.circle.fill", primary: Color.criticalStrong, secondary: Color.critical.opacity(0.28))
+                // 塗り円+背景色の×抜き。check一覧の失敗グリフと同じ描画に揃える
+                // (集約=行頭、内訳=check一覧で文法を共有する)。critical はくすませた
+                // 柔らかい赤なので、一覧の中で刺さりすぎない
+                rowGlyph(Glyph.CI.failure, style: AnyShapeStyle(Color.critical))
             case .success:
-                rowGlyph("checkmark.circle", style: AnyShapeStyle(Color.textSecondary))
+                rowGlyph(Glyph.CI.success, style: AnyShapeStyle(Color.textSecondary))
             case .pending, .expected:
-                rowGlyph("circle.dotted", style: AnyShapeStyle(Color.textSecondary))
+                rowGlyph(Glyph.CI.pending, style: AnyShapeStyle(Color.textSecondary))
             case .none:
-                rowGlyph("circle", style: AnyShapeStyle(Color.textTertiary))
+                rowGlyph(Glyph.CI.notRun, style: AnyShapeStyle(Color.textTertiary))
             }
         }
     }
@@ -115,7 +116,7 @@ struct IssueRow: View {
     var body: some View {
         HoverRow { hovering in
             HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
-                rowGlyph("smallcircle.filled.circle", style: AnyShapeStyle(Color.textSecondary))
+                rowGlyph(Glyph.issue, style: AnyShapeStyle(Color.textSecondary))
                 VStack(alignment: .leading, spacing: 3) {
                     TitleLink(text: issue.title, url: issue.url)
                     HStack(alignment: .center, spacing: 8) {

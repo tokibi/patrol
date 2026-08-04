@@ -224,18 +224,18 @@ struct ActivityRow: View {
     private func glyph(_ event: TimelineEvent) -> some View {
         switch event.kind {
         case .newMatch:
-            rowGlyph("plus.circle", style: AnyShapeStyle(Color.textSecondary))
+            rowGlyph(Glyph.Event.newMatch, style: AnyShapeStyle(Color.textSecondary))
         case .ciFailed:
-            // ItemRowsのfailureグリフと同じパレットバッジで揃える
-            rowGlyph("xmark.circle.fill", primary: Color.criticalStrong, secondary: Color.critical.opacity(0.28))
+            // ItemRowsのfailureグリフと揃える(塗り円+背景色の×抜き、色は critical)
+            rowGlyph(Glyph.CI.failure, style: AnyShapeStyle(Color.critical))
         case .ciRecovered:
-            rowGlyph("checkmark.circle", style: AnyShapeStyle(Color.textSecondary))
+            rowGlyph(Glyph.CI.success, style: AnyShapeStyle(Color.textSecondary))
         case .reviewApproved:
-            rowGlyph("checkmark.seal", style: AnyShapeStyle(Color.positive))
+            rowGlyph(Glyph.Event.reviewApproved, style: AnyShapeStyle(Color.positive))
         case .changesRequested:
-            rowGlyph("exclamationmark.bubble", style: AnyShapeStyle(Color.caution))
+            rowGlyph(Glyph.Event.changesRequested, style: AnyShapeStyle(Color.caution))
         case .newComment:
-            rowGlyph("bubble.left", style: AnyShapeStyle(Color.textSecondary))
+            rowGlyph(Glyph.Event.newComment, style: AnyShapeStyle(Color.textSecondary))
         case .notification:
             rowGlyph(Self.reasonSymbol(event.reason ?? ""), style: AnyShapeStyle(Color.textSecondary))
         }

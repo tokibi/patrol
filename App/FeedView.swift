@@ -221,7 +221,7 @@ struct QueryGroup: View {
     private var header: some View {
         HStack(spacing: 6) {
             // 行グリフと同じ幅の列に載せて、開閉シェブロンとCIアイコンの中心を縦に揃える
-            Image(systemName: "chevron.right")
+            Image(systemName: Glyph.Chevron.closed)
                 .font(.sectionChevron)
                 .foregroundStyle(Color.textTertiary)
                 .rotationEffect(isCollapsed ? .zero : .degrees(90))
@@ -244,7 +244,7 @@ struct QueryGroup: View {
             if failCount > 0 {
                 Button(action: onJumpToFirstFailure) {
                     HeaderBadge(
-                        symbol: "xmark",
+                        symbol: Glyph.CISummary.failure,
                         text: "\(failCount)",
                         foreground: AnyShapeStyle(Color.criticalStrong)
                     )

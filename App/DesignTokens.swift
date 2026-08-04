@@ -68,6 +68,46 @@ extension Font {
     static let linkOutGlyph = Font.system(size: 10, weight: .semibold)
 }
 
+// MARK: - グリフ名(意味を持つSFシンボル。同じ意味は同じ名前で参照する)
+// トークン化するのは意味が複数箇所で再利用される状態・種別グリフのみ。設定画面の
+// pencil・trash・gearshapeのような一回きりのUI操作アイコンは各所の実測値として残す。
+
+enum Glyph {
+    /// CI/checkの状態(行頭CIグリフ・check一覧・ciFailedアクティビティで共通)。
+    /// 意味を持つ色は失敗の赤のみ、他はグレー階層に沈める(色=要行動の原則)
+    enum CI {
+        static let failure = "xmark.circle.fill"
+        static let success = "checkmark.circle"
+        static let pending = "circle.dotted"
+        static let cancelled = "stop.circle"
+        static let skipped = "minus.circle"
+        /// CI未実行(空円)。空白だとグリフ列が欠けて行の頭が揃わない
+        static let notRun = "circle"
+    }
+    /// checkサマリの短形。件数と対で密度を稼ぐため、failure/successは円なし。
+    /// pending/cancelled/skippedは`CI`と同じ形を再利用する
+    enum CISummary {
+        static let failure = "xmark"
+        static let success = "checkmark"
+    }
+    /// 開閉シェブロン(閉=右向き→開=下向き。クエリ見出し・PR行の展開で共通の言語)
+    enum Chevron {
+        static let closed = "chevron.right"
+        static let open = "chevron.down"
+    }
+    /// アクティビティのイベント種別
+    enum Event {
+        static let newMatch = "plus.circle"
+        static let reviewApproved = "checkmark.seal"
+        static let changesRequested = "exclamationmark.bubble"
+        static let newComment = "bubble.left"
+    }
+    /// アイテム種別: Issue(PRは行の情報構造で示すのでグリフは持たない)
+    static let issue = "smallcircle.filled.circle"
+    /// 外部リンクを開く合図(行末hoverで出る)
+    static let externalLink = "arrow.up.right"
+}
+
 // MARK: - 色(彩色は「色=要行動」の3色のみ。ほかはグレー階層とホバー面)
 
 extension Color {
