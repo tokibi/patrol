@@ -134,12 +134,11 @@ func metaLine<Link: View>(_ link: Link, rest: [Text]) -> some View {
 }
 
 /// メタ行の左端に置く**外部リンク付きテキスト**。行全体のクリックは廃止したため、
-/// リンクへの入口はこの部品に集約する(2026-07-31):
-/// - 行ホバー中は右横に外部リンクアイコン(`arrow.up.right`、textTertiary)を出す。
-///   出し入れは**不透明度**で行い、非ホバー時もアイコン分の幅を確保する(2026-08-04:
-///   ラベル/Draft注記など右隣要素の横シフトを止める。以前は `·` 区切りとの兼ね合いで
-///   条件付きレンダにしていたが、メタ行から `·` を廃した後は幅確保が正解)
-/// - テキスト自体をホバーすると下線+ポインタカーソル、クリックでURLを開く
+/// リンクへの入口はこの部品に集約する:
+/// - テキストをホバーすると下線+ポインタカーソル、クリックでURLを開く
+/// (2026-08-04: 行ホバー時の `arrow.up.right` アイコンは撤去。リンクである
+///  ことはテキストホバー時の下線+カーソルで十分伝わる。右隣の要素が横に
+///  ズレる要因も同時に消える。`rowHovered` 引数は互換のため残置)
 struct RepoLink: View {
     let text: String
     let url: URL?
@@ -148,29 +147,23 @@ struct RepoLink: View {
     @State private var isTextHovered = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text(text)
-                .font(.annotation)
-                .foregroundStyle(Color.textSecondary)
-                .underline(isTextHovered && url != nil)
-                .contentShape(Rectangle())
-                .onHover { hovering in
-                    guard url != nil else { return }
-                    isTextHovered = hovering
-                    if hovering {
-                        NSCursor.pointingHand.push()
-                    } else {
-                        NSCursor.pop()
-                    }
+        Text(text)
+            .font(.annotation)
+            .foregroundStyle(Color.textSecondary)
+            .underline(isTextHovered && url != nil)
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                guard url != nil else { return }
+                isTextHovered = hovering
+                if hovering {
+                    NSCursor.pointingHand.push()
+                } else {
+                    NSCursor.pop()
                 }
-                .onTapGesture {
-                    if let url { NSWorkspace.shared.open(url) }
-                }
-            Image(systemName: "arrow.up.right")
-                .font(.linkOutGlyph)
-                .foregroundStyle(Color.textTertiary)
-                .opacity(rowHovered && url != nil ? 1 : 0)
-        }
+            }
+            .onTapGesture {
+                if let url { NSWorkspace.shared.open(url) }
+            }
     }
 }
 
