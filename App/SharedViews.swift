@@ -136,7 +136,9 @@ func metaLine<Link: View>(_ link: Link, rest: [Text]) -> some View {
 /// メタ行の左端に置く**外部リンク付きテキスト**。行全体のクリックは廃止したため、
 /// リンクへの入口はこの部品に集約する(2026-07-31):
 /// - 行ホバー中は右横に外部リンクアイコン(`arrow.up.right`、textTertiary)を出す。
-///   出し入れは不透明度で行う(幅は常に確保。中身が横にズレるのを防ぐ)
+///   出し入れは**不透明度**で行い、非ホバー時もアイコン分の幅を確保する(2026-08-04:
+///   ラベル/Draft注記など右隣要素の横シフトを止める。以前は `·` 区切りとの兼ね合いで
+///   条件付きレンダにしていたが、メタ行から `·` を廃した後は幅確保が正解)
 /// - テキスト自体をホバーすると下線+ポインタカーソル、クリックでURLを開く
 struct RepoLink: View {
     let text: String
@@ -164,13 +166,10 @@ struct RepoLink: View {
                 .onTapGesture {
                     if let url { NSWorkspace.shared.open(url) }
                 }
-            // 非ホバー時は幅を確保しない(不透明度で消すと `·` との間隙が広く残る)。
-            // 出現時のわずかな横シフトは許容する
-            if rowHovered, url != nil {
-                Image(systemName: "arrow.up.right")
-                    .font(.linkOutGlyph)
-                    .foregroundStyle(Color.textTertiary)
-            }
+            Image(systemName: "arrow.up.right")
+                .font(.linkOutGlyph)
+                .foregroundStyle(Color.textTertiary)
+                .opacity(rowHovered && url != nil ? 1 : 0)
         }
     }
 }
