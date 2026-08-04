@@ -23,8 +23,10 @@ struct PullRequestRow: View {
                     leadingGlyph(hovering: hovering)
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
+                            // タイトルは自身の描画幅までしか伸ばさない(TitleLinkのホバー面が
+                            // 2行目の空白まで漏れないように)。右クラスターはSpacerで押す
                             TitleLink(text: pr.title, url: pr.url, dimmed: pr.isDraft)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Spacer(minLength: 0)
                             if !pr.reviewers.isEmpty {
                                 ReviewerStack(reviewers: pr.reviewers, rowHovered: hovering)
                             }

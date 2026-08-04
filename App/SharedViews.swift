@@ -122,12 +122,15 @@ struct TitleLink: View {
     @State private var isTextHovered = false
 
     var body: some View {
+        // contentShape は敢えて指定しない: 呼び出し側で `.frame(maxWidth: .infinity)`
+        // でタイトルの枠を右に伸ばしているため、Rectangle を敷くと 2 行目の右側の
+        // 空白まで反応してしまう(2026-08-04ユーザー指摘)。指定なしなら SwiftUI Text の
+        // 既定に任せ、文字グリフの外にはホバー・タップが漏れない
         Text(text)
             .font(.rowTitle)
             .foregroundStyle(dimmed ? AnyShapeStyle(Color.textSecondary) : AnyShapeStyle(Color.textPrimary))
             .underline(isTextHovered && url != nil)
             .lineLimit(2)
-            .contentShape(Rectangle())
             .onHover { hovering in
                 guard url != nil else { return }
                 isTextHovered = hovering
