@@ -33,23 +33,26 @@ public final class AppState {
     /// 生の保存値なので削除済みチャンネルを指し得る。表示側は `effectiveSelectedChannelID` を使う
     public private(set) var selectedChannelID: UUID?
 
-    /// チャンネル選択を更新して永続化する。存在しないid・nilはデフォルトチャンネルへ寄せる
+    /// チャンネル選択を更新して永続化する。存在しないid・nilは先頭のチャンネルへ寄せる
+    /// (チャンネルが1つも無ければ未選択に戻す)
     public func setSelectedChannel(_ id: UUID?) {
-        let resolved: UUID = if let id, channels.contains(where: { $0.id == id }) {
+        let resolved: UUID? = if let id, channels.contains(where: { $0.id == id }) {
             id
         } else {
-            ChannelConfig.defaultChannel.id
+            channels.first?.id
         }
         selectedChannelID = resolved
-        defaults.set(resolved.uuidString, forKey: Self.selectedChannelKey)
+        defaults.set(resolved?.uuidString, forKey: Self.selectedChannelKey)
     }
 
-    /// 表示スコープの実効チャンネルid。未選択・削除済み参照はデフォルトチャンネルに読み替える
+    /// 表示スコープの実効チャンネルid。未選択・削除済み参照は先頭のチャンネルに読み替える。
+    /// チャンネルが1つも無いときはどのチャンネルとも一致しない番兵(デフォルトチャンネルのid)を
+    /// 返し、参照側の照合・絞り込みは自然に空へ落ちる(サイドバー無選択・フィード空・件数0)
     public var effectiveSelectedChannelID: UUID {
         if let id = selectedChannelID, channels.contains(where: { $0.id == id }) {
             return id
         }
-        return ChannelConfig.defaultChannel.id
+        return channels.first?.id ?? ChannelConfig.defaultChannel.id
     }
 
     /// 指定チャンネル所属のクエリ(保存順を保つ)

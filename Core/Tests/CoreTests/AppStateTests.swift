@@ -125,15 +125,28 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(AppState(defaults: defaults).selectedChannelID, visible.id, "選択は起動間で保持される")
     }
 
-    func testSetSelectedChannelFallsBackToDefaultForUnknownOrNilID() {
+    func testSetSelectedChannelFallsBackToFirstForUnknownOrNilID() {
         let state = AppState(defaults: makeDefaults())
         state.channels = [visible, .defaultChannel]
 
         state.setSelectedChannel(UUID())
-        XCTAssertEqual(state.selectedChannelID, ChannelConfig.defaultChannel.id, "存在しないIDはdefaultへ寄せる")
+        XCTAssertEqual(state.selectedChannelID, visible.id, "存在しないIDは先頭チャンネルへ寄せる")
 
         state.setSelectedChannel(nil)
-        XCTAssertEqual(state.selectedChannelID, ChannelConfig.defaultChannel.id, "nilはdefault扱い")
+        XCTAssertEqual(state.selectedChannelID, visible.id, "nilも先頭チャンネル扱い")
+    }
+
+    func testSetSelectedChannelClearsSelectionWhenNoChannels() {
+        let defaults = makeDefaults()
+        let state = AppState(defaults: defaults)
+        state.channels = [visible]
+        state.setSelectedChannel(visible.id)
+
+        state.channels = [] // 全チャンネルが削除された
+        state.setSelectedChannel(visible.id)
+
+        XCTAssertNil(state.selectedChannelID, "チャンネル0件では未選択に戻す")
+        XCTAssertNil(AppState(defaults: defaults).selectedChannelID, "未選択も起動間で保持される")
     }
 
     func testEffectiveSelectedChannelIDFallsBackWhenSelectionWasDeleted() {
@@ -146,11 +159,20 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(state.effectiveSelectedChannelID, ChannelConfig.defaultChannel.id)
     }
 
-    func testEffectiveSelectedChannelIDIsDefaultWhenNothingSelected() {
+    func testEffectiveSelectedChannelIDIsFirstWhenNothingSelected() {
         let state = AppState(defaults: makeDefaults())
         state.channels = [visible, .defaultChannel]
 
+        XCTAssertEqual(state.effectiveSelectedChannelID, visible.id, "未選択は先頭チャンネルに読み替える")
+    }
+
+    func testEffectiveSelectedChannelIDMatchesNoChannelWhenChannelsEmpty() {
+        let state = AppState(defaults: makeDefaults())
+        state.channels = []
+
+        // 0件では番兵idが返り、どのチャンネル照合・クエリ絞り込みにも一致しない
         XCTAssertEqual(state.effectiveSelectedChannelID, ChannelConfig.defaultChannel.id)
+        XCTAssertEqual(state.queryConfigs(inChannel: state.effectiveSelectedChannelID), [])
     }
 
     func testFilterConfigsInChannelPreservesStoredOrder() {

@@ -56,7 +56,9 @@ public struct ChannelConfig: Equatable, Identifiable, Sendable, Codable {
         )
     }
 
-    /// 削除できないデフォルトチャンネル。「チャンネルは常に1つ以上」の不変条件を担う
+    /// 初回起動でシードされる規定チャンネル。シード後は普通のチャンネルとして扱い、
+    /// 削除したら復活しない(チャンネル0件も許容する。選択の読み替え先が無いときの
+    /// 番兵idとしても使う — AppState.effectiveSelectedChannelID参照)
     public static let defaultChannel = ChannelConfig(
         id: UUID(uuidString: "5C7A11E1-0000-4000-8000-000000000001")!,
         name: "デフォルト",
@@ -65,8 +67,7 @@ public struct ChannelConfig: Equatable, Identifiable, Sendable, Codable {
     )
 
     /// 「通知なし」規定チャンネル。アプリ内で見るだけで通知は要らないクエリの受け皿
-    /// (旧「未所属」の移行先)。デフォルトチャンネルと違い普通のチャンネルとして扱う:
-    /// 補完は初回シードの一度だけで、ユーザーが削除したら復活しない。
+    /// (旧「未所属」の移行先)。補完は初回シードの一度だけで、ユーザーが削除したら復活しない。
     public static let mutedChannel = ChannelConfig(
         id: UUID(uuidString: "5C7A11E1-0000-4000-8000-000000000002")!,
         name: "通知なし",
@@ -88,17 +89,18 @@ public final class ChannelConfigStore {
     /// 「通知なし」チャンネルをシード済みか。一度だけ補完し、以後は削除を尊重する
     private static let mutedSeededKey = "channels.v1.mutedSeeded"
 
-    /// 不変条件を正規化で保証する: デフォルトチャンネルが無ければ先頭に補完し、
-    /// メニューバー表示がオンのチャンネルが1つも無ければデフォルトチャンネルをオンに直す。
-    /// 「通知なし」チャンネルは一度だけ末尾にシードする(削除可能なので毎回は補完しない)。
+    /// 規定チャンネルの補完はどちらも一度だけ: デフォルトチャンネルは保存データが無い初回に、
+    /// 「通知なし」チャンネルは初回シードフラグで末尾に入れる。以後はどちらも削除を尊重し、
+    /// チャンネル0件・全チャンネル非表示も許容する(メニューバーはバッジ対象が無いときの
+    /// フォールバックアイコンが到達性を守る — MenuBarLabel.render参照)。
     public func load() -> [ChannelConfig] {
         var channels: [ChannelConfig] = []
-        if let data = defaults.data(forKey: Self.key),
-           let decoded = try? JSONDecoder().decode([ChannelConfig].self, from: data) {
+        let stored = defaults.data(forKey: Self.key)
+        if let stored, let decoded = try? JSONDecoder().decode([ChannelConfig].self, from: stored) {
             channels = decoded
         }
-        if !channels.contains(where: { $0.id == ChannelConfig.defaultChannel.id }) {
-            channels.insert(.defaultChannel, at: 0)
+        if stored == nil {
+            channels = [.defaultChannel]
         }
         if !defaults.bool(forKey: Self.mutedSeededKey) {
             if !channels.contains(where: { $0.id == ChannelConfig.mutedChannel.id }) {
@@ -108,10 +110,6 @@ public final class ChannelConfigStore {
             // この場で永続化する
             save(channels)
             defaults.set(true, forKey: Self.mutedSeededKey)
-        }
-        if !channels.contains(where: \.showsInMenuBar),
-           let index = channels.firstIndex(where: { $0.id == ChannelConfig.defaultChannel.id }) {
-            channels[index].showsInMenuBar = true
         }
         return channels
     }

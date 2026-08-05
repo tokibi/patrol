@@ -35,7 +35,9 @@ struct FeedView: View {
                         .queryConfigs(inChannel: state.effectiveSelectedChannelID)
                         .filter(\.isVisible)
                     if visibleConfigs.isEmpty {
-                        Text("表示中のクエリがありません(チャンネル行の+で追加できます)")
+                        Text(state.channels.isEmpty
+                            ? "チャンネルがありません(サイドバー上部の+で追加できます)"
+                            : "表示中のクエリがありません(チャンネル行の+で追加できます)")
                             .font(.annotation)
                             .foregroundStyle(Color.textTertiary)
                             .padding(12)

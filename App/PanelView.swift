@@ -496,7 +496,8 @@ struct InlineQueryEditor: View {
 
 /// storeを直接編集するインライン版チャンネルエディタ(サイドバーのチャンネル行⚙・
 /// 見出し「+」から開く。チャンネル設定の唯一の入口)。削除はクエリエディタと同じ
-/// 2段階確認で、デフォルトチャンネルと最後の表示チャンネルは削除できない。
+/// 2段階確認。どのチャンネルも削除でき、0件も許容する(所属クエリは未所属に落ち、
+/// メニューバーはフォールバックアイコンになる)。
 struct InlineChannelEditor: View {
     let channelID: UUID
     /// 保存のたびに呼ばれる(親がメニューバーのセグメント・サイドバーへ即反映する)
@@ -526,17 +527,14 @@ struct InlineChannelEditor: View {
     }
 
     private func editor(at index: Int) -> some View {
-        let channel = channels[index]
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             Form {
                 Section {
                     TextField("名前", text: $channels[index].name)
                     LabeledContent("アイコン") {
                         SymbolPalettePicker(selection: $channels[index].symbolName)
                     }
-                    // 表示オンが最後の1チャンネルならオフを塞ぐ(不変条件はstore側でも正規化される)
                     Toggle("メニューバーに表示", isOn: $channels[index].showsInMenuBar)
-                        .disabled(isLastVisibleChannel(channel))
                     Toggle("新しくマッチしたら通知", isOn: $channels[index].notifyOnNewMatch)
                     Toggle("チェック失敗・回復で通知", isOn: $channels[index].notifyOnCIChange)
                     Toggle("承認・要修正で通知", isOn: $channels[index].notifyOnReviewDecision)
@@ -545,19 +543,16 @@ struct InlineChannelEditor: View {
             }
             .formStyle(.grouped)
             HStack {
-                if channel.id != ChannelConfig.defaultChannel.id {
-                    // 誤操作防止の2段階確認(confirmationDialogは枠なしパネル内で不安定)
-                    Button(confirmingDelete ? "本当に削除する" : "削除...", role: .destructive) {
-                        if confirmingDelete {
-                            deleteChannel()
-                        } else {
-                            confirmingDelete = true
-                        }
+                // 誤操作防止の2段階確認(confirmationDialogは枠なしパネル内で不安定)
+                Button(confirmingDelete ? "本当に削除する" : "削除...", role: .destructive) {
+                    if confirmingDelete {
+                        deleteChannel()
+                    } else {
+                        confirmingDelete = true
                     }
-                    .foregroundStyle(.red)
-                    .disabled(isLastVisibleChannel(channel))
-                    .help("このチャンネルを削除(所属クエリは未所属になります)")
                 }
+                .foregroundStyle(.red)
+                .help("このチャンネルを削除(所属クエリは未所属になります)")
                 Spacer()
                 Button("完了") { onDone() }
                     .keyboardShortcut(.defaultAction)
@@ -572,10 +567,5 @@ struct InlineChannelEditor: View {
         store.save(channels)
         onChanged()
         onDone()
-    }
-
-    /// 表示オンが最後の1つのチャンネルか(削除を塞ぐ。不変条件はstore側でも正規化される)
-    private func isLastVisibleChannel(_ channel: ChannelConfig) -> Bool {
-        channel.showsInMenuBar && channels.filter(\.showsInMenuBar).count == 1
     }
 }

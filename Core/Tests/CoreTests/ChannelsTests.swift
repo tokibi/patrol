@@ -101,16 +101,25 @@ final class ChannelConfigStoreTests: XCTestCase {
         XCTAssertEqual(store.load(), channels, "並び順(=メニューバーのセグメント順)が保存される。シードは既存のmutedChannelを動かさない")
     }
 
-    func testLoadInsertsMissingDefaultChannelAtHead() {
+    func testDeletedDefaultChannelIsNotResurrected() {
         let store = ChannelConfigStore(defaults: defaults)
         let custom = TestData.channel()
 
-        store.save([custom])
+        store.save([custom]) // デフォルトチャンネルが削除済みの保存データ
 
-        XCTAssertEqual(store.load(), [.defaultChannel, custom, .mutedChannel])
+        XCTAssertEqual(store.load(), [custom, .mutedChannel], "削除されたデフォルトチャンネルは復活しない")
     }
 
-    func testLoadForcesDefaultChannelVisibleWhenAllHidden() {
+    func testLoadAllowsEmptyChannels() {
+        let store = ChannelConfigStore(defaults: defaults)
+        _ = store.load() // シード(フラグが立つ)
+
+        store.save([]) // ユーザーが全チャンネルを削除
+
+        XCTAssertEqual(store.load(), [], "チャンネル0件は許容され、規定チャンネルは復活しない")
+    }
+
+    func testLoadKeepsAllChannelsHiddenAsSaved() {
         let store = ChannelConfigStore(defaults: defaults)
         var defaultChannel = ChannelConfig.defaultChannel
         defaultChannel.showsInMenuBar = false
@@ -119,8 +128,8 @@ final class ChannelConfigStoreTests: XCTestCase {
         store.save([defaultChannel, custom])
         let loaded = store.load()
 
-        XCTAssertTrue(loaded[0].showsInMenuBar, "表示オンが1つも無ければデフォルトチャンネルをオンに直す")
-        XCTAssertFalse(loaded[1].showsInMenuBar, "他のチャンネルの設定は変えない")
+        XCTAssertFalse(loaded[0].showsInMenuBar, "全チャンネル非表示も保存どおり(メニューバーはフォールバックアイコンが守る)")
+        XCTAssertFalse(loaded[1].showsInMenuBar)
     }
 
     func testChannelCodableRoundTrip() throws {
