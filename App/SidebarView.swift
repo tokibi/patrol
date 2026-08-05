@@ -10,6 +10,8 @@ struct SidebarView: View {
     let onToggleSettings: () -> Void
     /// チャンネル行の「+」。そのチャンネル所属でクエリを作成しエディタを開く(親が担う)
     let onAddQuery: (UUID) -> Void
+    /// チャンネル行の「⚙」。チャンネル設定ダイアログを開く(親が担う)
+    let onEditChannel: (UUID) -> Void
     let onEditQuery: (UUID) -> Void
     let onToggleVisibility: (UUID) -> Void
     /// クエリ行クリック。チャンネル切替・表示切替を伴うため親が担う
@@ -148,6 +150,10 @@ struct SidebarView: View {
                 onAddQuery: {
                     guard let channel = group.channel else { return }
                     onAddQuery(channel.id)
+                },
+                onEditChannel: {
+                    guard let channel = group.channel else { return }
+                    onEditChannel(channel.id)
                 }
             )
             .background(GeometryReader { geometry in
@@ -350,10 +356,10 @@ private struct SidebarRowFramePreference: PreferenceKey {
 }
 
 /// チャンネル行: サイドバー最上位の行。クリックで選択し、フィード・アクティビティの
-/// 表示スコープをそのチャンネルに切り替える。ホバーで右端に「+」(クエリ追加)と
-/// シェブロン(配下クエリの開閉)。折りたたみ中はシェブロンを非ホバーでも薄く残す
-/// (クエリ0件のチャンネルと見分けるため。クエリ行の眼アイコンと同じ流儀)。
-/// nilチャンネルは削除済みチャンネルを参照するクエリの受け皿(選択・追加は不可)。
+/// 表示スコープをそのチャンネルに切り替える。ホバーで右端に「⚙」(チャンネル設定)、
+/// 「+」(クエリ追加)、シェブロン(配下クエリの開閉)。折りたたみ中はシェブロンを
+/// 非ホバーでも薄く残す(クエリ0件のチャンネルと見分けるため。クエリ行の眼アイコンと同じ流儀)。
+/// nilチャンネルは削除済みチャンネルを参照するクエリの受け皿(選択・追加・設定は不可)。
 struct SidebarChannelRow: View {
     let channel: ChannelConfig?
     let isSelected: Bool
@@ -362,6 +368,7 @@ struct SidebarChannelRow: View {
     let onSelect: () -> Void
     let onToggleCollapse: () -> Void
     let onAddQuery: () -> Void
+    let onEditChannel: () -> Void
 
     @State private var isHovering = false
 
@@ -378,6 +385,17 @@ struct SidebarChannelRow: View {
                 .foregroundStyle(isSelected ? AnyShapeStyle(Color.textPrimary) : AnyShapeStyle(Color.textSecondary))
                 .lineLimit(1)
             Spacer(minLength: 4)
+            if isHovering, channel != nil {
+                // クエリ行の⚙(クエリ設定)と同じ位置取り: ホバー操作列の左端
+                Button(action: onEditChannel) {
+                    Image(systemName: "gearshape")
+                        .font(.inlineIcon)
+                        .foregroundStyle(Color.textSecondary)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("チャンネル設定")
+            }
             if isHovering, canAddQuery, channel != nil {
                 // 行のテキスト(13pt、行高約16pt)より背の高い要素を出すと、ホバーの
                 // たびに行が縦に伸びて下の行がガタつく。クエリ行の⚙/👁と同じく

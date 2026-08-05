@@ -129,16 +129,10 @@ struct GeneralSettingsView: View {
         }
         if editingChannelID == value.id {
             Group {
-                TextField("名前", text: channel.name)
-                LabeledContent("アイコン") {
-                    SymbolPalettePicker(selection: channel.symbolName)
-                }
-                Toggle("メニューバーに表示", isOn: channel.showsInMenuBar)
-                    .disabled(isLastVisibleChannel(value))
-                Toggle("新しくマッチしたら通知", isOn: channel.notifyOnNewMatch)
-                Toggle("チェック失敗・回復で通知", isOn: channel.notifyOnCIChange)
-                Toggle("承認・要修正で通知", isOn: channel.notifyOnReviewDecision)
-                Toggle("新しいコメントで通知", isOn: channel.notifyOnNewComment)
+                ChannelSettingsFields(
+                    channel: channel,
+                    isLastVisibleChannel: isLastVisibleChannel(value)
+                )
             }
             .foregroundStyle(Color.textSecondary)
             .padding(.leading, 16)
@@ -310,5 +304,26 @@ struct GeneralSettingsView: View {
             print("launch-at-login update failed: \(error.localizedDescription)")
             launchAtLogin = SMAppService.mainApp.status == .enabled
         }
+    }
+}
+
+/// チャンネル1件分の設定項目(名前・アイコン・メニューバー表示・通知)。
+/// 設定画面の展開行とサイドバー⚙のダイアログで共用する(項目の増減が片方に漏れないように)。
+struct ChannelSettingsFields: View {
+    @Binding var channel: ChannelConfig
+    /// 表示オンが最後の1チャンネルか(メニューバー表示のオフを塞ぐ。不変条件はstore側でも正規化される)
+    let isLastVisibleChannel: Bool
+
+    var body: some View {
+        TextField("名前", text: $channel.name)
+        LabeledContent("アイコン") {
+            SymbolPalettePicker(selection: $channel.symbolName)
+        }
+        Toggle("メニューバーに表示", isOn: $channel.showsInMenuBar)
+            .disabled(isLastVisibleChannel)
+        Toggle("新しくマッチしたら通知", isOn: $channel.notifyOnNewMatch)
+        Toggle("チェック失敗・回復で通知", isOn: $channel.notifyOnCIChange)
+        Toggle("承認・要修正で通知", isOn: $channel.notifyOnReviewDecision)
+        Toggle("新しいコメントで通知", isOn: $channel.notifyOnNewComment)
     }
 }

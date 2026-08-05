@@ -5,6 +5,7 @@
 //   com.tokibi.GHMenubar.debug.snapshotPanel [PATH] — パネル内容をPNG保存(objectで保存先)
 //   com.tokibi.GHMenubar.debug.toggleFirstChecks    — 先頭check持ちPRの展開トグル
 //   com.tokibi.GHMenubar.debug.jumpToQuery [NAME]   — 指定名のクエリへスクロール
+//   com.tokibi.GHMenubar.debug.editChannel [NAME]   — 指定名のチャンネル設定ダイアログを開く
 //   com.tokibi.GHMenubar.debug.simulateHang         — ハング再現
 // AppleScript(ObjCブリッジ)・python3+PyObjCはmacOSの標準にないため、`swift`実行に一本化
 import Foundation

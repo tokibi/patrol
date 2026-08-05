@@ -18,6 +18,7 @@ struct PanelView: View {
 
     @State private var screen: Screen = .main
     @State private var editingQueryID: UUID?
+    @State private var editingChannelID: UUID?
     @State private var jumpTargetID: String?
     @State private var activityVisible: Bool = Self.initialActivityVisible()
     @State private var sidebarWidth: CGFloat = Self.storedWidth(
@@ -39,6 +40,7 @@ struct PanelView: View {
                         isSettingsSelected: screen == .settings,
                         onToggleSettings: { screen = screen == .settings ? .main : .settings },
                         onAddQuery: { addQuery(to: $0) },
+                        onEditChannel: { openChannelEditor($0) },
                         onEditQuery: { openEditor($0) },
                         onToggleVisibility: { toggleVisibility($0) },
                         onJumpToQuery: { jumpToQuery($0) }
@@ -68,6 +70,9 @@ struct PanelView: View {
             if let queryID = editingQueryID {
                 editorDialog(queryID)
             }
+            if let channelID = editingChannelID {
+                channelEditorDialog(channelID)
+            }
             // フッタ廃止後も⌘Qで終了できるようにする(見えないボタン)
             Button("") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q", modifiers: .command)
@@ -91,6 +96,20 @@ struct PanelView: View {
         .background(Color.chromeBackground)
         // UI文言は日本語ハードコードなので、相対時刻などのロケール依存文字列も日本語に固定する
         .environment(\.locale, Locale(identifier: "ja_JP"))
+        #if DEBUG
+        // UI検証用: 指定名のチャンネルの設定ダイアログを開く(ホバー⚙のクリック合成が
+        // できない環境でダイアログの描画をスナップショット確認するため)。objectにチャンネル名を渡す
+        .onReceive(
+            DistributedNotificationCenter.default()
+                .publisher(for: .init("com.tokibi.GHMenubar.debug.editChannel"))
+                .receive(on: DispatchQueue.main)
+        ) { note in
+            guard let name = note.object as? String,
+                  let channel = state.channels.first(where: { $0.name == name })
+            else { return }
+            openChannelEditor(channel.id)
+        }
+        #endif
     }
 
     /// 右カラム: カードだけを内包する。以前は上部chrome帯(ChannelBar)を持っていたが、
@@ -158,7 +177,42 @@ struct PanelView: View {
         return (visible.count, itemIDs.count)
     }
 
-    // MARK: - Query editor dialog(同一ウィンドウ内のモーダル。シートはポップオーバーを閉じてしまう)
+    // MARK: - Editor dialogs(同一ウィンドウ内のモーダル。シートはポップオーバーを閉じてしまう)
+
+    /// パネル内モーダルの共通枠(薄暗い背景+タイトル行+閉じる)。背景クリックでも閉じる
+    private func dialog<Content: View>(
+        title: String,
+        height: CGFloat,
+        onClose: @escaping () -> Void,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        ZStack {
+            Color.black.opacity(0.25)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onClose)
+            VStack(spacing: 0) {
+                HStack {
+                    Text(title)
+                        .font(.heading)
+                        .foregroundStyle(Color.textSecondary)
+                    Spacer()
+                    FooterIconButton(symbol: "xmark", help: "閉じる", action: onClose)
+                        .keyboardShortcut(.cancelAction)
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 10)
+                .padding(.vertical, 8)
+                Divider()
+                content()
+                    .frame(height: height)
+            }
+            .frame(width: 480)
+            .background(Color.panelBackground, in: RoundedRectangle(cornerRadius: Radius.dialog))
+            .overlay(RoundedRectangle(cornerRadius: Radius.dialog).strokeBorder(.separator, lineWidth: 1))
+            .shadow(color: .black.opacity(0.25), radius: 24, y: 8)
+        }
+        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+    }
 
     private func openEditor(_ id: UUID) {
         withAnimation(Motion.standard) {
@@ -176,34 +230,31 @@ struct PanelView: View {
     }
 
     private func editorDialog(_ queryID: UUID) -> some View {
-        ZStack {
-            Color.black.opacity(0.25)
-                .contentShape(Rectangle())
-                .onTapGesture { closeEditor() }
-            VStack(spacing: 0) {
-                HStack {
-                    Text("クエリ設定")
-                        .font(.heading)
-                        .foregroundStyle(Color.textSecondary)
-                    Spacer()
-                    FooterIconButton(symbol: "xmark", help: "閉じる") {
-                        closeEditor()
-                    }
-                    .keyboardShortcut(.cancelAction)
-                }
-                .padding(.leading, 16)
-                .padding(.trailing, 10)
-                .padding(.vertical, 8)
-                Divider()
-                InlineQueryEditor(queryID: queryID, onDone: closeEditor)
-                    .frame(height: 480)
-            }
-            .frame(width: 480)
-            .background(Color.panelBackground, in: RoundedRectangle(cornerRadius: Radius.dialog))
-            .overlay(RoundedRectangle(cornerRadius: Radius.dialog).strokeBorder(.separator, lineWidth: 1))
-            .shadow(color: .black.opacity(0.25), radius: 24, y: 8)
+        dialog(title: "クエリ設定", height: 480, onClose: closeEditor) {
+            InlineQueryEditor(queryID: queryID, onDone: closeEditor)
         }
-        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+    }
+
+    private func openChannelEditor(_ id: UUID) {
+        withAnimation(Motion.standard) {
+            editingChannelID = id
+        }
+    }
+
+    private func closeChannelEditor() {
+        withAnimation(Motion.standard) {
+            editingChannelID = nil
+        }
+    }
+
+    private func channelEditorDialog(_ channelID: UUID) -> some View {
+        dialog(title: "チャンネル設定", height: 440, onClose: closeChannelEditor) {
+            InlineChannelEditor(
+                channelID: channelID,
+                onChanged: { controller.reloadChannels() },
+                onDone: closeChannelEditor
+            )
+        }
     }
 
     /// 右ペイン全体に表示する設定(一般設定のみ。クエリ管理はサイドバーに一本化)
@@ -429,5 +480,84 @@ struct InlineQueryEditor: View {
         }
         .onAppear { queries = QueryConfigStore().load() }
         .onChange(of: queries) { _, newValue in QueryConfigStore().save(newValue) }
+    }
+}
+
+/// storeを直接編集するインライン版チャンネルエディタ(サイドバーのチャンネル行⚙から1クリックで開く)。
+/// 設定項目は設定画面と同じ`ChannelSettingsFields`。削除はクエリエディタと同じ2段階確認で、
+/// デフォルトチャンネルと最後の表示チャンネルは削除できない(設定画面と同じ制約)。
+struct InlineChannelEditor: View {
+    let channelID: UUID
+    /// 保存のたびに呼ばれる(親がメニューバーのセグメント・サイドバーへ即反映する)
+    var onChanged: () -> Void
+    var onDone: () -> Void
+
+    private let store = ChannelConfigStore()
+    @State private var channels: [ChannelConfig] = []
+    @State private var confirmingDelete = false
+
+    var body: some View {
+        Group {
+            if let index = channels.firstIndex(where: { $0.id == channelID }) {
+                editor(at: index)
+            } else {
+                Text("チャンネルが見つかりません")
+                    .foregroundStyle(Color.textSecondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .onAppear { channels = store.load() }
+        .onChange(of: channels) { _, newValue in
+            guard newValue != store.load() else { return }
+            store.save(newValue)
+            onChanged()
+        }
+    }
+
+    private func editor(at index: Int) -> some View {
+        let channel = channels[index]
+        return VStack(spacing: 0) {
+            Form {
+                Section {
+                    ChannelSettingsFields(
+                        channel: $channels[index],
+                        isLastVisibleChannel: isLastVisibleChannel(channel)
+                    )
+                }
+            }
+            .formStyle(.grouped)
+            HStack {
+                if channel.id != ChannelConfig.defaultChannel.id {
+                    // 誤操作防止の2段階確認(confirmationDialogは枠なしパネル内で不安定)
+                    Button(confirmingDelete ? "本当に削除する" : "削除...", role: .destructive) {
+                        if confirmingDelete {
+                            deleteChannel()
+                        } else {
+                            confirmingDelete = true
+                        }
+                    }
+                    .foregroundStyle(.red)
+                    .disabled(isLastVisibleChannel(channel))
+                    .help("このチャンネルを削除(所属クエリは未所属になります)")
+                }
+                Spacer()
+                Button("完了") { onDone() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(12)
+        }
+    }
+
+    /// 削除は閉じる前に保存・反映まで済ませる(onChangeはビュー破棄と重なるため待たない)
+    private func deleteChannel() {
+        channels.removeAll { $0.id == channelID }
+        store.save(channels)
+        onChanged()
+        onDone()
+    }
+
+    /// 表示オンが最後の1つのチャンネルか(削除を塞ぐ。不変条件はstore側でも正規化される)
+    private func isLastVisibleChannel(_ channel: ChannelConfig) -> Bool {
+        channel.showsInMenuBar && channels.filter(\.showsInMenuBar).count == 1
     }
 }
