@@ -83,7 +83,13 @@ struct SidebarView: View {
                     }
                 )
             }
-            Divider()
+            // 異常時のカード。ScrollViewの外側・設定行の直上に固定して、クエリ一覧が
+            // 長くても隠れないようにする(騒がず、次の行動=「設定」への導線と同じ列に置く)
+            if let card = Self.statusCard(for: state.status) {
+                card
+                    .padding(.horizontal, Metrics.listInset)
+                    .padding(.top, Metrics.listInset)
+            }
             SidebarNavRow(
                 title: "設定",
                 symbol: "gearshape",
@@ -91,6 +97,34 @@ struct SidebarView: View {
                 action: onToggleSettings
             )
             .padding(Metrics.listInset)
+        }
+    }
+
+    /// 異常時のカード。認証は赤(要行動)、レート制限は橙(待機)、ネットワーク断は
+    /// グレー(自動復帰)。ok / settingUpは何も出さない
+    private static func statusCard(for status: AppStatus) -> StatusCard? {
+        switch status {
+        case let .authError(message):
+            return StatusCard(
+                symbol: "exclamationmark.triangle.fill",
+                message: message,
+                tint: Color.critical
+            )
+        case let .rateLimited(until):
+            let suffix = until.map { "(\($0.formatted(date: .omitted, time: .shortened))に再開)" } ?? ""
+            return StatusCard(
+                symbol: "clock",
+                message: "レート制限中\(suffix)",
+                tint: Color.caution
+            )
+        case .networkError:
+            return StatusCard(
+                symbol: "wifi.slash",
+                message: "オフライン — 前回の取得結果を表示しています",
+                tint: Color.textSecondary
+            )
+        case .ok, .settingUp:
+            return nil
         }
     }
 
@@ -462,6 +496,37 @@ struct SidebarQueryRow: View {
             in: RoundedRectangle(cornerRadius: Radius.row)
         )
         .onHover { isHovering = $0 }
+    }
+}
+
+/// 状況カード。サイドバー下部・「設定」の真上・ScrollViewの外側に置く。
+/// クエリ一覧が長くてもスクロールで隠れず、次に起きること(またはユーザーが取る行動)を
+/// 短く掲げる。面は`tint`の薄い塗り(0.10)で、行頭CIグリフの柔らかい面と同じ言語。
+/// 内部にリンクや操作は持たない — 実行や復帰はターミナル/時間経過に任せ、ここは通知に徹する
+struct StatusCard: View {
+    let symbol: String
+    let message: String
+    let tint: Color
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: symbol)
+                .font(.inlineIcon)
+                .foregroundStyle(tint)
+                // タイトル行(annotation 12pt)の光学中心に合わせる。円グリフではないので
+                // 上端揃えのままだと文字より半歩下がって見える
+                .padding(.top, 1)
+            Text(message)
+                .font(.annotation)
+                .foregroundStyle(Color.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(10)
+        .background(
+            tint.opacity(0.10),
+            in: RoundedRectangle(cornerRadius: Radius.card)
+        )
     }
 }
 

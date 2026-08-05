@@ -31,10 +31,6 @@ struct PanelView: View {
     var body: some View {
         ZStack {
             VStack(alignment: .leading, spacing: 0) {
-                if screen == .main, let banner = statusBanner {
-                    banner
-                    Divider()
-                }
                 HStack(alignment: .top, spacing: 0) {
                     // サイドバーはchrome色の外周にそのまま乗る(独自の面や枠は持たない)。
                     // 選択チャンネルの中身(フィード+アクティビティ)だけがカードとして浮く
@@ -405,43 +401,6 @@ struct PanelView: View {
         Swift.min(Swift.max(value, lower), Swift.max(lower, upper))
     }
 
-    // MARK: - Status banner
-
-    /// 通常時は出ないバナー。異常時(認証・レート制限・ネットワーク断・一部ホストの障害)だけ現れる(騒がない)。
-    private var statusBanner: StatusBanner? {
-        switch state.status {
-        case let .authError(message):
-            return StatusBanner(text: message, color: Color.critical)
-        case let .rateLimited(until):
-            if let until {
-                return StatusBanner(
-                    text: "レート制限中(\(until.formatted(date: .omitted, time: .shortened))に再開)",
-                    color: Color.caution
-                )
-            } else {
-                return StatusBanner(text: "レート制限中", color: Color.caution)
-            }
-        case .networkError:
-            return StatusBanner(text: "オフライン — 前回の取得結果を表示しています", color: .secondary)
-        default:
-            // ホスト単位の障害は該当クエリ行の警告アイコンで示す(バナーには出さない)
-            return nil
-        }
-    }
-}
-
-/// ステータスバナー: 認証エラー・レート制限・ネットワーク断のときだけ上部に現れる帯。
-struct StatusBanner: View {
-    let text: String
-    let color: Color
-
-    var body: some View {
-        Text(text)
-            .font(.annotation)
-            .foregroundStyle(color)
-            .padding(.horizontal, Metrics.headerInset)
-            .padding(.vertical, 8)
-    }
 }
 
 /// storeを直接編集するインライン版エディタ(サイドバーの⚙から1クリックで開く)。
