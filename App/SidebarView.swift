@@ -4,7 +4,8 @@ import SwiftUI
 /// サイドバー: 左ペイン。チャンネルを最上位とするツリーに配下のクエリ行を束ね、
 /// 下部に設定へのナビ行を持つ。チャンネル行クリックで選択(フィード・アクティビティの
 /// スコープ切替)、クエリ行クリックでフィードの該当クエリグループへジャンプする。
-/// チャンネルの追加は見出し右端の「+」、編集・削除は各チャンネル行のホバー⚙から。
+/// チャンネルの追加は見出し右端の「+」、編集・削除は各チャンネル行のホバー⚙、
+/// 並び替え(=メニューバーのセグメント順)はチャンネル行のドラッグで行う。
 struct SidebarView: View {
     let state: AppState
     let isSettingsSelected: Bool
@@ -31,6 +32,12 @@ struct SidebarView: View {
     @State private var rowFrames: [String: CGRect] = [:]
     /// ドラッグ並び替え中のクエリid(uuidString)。ドラッグ中の行を薄く表示する
     @State private var draggingQueryID: String?
+    /// ドラッグ並び替え中のチャンネルid(uuidString)。ドラッグ中のグループを薄く表示する
+    @State private var draggingChannelID: String?
+    /// チャンネルドラッグのドロップ先グループ(グループキー)
+    @State private var channelDropTargetKey: String?
+    /// グループターゲットの下半分にいる(= 対象グループの後ろに挿入する)
+    @State private var dropAfterChannel = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -68,21 +75,45 @@ struct SidebarView: View {
             .background {
                 SidebarReorderHandle(
                     rowFrames: rowFrames,
-                    onBegin: { draggingQueryID = $0 },
+                    onBegin: { id in
+                        // チャンネル見出しを掴んだらグループごとの並び替え、
+                        // クエリ行なら従来の行並び替え。未所属グループ(削除済み受け皿)は動かせない
+                        if id.hasPrefix("header:") {
+                            let key = String(id.dropFirst("header:".count))
+                            guard key != Self.unaffiliatedGroupKey else { return }
+                            draggingChannelID = key
+                        } else {
+                            draggingQueryID = id
+                        }
+                    },
                     onUpdate: { y in
-                        dropTargetID = dropTarget(atY: y)
-                        if let id = dropTargetID, let frame = rowFrames[id] {
-                            dropAfterTarget = y >= frame.midY
+                        if draggingChannelID != nil {
+                            let target = channelDropTarget(atY: y)
+                            channelDropTargetKey = target?.key
+                            dropAfterChannel = target?.after ?? false
+                        } else {
+                            dropTargetID = dropTarget(atY: y)
+                            if let id = dropTargetID, let frame = rowFrames[id] {
+                                dropAfterTarget = y >= frame.midY
+                            }
                         }
                     },
                     onEnd: { y in
+                        // 薄表示の解除を先に単独の描画パスでコミットしてから移動する。
+                        // 元はLazyVStackの「移動と属性更新の同一パス落ち」対策だが、
+                        // VStack化後もSwiftUIの構造変更と属性変更の合流を分けておく方が安全
+                        if let dragged = draggingChannelID {
+                            draggingChannelID = nil
+                            channelDropTargetKey = nil
+                            Task { @MainActor in
+                                moveChannel(draggedID: dragged, atY: y)
+                            }
+                            return
+                        }
                         let dragged = draggingQueryID
                         draggingQueryID = nil
                         dropTargetID = nil
                         guard let dragged, let target = dropTarget(atY: y) else { return }
-                        // 薄表示の解除を先に単独の描画パスでコミットしてから移動する。
-                        // 元はLazyVStackの「移動と属性更新の同一パス落ち」対策だが、
-                        // VStack化後もSwiftUIの構造変更と属性変更の合流を分けておく方が安全
                         Task { @MainActor in
                             moveQuery(draggedID: dragged, target: target)
                         }
@@ -104,6 +135,20 @@ struct SidebarView: View {
             )
             .padding(Metrics.listInset)
         }
+        #if DEBUG
+        // UI検証用: 指定名のチャンネルを先頭グループの位置へドラッグしたのと同じ経路で移動する
+        // (マウス合成ができない環境でドロップ判定と保存・反映を検証するため)。objectにチャンネル名を渡す
+        .onReceive(
+            DistributedNotificationCenter.default()
+                .publisher(for: .init("com.tokibi.GHMenubar.debug.moveChannelToTop"))
+                .receive(on: DispatchQueue.main)
+        ) { note in
+            guard let name = note.object as? String,
+                  let channel = state.channels.first(where: { $0.name == name }),
+                  let top = channelGroupFrames().first else { return }
+            moveChannel(draggedID: channel.id.uuidString, atY: top.frame.minY - 1)
+        }
+        #endif
     }
 
     /// 異常時のカード。認証は赤(要行動)、レート制限は橙(待機)、ネットワーク断は
@@ -227,6 +272,20 @@ struct SidebarView: View {
                 }
             }
         }
+        // チャンネルドラッグ中はグループごと薄くし、挿入線はグループの上辺/下辺に出す
+        // (クエリドラッグの行単位の表現と同じ文法をグループ単位に広げたもの)
+        .opacity(draggingChannelID == key ? 0.5 : 1)
+        .overlay {
+            if let edge = channelDropIndicatorEdge(forKey: key) {
+                RoundedRectangle(cornerRadius: Radius.indicator)
+                    .fill(Color.accentColor)
+                    .frame(height: 2)
+                    .frame(
+                        maxHeight: .infinity,
+                        alignment: edge == .bottom ? .bottom : .top
+                    )
+            }
+        }
     }
 
     /// グループ開閉のトグル。状態は再起動後も維持する
@@ -348,6 +407,64 @@ struct SidebarView: View {
     private func resolvedChannelID(of config: QueryConfig) -> UUID? {
         guard state.channels.contains(where: { $0.id == config.channelID }) else { return nil }
         return config.channelID
+    }
+
+    // MARK: - チャンネルのドラッグ並び替え(グループ単位。並び順=メニューバーのセグメント順)
+
+    /// チャンネルグループ(見出し+展開中の配下クエリ行)のビューポート座標フレーム。表示順に返す。
+    /// 折りたたみ中のグループは見出し行のフレームだけになる
+    private func channelGroupFrames() -> [(key: String, frame: CGRect)] {
+        channelGroups(state.configs).compactMap { group in
+            let key = Self.groupKey(group.channel)
+            guard var frame = rowFrames["header:\(key)"] else { return nil }
+            for config in group.configs {
+                if let rowFrame = rowFrames[config.id.uuidString] {
+                    frame = frame.union(rowFrame)
+                }
+            }
+            return (key, frame)
+        }
+    }
+
+    /// ドラッグ中のY座標からドロップ先のグループと前後(上半分=前、下半分=後ろ)を返す。
+    /// グループ間の余白や上下のはみ出しは最寄りのグループに丸める(クエリドラッグと同じ流儀)
+    private func channelDropTarget(atY y: CGFloat) -> (key: String, after: Bool)? {
+        let frames = channelGroupFrames()
+        guard let first = frames.first, let last = frames.last else { return nil }
+        if y < first.frame.minY { return (first.key, false) }
+        if y >= last.frame.maxY { return (last.key, true) }
+        guard let hit = frames.first(where: { y >= $0.frame.minY && y < $0.frame.maxY })
+            ?? frames.min(by: { abs($0.frame.midY - y) < abs($1.frame.midY - y) })
+        else { return nil }
+        return (hit.key, y >= hit.frame.midY)
+    }
+
+    /// 挿入線を出す辺(グループの上辺=前、下辺=後ろ)。ドラッグ中のグループ自身には出さない
+    private func channelDropIndicatorEdge(forKey key: String) -> Edge? {
+        guard channelDropTargetKey == key,
+              let dragging = draggingChannelID,
+              dragging != key else { return nil }
+        return dropAfterChannel ? .bottom : .top
+    }
+
+    /// ドロップ先グループの前後へチャンネルを挿入する。未所属グループ(常に末尾表示)への
+    /// ドロップは実チャンネルの末尾に入れる。保存先は設定ダイアログと同じstoreなので双方向に
+    /// 同期し、メニューバーのセグメント順にも即反映される
+    private func moveChannel(draggedID: String, atY y: CGFloat) {
+        guard let target = channelDropTarget(atY: y), target.key != draggedID else { return }
+        var channels = ChannelConfigStore().load()
+        guard let fromIndex = channels.firstIndex(where: { $0.id.uuidString == draggedID }) else { return }
+        let moved = channels.remove(at: fromIndex)
+        let insertionIndex: Int
+        if let targetIndex = channels.firstIndex(where: { $0.id.uuidString == target.key }) {
+            insertionIndex = target.after ? targetIndex + 1 : targetIndex
+        } else {
+            insertionIndex = channels.count
+        }
+        channels.insert(moved, at: insertionIndex)
+        ChannelConfigStore().save(channels)
+        // store側の正規化(デフォルトチャンネルの補完など)込みで読み直して反映する
+        state.channels = ChannelConfigStore().load()
     }
 }
 
