@@ -39,6 +39,7 @@ struct PanelView: View {
                         state: state,
                         isSettingsSelected: screen == .settings,
                         onToggleSettings: { screen = screen == .settings ? .main : .settings },
+                        onAddChannel: { addChannel() },
                         onAddQuery: { addQuery(to: $0) },
                         onEditChannel: { openChannelEditor($0) },
                         onEditQuery: { openEditor($0) },
@@ -282,7 +283,17 @@ struct PanelView: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - Query actions(サイドバーからの操作の受け皿。チャンネル切替・表示切替を伴うため親が担う)
+    // MARK: - Sidebar actions(サイドバーからの操作の受け皿。チャンネル切替・表示切替を伴うため親が担う)
+
+    /// サイドバー見出しの「+」からの追加。作成して即設定ダイアログを開く(クエリ追加と同じ流儀)
+    private func addChannel() {
+        var channels = ChannelConfigStore().load()
+        let new = ChannelConfig(id: UUID(), name: "新しいチャンネル")
+        channels.append(new)
+        ChannelConfigStore().save(channels)
+        controller.reloadChannels()
+        openChannelEditor(new.id)
+    }
 
     private func toggleVisibility(_ id: UUID) {
         var queries = QueryConfigStore().load()
@@ -483,9 +494,9 @@ struct InlineQueryEditor: View {
     }
 }
 
-/// storeを直接編集するインライン版チャンネルエディタ(サイドバーのチャンネル行⚙から1クリックで開く)。
-/// 設定項目は設定画面と同じ`ChannelSettingsFields`。削除はクエリエディタと同じ2段階確認で、
-/// デフォルトチャンネルと最後の表示チャンネルは削除できない(設定画面と同じ制約)。
+/// storeを直接編集するインライン版チャンネルエディタ(サイドバーのチャンネル行⚙・
+/// 見出し「+」から開く。チャンネル設定の唯一の入口)。削除はクエリエディタと同じ
+/// 2段階確認で、デフォルトチャンネルと最後の表示チャンネルは削除できない。
 struct InlineChannelEditor: View {
     let channelID: UUID
     /// 保存のたびに呼ばれる(親がメニューバーのセグメント・サイドバーへ即反映する)
@@ -519,10 +530,17 @@ struct InlineChannelEditor: View {
         return VStack(spacing: 0) {
             Form {
                 Section {
-                    ChannelSettingsFields(
-                        channel: $channels[index],
-                        isLastVisibleChannel: isLastVisibleChannel(channel)
-                    )
+                    TextField("名前", text: $channels[index].name)
+                    LabeledContent("アイコン") {
+                        SymbolPalettePicker(selection: $channels[index].symbolName)
+                    }
+                    // 表示オンが最後の1チャンネルならオフを塞ぐ(不変条件はstore側でも正規化される)
+                    Toggle("メニューバーに表示", isOn: $channels[index].showsInMenuBar)
+                        .disabled(isLastVisibleChannel(channel))
+                    Toggle("新しくマッチしたら通知", isOn: $channels[index].notifyOnNewMatch)
+                    Toggle("チェック失敗・回復で通知", isOn: $channels[index].notifyOnCIChange)
+                    Toggle("承認・要修正で通知", isOn: $channels[index].notifyOnReviewDecision)
+                    Toggle("新しいコメントで通知", isOn: $channels[index].notifyOnNewComment)
                 }
             }
             .formStyle(.grouped)
