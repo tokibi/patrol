@@ -15,10 +15,11 @@ struct QueryEditorView: View {
     @State private var hosts: [GitHubHost] = []
     private let channelStore = ChannelConfigStore()
     @State private var channels: [ChannelConfig] = []
-    @State private var confirmingDelete = false
     @State private var useForm = true
     /// フォームに切り替えようとしてパースに失敗したときの説明表示
     @State private var showsFormUnavailableHint = false
+    /// 条件見出しのモード切替リンクのホバー(下線表示用)
+    @State private var modeSwitchHovered = false
     @State private var form = QueryForm()
     @State private var includeLabelsText = ""
     @State private var excludeLabelsText = ""
@@ -26,6 +27,7 @@ struct QueryEditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
+                // クエリの属性(名前・取得元・所属・表示)。条件と分けて一定にする
                 Section {
                     TextField("名前", text: $query.name)
                     // ホストが1つ(github.comのみ)なら選択の余地がないので出さない
@@ -42,14 +44,12 @@ struct QueryEditorView: View {
                             Text(channel.name).tag(channel.id)
                         }
                     }
-                    Picker("条件", selection: $useForm) {
-                        Text("フォーム").tag(true)
-                        Text("詳細(検索式)").tag(false)
-                    }
-                    .pickerStyle(.segmented)
+                    Toggle("一覧に表示", isOn: $query.isVisible)
                 }
-                if useForm {
-                    Section {
+                // 条件。フォーム/検索式のモード切替はメタ操作なので、セグメントで面と彩度を
+                // 取らせず見出しの端の小さなリンクに降格する(色はダイアログの主ボタンにだけ残す)
+                Section {
+                    if useForm {
                         Picker("種別", selection: $form.kind) {
                             Text("Pull Request").tag(QueryForm.Kind.pullRequest)
                             Text("Issue").tag(QueryForm.Kind.issue)
@@ -61,19 +61,39 @@ struct QueryEditorView: View {
                             Text("メンションされている").tag(QueryForm.Involvement?.some(.mentioned))
                             Text("指定なし").tag(QueryForm.Involvement?.none)
                         }
-                        TextField("ラベル(カンマ区切り)", text: $includeLabelsText)
-                        TextField("除外ラベル(カンマ区切り)", text: $excludeLabelsText)
-                        TextField("リポジトリ(owner/name または org:name)", text: $form.repo)
-                    } footer: {
-                        Text(query.searchQuery)
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(Color.textSecondary)
-                    }
-                } else {
-                    Section {
+                        // 書式のヒントはラベルではなくプレースホルダに置く(ラベルは1語で
+                        // 走査できる長さを保ち、ヒントは空欄のときだけ現れる)
+                        TextField("ラベル", text: $includeLabelsText, prompt: Text("カンマ区切り(例: bug, need_review)"))
+                        TextField("除外ラベル", text: $excludeLabelsText, prompt: Text("カンマ区切り"))
+                        TextField("リポジトリ", text: $form.repo, prompt: Text("owner/name または org:name"))
+                    } else {
                         TextField("検索式", text: $query.searchQuery)
                             .font(.system(size: 12, design: .monospaced))
-                    } footer: {
+                    }
+                } header: {
+                    HStack {
+                        Text("条件")
+                        Spacer()
+                        // TitleLinkと同じホバー言語(下線+ポインタ)で「押せる」を示す。
+                        // 色は灯さない(主ボタン以外はグレーに沈めるダイアログの原則)
+                        Button {
+                            useForm.toggle()
+                        } label: {
+                            Text(useForm ? "検索式を直接編集" : "フォームで編集")
+                                .underline(modeSwitchHovered)
+                        }
+                        .buttonStyle(.plain)
+                        .onHover { hovering in
+                            modeSwitchHovered = hovering
+                            if hovering {
+                                NSCursor.pointingHand.push()
+                            } else {
+                                NSCursor.pop()
+                            }
+                        }
+                    }
+                } footer: {
+                    if !useForm {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("GitHubの検索構文が使えます(例: is:open is:pr review-requested:@me label:need_review)")
                                 .font(.caption)
@@ -81,13 +101,10 @@ struct QueryEditorView: View {
                             if showsFormUnavailableHint {
                                 Text("この検索式はフォームで表現できないため、詳細モードでのみ編集できます")
                                     .font(.caption)
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(Color.caution)
                             }
                         }
                     }
-                }
-                Section {
-                    Toggle("ポップオーバーの一覧に表示", isOn: $query.isVisible)
                 }
             }
             .formStyle(.grouped)
@@ -95,17 +112,25 @@ struct QueryEditorView: View {
             // だけ沈んで見える継ぎ目になるため透過する(セクションのカード面は残る)
             .scrollContentBackground(.hidden)
 
+            if useForm {
+                // 組み上がった検索式 = このダイアログの成果物。フォームのスクロールに
+                // 沈まないよう外に出し、フッタ直上に固定する(どの項目を触っていても
+                // 結果が見える)。面はチップの言語(chipFill)
+                Text(query.searchQuery)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Color.textSecondary)
+                    .lineLimit(2)
+                    .help(query.searchQuery)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(Color.chipFill, in: RoundedRectangle(cornerRadius: Radius.inline))
+                    // grouped Formのセクションカードと左右端を揃える
+                    .padding(.horizontal, 20)
+            }
             HStack {
                 if let onDelete {
-                    // 誤操作防止の2段階確認(confirmationDialogは枠なしパネル内で不安定)
-                    Button(confirmingDelete ? "本当に削除する" : "削除...", role: .destructive) {
-                        if confirmingDelete {
-                            onDelete()
-                        } else {
-                            confirmingDelete = true
-                        }
-                    }
-                    .foregroundStyle(.red)
+                    DeleteConfirmButton(help: "このクエリを削除", onConfirm: onDelete)
                 }
                 Spacer()
                 Button("完了") { onDone() }

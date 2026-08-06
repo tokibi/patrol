@@ -110,6 +110,17 @@ struct PanelView: View {
             else { return }
             openChannelEditor(channel.id)
         }
+        // UI検証用: 指定名のクエリのエディタを開く(同上の理由)。objectにクエリ名を渡す
+        .onReceive(
+            DistributedNotificationCenter.default()
+                .publisher(for: .init("com.tokibi.GHMenubar.debug.editQuery"))
+                .receive(on: DispatchQueue.main)
+        ) { note in
+            guard let name = note.object as? String,
+                  let config = state.configs.first(where: { $0.name == name })
+            else { return }
+            openEditor(config.id)
+        }
         #endif
     }
 
@@ -506,7 +517,6 @@ struct InlineChannelEditor: View {
 
     private let store = ChannelConfigStore()
     @State private var channels: [ChannelConfig] = []
-    @State private var confirmingDelete = false
 
     var body: some View {
         Group {
@@ -546,16 +556,10 @@ struct InlineChannelEditor: View {
             // だけ沈んで見える継ぎ目になるため透過する(セクションのカード面は残る)
             .scrollContentBackground(.hidden)
             HStack {
-                // 誤操作防止の2段階確認(confirmationDialogは枠なしパネル内で不安定)
-                Button(confirmingDelete ? "本当に削除する" : "削除...", role: .destructive) {
-                    if confirmingDelete {
-                        deleteChannel()
-                    } else {
-                        confirmingDelete = true
-                    }
-                }
-                .foregroundStyle(.red)
-                .help("このチャンネルを削除(所属クエリは未所属になります)")
+                DeleteConfirmButton(
+                    help: "このチャンネルを削除(所属クエリは未所属になります)",
+                    onConfirm: deleteChannel
+                )
                 Spacer()
                 Button("完了") { onDone() }
                     .keyboardShortcut(.defaultAction)

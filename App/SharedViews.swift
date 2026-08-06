@@ -80,6 +80,41 @@ struct RowIconButton: View {
     }
 }
 
+/// ダイアログフッタの削除ボタン(2段階確認)。通常は赤テキストだけに沈め、確認中は
+/// 柔らかい赤の面で「もう一度」を示す(アクティビティ全消去のカプセルと同じ言語)。
+/// 確認状態は4秒で自動解除。confirmationDialogは枠なしパネル内で不安定なため自前描画
+struct DeleteConfirmButton: View {
+    let help: String
+    let onConfirm: () -> Void
+
+    @State private var confirming = false
+
+    var body: some View {
+        Button {
+            if confirming {
+                onConfirm()
+            } else {
+                confirming = true
+            }
+        } label: {
+            Text(confirming ? "本当に削除する" : "削除...")
+                .font(.supportText)
+                .foregroundStyle(confirming ? Color.criticalStrong : Color.critical)
+                .padding(.horizontal, 8)
+                .padding(.vertical, Metrics.controlPaddingV)
+                .background(confirming ? Color.critical.opacity(0.10) : Color.clear, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(confirming ? "もう一度クリックで確定" : help)
+        .task(id: confirming) {
+            guard confirming else { return }
+            try? await Task.sleep(for: .seconds(4))
+            confirming = false
+        }
+    }
+}
+
 /// 見出し・ヘッダの控えめなアイコンボタン。通常はtertiary、ホバーで浮き上がる。
 struct FooterIconButton: View {
     let symbol: String
