@@ -41,6 +41,9 @@ struct GeneralSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        // grouped Formの規定背景はカードのpanelBackgroundと別色で、上の見出し行との間に
+        // 継ぎ目が出るため透過する(ダイアログのFormと同じ扱い。セクションのカード面は残る)
+        .scrollContentBackground(.hidden)
         // 広いウィンドウでラベルとコントロールが離れすぎないよう、設定内容の幅に上限を設ける
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)

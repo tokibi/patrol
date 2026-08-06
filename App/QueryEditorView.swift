@@ -91,6 +91,9 @@ struct QueryEditorView: View {
                 }
             }
             .formStyle(.grouped)
+            // grouped Formの規定背景はpanelBackgroundと別色で、ダイアログのヘッダ・フッタ
+            // だけ沈んで見える継ぎ目になるため透過する(セクションのカード面は残る)
+            .scrollContentBackground(.hidden)
 
             HStack {
                 if let onDelete {

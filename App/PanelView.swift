@@ -542,6 +542,9 @@ struct InlineChannelEditor: View {
                 }
             }
             .formStyle(.grouped)
+            // grouped Formの規定背景はpanelBackgroundと別色で、ダイアログのヘッダ・フッタ
+            // だけ沈んで見える継ぎ目になるため透過する(セクションのカード面は残る)
+            .scrollContentBackground(.hidden)
             HStack {
                 // 誤操作防止の2段階確認(confirmationDialogは枠なしパネル内で不安定)
                 Button(confirmingDelete ? "本当に削除する" : "削除...", role: .destructive) {
