@@ -57,7 +57,7 @@ public struct PullRequest: Equatable, Identifiable, Sendable, Codable {
     }
 
     /// PRの1つのcheck(GitHub ActionsのCheckRun、または外部CIのcommit status)。
-    /// ciStateはrollupの集約値、こちらはその内訳。表示専用でイベント判定には使わない
+    /// ciStateはrollupの集約値を基本とし、全内訳と矛盾する場合だけ補正する。こちらはその内訳
     public struct Check: Equatable, Sendable, Codable {
         /// CheckRun(status+conclusion)とStatusContext(state)の両方をこの5値に正規化する。
         /// 彩色方針(色=要行動)に合わせ、対応が必要な結末はすべてfailureに寄せる

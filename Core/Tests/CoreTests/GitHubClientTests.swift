@@ -338,6 +338,99 @@ final class FetchQueriesTests: XCTestCase {
         XCTAssertEqual(pr?.checksTotalCount, 6, "取得上限で切れているかをtotalCountで判定できる")
     }
 
+    func testSuccessfulChecksOverrideFailingRollupOnlyWhenAllContextsAreFetched() async throws {
+        // GitHubは再実行前のCANCELLEDと再実行後のSUCCESSを両方contextsへ残しつつ、
+        // statusCheckRollup.stateをFAILUREにすることがある(sakurainc/eureco#2216)。
+        let body = #"""
+        {"data": {
+          "q0": {"nodes": [{
+            "__typename": "PullRequest",
+            "id": "PR_1", "title": "T", "url": "https://github.com/o/r/pull/1",
+            "number": 1, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
+            "repository": {"nameWithOwner": "o/r"},
+            "commits": {"nodes": [{"commit": {"statusCheckRollup": {
+              "state": "FAILURE",
+              "contexts": {
+                "totalCount": 3,
+                "nodes": [
+                  {"__typename": "CheckRun", "name": "test", "status": "COMPLETED",
+                   "conclusion": "CANCELLED"},
+                  {"__typename": "CheckRun", "name": "test", "status": "COMPLETED",
+                   "conclusion": "SUCCESS"},
+                  {"__typename": "CheckRun", "name": "lint", "status": "COMPLETED",
+                   "conclusion": "SKIPPED"}
+                ]
+              }
+            }}}]}
+          }]},
+          "q1": {"nodes": [{
+            "__typename": "PullRequest",
+            "id": "PR_2", "title": "U", "url": "https://github.com/o/r/pull/2",
+            "number": 2, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
+            "repository": {"nameWithOwner": "o/r"},
+            "commits": {"nodes": [{"commit": {"statusCheckRollup": {
+              "state": "FAILURE",
+              "contexts": {
+                "totalCount": 4,
+                "nodes": [
+                  {"__typename": "CheckRun", "name": "test", "status": "COMPLETED",
+                   "conclusion": "CANCELLED"},
+                  {"__typename": "CheckRun", "name": "test", "status": "COMPLETED",
+                   "conclusion": "SUCCESS"},
+                  {"__typename": "CheckRun", "name": "lint", "status": "COMPLETED",
+                   "conclusion": "SKIPPED"}
+                ]
+              }
+            }}}]}
+          }]}
+        }}
+        """#
+        StubURLProtocol.handler = { _ in (makeHTTPResponse(status: 200), Data(body.utf8)) }
+
+        let results = try await makeClient().fetchQueries(configs)
+
+        let pr = results[0].items?.first?.pullRequest
+        XCTAssertEqual(pr?.ciState, .success, "明示的な失敗がない完了済みcheckを失敗表示しない")
+        XCTAssertEqual(pr?.checks.map(\.state), [.cancelled, .success, .skipped],
+                       "キャンセル済みrunは内訳の履歴として残す")
+        XCTAssertEqual(results[1].items?.first?.pullRequest?.ciState, .failure,
+                       "未取得のcheckがあればGitHubの集約値を維持する")
+    }
+
+    func testPendingCheckDoesNotBecomeSuccessfulWhenCorrectingFailingRollup() async throws {
+        let body = #"""
+        {"data": {
+          "q0": {"nodes": [{
+            "__typename": "PullRequest",
+            "id": "PR_1", "title": "T", "url": "https://github.com/o/r/pull/1",
+            "number": 1, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
+            "repository": {"nameWithOwner": "o/r"},
+            "commits": {"nodes": [{"commit": {"statusCheckRollup": {
+              "state": "FAILURE",
+              "contexts": {
+                "totalCount": 3,
+                "nodes": [
+                  {"__typename": "CheckRun", "name": "test", "status": "COMPLETED",
+                   "conclusion": "CANCELLED"},
+                  {"__typename": "CheckRun", "name": "test", "status": "COMPLETED",
+                   "conclusion": "SUCCESS"},
+                  {"__typename": "CheckRun", "name": "lint", "status": "IN_PROGRESS",
+                   "conclusion": null}
+                ]
+              }
+            }}}]}
+          }]},
+          "q1": {"nodes": []}
+        }}
+        """#
+        StubURLProtocol.handler = { _ in (makeHTTPResponse(status: 200), Data(body.utf8)) }
+
+        let results = try await makeClient().fetchQueries(configs)
+
+        XCTAssertEqual(results[0].items?.first?.pullRequest?.ciState, .pending,
+                       "明示的な失敗がなくても未完了checkがあれば成功扱いしない")
+    }
+
     func testChecksAreEmptyWhenRollupHasNoContexts() async throws {
         // 旧レスポンス形(contextsなし)やcheck未設定のPRでも壊れない
         let body = #"""

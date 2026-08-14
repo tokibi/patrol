@@ -435,12 +435,32 @@ private struct SearchResult: Decodable {
             guard let id, let title, let url, let number, let updatedAt,
                   let repository else { return nil }
             let rollup = commits?.nodes?.first?.commit?.statusCheckRollup
+            let contextNodes = rollup?.contexts?.nodes ?? []
             // 要行動順(失敗→実行中→キャンセル→成功→スキップ)。同順位はAPIの返却順を保つ
             // (Swiftのsortは安定ソートを保証しないためインデックスで固定する)
-            let checks = (rollup?.contexts?.nodes ?? []).compactMap(\.check)
+            let checks = contextNodes.compactMap(\.check)
                 .enumerated()
                 .sorted { ($0.element.state.triageRank, $0.offset) < ($1.element.state.triageRank, $1.offset) }
                 .map(\.element)
+            let reportedCIState = rollup?.state.flatMap(PullRequest.CIState.init(rawValue:)) ?? .none
+            let hasAllChecks = rollup?.contexts?.totalCount == contextNodes.count
+                && checks.count == contextNodes.count
+            let ciState: PullRequest.CIState
+            // 再実行前のCANCELLEDが残ると、明示的な失敗がなくてもrollupだけが失敗に
+            // なることがある。全内訳を解釈できた場合に限り、内訳の進行状態へ補正する
+            if (reportedCIState == .failure || reportedCIState == .error),
+               hasAllChecks,
+               !checks.contains(where: { $0.state == .failure }) {
+                if checks.contains(where: { $0.state == .pending }) {
+                    ciState = .pending
+                } else if checks.contains(where: { $0.state == .success }) {
+                    ciState = .success
+                } else {
+                    ciState = reportedCIState
+                }
+            } else {
+                ciState = reportedCIState
+            }
             return PullRequest(
                 id: id,
                 title: title,
@@ -449,7 +469,7 @@ private struct SearchResult: Decodable {
                 number: number,
                 updatedAt: updatedAt,
                 isDraft: isDraft ?? false,
-                ciState: rollup?.state.flatMap(PullRequest.CIState.init(rawValue:)) ?? .none,
+                ciState: ciState,
                 checks: checks,
                 checksTotalCount: rollup?.contexts?.totalCount ?? checks.count,
                 reviewDecision: reviewDecision.flatMap(PullRequest.ReviewDecision.init(rawValue:)) ?? .none,
