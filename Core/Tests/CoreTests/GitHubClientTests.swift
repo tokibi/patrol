@@ -276,7 +276,7 @@ final class FetchQueriesTests: XCTestCase {
     }
 
     func testDecodesCheckContextsIntoChecks() async throws {
-        // APIは成功を先に返しても、表示は要行動順(失敗→実行中→成功)に並べ替える
+        // API順に関係なく、表示は要行動順。同じ状態では表示名順に並べ替える
         let body = #"""
         {"data": {
           "q0": {"nodes": [{
@@ -289,11 +289,11 @@ final class FetchQueriesTests: XCTestCase {
               "contexts": {
                 "totalCount": 6,
                 "nodes": [
-                  {"__typename": "StatusContext", "context": "ci/jenkins",
-                   "state": "SUCCESS", "targetUrl": "https://jenkins.example.com/job/9"},
                   {"__typename": "CheckRun", "name": "vrt", "status": "COMPLETED",
                    "conclusion": "SUCCESS", "detailsUrl": "https://github.com/o/r/runs/3",
                    "checkSuite": {"workflowRun": {"workflow": {"name": "vrt"}}}},
+                  {"__typename": "StatusContext", "context": "ci/jenkins",
+                   "state": "SUCCESS", "targetUrl": "https://jenkins.example.com/job/9"},
                   {"__typename": "CheckRun", "name": "build", "status": "COMPLETED",
                    "conclusion": "FAILURE", "detailsUrl": "https://github.com/o/r/runs/1",
                    "checkSuite": {"workflowRun": {"workflow": {"name": "CI"}}}},
@@ -332,7 +332,7 @@ final class FetchQueriesTests: XCTestCase {
                 url: URL(string: "https://github.com/o/r/runs/3")
             ),
         ], """
-        失敗→実行中→成功の要行動順、同順位はAPI順を保つ(jenkinsがvrtより先)。\
+        失敗→実行中→成功の要行動順、同順位は表示名順(ci/jenkinsがvrtより先)。\
         ワークフロー名があれば「ワークフロー / ジョブ」、同名なら畳む。name欠落ノードは除外
         """)
         XCTAssertEqual(pr?.checksTotalCount, 6, "取得上限で切れているかをtotalCountで判定できる")
@@ -391,10 +391,63 @@ final class FetchQueriesTests: XCTestCase {
 
         let pr = results[0].items?.first?.pullRequest
         XCTAssertEqual(pr?.ciState, .success, "明示的な失敗がない完了済みcheckを失敗表示しない")
-        XCTAssertEqual(pr?.checks.map(\.state), [.cancelled, .success, .skipped],
-                       "キャンセル済みrunは内訳の履歴として残す")
+        XCTAssertEqual(pr?.checks.map(\.state), [.success, .skipped],
+                       "再実行前のキャンセル済みrunは同じcheckの履歴として隠す")
+        XCTAssertEqual(pr?.checksTotalCount, 2, "隠した履歴を未取得checkとして数えない")
         XCTAssertEqual(results[1].items?.first?.pullRequest?.ciState, .failure,
                        "未取得のcheckがあればGitHubの集約値を維持する")
+    }
+
+    func testKeepsOnlyLatestCheckRunForSameWorkflowAndJob() async throws {
+        // statusCheckRollup.contextsは同じworkflow/jobの過去runも返すことがある
+        // (sakurainc/eureco#2237)。API順ではなくstartedAtで最新を選ぶ。
+        let body = #"""
+        {"data": {
+          "q0": {"nodes": [{
+            "__typename": "PullRequest",
+            "id": "PR_1", "title": "T", "url": "https://github.com/o/r/pull/1",
+            "number": 1, "updatedAt": "2026-07-01T12:00:00Z", "isDraft": false,
+            "repository": {"nameWithOwner": "o/r"},
+            "commits": {"nodes": [{"commit": {"statusCheckRollup": {
+              "state": "SUCCESS",
+              "contexts": {
+                "totalCount": 3,
+                "nodes": [
+                  {"__typename": "CheckRun", "name": "test", "status": "COMPLETED",
+                   "conclusion": "SUCCESS", "startedAt": "2026-07-01T12:00:00Z",
+                   "detailsUrl": "https://github.com/o/r/runs/latest",
+                   "checkSuite": {"workflowRun": {"workflow": {"name": "CI"}}}},
+                  {"__typename": "CheckRun", "name": "test", "status": "COMPLETED",
+                   "conclusion": "SUCCESS", "startedAt": "2026-07-01T11:00:00Z",
+                   "detailsUrl": "https://github.com/o/r/runs/vrt",
+                   "checkSuite": {"workflowRun": {"workflow": {"name": "VRT"}}}},
+                  {"__typename": "CheckRun", "name": "test", "status": "COMPLETED",
+                   "conclusion": "FAILURE", "startedAt": "2026-07-01T10:00:00Z",
+                   "detailsUrl": "https://github.com/o/r/runs/old",
+                   "checkSuite": {"workflowRun": {"workflow": {"name": "CI"}}}}
+                ]
+              }
+            }}}]}
+          }]},
+          "q1": {"nodes": []}
+        }}
+        """#
+        StubURLProtocol.handler = { _ in (makeHTTPResponse(status: 200), Data(body.utf8)) }
+
+        let results = try await makeClient().fetchQueries(configs)
+
+        let pr = results[0].items?.first?.pullRequest
+        XCTAssertEqual(pr?.checks, [
+            PullRequest.Check(
+                name: "CI / test", state: .success,
+                url: URL(string: "https://github.com/o/r/runs/latest")
+            ),
+            PullRequest.Check(
+                name: "VRT / test", state: .success,
+                url: URL(string: "https://github.com/o/r/runs/vrt")
+            ),
+        ], "同じworkflow/jobは最新runだけにし、別workflowの同名jobは残す")
+        XCTAssertEqual(pr?.checksTotalCount, 2, "履歴の重複を未取得checkとして数えない")
     }
 
     func testPendingCheckDoesNotBecomeSuccessfulWhenCorrectingFailingRollup() async throws {

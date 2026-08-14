@@ -95,10 +95,10 @@ public struct GitHubClient: Sendable {
               nodes {
                 __typename
                 ... on CheckRun {
-                  name status conclusion detailsUrl
+                  name status conclusion startedAt detailsUrl
                   checkSuite { workflowRun { workflow { name } } }
                 }
-                ... on StatusContext { context state targetUrl }
+                ... on StatusContext { context state createdAt targetUrl }
               }
             }
           } } } }
@@ -287,16 +287,19 @@ private struct SearchResult: Decodable {
             let name: String?
             let status: String?
             let conclusion: String?
+            let startedAt: Date?
             let detailsUrl: URL?
             let checkSuite: CheckSuite?
             // StatusContext
             let context: String?
             let state: String?
+            let createdAt: Date?
             let targetUrl: URL?
 
             private enum CodingKeys: String, CodingKey {
                 case typename = "__typename"
-                case name, status, conclusion, detailsUrl, checkSuite, context, state, targetUrl
+                case name, status, conclusion, startedAt, detailsUrl, checkSuite
+                case context, state, createdAt, targetUrl
             }
 
             struct CheckSuite: Decodable { let workflowRun: WorkflowRun? }
@@ -324,6 +327,14 @@ private struct SearchResult: Decodable {
                     )
                 default:
                     return nil
+                }
+            }
+
+            var occurredAt: Date? {
+                switch typename {
+                case "CheckRun": startedAt
+                case "StatusContext": createdAt
+                default: nil
                 }
             }
         }
@@ -436,15 +447,44 @@ private struct SearchResult: Decodable {
                   let repository else { return nil }
             let rollup = commits?.nodes?.first?.commit?.statusCheckRollup
             let contextNodes = rollup?.contexts?.nodes ?? []
-            // 要行動順(失敗→実行中→キャンセル→成功→スキップ)。同順位はAPIの返却順を保つ
-            // (Swiftのsortは安定ソートを保証しないためインデックスで固定する)
-            let checks = contextNodes.compactMap(\.check)
-                .enumerated()
-                .sorted { ($0.element.state.triageRank, $0.offset) < ($1.element.state.triageRank, $1.offset) }
-                .map(\.element)
+            let decodedChecks = contextNodes.enumerated().compactMap { offset, node in
+                node.check.map { (check: $0, occurredAt: node.occurredAt, offset: offset) }
+            }
+            // contextsには同じworkflow/jobの過去runも残る。表示名はworkflow名を含むため、
+            // 同じ表示名ごとに実行時刻が最新のrunだけを現在のcheckとして扱う。
+            var latestByName: [String: (check: PullRequest.Check, occurredAt: Date?, offset: Int)] = [:]
+            for candidate in decodedChecks {
+                guard let current = latestByName[candidate.check.name] else {
+                    latestByName[candidate.check.name] = candidate
+                    continue
+                }
+                let isNewer = switch (candidate.occurredAt, current.occurredAt) {
+                case let (candidateDate?, currentDate?):
+                    candidateDate > currentDate || (candidateDate == currentDate && candidate.offset > current.offset)
+                case (_?, nil): true
+                case (nil, _?): false
+                case (nil, nil): candidate.offset > current.offset
+                }
+                if isNewer {
+                    latestByName[candidate.check.name] = candidate
+                }
+            }
+            // 要行動順(失敗→実行中→キャンセル→成功→スキップ)。同順位は表示名順にし、
+            // 同名の場合だけAPIの返却順で固定する
+            let checks = latestByName.values
+                .sorted { lhs, rhs in
+                    if lhs.check.state.triageRank != rhs.check.state.triageRank {
+                        return lhs.check.state.triageRank < rhs.check.state.triageRank
+                    }
+                    if lhs.check.name != rhs.check.name {
+                        return lhs.check.name < rhs.check.name
+                    }
+                    return lhs.offset < rhs.offset
+                }
+                .map(\.check)
             let reportedCIState = rollup?.state.flatMap(PullRequest.CIState.init(rawValue:)) ?? .none
             let hasAllChecks = rollup?.contexts?.totalCount == contextNodes.count
-                && checks.count == contextNodes.count
+                && decodedChecks.count == contextNodes.count
             let ciState: PullRequest.CIState
             // 再実行前のCANCELLEDが残ると、明示的な失敗がなくてもrollupだけが失敗に
             // なることがある。全内訳を解釈できた場合に限り、内訳の進行状態へ補正する
@@ -461,6 +501,10 @@ private struct SearchResult: Decodable {
             } else {
                 ciState = reportedCIState
             }
+            let undisplayedCheckCount = max(
+                (rollup?.contexts?.totalCount ?? decodedChecks.count) - decodedChecks.count,
+                0
+            )
             return PullRequest(
                 id: id,
                 title: title,
@@ -471,7 +515,7 @@ private struct SearchResult: Decodable {
                 isDraft: isDraft ?? false,
                 ciState: ciState,
                 checks: checks,
-                checksTotalCount: rollup?.contexts?.totalCount ?? checks.count,
+                checksTotalCount: checks.count + undisplayedCheckCount,
                 reviewDecision: reviewDecision.flatMap(PullRequest.ReviewDecision.init(rawValue:)) ?? .none,
                 reviewers: mergedReviewers,
                 labels: labelTags,

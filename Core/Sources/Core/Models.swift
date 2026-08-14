@@ -146,9 +146,9 @@ public struct PullRequest: Equatable, Identifiable, Sendable, Codable {
     public let updatedAt: Date
     public let isDraft: Bool
     public let ciState: CIState
-    /// ciStateの内訳(取得は1PRあたり100件まで)。空 = checkが無い、またはciState == .none
+    /// ciStateの内訳(取得は1PRあたり100件まで)。同じ表示名の過去runを除いた現在のcheck
     public let checks: [Check]
-    /// checkの総数。checks.countより大きければ取得上限で切れている
+    /// 表示できるcheckと未取得・解釈不能なcheckの合計。checks.countより大きければ内訳が欠けている
     public let checksTotalCount: Int
     public let reviewDecision: ReviewDecision
     /// レビュー済み(再依頼中を除く)が先、依頼中が後
