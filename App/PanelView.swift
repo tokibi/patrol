@@ -39,6 +39,7 @@ struct PanelView: View {
                         state: state,
                         isSettingsSelected: screen == .settings,
                         onToggleSettings: { screen = screen == .settings ? .main : .settings },
+                        onRefresh: { controller.refreshNow() },
                         onAddChannel: { addChannel() },
                         onAddQuery: { addQuery(to: $0) },
                         onEditChannel: { openChannelEditor($0) },

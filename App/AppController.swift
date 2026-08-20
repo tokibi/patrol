@@ -180,11 +180,20 @@ final class AppController: NSObject {
         return menuBarSegmentHits.first { $0.range.contains(x) }?.channelID
     }
 
-    /// アイコン右クリックのコンテキストメニュー(終了)。statusItem.menuを常設すると
+    /// アイコン右クリックのコンテキストメニュー(手動同期・終了)。statusItem.menuを常設すると
     /// 左クリックまでメニュー表示になるため、右クリック時にその場でpopUpする。
     private func showStatusItemMenu() {
         guard let button = statusItem?.button else { return }
         let menu = NSMenu()
+        let refresh = NSMenuItem(
+            title: "今すぐ同期",
+            action: #selector(refreshFromStatusItemMenu),
+            keyEquivalent: ""
+        )
+        refresh.target = self
+        refresh.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: "今すぐ同期")
+        menu.addItem(refresh)
+        menu.addItem(.separator())
         let quit = NSMenuItem(
             title: "GHMenubarを終了",
             action: #selector(NSApplication.terminate(_:)),
@@ -197,6 +206,10 @@ final class AppController: NSObject {
             ? NSPoint(x: 0, y: button.bounds.maxY + 6)
             : NSPoint(x: 0, y: button.bounds.minY - 6)
         menu.popUp(positioning: nil, at: below, in: button)
+    }
+
+    @objc private func refreshFromStatusItemMenu() {
+        refreshNow()
     }
 
     /// 待機中のsleepを中断して次のtickを即座に実行する(クエリ定義・ホスト設定の変更を即反映)。

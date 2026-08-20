@@ -4,12 +4,14 @@ import SwiftUI
 /// サイドバー: 左ペイン。チャンネルを最上位とするツリーに配下のクエリ行を束ね、
 /// 下部に設定へのナビ行を持つ。チャンネル行クリックで選択(フィード・アクティビティの
 /// スコープ切替)、クエリ行クリックでフィードの該当クエリグループへジャンプする。
-/// チャンネルの追加は見出し右端の「+」、編集・削除は各チャンネル行のホバー⚙、
+/// 手動同期とチャンネル追加は見出し右端、編集・削除は各チャンネル行のホバー⚙、
 /// 並び替え(=メニューバーのセグメント順)はチャンネル行のドラッグで行う。
 struct SidebarView: View {
     let state: AppState
     let isSettingsSelected: Bool
     let onToggleSettings: () -> Void
+    /// 見出しの同期アイコン。全ホストを即時ポーリングする(親が担う)
+    let onRefresh: () -> Void
     /// 見出しの「+」。チャンネルを作成して設定ダイアログを開く(親が担う)
     let onAddChannel: () -> Void
     /// チャンネル行の「+」。そのチャンネル所属でクエリを作成しエディタを開く(親が担う)
@@ -53,9 +55,14 @@ struct SidebarView: View {
                     .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
                 Spacer()
+                FooterIconButton(symbol: "arrow.clockwise", help: "今すぐ同期", action: onRefresh)
+                    .accessibilityLabel("今すぐ同期")
                 FooterIconButton(symbol: "plus", help: "チャンネルを追加", action: onAddChannel)
             }
-            .padding(.horizontal, Metrics.headerInset)
+            // 件数テキストは右端揃えだが、アイコンボタンは24pt枠の中央にグリフがある。
+            // 右余白を枠の半幅ぶん浅くして、+の見た目の右端を件数列に揃える。
+            .padding(.leading, Metrics.headerInset)
+            .padding(.trailing, Metrics.listInset)
             .frame(height: Metrics.barHeight)
             ScrollView {
                 // 通常のVStack。LazyVStackは macOS 26.5 でスクロールバーのknobドラッグ中に
