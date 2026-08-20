@@ -19,8 +19,7 @@ struct SidebarView: View {
     /// チャンネル行の「⚙」。チャンネル設定ダイアログを開く(親が担う)
     let onEditChannel: (UUID) -> Void
     let onEditQuery: (UUID) -> Void
-    let onToggleVisibility: (UUID) -> Void
-    /// クエリ行クリック。チャンネル切替・表示切替を伴うため親が担う
+    /// クエリ行クリック。チャンネル切替を伴うため親が担う
     let onJumpToQuery: (QueryConfig) -> Void
 
     /// 折りたたみ中のサイドバーグループ(チャンネルのuuidString)
@@ -236,8 +235,7 @@ struct SidebarView: View {
                                 group.channel?.id == state.effectiveSelectedChannelID,
                             hostIssueMessage: hostIssueMessage(for: config),
                             onSelect: { onJumpToQuery(config) },
-                            onEdit: { onEditQuery(config.id) },
-                            onToggleVisibility: { onToggleVisibility(config.id) }
+                            onEdit: { onEditQuery(config.id) }
                         )
                         // 子は親名の左端に揃える(テキスト左端=20+行pad8=28
                         // =親のアイコン列14+間隔6の右)。包含はレールが語る
@@ -486,7 +484,7 @@ private struct SidebarRowFramePreference: PreferenceKey {
 /// チャンネル行: サイドバー最上位の行。クリックで選択し、フィード・アクティビティの
 /// 表示スコープをそのチャンネルに切り替える。ホバーで右端に「⚙」(チャンネル設定)、
 /// 「+」(クエリ追加)、シェブロン(配下クエリの開閉)。折りたたみ中はシェブロンを
-/// 非ホバーでも薄く残す(クエリ0件のチャンネルと見分けるため。クエリ行の眼アイコンと同じ流儀)。
+/// 非ホバーでも薄く残す(クエリ0件のチャンネルと見分けるため)。
 /// nilチャンネルは削除済みチャンネルを参照するクエリの受け皿(選択・追加・設定は不可)。
 struct SidebarChannelRow: View {
     let channel: ChannelConfig?
@@ -569,7 +567,7 @@ struct SidebarChannelRow: View {
 }
 
 /// クエリ行: チャンネル配下の行。クリックでフィードの該当クエリグループへジャンプ、
-/// ホバーで編集(⚙)と表示切り替え(👁)を出す。
+/// ホバーで編集(⚙)を出す。
 /// 並び替えドラッグは行自身では扱わない(SidebarReorderHandleが担う)。
 struct SidebarQueryRow: View {
     let config: QueryConfig
@@ -581,20 +579,14 @@ struct SidebarQueryRow: View {
     var hostIssueMessage: String?
     let onSelect: () -> Void
     let onEdit: () -> Void
-    let onToggleVisibility: () -> Void
 
     @State private var isHovering = false
-
-    private var titleStyle: AnyShapeStyle {
-        if !config.isVisible { return AnyShapeStyle(Color.textTertiary) }
-        return isInSelectedChannel ? AnyShapeStyle(Color.textPrimary) : AnyShapeStyle(Color.textSecondary)
-    }
 
     var body: some View {
         HStack(spacing: 6) {
             Text(config.name)
                 .font(.sidebarItem)
-                .foregroundStyle(titleStyle)
+                .foregroundStyle(isInSelectedChannel ? Color.textPrimary : Color.textSecondary)
                 .lineLimit(1)
                 // サイドバー幅で切れる長い名前はツールチップで全文を示す
                 .help(config.name)
@@ -614,17 +606,6 @@ struct SidebarQueryRow: View {
                 }
                 .buttonStyle(.plain)
                 .help("クエリ設定")
-                Button(action: onToggleVisibility) {
-                    Image(systemName: config.isVisible ? "eye" : "eye.slash")
-                        .font(.inlineIcon)
-                        .foregroundStyle(Color.textSecondary)
-                }
-                .buttonStyle(.plain)
-                .help(config.isVisible ? "一覧から隠す" : "一覧に表示する")
-            } else if !config.isVisible {
-                Image(systemName: "eye.slash")
-                    .font(.inlineIcon)
-                    .foregroundStyle(Color.textTertiary)
             } else if count > 0 {
                 Text("\(count)")
                     .font(.annotationStrong)
@@ -635,7 +616,7 @@ struct SidebarQueryRow: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .contentShape(Rectangle())
-        // クリック=ジャンプ(内側の⚙/👁ボタンが優先される)
+        // クリック=ジャンプ(内側の⚙ボタンが優先される)
         .onTapGesture(perform: onSelect)
         .background(
             isHovering ? Color.rowHoverFill : Color.clear,

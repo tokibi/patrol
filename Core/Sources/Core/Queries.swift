@@ -1,14 +1,12 @@
 import Foundation
 
-/// ユーザー定義クエリ。表示とチャンネルへのルーティングの単位。
+/// ユーザー定義クエリ。検索条件とチャンネルへのルーティングの単位。
 /// 出口(メニューバー表示・macOS通知)の設定は所属チャンネル側が持つ。
 public struct QueryConfig: Equatable, Identifiable, Sendable, Codable {
     public var id: UUID
     public var name: String
     /// GitHubの検索式(保存形式はこれに統一。フォームUIはこれを生成する)
     public var searchQuery: String
-    /// ポップオーバーの一覧に表示する(表示専用。ポーリング・ルーティングには影響しない)
-    public var isVisible: Bool
     /// 取得先ホスト(`GitHubHost.id`)。nil = github.com
     public var hostID: UUID?
     /// 所属チャンネル(`ChannelConfig.id`)。必須(Phase 17で未所属を廃止)
@@ -17,7 +15,7 @@ public struct QueryConfig: Equatable, Identifiable, Sendable, Codable {
     // 保存キーは旧名(セクション→フィルタ→クエリと改名してきた)のまま。
     // 既存の保存データと互換を保つため、コード上の名前だけを変えている
     private enum CodingKeys: String, CodingKey {
-        case id, name, isVisible, hostID, channelID
+        case id, name, hostID, channelID
         case searchQuery = "query"
     }
 
@@ -25,14 +23,12 @@ public struct QueryConfig: Equatable, Identifiable, Sendable, Codable {
         id: UUID,
         name: String,
         searchQuery: String,
-        isVisible: Bool = true,
         hostID: UUID? = nil,
         channelID: UUID
     ) {
         self.id = id
         self.name = name
         self.searchQuery = searchQuery
-        self.isVisible = isVisible
         self.hostID = hostID
         self.channelID = channelID
     }
@@ -43,8 +39,6 @@ public struct QueryConfig: Equatable, Identifiable, Sendable, Codable {
             id: try container.decode(UUID.self, forKey: .id),
             name: try container.decode(String.self, forKey: .name),
             searchQuery: try container.decode(String.self, forKey: .searchQuery),
-            // isVisible(Phase 7)導入以前の保存データはキーがないためデフォルト補完
-            isVisible: try container.decodeIfPresent(Bool.self, forKey: .isVisible) ?? true,
             // hostID(Phase 9)導入以前の保存データはキーがない → github.com(nil)
             hostID: try container.decodeIfPresent(UUID.self, forKey: .hostID),
             // 旧・未所属(Phase 16はキーなし=導入以前 / null=未所属)は「通知なし」チャンネルへ移行。

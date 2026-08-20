@@ -47,7 +47,6 @@ final class QueryConfigStoreTests: XCTestCase {
 
     func testConfigCodableRoundTrip() throws {
         var query = TestData.query()
-        query.isVisible = false
         query.hostID = UUID(uuidString: "AAAAAAAA-0000-4000-8000-000000000001")!
         query.channelID = UUID(uuidString: "CCCCCCCC-0000-4000-8000-000000000001")!
 
@@ -57,18 +56,25 @@ final class QueryConfigStoreTests: XCTestCase {
         XCTAssertEqual(decoded, query)
     }
 
-    func testDecodingLegacyJSONFillsDefaults() throws {
-        // Phase 5時点の保存データにはisVisible/hostIDがなく、撤廃済みの旧キー(トグル・symbolName)が残っている
+    func testEncodingOmitsRetiredVisibilityFlag() throws {
+        let data = try JSONEncoder().encode(TestData.query())
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+        XCTAssertNil(json["isVisible"])
+    }
+
+    func testDecodingLegacyJSONIgnoresRetiredKeysAndFillsDefaults() throws {
+        // 旧形式の保存データに残る表示・通知トグルやsymbolNameは読み飛ばす
         let legacy = #"""
         {"id": "00000000-0000-0000-0000-000000000001", "name": "旧クエリ",
          "query": "is:open is:pr author:@me", "symbolName": "flag",
+         "isVisible": false,
          "notifyOnNewMatch": true, "notifyOnCIChange": false,
          "notifyOnReviewDecision": false, "includeInBadge": true}
         """#
 
         let decoded = try JSONDecoder().decode(QueryConfig.self, from: Data(legacy.utf8))
 
-        XCTAssertTrue(decoded.isVisible)
         XCTAssertEqual(decoded.name, "旧クエリ")
         XCTAssertNil(decoded.hostID, "hostIDなしの旧データはgithub.com(nil)扱い")
         XCTAssertEqual(decoded.channelID, ChannelConfig.mutedChannel.id,

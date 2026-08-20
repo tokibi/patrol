@@ -31,18 +31,16 @@ struct FeedView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     // チャンネル切替時のスクロールリセット先
                     Color.clear.frame(height: 0).id("feedTop")
-                    let visibleConfigs = state
-                        .queryConfigs(inChannel: state.effectiveSelectedChannelID)
-                        .filter(\.isVisible)
-                    if visibleConfigs.isEmpty {
+                    let configs = state.queryConfigs(inChannel: state.effectiveSelectedChannelID)
+                    if configs.isEmpty {
                         Text(state.channels.isEmpty
                             ? "チャンネルがありません(サイドバー上部の+で追加できます)"
-                            : "表示中のクエリがありません(チャンネル行の+で追加できます)")
+                            : "クエリがありません(チャンネル行の+で追加できます)")
                             .font(.annotation)
                             .foregroundStyle(Color.textTertiary)
                             .padding(12)
                     } else {
-                        ForEach(visibleConfigs) { config in
+                        ForEach(configs) { config in
                             queryGroup(config)
                         }
                     }
@@ -63,7 +61,7 @@ struct FeedView: View {
                 if let queryID = UUID(uuidString: target) {
                     expandQuery(queryID)
                 }
-                // 折りたたみ展開・表示切り替えと同フレームだとレイアウト前なので1tick遅らせる
+                // 折りたたみ展開と同フレームだとレイアウト前なので1tick遅らせる
                 Task { @MainActor in
                     // 2段スクロール: まずForEachのidentity(UUID)で対象付近へ寄せ、その後
                     // 目標の .id(String) で正確な位置へ寄せ直す。元はLazyVStackで未描画の
@@ -101,7 +99,6 @@ struct FeedView: View {
         ) { _ in
             let items = state
                 .queryConfigs(inChannel: state.effectiveSelectedChannelID)
-                .filter(\.isVisible)
                 .flatMap { config in
                     state.snapshot?.queries.first { $0.id == config.id }?.items ?? []
                 }
@@ -119,7 +116,6 @@ struct FeedView: View {
             guard let name = note.object as? String,
                   let config = state
                       .queryConfigs(inChannel: state.effectiveSelectedChannelID)
-                      .filter(\.isVisible)
                       .first(where: { $0.name == name })
             else { return }
             jumpTargetID = config.id.uuidString

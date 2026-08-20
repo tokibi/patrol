@@ -27,7 +27,7 @@ struct QueryEditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
-                // クエリの属性(名前・取得元・所属・表示)。条件と分けて一定にする
+                // クエリの属性(名前・取得元・所属)。条件と分けて一定にする
                 Section {
                     TextField("名前", text: $query.name)
                     // ホストが1つ(github.comのみ)なら選択の余地がないので出さない
@@ -44,7 +44,6 @@ struct QueryEditorView: View {
                             Text(channel.name).tag(channel.id)
                         }
                     }
-                    Toggle("一覧に表示", isOn: $query.isVisible)
                 }
                 // 条件。フォーム/検索式のモード切替はメタ操作なので、セグメントで面と彩度を
                 // 取らせず見出しの端の小さなリンクに降格する(色はダイアログの主ボタンにだけ残す)

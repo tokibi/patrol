@@ -44,7 +44,6 @@ struct PanelView: View {
                         onAddQuery: { addQuery(to: $0) },
                         onEditChannel: { openChannelEditor($0) },
                         onEditQuery: { openEditor($0) },
-                        onToggleVisibility: { toggleVisibility($0) },
                         onJumpToQuery: { jumpToQuery($0) }
                     )
                     .frame(width: sidebarWidth)
@@ -177,17 +176,17 @@ struct PanelView: View {
         UserDefaults.standard.set(activityVisible, forKey: AppController.DefaultsKey.activityVisible)
     }
 
-    /// 選択中チャンネルに属する表示中クエリの数と、そこに含まれるユニークなアイテム件数。
+    /// 選択中チャンネルに属するクエリの数と、そこに含まれるユニークなアイテム件数。
     /// itemCount は menubar badge と同じ算法(複数クエリの同一アイテムは1件に畳む)
     private var channelSummary: (queries: Int, items: Int) {
         let channelID = state.effectiveSelectedChannelID
-        let visible = state.queryConfigs(inChannel: channelID).filter(\.isVisible)
+        let queries = state.queryConfigs(inChannel: channelID)
         let itemsByQueryID = Dictionary(
             (state.snapshot?.queries ?? []).map { ($0.id, $0.items) },
             uniquingKeysWith: { first, _ in first }
         )
-        let itemIDs = Set(visible.flatMap { itemsByQueryID[$0.id] ?? [] }.map(\.id))
-        return (visible.count, itemIDs.count)
+        let itemIDs = Set(queries.flatMap { itemsByQueryID[$0.id] ?? [] }.map(\.id))
+        return (queries.count, itemIDs.count)
     }
 
     // MARK: - Editor dialogs(同一ウィンドウ内のモーダル。シートはポップオーバーを閉じてしまう)
@@ -295,7 +294,7 @@ struct PanelView: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - Sidebar actions(サイドバーからの操作の受け皿。チャンネル切替・表示切替を伴うため親が担う)
+    // MARK: - Sidebar actions(サイドバーからの操作の受け皿。チャンネル切替を伴うため親が担う)
 
     /// サイドバー見出しの「+」からの追加。作成して即設定ダイアログを開く(クエリ追加と同じ流儀)
     private func addChannel() {
@@ -305,14 +304,6 @@ struct PanelView: View {
         ChannelConfigStore().save(channels)
         controller.reloadChannels()
         openChannelEditor(new.id)
-    }
-
-    private func toggleVisibility(_ id: UUID) {
-        var queries = QueryConfigStore().load()
-        guard let index = queries.firstIndex(where: { $0.id == id }) else { return }
-        queries[index].isVisible.toggle()
-        QueryConfigStore().save(queries)
-        state.configs = queries
     }
 
     /// チャンネル行の「+」からの追加。そのチャンネル所属で作成し、即エディタを開く
@@ -332,7 +323,6 @@ struct PanelView: View {
     }
 
     /// サイドバー行クリック: 対象クエリを展開して一覧の該当位置へスクロールする。
-    /// 非表示クエリは表示に切り替えてからジャンプする(クリックが空振りしないように)。
     /// 選択外チャンネルのクエリは、先にそのチャンネルへ選択を切り替える(同上の理由)。
     /// 折りたたみ解除はフィードがjumpTargetIDのonChangeで行う(ここでは呼ばない)。
     private func jumpToQuery(_ config: QueryConfig) {
@@ -341,7 +331,6 @@ struct PanelView: View {
            state.channels.contains(where: { $0.id == config.channelID }) {
             state.setSelectedChannel(config.channelID)
         }
-        if !config.isVisible { toggleVisibility(config.id) }
         jumpTargetID = config.id.uuidString
     }
 
