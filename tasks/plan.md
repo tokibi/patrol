@@ -1181,3 +1181,20 @@ public var unreadNotificationCount: Int      // 維持。reviewRequestedCountは
 ## Open Questions
 
 なし。
+
+## Phase 17: GitHub Releases配布
+
+`vMAJOR.MINOR.PATCH` タグを配布の入力とし、タグからアプリの表示バージョンを決める。Releaseビルドはarm64とx86_64を含むUniversalアプリとして生成し、Apple Developer IDを使わないアドホック署名を検証してからzip化する。
+
+配布物の生成はローカルとGitHub Actionsで同じスクリプトを使う。スクリプトはバージョン形式、バンドル内のバージョン、実行ファイルのアーキテクチャ、署名、zip、SHA-256チェックサムを検証する。ActionsはCoreのテストが通った後にスクリプトを実行し、既存タグを対象として自動生成したリリースノートと配布物をGitHub Releaseへ公開する。
+
+利用者向けREADMEにはmacOS 14以上とGitHub CLIの要件、アプリの配置と認証、未公証アプリを開くためのmacOS標準手順を記載する。Developer ID署名、Notarization、App Store、自動更新は対象外とする。
+
+### Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| 未公証アプリが通常のダブルクリックで起動できない | High | READMEにAppleが案内する「プライバシーとセキュリティ」の「このまま開く」手順と注意点を記載する |
+| CIとローカルで異なる成果物が作られる | Med | 同じパッケージスクリプトを使い、バージョン、Universalバイナリ、署名、チェックサムをスクリプト内で検証する |
+| タグとアプリ内バージョンがずれる | Med | `vMAJOR.MINOR.PATCH` だけを受け付け、タグから `MARKETING_VERSION` を渡す |
+| Release公開権限が過剰になる | Low | workflowの権限を `contents: write` のみに限定し、追加シークレットを使わない |

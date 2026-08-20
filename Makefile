@@ -1,7 +1,9 @@
 APP_NAME := GHMenubar
 APP_PATH := build/Build/Products/Debug/$(APP_NAME).app
+VERSION ?=
+BUILD_NUMBER ?= 1
 
-.PHONY: help gen build test run stop restart clean monitor snap
+.PHONY: help gen build test package run stop restart clean monitor snap
 
 help: ## この一覧を表示
 	@awk 'BEGIN { FS = ":.*## " } /^[a-zA-Z_-]+:.*## / { printf "  %-8s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -15,6 +17,9 @@ build: ## Debug ビルド
 
 test: ## Core モジュールのユニットテスト
 	cd Core && swift test
+
+package: ## UniversalなReleaseアプリをzip化
+	./scripts/package-release.sh "$(VERSION)" "$(BUILD_NUMBER)"
 
 run: ## アプリを起動
 	@open $(APP_PATH)

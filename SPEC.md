@@ -13,7 +13,7 @@ GitHubのPR/issueをメニューバーから常時監視し、重要イベント
 
 (旧仕様のGitHub未読通知(REST)の監視は2026-07に廃止し、クエリ差分によるコメント検出で置き換えた。ウォッチ中リポジトリの活動・state_change・security_alert等、検索で表現できない通知は対象外とする決定)
 
-利用者は当面作者本人のみ。コード署名・Notarization・配布はスコープ外。
+利用者はGitHub Releasesからアプリを取得するmacOSユーザー。Apple Developer IDは使わず、アドホック署名したUniversalアプリを配布する。Notarizationを行わないため、初回起動時は利用者がmacOSの「プライバシーとセキュリティ」から明示的に許可する。
 
 ### 動作要件
 
@@ -98,6 +98,9 @@ xcodebuild -project GHMenubar.xcodeproj -scheme GHMenubar \
 
 # アプリの起動(手動確認用)
 open build/Build/Products/Debug/GHMenubar.app
+
+# UniversalなReleaseビルドをzip化し、SHA-256チェックサムを生成
+make package VERSION=1.0.0 BUILD_NUMBER=1
 ```
 
 ## Project Structure
@@ -178,6 +181,7 @@ public actor PollingService {
   - `tasks/todo.md` のタスク単位でコミットし、完了チェックを更新する
   - 新しいロジックはCoreに置き、テストを先に書く
   - APIエンドポイント・トークン取得・時刻などの依存はinitで注入する
+  - リリースタグは `vMAJOR.MINOR.PATCH` とし、タグからアプリのバージョンを導出する
 - **Ask first(事前に確認する)**
   - 外部依存パッケージの追加
   - `tasks/plan.md` の主要コントラクトからの逸脱
@@ -189,6 +193,7 @@ public actor PollingService {
   - GitHubへの書き込み操作(マージ・Approve・コメント等)の実装
   - 失敗するテストの削除・無効化による回避
   - 生成物(`GHMenubar.xcodeproj/`, `build/`, `.build/`)のコミット
+  - Apple Developer ID証明書や公証用認証情報をリポジトリまたはGitHub Actionsへ追加
 
 ## Success Criteria
 
@@ -218,7 +223,10 @@ public actor PollingService {
 - ホストごとに異なるポーリング間隔(例: github.com 1分、GHES 5分)を設定でき、各ホストがそれぞれの間隔で更新される(短い間隔のホストの更新が長い間隔のホストに引きずられない)
 - ネットワーク断で落ちずに「最終更新: N分前 ⚠︎」表示となり、復帰で自動回復する。`gh auth logout` 状態では再ログイン手順を表示する
 - 一般設定でショートカットキー(例: ⌃⇧G)を登録すると、他アプリの使用中でもそのキーでポップオーバーが開き、もう一度押すと閉じる。録画欄で解除すると反応しなくなる。未設定のままなら従来動作と完全に同一
+- `make package VERSION=1.0.0 BUILD_NUMBER=1` で、arm64とx86_64を含むアドホック署名済みアプリのzipとSHA-256チェックサムを生成できる
+- `vMAJOR.MINOR.PATCH` タグをpushするとGitHub Actionsがテスト、Releaseビルド、配布物検証を行い、GitHub Releaseへzipとチェックサムを公開する
+- READMEに必要環境、インストール方法、未公証アプリを開く方法、リリース手順が記載されている
 
 ## Open Questions
 
-なし。スコープ外: 書き込み操作 / 複数アカウント(同一ホストに対する複数アカウントの意。ホストが異なれば `gh` のホスト別ログインで対応済み)/ 署名・配布。
+なし。スコープ外: 書き込み操作 / 複数アカウント(同一ホストに対する複数アカウントの意。ホストが異なれば `gh` のホスト別ログインで対応済み)/ App Store配布 / Developer ID署名・Notarization / 自動更新。

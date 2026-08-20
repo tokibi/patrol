@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Test Core
+        run: swift test --package-path Core
+
+      - name: Build release assets
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: make package VERSION="${TAG_NAME#v}" BUILD_NUMBER="$BUILD_NUMBER"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          version="${TAG_NAME#v}"
+          gh release create "$TAG_NAME" \
+            "dist/GHMenubar-$version-macOS.zip" \
+            "dist/GHMenubar-$version-macOS.zip.sha256" \
+            --verify-tag \
+            --generate-notes \
+            --title "GHMenubar $TAG_NAME"

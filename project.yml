@@ -22,7 +22,11 @@ targets:
       properties:
         LSUIElement: true          # Dockに出さない
         CFBundleDisplayName: GHMenubar
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
     settings:
       base:
         CODE_SIGN_IDENTITY: "-"    # ad-hoc署名(自分専用)
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "6.0"       # Swift 6言語モード

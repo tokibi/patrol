@@ -1749,3 +1749,21 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 - [ ] メニューバーの特定チャンネルアイコンのクリックでそのチャンネルが選択された状態でパネルが開く(ユーザー確認)
 - [ ] チャンネル1個の環境でもチャンネル列が表示される(ユーザー確認)
 - [ ] SPEC.md Success Criteria の新IA項目6つを確認(ユーザー確認)
+
+### Task 98: GitHub Releases向け配布パイプライン
+
+**Description:** `vMAJOR.MINOR.PATCH` タグからUniversalなReleaseビルドを作り、アドホック署名、バージョン、アーキテクチャを検証してzipとSHA-256チェックサムを生成する。タグpush時はGitHub ActionsがCoreのテストを実行してから同じ手順を呼び出し、GitHub Releaseを自動公開する。READMEにインストール、Gatekeeperの警告を許可する手順、リリース方法を記載する。
+
+**Acceptance criteria:**
+- [x] `make package VERSION=1.0.0 BUILD_NUMBER=1` がUniversalアプリのzipと正しいSHA-256チェックサムを生成する
+- [x] `vMAJOR.MINOR.PATCH` タグpush用workflowがテスト後にGitHub Releaseへ2ファイルを公開する
+- [x] アプリ内バージョンがタグと一致し、署名がアドホックである
+- [x] READMEだけで利用者が必要環境、インストール、初回起動、GitHub認証を完了できる
+
+**Verification:**
+- [x] `cd Core && swift test`(161テスト)
+- [x] `make package VERSION=1.0.0 BUILD_NUMBER=1`
+- [x] zip展開後のアプリを起動し、メニューバー常駐を確認
+- [x] workflow構文と権限、Release作成コマンドを静的検証
+
+**Dependencies:** None / **Files:** `.gitignore`, `project.yml`, `App/Info.plist`, `Makefile`, `scripts/package-release.sh`, `.github/workflows/release.yml`, `README.md`, `SPEC.md`, `tasks/plan.md`, `tasks/todo.md` / **Scope:** M
