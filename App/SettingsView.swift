@@ -1,7 +1,9 @@
+import AppKit
 import Core
 import KeyboardShortcuts
 import ServiceManagement
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// 一般設定。ポップオーバーの右ペインに埋め込む(クエリ・チャンネルの管理はサイドバーから)。
 struct GeneralSettingsView: View {
@@ -36,6 +38,20 @@ struct GeneralSettingsView: View {
                 Text("APIホスト")
             } footer: {
                 Text("追加したホストはクエリの編集画面で選べます。トークンは gh auth login --hostname <ホスト名> で取得してください")
+                    .font(.caption)
+                    .foregroundStyle(Color.textSecondary)
+            }
+            Section {
+                LabeledContent("設定ファイル(YAML)") {
+                    HStack {
+                        Button("書き出す…", action: exportSettings)
+                        Button("読み込む…", action: importSettings)
+                    }
+                }
+            } header: {
+                Text("チャンネルとクエリ")
+            } footer: {
+                Text("チャンネルとクエリをYAMLファイルに書き出し、バックアップや別のMacへの移行に使えます。読み込むと今のチャンネルとクエリはすべて置き換わります(APIホストは残り、ファイルが参照する未登録のホストだけ追加されます)")
                     .font(.caption)
                     .foregroundStyle(Color.textSecondary)
             }
@@ -159,6 +175,82 @@ struct GeneralSettingsView: View {
     private func applyHostsChange() {
         controller.state.hosts = hostStore.load()
         controller.refreshNow()
+    }
+
+    // MARK: - Settings file
+
+    private static let yamlTypes = ["yaml", "yml"].compactMap { UTType(filenameExtension: $0) }
+
+    private func exportSettings() {
+        let text: String
+        do {
+            text = try controller.exportSettingsFile()
+        } catch {
+            showAlert("書き出せません", message: error.localizedDescription)
+            return
+        }
+        controller.runModalKeepingPanel {
+            let panel = NSSavePanel()
+            panel.allowedContentTypes = Self.yamlTypes
+            panel.nameFieldStringValue = "patrol-settings.yaml"
+            panel.canCreateDirectories = true
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            do {
+                try text.write(to: url, atomically: true, encoding: .utf8)
+            } catch {
+                showAlert("書き出せませんでした", message: error.localizedDescription)
+            }
+        }
+    }
+
+    /// YAMLファイルを検証し、確認の上でチャンネルとクエリを置き換える。
+    /// 検証に通るまでは何も保存しない
+    private func importSettings() {
+        let url: URL? = controller.runModalKeepingPanel {
+            let panel = NSOpenPanel()
+            panel.allowedContentTypes = Self.yamlTypes
+            panel.allowsMultipleSelection = false
+            panel.canChooseDirectories = false
+            return panel.runModal() == .OK ? panel.url : nil
+        }
+        guard let url else { return }
+        let imported: ImportedSettings
+        do {
+            imported = try controller.decodeSettingsFile(String(contentsOf: url, encoding: .utf8))
+        } catch {
+            showAlert("読み込めません", message: error.localizedDescription)
+            return
+        }
+
+        var message = "チャンネル\(imported.channels.count)件・クエリ\(imported.queries.count)件で、今の設定を置き換えます。この操作は取り消せません。"
+        if !imported.addedHosts.isEmpty {
+            let hostnames = imported.addedHosts.map(\.hostname).joined(separator: "、")
+            message += "\n\n次のホストを追加します: \(hostnames)\nトークンは gh auth login --hostname <ホスト名> で取得してください。"
+        }
+        guard showAlert("設定を置き換えますか?", message: message, buttons: ["置き換える", "キャンセル"]) == .alertFirstButtonReturn else {
+            return
+        }
+        controller.applyImportedSettings(imported)
+        // 追加されたホストを一覧へ反映する(onChange(of: hosts)はストアと同じ値なら保存しない)
+        hosts = hostStore.load()
+    }
+
+    /// アラートを出して押されたボタンを返す。1番目のボタンが `.alertFirstButtonReturn`。
+    /// ボタンが複数なら最後のボタン(キャンセル)をESCに割り当てる(NSAlertが自動で割り当てるのはタイトルが「Cancel」のボタン)
+    @discardableResult
+    private func showAlert(_ title: String, message: String, buttons: [String] = ["OK"]) -> NSApplication.ModalResponse {
+        controller.runModalKeepingPanel {
+            let alert = NSAlert()
+            alert.messageText = title
+            alert.informativeText = message
+            for button in buttons {
+                alert.addButton(withTitle: button)
+            }
+            if buttons.count > 1 {
+                alert.buttons.last?.keyEquivalent = "\u{1b}"
+            }
+            return alert.runModal()
+        }
     }
 
     private func updateLaunchAtLogin(_ enabled: Bool) {

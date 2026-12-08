@@ -10,6 +10,8 @@ import SwiftUI
 final class CenteredPanelController: NSObject, NSWindowDelegate {
     private let controller: AppController
     private var panel: CenteredPanel?
+    /// `runModal` の入れ子の深さ。0より大きい間はキー喪失でパネルを閉じない
+    private var modalDepth = 0
 
     init(controller: AppController) {
         self.controller = controller
@@ -27,6 +29,23 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
 
     func close() {
         panel?.orderOut(nil)
+    }
+
+    /// ファイル選択パネル・確認アラートなど、キーを奪うモーダルを出す間パネルを開いたままにする
+    /// (モーダルがキーを取るとwindowDidResignKeyが走り、パネルが操作の途中で消えるため)。
+    /// モーダルが閉じたらパネルへキーを戻す。nonactivatingPanelなのでアプリは非アクティブのことがあり、
+    /// モーダルを前面に出すために先にアクティブ化を求める(拒否され得る点は `show()` を参照。
+    /// 拒否されても、モーダル中はパネルを閉じないので操作の途中で消えることはない)
+    func runModal<T>(_ body: () -> T) -> T {
+        modalDepth += 1
+        NSApp.activate()
+        defer {
+            modalDepth -= 1
+            if modalDepth == 0, isVisible {
+                panel?.makeKeyAndOrderFront(nil)
+            }
+        }
+        return body()
     }
 
     #if DEBUG
@@ -57,6 +76,7 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
 
     /// パネル外クリック・他アプリへの切り替えはキー喪失として一様に閉じる(Spotlightと同じ)
     func windowDidResignKey(_ notification: Notification) {
+        guard modalDepth == 0 else { return }
         close()
     }
 

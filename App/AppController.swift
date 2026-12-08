@@ -228,6 +228,37 @@ final class AppController: NSObject {
         state.channels = channelStore.load()
     }
 
+    /// ファイル選択・確認アラートなどのモーダルを、浮遊パネルを閉じずに実行する(設定画面から呼ばれる)
+    func runModalKeepingPanel<T>(_ body: () -> T) -> T {
+        centeredPanel.runModal(body)
+    }
+
+    /// 現在のチャンネル・クエリ設定をYAMLテキストにする(設定ファイルの書き出し)
+    func exportSettingsFile() throws(SettingsFileError) -> String {
+        try SettingsFile.export(
+            channels: channelStore.load(),
+            queries: queryStore.load(),
+            hosts: hostStore.load()
+        )
+    }
+
+    /// YAMLテキストを検証して読み込み結果にする。まだ何も保存しない(確認ダイアログの前段)
+    func decodeSettingsFile(_ text: String) throws(SettingsFileError) -> ImportedSettings {
+        try SettingsFile.decode(text, hosts: hostStore.load())
+    }
+
+    /// 読み込んだチャンネル・クエリで現在の設定を置き換え、ホストは未登録のものを追加する。
+    /// 画面とポーリングへ即時反映する
+    func applyImportedSettings(_ imported: ImportedSettings) {
+        hostStore.save(imported.hosts)
+        channelStore.save(imported.channels)
+        queryStore.save(imported.queries)
+        state.hosts = hostStore.load()
+        state.channels = channelStore.load()
+        state.configs = queryStore.load()
+        refreshNow()
+    }
+
     /// 指定チャンネルの未読アクティビティを一括アーカイブする。
     /// 他チャンネルと、すでにアーカイブ済みのイベントには影響しない
     func archiveTimeline(inChannel channelID: UUID?) {
