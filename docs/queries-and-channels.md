@@ -130,22 +130,23 @@ macOS通知も同様に、同一アイテムの同種イベントはチャンネ
 ```yaml
 version: 1
 channels:
-  - id: 5C7A11E1-0000-4000-8000-000000000001
-    name: デフォルト
-    symbol: tray.full
-    showInMenuBar: true
-    notify:
-      newMatch: true
-      ciChange: false
-      reviewDecision: false
-      newComment: false
-    queries:
-      - id: 9DA9DE28-0000-4000-8000-000000000001
-        name: レビュー依頼
-        query: is:open is:pr review-requested:@me
-      - name: 社内PR
-        query: is:open is:pr author:@me
-        host: ghes.example.com
+- id: 5C7A11E1-0000-4000-8000-000000000001
+  name: デフォルト
+  symbol: tray.full
+  showInMenuBar: true
+  notify:
+    newMatch: true
+    ciChange: false
+    reviewDecision: false
+    newComment: false
+  queries:
+  - id: 9DA9DE28-0000-4000-8000-000000000001
+    name: レビュー依頼
+    query: is:open is:pr review-requested:@me
+  - id: 9DA9DE28-0000-4000-8000-000000000002
+    name: 社内PR
+    query: is:open is:pr author:@me
+    host: ghes.example.com
 ```
 
 - `version` と `channels` は必須で、`version` は現在 `1` だけを受け付ける
@@ -153,7 +154,7 @@ channels:
 - クエリは `name` と `query`(検索式)が必須。`host` を省略すると github.com になる
 - `id` はUUIDで、省略すると読み込み時に新しく振る。同じファイル内で重複してはならない
 - 未知のキーはエラーにする。`notfy` のようなタイプミスを黙って捨てないためである
-- 名前・検索式・シンボルは空にできない。`showInMenuBar` と `notify` の値は引用符なしの `true` / `false` だけを受け付ける
+- 名前・検索式・シンボルは空にできない。`showInMenuBar` と `notify` の値は真偽値だけを受け付ける(YAMLの `true` / `false` と `yes` / `no` / `on` / `off`。引用符で囲むと文字列なのでエラー)
 - クエリは全体で10件まで(`QueryConfig.maxQueries`)
 
 書き出しは、省略できるキーも含めてすべて書く。
@@ -169,9 +170,11 @@ channels:
 - 新しいidのクエリは、差分検出の最初のtickでは前回の状態がないためイベントを出さない。読み込み直後に通知が殺到することはない
 - **検証は保存の前にすべて行う**。誤りが1つでもあれば何も変更せず、行番号つきのエラーを表示する。置き換える前に、件数と追加するホストを確認ダイアログで示す
 
-### 対応するYAMLの範囲
+### YAMLの扱い
 
-外部のYAMLライブラリは使わず、設定ファイルに必要な部分集合だけを読み書きする。
-ブロック形式のマッピングとリスト、引用符つき・なしのスカラー、コメント、空の `[]` と `{}`、先頭の `---` を読める。
-アンカー、タグ、ブロックスカラー(`|` `>`)、複数行にまたがる引用符、中身のあるフロー形式(`[a, b]`)は未対応で、行番号つきのエラーにする。
-書き出す文字列は、読み戻すと別の型や構文になり得るもの(`true`、`123`、`- x`、`a: b`、`@` や `#` で始まるものなど)を二重引用符で囲み、それ以外は引用符なしで書く。
+読み書きにはYamsを使う。
+上のスキーマに合う内容になるYAML 1.1なら、フロー形式(`[a, b]` `{name: A}`)、ブロックスカラー(`|` `>`)、アンカーとエイリアスも含めて受け付ける。
+マージキー(`<<`)は未対応で、未知のキーとしてエラーになる。
+値の型はYAMLの規則で決まる。文字列の項目は引用符なしの `123` も文字列として読み、`version` は整数、真偽値の項目は上のとおりである。
+書き出しでは、読み戻すと文字列でなくなるもの(`true`、`123`、`null`、`2024-01-01` など)を単一引用符で囲む。
+`- x`、`a: b`、`#` や `@` で始まるものなど、構文として紛らわしい文字列も、Yamsが必要に応じて引用符で囲む。

@@ -1804,7 +1804,7 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 ### Task 101: チャンネルとクエリのYAML書き出し・読み込み
 
-**Description:** チャンネルとクエリの設定をYAMLファイルへ書き出し、読み込める(バックアップと別Macへの移行用)。外部ライブラリは使わず、Coreに設定ファイルに必要なYAMLの部分集合の読み書き(`YAML.swift`)と、チャンネル・クエリ・ホスト参照を扱う `SettingsFile`(書き出し `export`、検証つき読み込み `decode`)を追加する。クエリは所属チャンネルの下に入れ子にし、idを書き出して履歴を保つ。ホストはホスト名で参照し、読み込みで未登録のホストだけ追加する。一般設定に「チャンネルとクエリ」グループを足し、書き出し(保存パネル)と読み込み(開くパネル、確認ダイアログ)のボタンを置く。これらのモーダルが出ている間もパネルが閉じないよう、`CenteredPanelController` にモーダル中はキー喪失で閉じない仕組みを入れる(設計は plan.md Phase 19を正とする)。
+**Description:** チャンネルとクエリの設定をYAMLファイルへ書き出し、読み込める(バックアップと別Macへの移行用)。YAMLの読み書きはYamsに任せる(最初は自前の部分集合で実装したが、ユーザーが依存の追加を承認したためYamsに切り替えた。2026-12-08)。Coreに、チャンネル・クエリ・ホスト参照を扱う `SettingsFile`(書き出し `export`、検証つき読み込み `decode`)を追加する。`Yams.compose` で行番号つきの `Node` の木を作って歩き、書き出しも `Node` から作る。クエリは所属チャンネルの下に入れ子にし、idを書き出して履歴を保つ。ホストはホスト名で参照し、読み込みで未登録のホストだけ追加する。一般設定に「チャンネルとクエリ」グループを足し、書き出し(保存パネル)と読み込み(開くパネル、確認ダイアログ)のボタンを置く。これらのモーダルが出ている間もパネルが閉じないよう、`CenteredPanelController` にモーダル中はキー喪失で閉じない仕組みを入れる(設計は plan.md Phase 19を正とする)。
 
 **Acceptance criteria:**
 - [x] プリセットを書き出したYAMLが期待する文字列と完全に一致し、読み込み直すとチャンネルとクエリ(id・並び・フラグ・hostID)が元に戻る
@@ -1817,10 +1817,10 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 - [ ] 誤りのあるファイルはエラーアラートが出て、設定が変わらない
 
 **Verification:**
-- [x] Linux上のハーネスでCoreを `swift test`(@MainActorのテストを除く154件が全件パス。新規は YAMLParseTests 15件、YAMLEmitTests 6件、SettingsFileExportTests 7件、SettingsFileRoundTripTests 4件、SettingsFileDecodeTests 17件)。書き出しの引用符判定と未登録ホストの重複追加をわざと壊すと、該当テストが失敗することも確認
-- [x] 書き出したYAML(プリセットと、引用が要る名前・GHESホストを含む20クエリ)を `yaml.safe_load` で読み、構造と型(文字列・真偽値)が期待と一致。PyYAMLが `safe_dump` したYAML(リストを同じ桁に置く形・単一引用符、日本語の `\u` と絵文字の `\U` のエスケープを含む)もCoreが同じ結果に読む
+- [x] Linux上のハーネスでCoreを `swift test`(@MainActorのテストを除く139件が全件パス。うち設定ファイルは SettingsFileExportTests 8件、SettingsFileRoundTripTests 5件、SettingsFileDecodeTests 21件)。書き出しで `represented()` を外して文字列を引用符なしにする、未知のキーの検査を外す、のどちらもわざと壊すと、該当テストが失敗することを確認
+- [x] Yamsで書き出したYAML(引用が要る名前・GHESホストを含む31チャンネル・10クエリ)を `yaml.safe_load` で読み、構造と型(文字列・真偽値)が期待と一致。PyYAMLが `safe_dump` したYAML(単一引用符、`\x80` と絵文字の `\U` のエスケープを含む)もCoreが同じ結果に読む
 - [ ] macOSで `cd Core && swift test` が全件パス
 - [ ] macOSで `make build` が通り、実アプリで書き出し→(クエリを編集)→読み込みを行い、上の受け入れ基準のうちUI側3項目を確認
 - [ ] 同じ手順をパネルを開いた状態で行い、モーダルの前後でパネルが閉じないことを確認(アプリが非アクティブな状態からの起動も含む)
 
-**Dependencies:** None / **Files:** `Core/Sources/Core/YAML.swift`, `Core/Sources/Core/SettingsFile.swift`, `Core/Sources/Core/Queries.swift`, `Core/Tests/CoreTests/YAMLTests.swift`, `Core/Tests/CoreTests/SettingsFileTests.swift`, `App/SettingsView.swift`, `App/AppController.swift`, `App/CenteredPanelController.swift`, `SPEC.md`, `README.md`, `docs/queries-and-channels.md`, `docs/ubiquitous-language.md`, `tasks/plan.md`, `tasks/todo.md` / **Scope:** M
+**Dependencies:** None / **Files:** `Core/Package.swift`, `Core/Package.resolved`, `Core/Sources/Core/SettingsFile.swift`, `Core/Sources/Core/Queries.swift`, `Core/Tests/CoreTests/SettingsFileTests.swift`, `App/SettingsView.swift`, `App/AppController.swift`, `App/CenteredPanelController.swift`, `SPEC.md`, `README.md`, `docs/queries-and-channels.md`, `docs/ubiquitous-language.md`, `tasks/plan.md`, `tasks/todo.md` / **Scope:** M

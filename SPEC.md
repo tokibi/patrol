@@ -131,7 +131,7 @@ checkを持つPR行は、集約値(行頭のCIグリフ)と内訳(check一覧)�
 読み込みはチャンネルとクエリを置き換え(併合しない)、ファイルが参照する未登録のホストだけを追加する。ホストのポーリング間隔は書き出さず、読み込みでも変えない。
 ファイルは保存前にすべて検証し、誤りが1つでもあれば何も変更せず、行番号つきのエラーを表示する。置き換えの前には件数と追加するホストを示す確認ダイアログを出す。
 ファイル選択と確認のダイアログが出ている間もパネルは閉じない。
-YAMLの読み書きは外部ライブラリを使わず、Coreの自前実装(設定ファイルに必要な部分集合)で行う。
+YAMLの読み書きにはCoreが依存する [Yams](https://github.com/jpsim/Yams) を使う。
 
 ## Tech Stack
 
@@ -140,7 +140,8 @@ YAMLの読み書きは外部ライブラリを使わず、Coreの自前実装(�
   - アイコンは `NSStatusItem`(左クリック=トグル、右クリック=メニュー。`MenuBarLabel` はボタン上の `NSHostingView` でクリックは素通し)
   - ウィンドウは自前の `NSPanel`(`NSHostingView` で `PanelView` をホスト)1つだけ。`sizingOptions = []` でAppKitへのintrinsic計測供給を止め、サイズはコンテンツがstateから自己決定して `onGeometryChange` → `setFrame` で追従させる
 - GitHub GraphQL API(1ホストあたり毎tick 1リクエスト)
-- 外部依存はApp層の [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts)(グローバルホットキー登録とキー録画UI)のみ。**CoreはFoundationのみを維持**する。ビルドツールにXcodeGen(`project.yml` の `packages:` にSPM依存を定義)
+- 外部依存は2つ。App層の [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts)(グローバルホットキー登録とキー録画UI)と、Coreの [Yams](https://github.com/jpsim/Yams)(設定ファイルのYAMLの読み書き。2026-12-08にユーザーが承認)
+- ビルドツールにXcodeGen(`project.yml` の `packages:` にApp層のSPM依存を定義)。CoreはローカルパッケージなのでYamsは `Core/Package.swift` に定義し、`cd Core && swift test` のバージョンは `Core/Package.resolved` で固定する
 - テストはXCTest
 
 ## Commands
@@ -183,14 +184,14 @@ patrol/
 ├── project.yml                      # XcodeGen定義(xcodeprojは生成物)
 ├── Core/                            # ローカルSwift Package(ロジック全部)
 │   ├── Package.swift
+│   ├── Package.resolved             # Yamsのバージョン固定(`swift test` 用)
 │   ├── Sources/Core/
 │   │   ├── Models.swift             # PullRequest, Issue, WorkItem, Snapshot
 │   │   ├── Queries.swift            # QueryConfig, QueryStore
 │   │   ├── QueryForm.swift          # フォーム条件 ↔ 検索式変換
 │   │   ├── Channels.swift           # ChannelConfig, ChannelStore
 │   │   ├── Hosts.swift              # GitHubHost, HostStore(GHESマルチホスト)
-│   │   ├── YAML.swift               # YAMLの部分集合の読み書き(外部ライブラリなし)
-│   │   ├── SettingsFile.swift       # チャンネル・クエリ設定のYAML書き出しと読み込み
+│   │   ├── SettingsFile.swift       # チャンネル・クエリ設定のYAML書き出しと読み込み(Yams)
 │   │   ├── Auth/                    # CommandRunner, TokenProvider
 │   │   ├── GitHubClient/            # GraphQLクライアント
 │   │   ├── Polling/                 # SnapshotDiff, SnapshotStore, PollingService
