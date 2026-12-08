@@ -13,6 +13,13 @@ private let presetChannels = [ChannelConfig.defaultChannel, ChannelConfig.mutedC
 
 private let presetQueries = QueryConfigStore.presets
 
+/// 別の型に読める、構文として紛らわしい、または特殊な文字を含む文字列
+private let awkwardStrings = [
+    "true", "yes", "null", "~", "123", "0x1F", ".inf", "2024-01-01", "<<",
+    "- x", "a: b", "#tag", "@me", "[x]", "{y}", "*star", "&anchor", "!tag", "%dir", "?",
+    " 前後の空白 ", "引用\"符\\と'引用符'", "1行目\n2行目", "\u{80}", "日本語", "😀",
+]
+
 private func exported(
     channels: [ChannelConfig] = presetChannels,
     queries: [QueryConfig] = presetQueries,
@@ -57,35 +64,35 @@ final class SettingsFileExportTests: XCTestCase {
         # Patrol チャンネル・クエリ設定
         version: 1
         channels:
-          - id: 5C7A11E1-0000-4000-8000-000000000001
-            name: デフォルト
-            symbol: tray.full
-            showInMenuBar: true
-            notify:
-              newMatch: true
-              ciChange: false
-              reviewDecision: false
-              newComment: false
-            queries:
-              - id: 9DA9DE28-0000-4000-8000-000000000001
-                name: レビュー依頼
-                query: is:open is:pr review-requested:@me
-          - id: 5C7A11E1-0000-4000-8000-000000000002
-            name: 通知なし
-            symbol: bell.slash
-            showInMenuBar: false
-            notify:
-              newMatch: false
-              ciChange: false
-              reviewDecision: false
-              newComment: false
-            queries:
-              - id: 9DA9DE28-0000-4000-8000-000000000002
-                name: 自分のPR
-                query: is:open is:pr author:@me
-              - id: 9DA9DE28-0000-4000-8000-000000000003
-                name: アサインissue
-                query: is:open is:issue assignee:@me
+        - id: 5C7A11E1-0000-4000-8000-000000000001
+          name: デフォルト
+          symbol: tray.full
+          showInMenuBar: true
+          notify:
+            newMatch: true
+            ciChange: false
+            reviewDecision: false
+            newComment: false
+          queries:
+          - id: 9DA9DE28-0000-4000-8000-000000000001
+            name: レビュー依頼
+            query: is:open is:pr review-requested:@me
+        - id: 5C7A11E1-0000-4000-8000-000000000002
+          name: 通知なし
+          symbol: bell.slash
+          showInMenuBar: false
+          notify:
+            newMatch: false
+            ciChange: false
+            reviewDecision: false
+            newComment: false
+          queries:
+          - id: 9DA9DE28-0000-4000-8000-000000000002
+            name: 自分のPR
+            query: is:open is:pr author:@me
+          - id: 9DA9DE28-0000-4000-8000-000000000003
+            name: アサインissue
+            query: is:open is:issue assignee:@me
 
         """)
     }
@@ -97,7 +104,7 @@ final class SettingsFileExportTests: XCTestCase {
         channels: []
 
         """)
-        XCTAssertTrue(exported(channels: [ChannelConfig.mutedChannel], queries: []).contains("    queries: []\n"))
+        XCTAssertTrue(exported(channels: [ChannelConfig.mutedChannel], queries: []).contains("  queries: []\n"))
     }
 
     func testExportsQueriesUnderTheirChannelInStoredOrder() throws {
@@ -115,6 +122,19 @@ final class SettingsFileExportTests: XCTestCase {
         XCTAssertEqual(imported.queries.map(\.name), ["a1", "b1", "b2"], "チャンネル順に、チャンネル内は保存順")
     }
 
+    func testQuotesStringsThatAnotherYAMLReaderWouldTakeForAnotherType() {
+        let strings = ["true", "yes", "null", "~", "123", "0x1F", ".inf", "2024-01-01", "<<"]
+        let channels = strings.map { TestData.channel(id: UUID(), name: $0) }
+
+        let text = exported(channels: channels, queries: [])
+
+        for string in strings {
+            XCTAssertTrue(text.contains("name: '\(string)'\n"), "\(string) は引用符付きで書く:\n\(text)")
+        }
+        XCTAssertTrue(text.contains("showInMenuBar: true\n"), "真偽値は引用符なし")
+        XCTAssertTrue(text.contains("version: 1\n"), "versionは整数")
+    }
+
     func testWritesHostnameOnlyForNonDotComHosts() {
         let queries = [
             TestData.query(id: UUID(), name: "dotcom nil", hostID: nil, channelID: ChannelConfig.defaultChannel.id),
@@ -125,7 +145,7 @@ final class SettingsFileExportTests: XCTestCase {
         let text = exported(queries: queries, hosts: hostList)
 
         XCTAssertEqual(text.components(separatedBy: "host:").count - 1, 1)
-        XCTAssertTrue(text.contains("        host: ghes.example.com\n"))
+        XCTAssertTrue(text.contains("    host: ghes.example.com\n"))
     }
 
     func testSkipsQueriesWhoseChannelDoesNotExist() throws {
@@ -190,6 +210,19 @@ final class SettingsFileRoundTripTests: XCTestCase {
         XCTAssertEqual(imported.queries, expected)
         XCTAssertEqual(imported.hosts, hostList)
         XCTAssertEqual(imported.addedHosts, [])
+    }
+
+    func testRoundTripKeepsStringsThatLookLikeOtherTypes() throws {
+        let channels = awkwardStrings.map { TestData.channel(id: UUID(), name: $0, symbolName: $0) }
+        let queries = awkwardStrings.prefix(QueryConfig.maxQueries).map {
+            TestData.query(id: UUID(), name: $0, searchQuery: $0, channelID: channels[0].id)
+        }
+
+        let text = exported(channels: channels, queries: queries)
+        let imported = try XCTUnwrap(decoded(text))
+
+        XCTAssertEqual(imported.channels, channels, text)
+        XCTAssertEqual(imported.queries, queries, text)
     }
 
     func testExportedTextRoundTripsToTheSameText() throws {
@@ -356,6 +389,65 @@ final class SettingsFileDecodeTests: XCTestCase {
         XCTAssertEqual(decodeError(hostFile([nil, "\n          - a"]), hosts: hostList)?.line, 9)
     }
 
+    func testYAML11BooleansAreAccepted() throws {
+        let imported = try XCTUnwrap(decoded("""
+        version: 1
+        channels:
+          - name: A
+            showInMenuBar: no
+            notify:
+              newMatch: yes
+              ciChange: On
+              reviewDecision: off
+              newComment: true
+        """))
+
+        let channel = try XCTUnwrap(imported.channels.first)
+        XCTAssertFalse(channel.showsInMenuBar)
+        XCTAssertEqual(
+            [channel.notifyOnNewMatch, channel.notifyOnCIChange, channel.notifyOnReviewDecision, channel.notifyOnNewComment],
+            [true, true, false, true]
+        )
+    }
+
+    func testReadsFlowStyleAndEveryYAMLStringStyle() throws {
+        let imported = try XCTUnwrap(decoded("""
+        # コメント
+        version: 1
+        channels:
+          - {name: A, symbol: star, notify: {newMatch: true}, queries: [{name: 'Q 1', query: "is:open"}]}
+          - name: |-
+              B
+            queries:
+              - name: >-
+                  Q
+                  2
+                query: is:pr
+        """))
+
+        XCTAssertEqual(imported.channels.map(\.name), ["A", "B"])
+        XCTAssertEqual(imported.channels.first?.symbolName, "star")
+        XCTAssertEqual(imported.channels.first?.notifyOnNewMatch, true)
+        XCTAssertEqual(imported.queries.map(\.name), ["Q 1", "Q 2"])
+    }
+
+    func testAnchorsAndAliasesAreReadAsTheirTarget() throws {
+        let imported = try XCTUnwrap(decoded("""
+        version: 1
+        channels:
+          - name: A
+            queries: &shared
+              - name: Q
+                query: is:open
+          - name: B
+            queries: *shared
+        """))
+
+        XCTAssertEqual(imported.queries.map(\.name), ["Q", "Q"])
+        XCTAssertEqual(imported.queries.map(\.channelID), imported.channels.map(\.id))
+        XCTAssertEqual(Set(imported.queries.map(\.id)).count, 2, "同じ内容でもクエリごとに新しいid")
+    }
+
     // MARK: Errors
 
     func testErrorsCarryTheOffendingLine() {
@@ -379,7 +471,7 @@ final class SettingsFileDecodeTests: XCTestCase {
             ("検索式が空白のみ", "version: 1\nchannels:\n  - name: A\n    queries:\n      - name: Q\n        query: ' '\n", 6),
             ("symbolが空文字", "version: 1\nchannels:\n  - name: A\n    symbol: \"\"\n", 4),
             ("showInMenuBarが引用符付きの真偽値", "version: 1\nchannels:\n  - name: A\n    showInMenuBar: \"true\"\n", 4),
-            ("showInMenuBarが真偽値でない", "version: 1\nchannels:\n  - name: A\n    showInMenuBar: yes\n", 4),
+            ("showInMenuBarが真偽値でない", "version: 1\nchannels:\n  - name: A\n    showInMenuBar: maybe\n", 4),
             ("notifyの値が真偽値でない", "version: 1\nchannels:\n  - name: A\n    notify:\n      newMatch: 1\n", 5),
             ("notifyがマッピングでない", "version: 1\nchannels:\n  - name: A\n    notify: true\n", 4),
             ("nameがリスト", "version: 1\nchannels:\n  - name:\n      - x\n", 3),
@@ -390,9 +482,16 @@ final class SettingsFileDecodeTests: XCTestCase {
             ("idがUUIDでない", "version: 1\nchannels:\n  - id: not-a-uuid\n    name: A\n", 3),
             ("トップレベルがリスト", "- a\n", 1),
             ("トップレベルがスカラー", "just text\n", 1),
-            ("空のファイル", "", 1),
-            ("YAMLの構文エラー", "version: 1\nchannels: [a]\n", 2),
+            ("空のファイル", "", nil),
+            ("コメントだけのファイル", "# 何もない\n", nil),
+            ("フロー形式のチャンネルが文字列", "version: 1\nchannels: [a]\n", 2),
+            ("YAMLの構文エラー", "version: 1\nchannels:\n  - name: A\n   symbol: x\n", 4),
+            ("閉じていないフロー", "version: 1\nchannels: [\n  {name: A\n", 4),
             ("タブインデント", "version: 1\nchannels:\n\t- name: A\n", 3),
+            ("重複したキー", "version: 1\nchannels: []\nversion: 1\n", 1),
+            ("チャンネル内の重複したキー", "version: 1\nchannels:\n  - name: A\n    name: B\n", 3),
+            ("未定義のエイリアス", "version: 1\nchannels:\n  - *nothing\n", 3),
+            ("複数ドキュメント", "version: 1\nchannels: []\n---\nversion: 1\n", 3),
         ]
 
         for testCase in cases {
@@ -466,6 +565,19 @@ final class SettingsFileDecodeTests: XCTestCase {
 
         let error = decodeError(file(queryCount: QueryConfig.maxQueries + 2))
         XCTAssertNil(error?.line, "ファイル全体にかかる制限")
+        XCTAssertTrue(error?.message.contains("\(QueryConfig.maxQueries)") == true)
+    }
+
+    func testAliasesCannotSmuggleInMoreThanTheQueryLimit() {
+        let aliases = Array(repeating: "*q", count: QueryConfig.maxQueries).joined(separator: ", ")
+        let error = decodeError("""
+        version: 1
+        channels:
+          - name: A
+            queries: [&q {name: Q, query: x}, \(aliases)]
+        """)
+
+        XCTAssertNil(error?.line)
         XCTAssertTrue(error?.message.contains("\(QueryConfig.maxQueries)") == true)
     }
 
