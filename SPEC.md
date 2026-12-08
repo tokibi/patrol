@@ -1,4 +1,4 @@
-# Spec: gh-menubar
+# Spec: Patrol
 
 GitHubのPR・issue・通知をMacのメニューバーから監視する常駐アプリ。
 
@@ -13,7 +13,7 @@ GitHubのPR/issueをメニューバーから常時監視し、重要イベント
 
 (旧仕様のGitHub未読通知(REST)の監視は2026-07に廃止し、クエリ差分によるコメント検出で置き換えた。ウォッチ中リポジトリの活動・state_change・security_alert等、検索で表現できない通知は対象外とする決定)
 
-利用者はGitHub Releasesからアプリを取得するmacOSユーザー。Apple Developer IDは使わず、アドホック署名したUniversalアプリを配布する。Notarizationを行わないため、初回起動時は利用者がmacOSの「プライバシーとセキュリティ」から明示的に許可する。
+利用者はリポジトリをcloneし、手元でビルドしたアプリを `/Applications` に配置して使うmacOSユーザー。App Storeでは配布しない。ビルド済みのアプリもGitHub Releasesで配布する。配布物はApple Developer IDを使わずアドホック署名したUniversalアプリで、Notarizationを行わないため、初回起動時は利用者がmacOSの「プライバシーとセキュリティ」から明示的に許可する。手元でビルドしたアプリにはquarantine属性が付かないため、この許可は要らない。
 
 ### 動作要件
 
@@ -93,11 +93,14 @@ cd Core && swift test
 xcodegen generate
 
 # アプリのビルド(要Xcode本体)
-xcodebuild -project GHMenubar.xcodeproj -scheme GHMenubar \
+xcodebuild -project Patrol.xcodeproj -scheme Patrol \
   -configuration Debug -derivedDataPath build build
 
 # アプリの起動(手動確認用)
-open build/Build/Products/Debug/GHMenubar.app
+open build/Build/Products/Debug/Patrol.app
+
+# Releaseビルドを/Applicationsへ配置して起動(利用者向け。INSTALL_DIRで配置先を変更できる)
+make install
 
 # UniversalなReleaseビルドをzip化し、SHA-256チェックサムを生成
 make package VERSION=1.0.0 BUILD_NUMBER=1
@@ -106,7 +109,7 @@ make package VERSION=1.0.0 BUILD_NUMBER=1
 ## Project Structure
 
 ```
-gh-menubar/
+patrol/
 ├── SPEC.md                  # 本ファイル(何を作るか)
 ├── tasks/                   # 実装計画とタスクリスト(どう作るか)
 │   ├── plan.md
@@ -192,7 +195,7 @@ public actor PollingService {
   - トークン・秘密情報のコミット、ログ出力、ディスク保存
   - GitHubへの書き込み操作(マージ・Approve・コメント等)の実装
   - 失敗するテストの削除・無効化による回避
-  - 生成物(`GHMenubar.xcodeproj/`, `build/`, `.build/`)のコミット
+  - 生成物(`Patrol.xcodeproj/`, `build/`, `.build/`)のコミット
   - Apple Developer ID証明書や公証用認証情報をリポジトリまたはGitHub Actionsへ追加
 
 ## Success Criteria
@@ -223,9 +226,10 @@ public actor PollingService {
 - ホストごとに異なるポーリング間隔(例: github.com 1分、GHES 5分)を設定でき、各ホストがそれぞれの間隔で更新される(短い間隔のホストの更新が長い間隔のホストに引きずられない)
 - ネットワーク断で落ちずに「最終更新: N分前 ⚠︎」表示となり、復帰で自動回復する。`gh auth logout` 状態では再ログイン手順を表示する
 - 一般設定でショートカットキー(例: ⌃⇧G)を登録すると、他アプリの使用中でもそのキーでポップオーバーが開き、もう一度押すと閉じる。録画欄で解除すると反応しなくなる。未設定のままなら従来動作と完全に同一
+- cloneしたリポジトリで `make install` を実行すると、Releaseビルドが `/Applications/Patrol.app` に配置されて起動する。起動中のPatrolは終了してから置き換わる
 - `make package VERSION=1.0.0 BUILD_NUMBER=1` で、arm64とx86_64を含むアドホック署名済みアプリのzipとSHA-256チェックサムを生成できる
 - `vMAJOR.MINOR.PATCH` タグをpushするとGitHub Actionsがテスト、Releaseビルド、配布物検証を行い、GitHub Releaseへzipとチェックサムを公開する
-- READMEに必要環境、インストール方法、未公証アプリを開く方法、リリース手順が記載されている
+- READMEに必要環境、ソースからのビルドとインストール・更新の方法、ビルド済みアプリの入手方法と未公証アプリを開く方法、リリース手順が記載されている
 
 ## Open Questions
 

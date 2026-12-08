@@ -26,7 +26,7 @@ enum MenuBarLabel {
         guard let image = renderer.nsImage, image.size.width > 0 else {
             // 初回ポーリング前(snapshotなし)やバッジ対象チャンネルが無い場合。
             // 空画像だとステータスアイテムが見えなくなるため既定アイコンを出す
-            let fallback = NSImage(systemSymbolName: "tray", accessibilityDescription: "GHMenubar")
+            let fallback = NSImage(systemSymbolName: "tray", accessibilityDescription: "Patrol")
                 ?? NSImage()
             return (fallback, [])
         }

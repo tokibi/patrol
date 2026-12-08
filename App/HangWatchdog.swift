@@ -2,7 +2,7 @@ import Foundation
 import os
 
 /// メインスレッドのハング(=UIフリーズ)を検知し、その最中にsample(1)で
-/// 全スレッドのスタックを採取して ~/Library/Logs/GHMenubar/ に保存する。
+/// 全スレッドのスタックを採取して ~/Library/Logs/Patrol/ に保存する。
 ///
 /// バックグラウンドのタイマーがメインキューへ定期的にpingを送り、応答が
 /// ないまま閾値を超えたらハングとみなす。採取はハング1回につき1度。
@@ -177,7 +177,7 @@ final class HangWatchdog: Sendable {
 
     private static var logDirectory: URL {
         FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Logs/GHMenubar", isDirectory: true)
+            .appendingPathComponent("Logs/Patrol", isDirectory: true)
     }
 
     private static func filenameStamp() -> String {

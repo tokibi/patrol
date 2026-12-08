@@ -146,7 +146,7 @@ struct SidebarView: View {
         // (マウス合成ができない環境でドロップ判定と保存・反映を検証するため)。objectにチャンネル名を渡す
         .onReceive(
             DistributedNotificationCenter.default()
-                .publisher(for: .init("com.tokibi.GHMenubar.debug.moveChannelToTop"))
+                .publisher(for: .init("com.tokibi.Patrol.debug.moveChannelToTop"))
                 .receive(on: DispatchQueue.main)
         ) { note in
             guard let name = note.object as? String,

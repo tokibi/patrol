@@ -102,7 +102,7 @@ struct PanelView: View {
         // できない環境でダイアログの描画をスナップショット確認するため)。objectにチャンネル名を渡す
         .onReceive(
             DistributedNotificationCenter.default()
-                .publisher(for: .init("com.tokibi.GHMenubar.debug.editChannel"))
+                .publisher(for: .init("com.tokibi.Patrol.debug.editChannel"))
                 .receive(on: DispatchQueue.main)
         ) { note in
             guard let name = note.object as? String,
@@ -113,7 +113,7 @@ struct PanelView: View {
         // UI検証用: 指定名のクエリのエディタを開く(同上の理由)。objectにクエリ名を渡す
         .onReceive(
             DistributedNotificationCenter.default()
-                .publisher(for: .init("com.tokibi.GHMenubar.debug.editQuery"))
+                .publisher(for: .init("com.tokibi.Patrol.debug.editQuery"))
                 .receive(on: DispatchQueue.main)
         ) { note in
             guard let name = note.object as? String,

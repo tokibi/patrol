@@ -1,5 +1,5 @@
 #!/bin/bash
-# GHMenubarのCPU使用率を監視し、閾値を超え続けたらsample(1)でスタックを採取する。
+# PatrolのCPU使用率を監視し、閾値を超え続けたらsample(1)でスタックを採取する。
 # アプリ内のHangWatchdogはメインスレッドのハングしか検知できないため、
 # UIが固まらないままCPUだけ張り付くケースはこちらで拾う(docs/freeze-diagnostics.md)。
 #
@@ -7,13 +7,13 @@
 # 設定は環境変数で上書きできる: THRESHOLD=90 INTERVAL=1 ./scripts/freeze-monitor.sh
 set -euo pipefail
 
-PROCESS_NAME="GHMenubar"
+PROCESS_NAME="Patrol"
 THRESHOLD="${THRESHOLD:-80}"              # 採取をトリガーするCPU使用率(%)
 SUSTAIN="${SUSTAIN:-2}"                   # 閾値超過がこの回数連続したら採取
 INTERVAL="${INTERVAL:-2}"                 # ポーリング間隔(秒)
 SAMPLE_DURATION="${SAMPLE_DURATION:-5}"   # sample(1)の採取時間(秒)
 COOLDOWN="${COOLDOWN:-60}"                # 採取の最短間隔(秒)
-LOG_DIR="${LOG_DIR:-$HOME/Library/Logs/GHMenubar}"
+LOG_DIR="${LOG_DIR:-$HOME/Library/Logs/Patrol}"
 
 mkdir -p "$LOG_DIR"
 echo "monitoring $PROCESS_NAME: threshold=${THRESHOLD}% sustain=${SUSTAIN} interval=${INTERVAL}s -> $LOG_DIR"

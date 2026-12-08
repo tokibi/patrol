@@ -1,4 +1,4 @@
-# Implementation Plan: gh-menubar
+# Implementation Plan: Patrol
 
 Spec: `SPEC.md` / タスク詳細: `tasks/todo.md`
 
@@ -1066,7 +1066,7 @@ extension KeyboardShortcuts.Name {
 func togglePopover()
 ```
 
-- 依存追加: `project.yml` の `packages:` に `KeyboardShortcuts`(https://github.com/sindresorhus/KeyboardShortcuts, from: 2.0.0)を追加し、GHMenubarターゲットのdependenciesに加える(SPEC.md承認済み。Coreには追加しない)
+- 依存追加: `project.yml` の `packages:` に `KeyboardShortcuts`(https://github.com/sindresorhus/KeyboardShortcuts, from: 2.0.0)を追加し、Patrolターゲットのdependenciesに加える(SPEC.md承認済み。Coreには追加しない)
 - 設定UI: `GeneralSettingsView` に `KeyboardShortcuts.Recorder("ポップオーバーの表示/非表示", name: .togglePopover)` を追加。録画・解除・競合検出はパッケージ任せ
 - 開く方向では `NSApp.activate()` を先に呼び、ポップオーバーにキーフォーカスが移るようにする
 
@@ -1198,3 +1198,28 @@ public var unreadNotificationCount: Int      // 維持。reviewRequestedCountは
 | CIとローカルで異なる成果物が作られる | Med | 同じパッケージスクリプトを使い、バージョン、Universalバイナリ、署名、チェックサムをスクリプト内で検証する |
 | タグとアプリ内バージョンがずれる | Med | `vMAJOR.MINOR.PATCH` だけを受け付け、タグから `MARKETING_VERSION` を渡す |
 | Release公開権限が過剰になる | Low | workflowの権限を `contents: write` のみに限定し、追加シークレットを使わない |
+
+## Phase 18: 公開準備(改名とソースからのビルド)
+
+公開に合わせて、アプリ名をGHMenubar(リポジトリ名 gh-menubar)から **Patrol** に改める(2026-12-08 ユーザー確認済み)。
+旧名は出力先のメニューバーを名前にしており、差分の検知と記録というコアを表していなかった。
+`gh-` 接頭辞はGitHub CLI拡張の命名規則と同じで、CLI拡張と誤解される。
+将来はGitHub以外のサービスも監視対象にするため、GHのようなサービス固有の語も名前に入れない。
+Patrolは「定期的に見回って異変を見つける」という意味が、ポーリングと差分検知の動きに最も近い。
+同名のFlutter向けUIテストフレームワークがあるため、READMEの1行目で何のアプリかを示す。
+
+バンドルIDは `com.tokibi.Patrol` に変わり、UserDefaultsのドメインも変わる。
+公開前で旧名の利用者がいないため、アプリ側の移行処理は入れない。
+開発者の手元の設定だけを `defaults export` / `defaults import` で移す。
+保存キーは変えない。
+
+配布の主な方法は、利用者がリポジトリをcloneして `make install` でビルドする形にする。
+App Storeでは配布しない。
+`make install` は手元のアーキテクチャだけのReleaseビルドを作り、起動中のPatrolを終了してから `/Applications`(`INSTALL_DIR` で変更可)へ配置して起動する。
+Releaseビルドなので、`#if DEBUG` のデバッグ用フックは含まれない。
+配置先を固定するのは、自動起動(`SMAppService.mainApp`)がアプリの場所を登録するため。
+手元でビルドしたアプリにはquarantine属性が付かないので、未公証アプリを開く操作は要らない。
+Phase 17のGitHub Releases配布は、ビルド済みのアプリを入手する別の方法として残す。
+
+手元の環境(Xcode 27.2)の `lipo` では、`-verify_arch` に複数のアーキテクチャを並べる書き方が「requires exactly one input file」で失敗する。
+Phase 17で検証を通ったバイナリでも同じく失敗するため、ツールチェーン側の変化と判断し、アーキテクチャを1つずつ検証する形に改める。

@@ -1,4 +1,4 @@
-# Task List: gh-menubar
+# Task List: Patrol
 
 計画・主要コントラクト・発火ルールの詳細は `tasks/plan.md` を正とする。全タスク共通:
 
@@ -14,7 +14,7 @@
 **Acceptance criteria:**
 - [x] plan.mdのシグネチャ通りのモデルが `public` なmemberwise init付きで定義され、rawValueがGraphQL列挙値と一致する
 - [x] `PullRequest.isCIFailing` が failure/error でtrue、success/pending でfalse
-- [x] `.gitignore` が `.DS_Store` / `.build/` / `build/` / `DerivedData/` / `GHMenubar.xcodeproj/` を含む
+- [x] `.gitignore` が `.DS_Store` / `.build/` / `build/` / `DerivedData/` / `Patrol.xcodeproj/` を含む
 
 **Verification:**
 - [x] `cd Core && swift test` がパス(swift-tools-version 6.3、platforms `.macOS(.v14)`)
@@ -189,7 +189,7 @@
 - [x] 起動するとメニューバーにアイコンが出てクリックでポップオーバーが開き、Dockにアイコンが出ない(プロセス常駐とLSUIElement=1は確認済み。メニューバー表示の目視は最終確認に含める)
 
 **Verification:**
-- [x] 手動確認: `open build/Build/Products/Debug/GHMenubar.app`(起動・常駐を確認)
+- [x] 手動確認: `open build/Build/Products/Debug/Patrol.app`(起動・常駐を確認)
 
 **Dependencies:** Checkpoint 2(Xcodeインストール)
 
@@ -442,7 +442,7 @@
 
 ### Task 25: KeyboardShortcuts導入と設定画面の録画欄
 
-**Description:** `project.yml` の `packages:` に [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts)(from: 2.0.0)を追加してGHMenubarターゲットに依存させる(Coreには追加しない)。`KeyboardShortcuts.Name.togglePopover` を定義し、一般設定に録画欄 `KeyboardShortcuts.Recorder("ポップオーバーの表示/非表示", name: .togglePopover)` を追加する。デフォルトショートカットは設定しない。
+**Description:** `project.yml` の `packages:` に [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts)(from: 2.0.0)を追加してPatrolターゲットに依存させる(Coreには追加しない)。`KeyboardShortcuts.Name.togglePopover` を定義し、一般設定に録画欄 `KeyboardShortcuts.Recorder("ポップオーバーの表示/非表示", name: .togglePopover)` を追加する。デフォルトショートカットは設定しない。
 
 **Acceptance criteria:**
 - [x] `xcodegen generate` → `xcodebuild` が成功する(SPM依存が解決される)
@@ -1767,3 +1767,21 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 - [x] workflow構文と権限、Release作成コマンドを静的検証
 
 **Dependencies:** None / **Files:** `.gitignore`, `project.yml`, `App/Info.plist`, `Makefile`, `scripts/package-release.sh`, `.github/workflows/release.yml`, `README.md`, `SPEC.md`, `tasks/plan.md`, `tasks/todo.md` / **Scope:** M
+
+### Task 99: Patrolへの改名とソースからのインストール
+
+**Description:** アプリ名をGHMenubarからPatrolに改め、バンドルID、Xcodeプロジェクト、配布物、デバッグ用の通知名、ログの保存先、ドキュメントの表記を揃える(選定理由は plan.md Phase 18を正とする)。利用者向けに、Releaseビルドを `/Applications` へ配置して起動する `make install` を追加し、READMEのインストール手順をソースからのビルドを主にした構成へ書き換える。手元の `lipo` で失敗する配布物のアーキテクチャ検証を、1つずつの検証に改める。
+
+**Acceptance criteria:**
+- [x] リポジトリ内の旧名が、過去のファイル名の記録(`App/GHMenubarApp.swift`)を除いて残っていない
+- [x] `make install` がReleaseビルドを配置先へコピーし、起動中のPatrolを置き換えて起動する
+- [x] `make package VERSION=1.0.0 BUILD_NUMBER=1` が `Patrol-1.0.0-macOS.zip` とチェックサムを生成する
+- [x] READMEだけで、利用者がソースからビルドしてインストールと更新ができる
+
+**Verification:**
+- [x] `cd Core && swift test`(164テスト)
+- [x] `make build` と `make restart` で `com.tokibi.Patrol` として起動し、移行した設定でパネルが表示される
+- [x] `make install INSTALL_DIR=<一時ディレクトリ>` で、arm64のReleaseビルドが配置・起動され、quarantine属性が付かない
+- [x] `make package VERSION=1.0.0 BUILD_NUMBER=1`
+
+**Dependencies:** Task 98 / **Files:** `.gitignore`, `.interface-design/system.md`, `.github/workflows/release.yml`, `project.yml`, `App/Info.plist`, `App/*.swift`(通知名と表示名), `Makefile`, `scripts/*`, `README.md`, `SPEC.md`, `docs/freeze-diagnostics.md`, `tasks/*` / **Scope:** M

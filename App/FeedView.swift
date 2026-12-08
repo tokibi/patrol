@@ -91,7 +91,7 @@ struct FeedView: View {
         // (クリック合成ができない環境でcheck一覧の描画をスナップショット確認するため)
         .onReceive(
             DistributedNotificationCenter.default()
-                .publisher(for: .init("com.tokibi.GHMenubar.debug.toggleFirstChecks"))
+                .publisher(for: .init("com.tokibi.Patrol.debug.toggleFirstChecks"))
                 .receive(on: DispatchQueue.main)
         ) { _ in
             let items = state
@@ -107,7 +107,7 @@ struct FeedView: View {
         // スクロール追従の文脈表示を検証するため)。objectにクエリ名を渡す
         .onReceive(
             DistributedNotificationCenter.default()
-                .publisher(for: .init("com.tokibi.GHMenubar.debug.jumpToQuery"))
+                .publisher(for: .init("com.tokibi.Patrol.debug.jumpToQuery"))
                 .receive(on: DispatchQueue.main)
         ) { note in
             guard let name = note.object as? String,

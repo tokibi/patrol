@@ -1,4 +1,4 @@
-# gh-menubar Design System
+# Patrol Design System
 
 macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥して「自分が行動すべきものがあるか」を判断するためのトリアージ盤面。
 

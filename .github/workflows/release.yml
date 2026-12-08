@@ -42,8 +42,8 @@ jobs:
         run: |
           version="${TAG_NAME#v}"
           gh release create "$TAG_NAME" \
-            "dist/GHMenubar-$version-macOS.zip" \
-            "dist/GHMenubar-$version-macOS.zip.sha256" \
+            "dist/Patrol-$version-macOS.zip" \
+            "dist/Patrol-$version-macOS.zip.sha256" \
             --verify-tag \
             --generate-notes \
-            --title "GHMenubar $TAG_NAME"
+            --title "Patrol $TAG_NAME"

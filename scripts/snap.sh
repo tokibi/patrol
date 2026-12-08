@@ -9,8 +9,8 @@ OUT="${1:-$ROOT/build/panel.png}"
 mkdir -p "$(dirname "$OUT")"
 
 sleep 20
-swift "$ROOT/scripts/notify.swift" com.tokibi.GHMenubar.debug.togglePopover
+swift "$ROOT/scripts/notify.swift" com.tokibi.Patrol.debug.togglePopover
 sleep 2
-swift "$ROOT/scripts/notify.swift" com.tokibi.GHMenubar.debug.snapshotPanel "$OUT"
+swift "$ROOT/scripts/notify.swift" com.tokibi.Patrol.debug.snapshotPanel "$OUT"
 sleep 1
 ls -la "$OUT"

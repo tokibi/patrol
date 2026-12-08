@@ -1,4 +1,4 @@
-name: GHMenubar
+name: Patrol
 options:
   bundleIdPrefix: com.tokibi
   deploymentTarget:
@@ -10,7 +10,7 @@ packages:
     url: https://github.com/sindresorhus/KeyboardShortcuts
     from: 2.0.0
 targets:
-  GHMenubar:
+  Patrol:
     type: application
     platform: macOS
     sources: [App]
@@ -21,7 +21,7 @@ targets:
       path: App/Info.plist
       properties:
         LSUIElement: true          # Dockに出さない
-        CFBundleDisplayName: GHMenubar
+        CFBundleDisplayName: Patrol
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
     settings:

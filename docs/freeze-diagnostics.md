@@ -7,7 +7,7 @@
 
 アプリ内のウォッチドッグ(`App/HangWatchdog.swift`)がメインスレッドへ0.5秒ごとに
 pingを送り、2秒以上応答がなければハングとみなして、その場でsample(1)を5秒間実行する。
-結果は `~/Library/Logs/GHMenubar/` に残る。
+結果は `~/Library/Logs/Patrol/` に残る。
 
 - `hang-<日時>.sample.txt` — 全スレッドのコールスタック(調査の本命)
 - `hang-<日時>.threads.txt` — スレッド別CPU使用率(`ps -M`)
@@ -33,7 +33,7 @@ CPU使用率が閾値(デフォルト80%)を2回連続で超えた時点で、�
 フリーズを目視したタイミングで直接採ることもできる。
 
 ```
-sample GHMenubar 5 -file /tmp/ghmenubar.sample.txt
+sample Patrol 5 -file /tmp/patrol.sample.txt
 ```
 
 ## レポートの読み方
@@ -120,5 +120,5 @@ lldb -b -p <pid> \
 分散通知でメインスレッドを4秒間ビジーループさせ、検知から採取までの動作を確認できる。
 
 ```
-swift -e 'import Foundation; DistributedNotificationCenter.default().postNotificationName(Notification.Name("com.tokibi.GHMenubar.debug.simulateHang"), object: nil, userInfo: nil, deliverImmediately: true)'
+swift -e 'import Foundation; DistributedNotificationCenter.default().postNotificationName(Notification.Name("com.tokibi.Patrol.debug.simulateHang"), object: nil, userInfo: nil, deliverImmediately: true)'
 ```

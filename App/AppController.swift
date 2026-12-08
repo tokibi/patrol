@@ -81,20 +81,20 @@ final class AppController: NSObject {
         #if DEBUG
         // 開発用: 分散通知でパネルをトグルする(挙動の自動検証に使う)
         DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name("com.tokibi.GHMenubar.debug.togglePopover"),
+            forName: Notification.Name("com.tokibi.Patrol.debug.togglePopover"),
             object: nil,
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.togglePanel() }
         }
         // 開発用: パネル内容をPNGへ保存する(画面収録権限なしの見た目検証に使う)。
-        // objectで保存先パスを指定できる(省略時は/tmp/ghmenubar-panel.png)
+        // objectで保存先パスを指定できる(省略時は/tmp/patrol-panel.png)
         DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name("com.tokibi.GHMenubar.debug.snapshotPanel"),
+            forName: Notification.Name("com.tokibi.Patrol.debug.snapshotPanel"),
             object: nil,
             queue: .main
         ) { [weak self] note in
-            let path = (note.object as? String) ?? "/tmp/ghmenubar-panel.png"
+            let path = (note.object as? String) ?? "/tmp/patrol-panel.png"
             MainActor.assumeIsolated {
                 self?.centeredPanel.snapshotPanel(to: path)
             }
@@ -102,7 +102,7 @@ final class AppController: NSObject {
         // 開発用: メインスレッドを8秒間ビジーループで塞ぎ、HangWatchdogの検知〜採取を検証する。
         // 検知閾値2秒+sample起動の約1秒を差し引いても採取窓に確実に入る長さにしている
         DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name("com.tokibi.GHMenubar.debug.simulateHang"),
+            forName: Notification.Name("com.tokibi.Patrol.debug.simulateHang"),
             object: nil,
             queue: .main
         ) { _ in
@@ -194,7 +194,7 @@ final class AppController: NSObject {
         menu.addItem(refresh)
         menu.addItem(.separator())
         let quit = NSMenuItem(
-            title: "GHMenubarを終了",
+            title: "Patrolを終了",
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )

@@ -17,10 +17,10 @@ fi
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 derived_data="$repo_root/build/release"
-app_path="$derived_data/Build/Products/Release/GHMenubar.app"
-executable_path="$app_path/Contents/MacOS/GHMenubar"
+app_path="$derived_data/Build/Products/Release/Patrol.app"
+executable_path="$app_path/Contents/MacOS/Patrol"
 dist_dir="$repo_root/dist"
-archive_name="GHMenubar-$version-macOS.zip"
+archive_name="Patrol-$version-macOS.zip"
 checksum_name="$archive_name.sha256"
 archive_path="$dist_dir/$archive_name"
 checksum_path="$dist_dir/$checksum_name"
@@ -29,8 +29,8 @@ cd "$repo_root"
 xcodegen generate
 
 xcodebuild \
-  -project GHMenubar.xcodeproj \
-  -scheme GHMenubar \
+  -project Patrol.xcodeproj \
+  -scheme Patrol \
   -configuration Release \
   -destination "generic/platform=macOS" \
   -derivedDataPath "$derived_data" \
@@ -53,7 +53,9 @@ if [[ "$actual_build_number" != "$build_number" ]]; then
   exit 1
 fi
 
-lipo "$executable_path" -verify_arch arm64 x86_64
+for arch in arm64 x86_64; do
+  lipo "$executable_path" -verify_arch "$arch"
+done
 codesign --verify --deep --strict "$app_path"
 
 signature_info="$(codesign --display --verbose=2 "$app_path" 2>&1)"
