@@ -97,13 +97,7 @@ struct DeleteConfirmButton: View {
                 confirming = true
             }
         } label: {
-            Text(confirming ? "本当に削除する" : "削除...")
-                .font(.supportText)
-                .foregroundStyle(confirming ? Color.criticalStrong : Color.critical)
-                .padding(.horizontal, 8)
-                .padding(.vertical, Metrics.controlPaddingV)
-                .background(confirming ? Color.critical.opacity(0.10) : Color.clear, in: Capsule())
-                .contentShape(Capsule())
+            DestructiveButtonLabel(title: confirming ? "本当に削除する" : "削除...", emphasized: confirming)
         }
         .buttonStyle(.plain)
         .help(confirming ? "もう一度クリックで確定" : help)
@@ -112,6 +106,26 @@ struct DeleteConfirmButton: View {
             try? await Task.sleep(for: .seconds(4))
             confirming = false
         }
+    }
+}
+
+/// 削除系ボタンのラベル。通常は赤テキストだけに沈め、確定の直前(emphasized)は
+/// 柔らかい赤の面で示す。無効時は薄くする(plainスタイルは独自色を自動で減光しないため)
+struct DestructiveButtonLabel: View {
+    let title: String
+    var emphasized = false
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Text(title)
+            .font(.supportText)
+            .foregroundStyle(emphasized ? Color.criticalStrong : Color.critical)
+            .padding(.horizontal, 8)
+            .padding(.vertical, Metrics.controlPaddingV)
+            .background(emphasized ? Color.critical.opacity(0.10) : Color.clear, in: Capsule())
+            .contentShape(Capsule())
+            .opacity(isEnabled ? 1 : 0.4)
     }
 }
 

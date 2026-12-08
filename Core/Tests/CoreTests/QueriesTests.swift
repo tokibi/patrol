@@ -115,3 +115,59 @@ final class QueryConfigStoreTests: XCTestCase {
     }
 
 }
+
+/// チャンネル削除時に、所属クエリを移動先チャンネルへ付け替える
+final class QueryChannelReassignTests: XCTestCase {
+    private let channelA = UUID(uuidString: "0000000A-0000-0000-0000-000000000000")!
+    private let channelB = UUID(uuidString: "0000000B-0000-0000-0000-000000000000")!
+    private let channelC = UUID(uuidString: "0000000C-0000-0000-0000-000000000000")!
+
+    private func query(_ name: String, in channelID: UUID) -> QueryConfig {
+        QueryConfig(id: UUID(), name: name, searchQuery: "is:open", channelID: channelID)
+    }
+
+    private func names(in channelID: UUID, of queries: [QueryConfig]) -> [String] {
+        queries.filter { $0.channelID == channelID }.map(\.name)
+    }
+
+    func testMovesMembersToEndOfDestinationKeepingOrder() {
+        let queries = [
+            query("a1", in: channelA),
+            query("b1", in: channelB),
+            query("c1", in: channelC),
+            query("a2", in: channelA),
+            query("b2", in: channelB),
+        ]
+
+        let result = queries.reassigningChannel(from: channelB, to: channelA)
+
+        // チャンネル内の表示順 = 保存順をそのチャンネルで絞り込んだ順
+        XCTAssertEqual(names(in: channelA, of: result), ["a1", "a2", "b1", "b2"],
+                       "移したクエリは移動先チャンネルの末尾に、元の相対順のまま並ぶ")
+        XCTAssertEqual(names(in: channelC, of: result), ["c1"], "他チャンネルの並びは変わらない")
+        XCTAssertTrue(result.allSatisfy { $0.channelID != channelB }, "削除するチャンネルに残るクエリはない")
+        XCTAssertEqual(Set(result.map(\.id)), Set(queries.map(\.id)), "クエリの増減はない")
+    }
+
+    func testAppendsToEndWhenDestinationHasNoQueries() {
+        let queries = [
+            query("a1", in: channelA),
+            query("b1", in: channelB),
+            query("a2", in: channelA),
+        ]
+
+        let result = queries.reassigningChannel(from: channelB, to: channelC)
+
+        XCTAssertEqual(names(in: channelC, of: result), ["b1"])
+        XCTAssertEqual(names(in: channelA, of: result), ["a1", "a2"])
+    }
+
+    func testReturnsUnchangedWhenSourceHasNoQueries() {
+        let queries = [
+            query("a1", in: channelA),
+            query("c1", in: channelC),
+        ]
+
+        XCTAssertEqual(queries.reassigningChannel(from: channelB, to: channelA), queries)
+    }
+}

@@ -257,6 +257,8 @@ struct PanelView: View {
         withAnimation(Motion.standard) {
             editingChannelID = nil
         }
+        // チャンネル削除で所属クエリが移動先へ付け替わるため、次のtickを待たずサイドバーへ反映する
+        state.configs = QueryConfigStore().load()
     }
 
     private func channelEditorDialog(_ channelID: UUID) -> some View {
@@ -496,9 +498,11 @@ struct InlineQueryEditor: View {
 }
 
 /// storeを直接編集するインライン版チャンネルエディタ(サイドバーのチャンネル行⚙・
-/// 見出し「+」から開く。チャンネル設定の唯一の入口)。削除はクエリエディタと同じ
-/// 2段階確認。どのチャンネルも削除でき、0件も許容する(所属クエリは未所属に落ち、
-/// メニューバーはフォールバックアイコンになる)。
+/// 見出し「+」から開く。チャンネル設定の唯一の入口)。どのチャンネルも削除でき、
+/// 0件も許容する(メニューバーはフォールバックアイコンになる)。所属クエリが無ければ
+/// クエリエディタと同じ2段階確認で削除し、あれば移動先チャンネルを選ばせてから削除する。
+/// 移動先にできる他チャンネルが無いときは削除できない(所属先の無いクエリは
+/// どのチャンネルにも表示されなくなるため、宙に浮かせない)。
 struct InlineChannelEditor: View {
     let channelID: UUID
     /// 保存のたびに呼ばれる(親がメニューバーのセグメント・サイドバーへ即反映する)
@@ -506,7 +510,18 @@ struct InlineChannelEditor: View {
     var onDone: () -> Void
 
     private let store = ChannelConfigStore()
+    private let queryStore = QueryConfigStore()
     @State private var channels: [ChannelConfig] = []
+    /// このチャンネルに所属するクエリの件数(削除時の移動対象)
+    @State private var memberCount = 0
+    /// 削除の1段階目(移動先の選択中)
+    @State private var isChoosingDestination = false
+    @State private var destinationID: UUID?
+
+    /// 所属クエリの移動先にできるチャンネル(削除するチャンネル以外)
+    private var destinations: [ChannelConfig] {
+        channels.filter { $0.id != channelID }
+    }
 
     var body: some View {
         Group {
@@ -518,12 +533,37 @@ struct InlineChannelEditor: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .onAppear { channels = store.load() }
+        .onAppear {
+            channels = store.load()
+            memberCount = queryStore.load().filter { $0.channelID == channelID }.count
+        }
         .onChange(of: channels) { _, newValue in
             guard newValue != store.load() else { return }
             store.save(newValue)
             onChanged()
         }
+        #if DEBUG
+        // UI検証用: 削除の移動先選択を開く(クリック合成ができない環境でフッタの描画を
+        // スナップショット確認するため)。objectに移動先チャンネル名を渡すと選択済みにする
+        .onReceive(
+            DistributedNotificationCenter.default()
+                .publisher(for: .init("com.tokibi.Patrol.debug.armChannelDelete"))
+                .receive(on: DispatchQueue.main)
+        ) { note in
+            isChoosingDestination = true
+            destinationID = (note.object as? String).flatMap { name in
+                destinations.first { $0.name == name }?.id
+            }
+        }
+        // UI検証用: 「移動して削除」と同じ削除処理を実行する
+        .onReceive(
+            DistributedNotificationCenter.default()
+                .publisher(for: .init("com.tokibi.Patrol.debug.confirmChannelDelete"))
+                .receive(on: DispatchQueue.main)
+        ) { _ in
+            deleteChannel()
+        }
+        #endif
     }
 
     private func editor(at index: Int) -> some View {
@@ -545,21 +585,71 @@ struct InlineChannelEditor: View {
             // grouped Formの規定背景はpanelBackgroundと別色で、ダイアログのヘッダ・フッタ
             // だけ沈んで見える継ぎ目になるため透過する(セクションのカード面は残る)
             .scrollContentBackground(.hidden)
-            HStack {
-                DeleteConfirmButton(
-                    help: "このチャンネルを削除(所属クエリは未所属になります)",
-                    onConfirm: deleteChannel
-                )
+            footer
+                .padding(12)
+        }
+    }
+
+    @ViewBuilder
+    private var footer: some View {
+        HStack {
+            if isChoosingDestination {
+                Text("クエリ\(memberCount)件の移動先")
+                    .font(.supportText)
+                    .foregroundStyle(Color.textSecondary)
+                    // 「削除...」の文字(カプセルの内側余白8pt)とFormのカード左端に揃える
+                    .padding(.leading, 8)
+                Picker("移動先", selection: $destinationID) {
+                    Text("選択してください").tag(UUID?.none)
+                    ForEach(destinations) { channel in
+                        Text(channel.name).tag(Optional(channel.id))
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                Spacer()
+                Button("キャンセル") {
+                    isChoosingDestination = false
+                    destinationID = nil
+                }
+                Button(action: deleteChannel) {
+                    DestructiveButtonLabel(title: "移動して削除", emphasized: true)
+                }
+                .buttonStyle(.plain)
+                .disabled(destinationID == nil)
+                .help(destinationID == nil
+                      ? "移動先を選ぶと削除できます"
+                      : "所属クエリを移動してから、このチャンネルを削除")
+            } else {
+                if memberCount == 0 {
+                    DeleteConfirmButton(help: "このチャンネルを削除", onConfirm: deleteChannel)
+                } else {
+                    Button {
+                        isChoosingDestination = true
+                    } label: {
+                        DestructiveButtonLabel(title: "削除...")
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(destinations.isEmpty)
+                    .help(destinations.isEmpty
+                          ? "所属クエリの移動先にできるチャンネルがないため削除できません"
+                          : "このチャンネルを削除(所属クエリは移動先を選んで移します)")
+                }
                 Spacer()
                 Button("完了") { onDone() }
                     .keyboardShortcut(.defaultAction)
             }
-            .padding(12)
         }
     }
 
-    /// 削除は閉じる前に保存・反映まで済ませる(onChangeはビュー破棄と重なるため待たない)
+    /// 削除は閉じる前に保存・反映まで済ませる(onChangeはビュー破棄と重なるため待たない)。
+    /// 所属クエリはチャンネルより先に移動先へ付け替え、所属先の無いクエリを作らない
     private func deleteChannel() {
+        let queries = queryStore.load()
+        if queries.contains(where: { $0.channelID == channelID }) {
+            guard let destinationID else { return }
+            queryStore.save(queries.reassigningChannel(from: channelID, to: destinationID))
+        }
         channels.removeAll { $0.id == channelID }
         store.save(channels)
         onChanged()

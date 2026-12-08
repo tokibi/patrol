@@ -1785,3 +1785,19 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 - [x] `make package VERSION=1.0.0 BUILD_NUMBER=1`
 
 **Dependencies:** Task 98 / **Files:** `.gitignore`, `.interface-design/system.md`, `.github/workflows/release.yml`, `project.yml`, `App/Info.plist`, `App/*.swift`(通知名と表示名), `Makefile`, `scripts/*`, `README.md`, `SPEC.md`, `docs/freeze-diagnostics.md`, `tasks/*` / **Scope:** M
+
+### Task 100: チャンネル削除時の所属クエリの移動
+
+**Description:** チャンネル削除が所属クエリを宙に浮かせていた(削除済みチャンネルのIDを指したまま残り、取得は続くのにどのチャンネルにも表示されない)のを、SPECどおり移動先を選ばせる形に直す。Coreに所属クエリを付け替える `[QueryConfig].reassigningChannel(from:to:)` を追加し、移したクエリは元の相対順のまま移動先チャンネルの末尾に並べる。チャンネル設定ダイアログは、所属クエリがあるとき「削除...」でフッタを移動先の選択に切り替え、移動先を選ぶまで「移動して削除」を無効にする。移動先にできる他チャンネルが無ければ削除ボタンを無効にする。所属クエリが無ければ従来の2段階クリックのまま。
+
+**Acceptance criteria:**
+- [x] 所属クエリがあるチャンネルは、移動先を選ぶまで削除できない
+- [x] 削除後、クエリは移動先チャンネルの末尾に並び、次のtickを待たずサイドバーに表示される
+- [x] 移動先にできる他チャンネルが無いとき、削除ボタンが無効になる
+- [x] 所属クエリが無いチャンネルは、従来の2段階クリックで削除できる
+
+**Verification:**
+- [x] `cd Core && swift test`(167テスト。付け替えのテスト3件を追加)
+- [x] 検証用のチャンネル2つとクエリ1つを一時的に足した実アプリで、DEBUGフック(`debug.armChannelDelete`、`debug.confirmChannelDelete`)により移動先の選択と削除を実行し、保存データとサイドバーで付け替えを確認(検証後に設定を復元)
+
+**Dependencies:** None / **Files:** `Core/Sources/Core/Queries.swift`, `Core/Tests/CoreTests/QueriesTests.swift`, `App/PanelView.swift`, `App/SharedViews.swift`, `SPEC.md`, `docs/queries-and-channels.md`, `docs/ubiquitous-language.md`, `.interface-design/system.md`, `tasks/todo.md` / **Scope:** S

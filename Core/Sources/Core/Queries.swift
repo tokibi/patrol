@@ -52,6 +52,24 @@ public struct QueryConfig: Equatable, Identifiable, Sendable, Codable {
     public static let maxQueries = 10
 }
 
+extension Array where Element == QueryConfig {
+    /// `source` チャンネル所属のクエリを `destination` チャンネルへ付け替える(チャンネル削除時の移動)。
+    /// チャンネル内の表示順は保存順に従うため、移したクエリは元の相対順のまま
+    /// 移動先チャンネルの末尾に並べる(移動先にクエリが無ければ全体の末尾)
+    public func reassigningChannel(from source: UUID, to destination: UUID) -> [QueryConfig] {
+        let moved = filter { $0.channelID == source }.map { query in
+            var query = query
+            query.channelID = destination
+            return query
+        }
+        guard !moved.isEmpty else { return self }
+        var rest = filter { $0.channelID != source }
+        let insertionIndex = rest.lastIndex { $0.channelID == destination }.map { $0 + 1 } ?? rest.endIndex
+        rest.insert(contentsOf: moved, at: insertionIndex)
+        return rest
+    }
+}
+
 /// クエリ定義のUserDefaults永続化。
 @MainActor
 public final class QueryConfigStore {
