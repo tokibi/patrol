@@ -100,7 +100,8 @@ final class AppStateTests: XCTestCase {
         kind: TimelineEvent.Kind = .newMatch,
         queryID: UUID?,
         at seconds: TimeInterval = 1_800_000_000,
-        number: Int? = 1
+        number: Int? = 1,
+        archivedAt: Date? = nil
     ) -> TimelineEvent {
         TimelineEvent(
             id: UUID(uuidString: "EEEEEEEE-0000-4000-8000-00000000000\(id)")!,
@@ -110,7 +111,8 @@ final class AppStateTests: XCTestCase {
             title: "t",
             repository: "o/r",
             number: number,
-            url: URL(string: "https://github.com/o/r/pull/1")!
+            url: URL(string: "https://github.com/o/r/pull/1")!,
+            archivedAt: archivedAt
         )
     }
 
@@ -123,6 +125,33 @@ final class AppStateTests: XCTestCase {
 
         XCTAssertEqual(state.selectedChannelID, visible.id)
         XCTAssertEqual(AppState(defaults: defaults).selectedChannelID, visible.id, "選択は起動間で保持される")
+    }
+
+    func testQueryCollapseStateSurvivesChannelSwitches() {
+        let state = AppState(defaults: makeDefaults())
+        state.channels = [visible, hidden]
+        state.configs = [secA, secC]
+        state.setSelectedChannel(visible.id)
+
+        state.toggleQueryCollapsed(secA.id)
+        state.setSelectedChannel(hidden.id)
+        state.setSelectedChannel(visible.id)
+
+        XCTAssertTrue(state.isQueryCollapsed(secA.id), "元のチャンネルへ戻ってもクエリの閉状態を保つ")
+        XCTAssertFalse(state.isQueryCollapsed(secC.id), "別チャンネルのクエリには影響しない")
+    }
+
+    func testQueryCollapseStatePersistsAndRestoresAcrossInstances() {
+        let defaults = makeDefaults()
+        let state = AppState(defaults: defaults)
+
+        state.toggleQueryCollapsed(secA.id)
+
+        let restored = AppState(defaults: defaults)
+        XCTAssertTrue(restored.isQueryCollapsed(secA.id), "クエリの閉状態は起動間でも保持される")
+
+        restored.expandQuery(secA.id)
+        XCTAssertFalse(AppState(defaults: defaults).isQueryCollapsed(secA.id), "開状態への変更も保存される")
     }
 
     func testSetSelectedChannelFallsBackToFirstForUnknownOrNilID() {
@@ -197,6 +226,20 @@ final class AppStateTests: XCTestCase {
             "クエリの現在の所属チャンネルで解決する。queryIDなしの旧データは出さない"
         )
         XCTAssertEqual(state.timelineEvents(inChannel: hidden.id), [inB])
+    }
+
+    func testTimelineEventsInChannelCanFilterUnreadAndArchived() {
+        let state = AppState(defaults: makeDefaults())
+        state.configs = [secA, secC]
+        let unread = timelineEvent(id: "1", queryID: secA.id)
+        let archived = timelineEvent(
+            id: "2", queryID: secA.id, archivedAt: Date(timeIntervalSince1970: 1_800_000_100)
+        )
+        let otherChannel = timelineEvent(id: "3", queryID: secC.id)
+        state.timelineEvents = [unread, archived, otherChannel]
+
+        XCTAssertEqual(state.timelineEvents(inChannel: visible.id, archived: false), [unread])
+        XCTAssertEqual(state.timelineEvents(inChannel: visible.id, archived: true), [archived])
     }
 
     func testTimelineEventsFollowQueryChannelMove() {

@@ -16,9 +16,6 @@ struct FeedView: View {
     /// 設定し、スクロールが収束したらフィードがnilへ戻す
     @Binding var jumpTargetID: String?
 
-    @State private var collapsedQueryIDs: Set<String> = Set(
-        UserDefaults.standard.stringArray(forKey: AppController.DefaultsKey.collapsedQueries) ?? []
-    )
     /// check一覧を展開中のPR(セッション内のみ保持)。同一PRが複数クエリに出る場合は揃って開く
     @State private var expandedCheckPRIDs: Set<String> = []
 
@@ -59,7 +56,7 @@ struct FeedView: View {
                 guard let target else { return }
                 // クエリへのジャンプは折りたたみを先に解除する(クリックが空振りしないように)
                 if let queryID = UUID(uuidString: target) {
-                    expandQuery(queryID)
+                    state.expandQuery(queryID)
                 }
                 // 折りたたみ展開と同フレームだとレイアウト前なので1tick遅らせる
                 Task { @MainActor in
@@ -134,7 +131,7 @@ struct FeedView: View {
             items: querySnapshot?.items ?? [],
             errorMessage: querySnapshot?.errorMessage,
             isHostIssue: isHostIssue,
-            isCollapsed: collapsedQueryIDs.contains(config.id.uuidString),
+            isCollapsed: state.isQueryCollapsed(config.id),
             expandedCheckPRIDs: expandedCheckPRIDs,
             onToggleCollapse: { toggleCollapsed(config.id) },
             onJumpToFirstFailure: { jumpToFirstFailure(config) },
@@ -144,27 +141,15 @@ struct FeedView: View {
 
     private func toggleCollapsed(_ id: UUID) {
         withAnimation(Motion.standard) {
-            if !collapsedQueryIDs.insert(id.uuidString).inserted {
-                collapsedQueryIDs.remove(id.uuidString)
-            }
+            state.toggleQueryCollapsed(id)
         }
-        UserDefaults.standard.set(
-            Array(collapsedQueryIDs), forKey: AppController.DefaultsKey.collapsedQueries
-        )
-    }
-
-    private func expandQuery(_ id: UUID) {
-        guard collapsedQueryIDs.remove(id.uuidString) != nil else { return }
-        UserDefaults.standard.set(
-            Array(collapsedQueryIDs), forKey: AppController.DefaultsKey.collapsedQueries
-        )
     }
 
     /// クエリ見出しの警告クリック: クエリを展開してCI失敗中の先頭PRへスクロールする。
     private func jumpToFirstFailure(_ config: QueryConfig) {
         let items = state.snapshot?.queries.first { $0.id == config.id }?.items ?? []
         guard let failing = items.first(where: { $0.pullRequest?.isCIFailing == true }) else { return }
-        expandQuery(config.id)
+        state.expandQuery(config.id)
         jumpTargetID = failing.id
     }
 

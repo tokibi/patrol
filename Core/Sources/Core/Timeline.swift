@@ -41,6 +41,10 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
     public let approvedBy: String?
     /// ciFailed の際の失敗check件数(検知時点)。過去データや取得不能時はnil
     public let failedCheckCount: Int?
+    /// アーカイブした時刻。nilは未読を表す。旧保存データにはキーがないためnilで復元される
+    public let archivedAt: Date?
+
+    public var isArchived: Bool { archivedAt != nil }
 
     public init(
         id: UUID,
@@ -55,7 +59,8 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         commentAuthor: String? = nil,
         commentExcerpt: String? = nil,
         approvedBy: String? = nil,
-        failedCheckCount: Int? = nil
+        failedCheckCount: Int? = nil,
+        archivedAt: Date? = nil
     ) {
         self.id = id
         self.occurredAt = occurredAt
@@ -70,6 +75,26 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         self.commentExcerpt = commentExcerpt
         self.approvedBy = approvedBy
         self.failedCheckCount = failedCheckCount
+        self.archivedAt = archivedAt
+    }
+
+    public func archived(at date: Date) -> TimelineEvent {
+        TimelineEvent(
+            id: id,
+            occurredAt: occurredAt,
+            kind: kind,
+            queryID: queryID,
+            title: title,
+            repository: repository,
+            number: number,
+            url: url,
+            reason: reason,
+            commentAuthor: commentAuthor,
+            commentExcerpt: commentExcerpt,
+            approvedBy: approvedBy,
+            failedCheckCount: failedCheckCount,
+            archivedAt: date
+        )
     }
 
     /// 差分イベントからの変換。発生元クエリのIDに紐付ける
@@ -194,15 +219,13 @@ public final class TimelineStore {
         return merged
     }
 
-    /// 指定IDのイベントを取り除いて保存する。保存後の全体を返す。
-    public func remove(ids: Set<UUID>) -> [TimelineEvent] {
-        let remaining = load().filter { !ids.contains($0.id) }
-        save(remaining)
-        return remaining
-    }
-
-    public func clear() {
-        defaults.removeObject(forKey: Self.key)
+    /// 指定IDの未読イベントをアーカイブして保存する。イベント自体は削除しない。
+    public func archive(ids: Set<UUID>, at date: Date = Date()) -> [TimelineEvent] {
+        let archived = load().map { event in
+            ids.contains(event.id) && !event.isArchived ? event.archived(at: date) : event
+        }
+        save(archived)
+        return archived
     }
 
     private func save(_ events: [TimelineEvent]) {

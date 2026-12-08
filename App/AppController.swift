@@ -20,7 +20,6 @@ final class AppController: NSObject {
         static let graphQLURL = "graphQLURL"                        // String(旧グローバルエンドポイント。ホスト一覧へ移行済み)
         static let restBaseURL = "restBaseURL"                      // String(同上)
         static let notifyNewNotification = "notifyNewNotification"  // Bool(旧全体設定。通知系統の廃止(Phase 18)後は削除のみ)
-        static let collapsedQueries = "collapsedSections"           // [String](折りたたみ中のクエリid。キーは旧名のまま)
         static let collapsedSidebarChannels = "collapsedSidebarChannels"  // [String](折りたたみ中のサイドバーグループ。チャンネルのuuidString)
         static let collapsedNotificationHosts = "collapsedNotificationHosts"  // [String](旧通知タブのホスト折りたたみ。タブ廃止後は未使用)
         static let notificationGroupHeights = "notificationGroupHeights"  // [String: Double](旧通知タブのグループ高さ配分。タブ廃止後は未使用)
@@ -229,11 +228,13 @@ final class AppController: NSObject {
         state.channels = channelStore.load()
     }
 
-    /// 指定チャンネルのアクティビティを消去する(保存データと表示の両方)。
-    /// 消えるのはそのチャンネル所属クエリに紐づくイベントだけで、他チャンネルの履歴は残る
-    func clearTimeline(inChannel channelID: UUID?) {
-        let ids = Set(state.timelineEvents(inChannel: channelID).map(\.id))
-        state.timelineEvents = timelineStore.remove(ids: ids)
+    /// 指定チャンネルの未読アクティビティを一括アーカイブする。
+    /// 他チャンネルと、すでにアーカイブ済みのイベントには影響しない
+    func archiveTimeline(inChannel channelID: UUID?) {
+        let ids = Set(
+            state.timelineEvents(inChannel: channelID, archived: false).map(\.id)
+        )
+        state.timelineEvents = timelineStore.archive(ids: ids)
     }
 
     // MARK: - Private

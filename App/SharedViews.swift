@@ -81,7 +81,7 @@ struct RowIconButton: View {
 }
 
 /// ダイアログフッタの削除ボタン(2段階確認)。通常は赤テキストだけに沈め、確認中は
-/// 柔らかい赤の面で「もう一度」を示す(アクティビティ全消去のカプセルと同じ言語)。
+/// 柔らかい赤の面で「もう一度」を示す、削除確認用の共通ボタン。
 /// 確認状態は4秒で自動解除。confirmationDialogは枠なしパネル内で不安定なため自前描画
 struct DeleteConfirmButton: View {
     let help: String

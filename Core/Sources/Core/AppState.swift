@@ -13,8 +13,10 @@ public enum AppStatus: Equatable, Sendable {
 @Observable @MainActor
 public final class AppState {
     private static let selectedChannelKey = "selectedChannelID"
+    private static let collapsedQueryIDsKey = "collapsedSections"
 
     @ObservationIgnored private let defaults: UserDefaults
+    private var collapsedQueryIDs: Set<UUID> = []
 
     public var snapshot: Snapshot?
     public var lastUpdated: Date?
@@ -60,10 +62,32 @@ public final class AppState {
         configs.filter { $0.channelID == channelID }
     }
 
+    /// クエリグループの開閉状態。クエリidはチャンネルをまたいで一意なので、選択中の
+    /// チャンネルが変わっても同じクエリの状態を復元できる
+    public func isQueryCollapsed(_ id: UUID) -> Bool {
+        collapsedQueryIDs.contains(id)
+    }
+
+    /// クエリグループの開閉を切り替えて永続化する
+    public func toggleQueryCollapsed(_ id: UUID) {
+        if !collapsedQueryIDs.insert(id).inserted {
+            collapsedQueryIDs.remove(id)
+        }
+        persistCollapsedQueryIDs()
+    }
+
+    /// ジャンプ先のクエリグループを開いて永続化する
+    public func expandQuery(_ id: UUID) {
+        guard collapsedQueryIDs.remove(id) != nil else { return }
+        persistCollapsedQueryIDs()
+    }
+
     /// 指定チャンネルにスコープしたアクティビティ(畳み前)。イベントはクエリに紐づき、
     /// チャンネル帰属はクエリの「現在の」所属で解決する(クエリのチャンネル移動に過去の
     /// イベントも追従する)。削除済みクエリのイベントは出さない。nil指定はデフォルト扱い
-    public func timelineEvents(inChannel channelID: UUID?) -> [TimelineEvent] {
+    public func timelineEvents(
+        inChannel channelID: UUID?, archived: Bool? = nil
+    ) -> [TimelineEvent] {
         let resolved = channelID ?? ChannelConfig.defaultChannel.id
         let channelByQueryID = Dictionary(
             configs.map { ($0.id, $0.channelID) }, uniquingKeysWith: { first, _ in first }
@@ -71,19 +95,22 @@ public final class AppState {
         return timelineEvents.filter { event in
             guard let queryID = event.queryID else { return false }
             return channelByQueryID[queryID] == resolved
+                && (archived.map { event.isArchived == $0 } ?? true)
         }
     }
 
     /// 指定チャンネルのアクティビティを表示1行単位に畳む。同じ検知(同時刻・同種・
     /// 同一アイテム)を複数クエリが拾った場合は1行にまとめ、クエリの現在名を併記する。
     /// 時刻が違えば別の出来事として畳まない
-    public func timelineEntries(inChannel channelID: UUID?) -> [TimelineEntry] {
+    public func timelineEntries(
+        inChannel channelID: UUID?, archived: Bool? = nil
+    ) -> [TimelineEntry] {
         let nameByQueryID = Dictionary(
             configs.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first }
         )
         var groups: [(event: TimelineEvent, names: [String])] = []
         var indexByKey: [TimelineDedupKey: Int] = [:]
-        for event in timelineEvents(inChannel: channelID) {
+        for event in timelineEvents(inChannel: channelID, archived: archived) {
             guard let queryID = event.queryID, let name = nameByQueryID[queryID] else { continue }
             let key = TimelineDedupKey(event)
             if let index = indexByKey[key] {
@@ -142,9 +169,20 @@ public final class AppState {
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        collapsedQueryIDs = Set(
+            (defaults.stringArray(forKey: Self.collapsedQueryIDsKey) ?? [])
+                .compactMap(UUID.init(uuidString:))
+        )
         if let raw = defaults.string(forKey: Self.selectedChannelKey) {
             selectedChannelID = UUID(uuidString: raw)
         }
+    }
+
+    private func persistCollapsedQueryIDs() {
+        defaults.set(
+            collapsedQueryIDs.map(\.uuidString).sorted(),
+            forKey: Self.collapsedQueryIDsKey
+        )
     }
 }
 

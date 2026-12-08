@@ -159,8 +159,8 @@ struct PanelView: View {
                             onDrag: { resizeActivityBoundary(by: $0) },
                             onCommit: endPaneDrag
                         )
-                        // Activity列 = 固定ヘッダ(内部)+ スクロール本体。ヘッダにトグルと
-                        // 全消去アクセサリを持つため、ここでは onToggleActivity だけ渡す
+                        // Activity列 = タブと操作を内包する固定ヘッダ + スクロール本体。
+                        // 開閉トグルもヘッダに持つため、ここではハンドラだけ渡す
                         ActivityView(controller: controller, onToggleActivity: toggleActivity)
                             .frame(width: activityWidth)
                     }

@@ -20,6 +20,7 @@ final class TimelineEventTests: XCTestCase {
         XCTAssertEqual(event.repository, "octocat/hello")
         XCTAssertEqual(event.number, 42)
         XCTAssertEqual(event.url, pr.url)
+        XCTAssertFalse(event.isArchived, "新規イベントは未読として作成する")
     }
 
     func testMakeFromNewMatchWithIssue() {
@@ -123,6 +124,7 @@ final class TimelineEventTests: XCTestCase {
         XCTAssertEqual(events.count, 1)
         XCTAssertNil(events.first?.queryID)
         XCTAssertEqual(events.first?.number, 1)
+        XCTAssertFalse(events.first?.isArchived == true, "旧保存データは未読として扱う")
     }
 }
 
@@ -224,24 +226,20 @@ final class TimelineStoreTests: XCTestCase {
         XCTAssertEqual(TimelineStore(defaults: defaults).load().count, TimelineStore.maxEvents)
     }
 
-    func testRemoveDeletesOnlyMatchingIDsAndPersists() {
+    func testArchiveMarksOnlyMatchingIDsAndPersistsWithoutDeleting() {
         let store = TimelineStore(defaults: defaults)
         let events = [event(number: 3, at: 300), event(number: 2, at: 200), event(number: 1, at: 100)]
         _ = store.append(events)
+        let archivedAt = Date(timeIntervalSince1970: 400)
 
-        let result = store.remove(ids: [events[0].id, events[2].id])
+        let result = store.archive(ids: [events[0].id, events[2].id], at: archivedAt)
 
-        XCTAssertEqual(result.map(\.number), [2], "指定したID以外は残る")
-        XCTAssertEqual(TimelineStore(defaults: defaults).load().map(\.number), [2])
-    }
-
-    func testClearRemovesEverything() {
-        let store = TimelineStore(defaults: defaults)
-        _ = store.append([event(number: 1, at: 100)])
-
-        store.clear()
-
-        XCTAssertEqual(store.load(), [])
-        XCTAssertEqual(TimelineStore(defaults: defaults).load(), [])
+        XCTAssertEqual(result.map(\.number), [3, 2, 1], "アーカイブしても履歴は削除しない")
+        XCTAssertEqual(result.map(\.archivedAt), [archivedAt, nil, archivedAt])
+        XCTAssertEqual(
+            TimelineStore(defaults: defaults).load().map(\.archivedAt),
+            [archivedAt, nil, archivedAt],
+            "アーカイブ状態を起動間で保持する"
+        )
     }
 }

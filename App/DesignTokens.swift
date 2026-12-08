@@ -143,7 +143,7 @@ extension Color {
     static let navSelectedFill = Color.primary.opacity(0.09)
     /// ラベルチップ・確認カプセルの常時面
     static let chipFill = Color.primary.opacity(0.05)
-    /// 2段階クリックの確認カプセルの面
+    /// 確認カプセルの面
     static let capsuleFill = Color.primary.opacity(0.08)
 
     /// メインコンテンツ(フィード+アクティビティの内側カード)の不透明背景。

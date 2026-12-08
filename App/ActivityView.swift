@@ -4,41 +4,97 @@ import SwiftUI
 /// アクティビティ(右ペイン): 検知イベントの履歴。開閉はチャンネルバーのボタンから。
 /// イベントはクエリ紐付けなので、クエリのチャンネル移動に過去の行も追従する
 struct ActivityView: View {
+    /// タイトル、2タブ、操作2個を8pt間隔で無理なく並べられるヘッダ内幅。
+    private static let titledHeaderMinWidth: CGFloat = 290
+
     let controller: AppController
     /// Activity列の固定ヘッダに載せる開閉トグルのハンドラ。ChannelNameHeaderと役割を
     /// 分担しており、activityVisible時のみこちら側に出る(非表示時はFeed側の右端に出る)
     let onToggleActivity: () -> Void
 
-    @State private var confirmingClear = false
+    @State private var selectedTab: ActivityTab = .unread
     @State private var isHovering = false
 
     private var state: AppState { controller.state }
 
     var body: some View {
-        let entries = state.timelineEntries(inChannel: state.effectiveSelectedChannelID)
+        let channelID = state.effectiveSelectedChannelID
+        let unreadEntries = state.timelineEntries(inChannel: channelID, archived: false)
+        let archivedEntries = state.timelineEntries(inChannel: channelID, archived: true)
+        let entries = selectedTab == .unread ? unreadEntries : archivedEntries
         VStack(spacing: 0) {
-            header(entryCount: entries.count)
+            header(unreadCount: unreadEntries.count, archivedCount: archivedEntries.count)
             list(entries)
         }
         .onHover { isHovering = $0 }
     }
 
-    /// Activity列の固定ヘッダ: 「アクティビティ」ラベル(左)+ hoverまたは確認中の全消去(中央右)
-    /// + 開閉トグル(右端)。カードのprimary領域内に置く。高さはFeed側 ChannelNameHeader と
-    /// 揃えて barHeight
-    private func header(entryCount: Int) -> some View {
-        HStack(spacing: 6) {
-            Text("アクティビティ")
-                .font(.heading)
-                .foregroundStyle(Color.textSecondary)
-            Spacer()
-            if entryCount > 0, isHovering || confirmingClear {
-                clearAccessory(count: entryCount)
-            }
-            ActivityToggleButton(isOn: true, action: onToggleActivity)
+    /// Activity列の固定ヘッダ。表示切り替えと操作も同じ行にまとめる。
+    /// 最小幅ではタイトルだけを省き、タブと操作は常に残す。
+    private func header(unreadCount: Int, archivedCount: Int) -> some View {
+        GeometryReader { geometry in
+            headerContent(
+                unreadCount: unreadCount,
+                archivedCount: archivedCount,
+                showsTitle: geometry.size.width >= Self.titledHeaderMinWidth
+            )
         }
         .padding(.horizontal, Metrics.headerInset)
         .frame(height: Metrics.barHeight)
+    }
+
+    /// 未読とアーカイブ済みの切り替えと操作群。アーカイブは履歴を消さないため
+    /// 確認操作を挟まない。ホバーアイコンの領域は常に確保してレイアウト移動を防ぐ。
+    @ViewBuilder
+    private func headerContent(
+        unreadCount: Int,
+        archivedCount: Int,
+        showsTitle: Bool
+    ) -> some View {
+        let showsArchiveButton = selectedTab == .unread && unreadCount > 0 && isHovering
+
+        HStack(spacing: 8) {
+            if showsTitle {
+                Text("アクティビティ")
+                    .font(.heading)
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 8)
+            }
+
+            ActivityTabButton(
+                title: "未読",
+                count: unreadCount,
+                isSelected: selectedTab == .unread
+            ) {
+                selectedTab = .unread
+            }
+            ActivityTabButton(
+                title: "アーカイブ",
+                count: archivedCount,
+                isSelected: selectedTab == .archived
+            ) {
+                selectedTab = .archived
+            }
+
+            if !showsTitle {
+                Spacer(minLength: 8)
+            }
+
+            RowIconButton(
+                symbol: "archivebox",
+                help: "このチャンネルの未読をすべてアーカイブ"
+            ) {
+                controller.archiveTimeline(inChannel: state.effectiveSelectedChannelID)
+            }
+            .opacity(showsArchiveButton ? 1 : 0)
+            .allowsHitTesting(showsArchiveButton)
+            .accessibilityHidden(!showsArchiveButton)
+            .accessibilityLabel("未読をすべてアーカイブ")
+
+            ActivityToggleButton(isOn: true, action: onToggleActivity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// アクティビティの一覧。選択中チャンネルにスコープされ、
@@ -130,37 +186,48 @@ struct ActivityView: View {
         var id: String { label }
     }
 
-    /// 履歴の消去は取り消せない操作なので、2段階クリックで確定する。
-    /// 消えるのは選択中チャンネルの分だけ(他チャンネルの履歴は残る)。
-    /// 確認状態は4秒で自動キャンセル。
-    @ViewBuilder
-    private func clearAccessory(count: Int) -> some View {
-        if count > 0 {
-            if confirmingClear {
-                Button {
-                    confirmingClear = false
-                    controller.clearTimeline(inChannel: state.effectiveSelectedChannelID)
-                } label: {
-                    Text("履歴を消去する")
-                        .font(.annotationStrong)
-                        .foregroundStyle(Color.textSecondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, Metrics.controlPaddingV)
-                        .background(Color.capsuleFill, in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .help("もう一度クリックで確定")
-                .task {
-                    try? await Task.sleep(for: .seconds(4))
-                    confirmingClear = false
-                }
-            } else {
-                RowIconButton(symbol: "trash", help: "このチャンネルの履歴を消去") {
-                    confirmingClear = true
-                }
+    private enum ActivityTab: Hashable {
+        case unread
+        case archived
+    }
+}
+
+/// アクティビティ内の表示切り替え。選択は面やアクセント色ではなく、文字と下線で示す。
+private struct ActivityTabButton: View {
+    let title: String
+    let count: Int
+    let isSelected: Bool
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(.annotationStrong)
+                    .foregroundStyle(
+                        isSelected || isHovering ? Color.textPrimary : Color.textTertiary
+                    )
+                Text("\(count)")
+                    .font(.annotationStrong.monospacedDigit())
+                    .foregroundStyle(
+                        isSelected ? Color.textTertiary : Color.textQuaternary
+                    )
             }
+            .frame(height: 20)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(isSelected ? Color.textSecondary : Color.clear)
+                    .frame(height: 1)
+            }
+            .contentShape(Rectangle())
+            .fixedSize(horizontal: true, vertical: false)
         }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .accessibilityLabel("\(title) \(count)件")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
