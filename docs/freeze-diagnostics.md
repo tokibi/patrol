@@ -3,122 +3,87 @@
 まれにCPU使用率が100%に張り付き、UIが固まることがある(スクロール中に多い)。
 再現のタイミングが読めないため、発生した瞬間のコールスタックを自動で残す仕組みを入れている。
 
-## 自動採取(HangWatchdog)
+## 診断ツールの使い方
 
-アプリ内のウォッチドッグ(`App/HangWatchdog.swift`)がメインスレッドへ0.5秒ごとに
-pingを送り、2秒以上応答がなければハングとみなして、その場でsample(1)を5秒間実行する。
-結果は `~/Library/Logs/Patrol/` に残る。
+### 自動採取(HangWatchdog)
 
-- `hang-<日時>.sample.txt` — 全スレッドのコールスタック(調査の本命)
-- `hang-<日時>.threads.txt` — スレッド別CPU使用率(`ps -M`)
-- `hang-watchdog.log` — 検知・回復・採取の記録。ハングの継続時間もここに残る
+アプリ内のウォッチドッグ(`App/HangWatchdog.swift`)が起動時から常時有効になっており、メインスレッドへ0.5秒ごとにpingを送る。
+2秒以上応答がなければハングとみなし、その場で `sample(1)` を5秒間実行する(ハング1回につき1度、最短30秒間隔)。
 
-採取はハング1回につき1度、最短30秒間隔。ウォッチドッグは起動時に常時有効になる。
+出力先は `~/Library/Logs/Patrol/` である。
 
-## 補助: CPUスパイク監視(scripts/freeze-monitor.sh)
+| ファイル | 内容 |
+|---|---|
+| `hang-<日時>.sample.txt` | 全スレッドのコールスタック(調査の本命) |
+| `hang-<日時>.threads.txt` | スレッド別CPU使用率(`ps -M`) |
+| `hang-watchdog.log` | 検知・回復・採取の記録とハング継続時間 |
 
-メインスレッドが応答したままバックグラウンドスレッドだけCPUを使い続けるケースは
-ウォッチドッグでは検知できない。その場合は別ターミナルで監視スクリプトを動かしておく。
+### 補助: CPUスパイク監視(scripts/freeze-monitor.sh)
 
-```
+メインスレッドが応答したままバックグラウンドスレッドだけCPUを使い続けるケースはウォッチドッグでは検知できない。
+その場合は別ターミナルで監視スクリプトを動かしておく(`make monitor` でも起動できる)。
+
+```sh
 ./scripts/freeze-monitor.sh
 ```
 
-CPU使用率が閾値(デフォルト80%)を2回連続で超えた時点で、同じ形式で
-`cpu-spike-<日時>.sample.txt` を採取する。閾値などは環境変数で変えられる
-(`THRESHOLD` / `SUSTAIN` / `INTERVAL` / `SAMPLE_DURATION` / `COOLDOWN`)。
+CPU使用率が閾値(デフォルト80%)を2回連続で超えた時点で、同じ形式で `cpu-spike-<日時>.sample.txt` を採取する。
+閾値や間隔は環境変数(`THRESHOLD` / `SUSTAIN` / `INTERVAL` / `SAMPLE_DURATION` / `COOLDOWN`)で変更できる。
 
-## 手動採取
+### 手動採取
 
-フリーズを目視したタイミングで直接採ることもできる。
+フリーズを目視したタイミングで直接採取することもできる。
 
-```
+```sh
 sample Patrol 5 -file /tmp/patrol.sample.txt
 ```
 
-## レポートの読み方
+### レポートの読み方
 
-sample.txtはスレッドごとのコールツリーで、行頭の数値がそのフレームに滞在した
-サンプル数(≒時間)。ハング中の採取なら、メインスレッド(先頭のThread、
-`com.apple.main-thread`)で最もサンプル数の多い経路が原因箇所になる。
-SwiftUIのレイアウトが暴走している場合はAttributeGraph(`AG::`)やViewGraph系の
-フレームが大半を占める形になる。threads.txtの`%CPU`列と突き合わせると、
-どのスレッドが回っていたかを確認できる。
+`sample.txt` はスレッドごとのコールツリーで、行頭の数値がそのフレームに滞在したサンプル数(≒時間)を表す。
+ハング中の採取なら、メインスレッド(先頭のThread、`com.apple.main-thread`)で最もサンプル数の多い経路が原因箇所になる。
 
-## 事例: 2026-07-23のフリーズ
+- SwiftUIのレイアウトが暴走している場合は、AttributeGraph(`AG::`)やViewGraph系のフレームが大半を占める
+- `threads.txt` の `%CPU` 列と突き合わせると、どのスレッドが回っていたかを確認できる
 
-UI操作中(スクロール中が多い)にCPUが100%に張り付き、UIが応答しなくなる。
-バックグラウンド動作中(ポーリング由来の再描画のみ)では発生しない。
+### lldbでのビュー階層ダンプ
 
-ハング中の採取2回が同一の形状を示した。メインスレッドは
-`GraphHost.flushTransactions()`から戻らず、LazyVStackの項目フェーズ更新
-(`LazyLayoutViewCache.updateItemPhases`)がグラフのdirtyを再伝播して次の
-トランザクションを生み続ける。毎パス、ワークカラム全体の再配置と
-ScrollViewの可視領域再計算が走る。暴走していたグラフは中央パネルの
-NSHostingView(パネル専用の`PanelContentSizeKey.reduce`がループ内に出現)。
+ハング中の追加調査には `lldb` が使える(Debugビルドは `get-task-allow` 付きのため、`sample` 同様に `sudo` 不要)。
 
-このとき保存されていたペイン幅はすべて端数だった(497.75 / 438.5 / 251.25。
-ドラッグ量を丸めずに加算・永続化していたため)ため、まず小数ピクセル境界の
-丸め不一致を疑い、ペイン幅の読み込み・ドラッグ適用とパネルのsetFrameを
-整数ポイントに揃えた。しかし整数化した状態でも同一形状のフリーズが再発し、
-この仮説は棄却された(幅の整数化自体はレイアウト衛生として残している)。
-
-再発時のハング中にlldbで1秒おきに2回、パネルのAppKitビュー階層
-(`_subtreeDescription`)をダンプしたところ、全ビューのフレームが完全に同一
-だった。つまりジオメトリの振動が実レイヤーに現れているのではなく、
-AttributeGraph内部だけでLazyのフェーズ値が書き換わり続け、毎回同じ結果に
-収束しながら終了しないlivelockになっている。トリガーはUI操作(採取2回とも
-中央パネル表示中)だが、ループを駆動するアプリ側の状態書き換えはサンプル中に
-現れない。SwiftUI(macOS 26.5)内部の問題の可能性が高く、アプリ側でできるのは
-誘発条件(Lazyコンテンツの構成)を変える回避策になる。
-
-利用者への聞き取りで、フリーズは中央パネルモードでのみ発生し、直前の操作は
-一覧のスクロールだった。両モードの差分から、パネル専用ラッパー(PanelRoot)の
-ツリー全体を覆うGeometryReader+PreferenceKeyのサイズ計測(採取2回とも
-ループ内に出現)を第一容疑としてonGeometryChangeへ置き換えた(2026-07-23)。
-しかし同日にスクロールバーのドラッグ中に同一形状で再発し(3回目、
-PanelContentSizeKeyはサンプル中に出現ゼロ)、この仮説も棄却された。
-残る差分はNSHostingViewを手動ホストするパネル構成そのもの
-(第一候補はsizingOptionsのintrinsicContentSize計測。SwiftUI管理の
-MenuBarExtraウィンドウでは同一コンテンツで一度も発生していない)。
-
-3回目の再発を受けて、メニューバー吸着モードごとMenuBarExtraを廃止し、
-NSStatusItem+浮遊パネル単独の構成へ再構成した(2026-07-23)。合わせて
-パネルのNSHostingViewを `sizingOptions = []` にしてintrinsic計測の供給を
-停止し、パネルサイズは保存済みペイン幅からの導出+onGeometryChange追従に
-変えた。しかし再構成後の4回目のsampleで根本原因が確定した:
-
-サンプルの主経路が `-[NSScroller trackKnob:]` → `nextEventMatchingMask`
-(AppKitのモーダルイベント追跡ループ)→ 内側にSwiftUIの `flushObservers`
-→ `flushTransactions` → `LazyLayoutViewCache.updateItemPhases` の連鎖。
-4148サンプル全てが同一の最深フレームに滞在しており、livelockが
-`flushTransactions` の内側でLazyコンテンツの実体化管理を回し続けている
-ことが明確に見えた。除外済み仮説(MenuBarExtra / 端数幅 / GeometryReader
-Preference / NSHostingViewのintrinsic計測)を経ても残る唯一の共通項は
-LazyVStackそのもので、macOS 26.5のLazyVStackがスクローラのknobドラッグ
-中に収束しないバグ、と結論した。
-
-対処として、`PopoverView.swift` の3箇所のLazyVStackを通常のVStackへ
-置換した(サイドバー・フィード・タイムライン。項目数はどれもVStackで
-問題のない規模)。合わせて、失敗仮説だった端数幅の丸めと診断基盤・パネル
-単独構成は残す(いずれもレイアウト衛生と回避策の準備として有用)。
-
-ハング中の追加調査にはlldbが使える(Debugビルドはget-task-allowで、
-sample同様にsudo不要):
-
-```
+```sh
 lldb -b -p <pid> \
   -o 'expr -l objc -O -- [[NSApplication sharedApplication] windows]' \
   -o 'detach'
 ```
 
-パネルのビュー階層は `[[(id)<windowAddr> contentView] _subtreeDescription]`
-で取れる。2回ダンプしてdiffすると、振動しているフレームの有無が分かる。
+パネルのビュー階層は `[[(id)<windowAddr> contentView] _subtreeDescription]` で取得できる。
+1秒おきに2回ダンプしてdiffを取ると、フレームが振動しているかどうかを確認できる。
 
-## 検証用フック(DEBUGビルド)
+### 検証用フック(DEBUGビルド)
 
-分散通知でメインスレッドを4秒間ビジーループさせ、検知から採取までの動作を確認できる。
+分散通知でメインスレッドを4秒間ビジーループさせ、ウォッチドッグの検知から採取までの動作を確認できる。
 
-```
+```sh
 swift -e 'import Foundation; DistributedNotificationCenter.default().postNotificationName(Notification.Name("com.tokibi.Patrol.debug.simulateHang"), object: nil, userInfo: nil, deliverImmediately: true)'
 ```
+
+## 事例: 2026-07-23のフリーズ
+
+### 結論(原因と対処)
+
+- **症状**：パネル上のスクロール操作中(特にスクロールバーのknobドラッグ中)にCPUが100%に張り付き、UIが応答しなくなる。バックグラウンドのポーリング再描画のみでは発生しない
+- **根本原因**：macOS 26.5のSwiftUIにおける `LazyVStack` のバグ。AppKitのモーダルイベント追跡ループ(`-[NSScroller trackKnob:]` → `nextEventMatchingMask`)の内側でSwiftUIの `flushObservers` → `flushTransactions` → `LazyLayoutViewCache.updateItemPhases` が収束せず、livelockに陥っていた
+- **対処**：サイドバー、フィード、アクティビティの3箇所の `LazyVStack` を通常の `VStack` へ置換した(当時の `PopoverView.swift`。現在は `SidebarView.swift` / `FeedView.swift` / `ActivityView.swift` に分割済み。項目数はどれも `VStack` で問題ない規模)
+- **残した副産物**：調査過程で入れたペイン幅の整数化、診断基盤(`HangWatchdog`)、`NSStatusItem` + 浮遊パネル単独構成(`sizingOptions = []`)は、レイアウト衛生と構成の簡潔さのためそのまま維持している
+
+### 調査と仮説検証の経緯
+
+4回の採取とlldbダンプを経て、候補を順に絞り込んだ。
+
+| 仮説 | 疑った根拠 | 実施した対策・検証 | 結果と判定 |
+|---|---|---|---|
+| 保存ペイン幅の端数による丸め不一致 | 保存されていたペイン幅がすべて端数だった(497.75 / 438.5 / 251.25。ドラッグ量を丸めずに加算・永続化していた) | ペイン幅の読み込み・ドラッグ適用と `setFrame` を整数ポイントに統一 | 整数化後も同一形状で再発したため棄却 |
+| 実レイヤーのジオメトリ振動 | 毎パス、フィード列全体の再配置とScrollViewの可視領域再計算が走っていた | ハング中にlldbで1秒おきに2回 `_subtreeDescription` をダンプ | 全ビューのフレームが完全に同一。AttributeGraph内部のlivelockと判明 |
+| パネル全体の `GeometryReader` + `PreferenceKey` サイズ計測 | 利用者への聞き取りでフリーズは中央パネルでのみ発生(`MenuBarExtra` では一度も未発生)かつ直前操作はスクロール。1回目と2回目の採取でパネル専用の `PanelContentSizeKey.reduce` がループ内に出現していた | `onGeometryChange` へ置換 | 同日にスクロールバーのドラッグ中に再発(`PanelContentSizeKey` はサンプル出現ゼロ)のため棄却 |
+| `MenuBarExtra` と `NSHostingView` の `intrinsicContentSize` 計測 | `PreferenceKey` 除去後も再発し、同一コンテンツで未発生だった `MenuBarExtra` との残る差分が `NSHostingView` 手動ホスト構成(特に `sizingOptions` のintrinsic計測)だった | `MenuBarExtra`(メニューバー吸着モード)を廃止し、`NSStatusItem` + 浮遊パネル単独構成(`sizingOptions = []`)へ再構成 | 再構成後の4回目の採取で再発したため棄却 |
+| `LazyVStack` の項目フェーズ更新のlivelock | 上記の仮説をすべて除外しても残る唯一の共通項であり、4回目の採取で4148サンプルすべてが `-[NSScroller trackKnob:]` → `nextEventMatchingMask` → `flushObservers` → `flushTransactions` → `LazyLayoutViewCache.updateItemPhases` に滞在していた | 3箇所の `LazyVStack` を通常の `VStack` へ置換 | 根本原因として確定・解消 |

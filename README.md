@@ -3,6 +3,14 @@
 Patrolは、GitHubのPull RequestとIssueを監視するmacOSアプリです。
 ユーザーが定義した検索条件ごとに項目をまとめ、CI、レビュー、コメントの変化をmacOS通知とアプリ内のアクティビティへ表示します。
 
+## 主な特徴
+
+- **カスタムクエリ**：GitHubの検索式（フォーム入力・直書きの両対応）で監視対象を自由に定義できます
+- **チャンネルによる出口管理**：複数クエリをチャンネルに束ね、メニューバー表示とmacOS通知の条件をチャンネル単位で制御できます
+- **差分イベントとアクティビティ**：新規マッチ、CI失敗・回復、承認・修正リクエスト、新規コメントを自動検知し、通知と未読・アーカイブ管理付きの履歴へ記録します
+- **GitHub Enterprise Server対応**：`github.com` に加え、任意のGHESホストをホスト別のポーリング間隔で並列監視できます
+- **監視専用**：書き込み操作は行いません。認証トークンはGitHub CLIから取得し、メモリ内だけで保持します
+
 ## 必要環境
 
 - macOS 14 Sonoma以上（Apple Silicon、Intelの両方に対応）
@@ -122,7 +130,16 @@ make build
 make restart
 ```
 
-仕様は[SPEC.md](SPEC.md)、実装計画は[tasks/plan.md](tasks/plan.md)を参照してください。
+## ドキュメント
+
+| 文書 | 内容 |
+|---|---|
+| [SPEC.md](SPEC.md) | 動作要件、技術構成、プロジェクト構成、開発規約 |
+| [docs/ubiquitous-language.md](docs/ubiquitous-language.md) | ドメイン概念・UI部位の用語とコンポーネント対応表 |
+| [docs/queries-and-channels.md](docs/queries-and-channels.md) | クエリとチャンネルの責務分割、ルーティング、重複排除 |
+| [docs/event-pipeline.md](docs/event-pipeline.md) | データ取得、差分検出、通知・アクティビティ出力の流れ |
+| [docs/freeze-diagnostics.md](docs/freeze-diagnostics.md) | フリーズ診断ツールの使い方と過去の調査事例 |
+| [tasks/plan.md](tasks/plan.md) | 実装計画と主要コントラクト |
 
 ## リリース
 

@@ -12,7 +12,7 @@ SwiftUIコンポーネントの型名は、パネルの語彙の英語名に一�
 
 ## ドメインの語彙
 
-概念どうしの関係は解説文書が受け持つ(クエリとチャンネルの関係は `docs/queries-and-channels.md`、イベントの生成は `docs/event-pipeline.md`)。
+概念どうしの関係は解説文書が受け持つ(クエリとチャンネルの関係は[クエリとチャンネル](queries-and-channels.md)、イベントの生成は[イベントパイプライン](event-pipeline.md))。
 ここでは名前と、その名前が指し示す範囲だけを定める。
 
 | 用語 | 英語名 | 定義 | 実装 |
@@ -33,8 +33,8 @@ SwiftUIコンポーネントの型名は、パネルの語彙の英語名に一�
 
 ## パネルの解剖
 
-パネルは3ペイン+共有バーで構成される。
-フィードとアクティビティは選択中チャンネルにスコープされ、その同属をチャンネルバーが示す。
+パネルは3ペインで構成される。
+フィードとアクティビティは選択中チャンネルにスコープされ、各列の上部にそれぞれ固定見出し(フィードは選択中チャンネル名、アクティビティはタブと操作)を持つ。
 
 ```mermaid
 flowchart TB
@@ -45,10 +45,10 @@ flowchart TB
         subgraph columns["3ペイン"]
             direction LR
             sidebar["サイドバー<br/>(チャンネルツリー+設定ナビ)"]
-            subgraph scoped["チャンネルバー(選択中チャンネルを掲げる)"]
+            subgraph scoped["選択中チャンネルの領域"]
                 direction LR
-                feed["フィード<br/>(クエリグループの列)"]
-                activity["アクティビティ<br/>(イベント履歴)"]
+                feed["フィード<br/>(チャンネル見出し+クエリグループの列)"]
+                activity["アクティビティ<br/>(見出し+イベント履歴)"]
             end
         end
     end
@@ -61,9 +61,9 @@ flowchart TB
 | パネル | Panel | 浮遊するアプリ唯一のウィンドウ | `PanelView` / `CenteredPanelController` |
 | ステータスバナー | Status Banner | 認証エラー・レート制限・ネットワーク断のときだけ上部に現れる帯 | `StatusBanner` |
 | サイドバー | Sidebar | 左ペイン。チャンネルツリーと設定ナビ | `SidebarView` |
-| チャンネルバー | Channel Bar | フィードとアクティビティにまたがる共有バー。選択中チャンネルの名前と右ペインの開閉ボタンを持つ | `ChannelBar` |
+| チャンネル見出し | Channel Name Header | フィード列の固定見出し。選択中チャンネルのアイコン・名前・件数と、アクティビティ非表示時のみ開閉ボタンを持つ | `ChannelNameHeader` |
 | フィード | Feed | 中央ペイン。選択中チャンネル配下の全クエリ結果を単一スクロールで表示する | `FeedView` |
-| アクティビティ(右ペイン) | Activity | 右ペイン。選択中チャンネルのイベント履歴 | `ActivityView` |
+| アクティビティ(右ペイン) | Activity | 右ペイン。選択中チャンネルのイベント履歴と、タブ・アーカイブ・開閉ボタンを持つ固定見出し | `ActivityView` |
 | 設定 | Settings | サイドバーの「設定」から右側全域に表示する一般設定 | `GeneralSettingsView` |
 | クエリエディタ | Query Editor | クエリの条件・所属チャンネルを編集するパネル内モーダル | `QueryEditorDialog` / `QueryEditorView` |
 
@@ -76,24 +76,24 @@ flowchart TB
 | ツリーレール | Tree Rail | 包含を示す垂直レール。サイドバーのチャンネルツリーとcheck一覧の展開部で同じ言語 | (`SidebarView` 内のオーバーレイ) |
 | ナビ行 | Nav Row | サイドバー下部の設定への入口 | `SidebarNavRow` |
 | クエリグループ | Query Group | フィード内の1クエリ分のまとまり(クエリ見出し+アイテム行の束)。見出しクリックで折りたたみ | `QueryGroup` |
-| PR行 / Issue行 | Pull Request Row / Issue Row | アイテム1件の行。クリックでブラウザの該当ページを開く | `PullRequestRow` / `IssueRow` |
-| ホバー行 | Hover Row | hover背景を持ちクリックでURLを開く、行コンポーネントの基底 | `HoverRow` |
-| グリフ | Glyph | 行頭の状態アイコン列(CI状態・イベント種別) | `rowGlyph` |
+| PR行 / Issue行 | Pull Request Row / Issue Row | アイテム1件の行。タイトルとリポジトリリンクのクリックでブラウザを開き、checkを持つPRは行全体のクリックでcheck一覧を展開する | `PullRequestRow` / `IssueRow` |
+| ホバー行 | Hover Row | hover背景を持つ行コンポーネントの基底 | `HoverRow` |
+| グリフ | Glyph | 行頭の状態アイコン列(CI状態・イベント種別。checkを持つPR行はホバー時に開閉シェブロンへ切り替わる) | `rowGlyph` |
 | メタ行 | Meta Line | リポジトリ#番号・相対時刻などを `·` で連結した注釈行 | `metaLine` |
 | ラベルチップ | Label Chips | ラベルの一覧。色はドットで示す | `LabelChips` |
 | レビュワースタック | Reviewer Stack | レビュワーのアバターを重ねた列。状態はリング色で示す | `ReviewerStack` |
-| checkサマリ | Check Summary | PR行のメタ行右端に常設する、状態グリフ+件数の対の列。クリックでcheck一覧を展開 | `CheckSummary` |
+| checkサマリ | Check Summary | PR行のメタ行右端に常設する、状態グリフ+件数の対の列(クリック操作は持たず、展開はPR行全体のクリックで行う) | `CheckSummary` |
 | check一覧 | Check List | checkサマリの直下に展開される内訳。要行動順に状態ごとの塊で並ぶ | `CheckList` / `CheckRow` |
-| アクティビティ行 | Activity Row | イベント1件の行。種別ラベル+タイトル+メタ行 | `ActivityRow` |
+| アクティビティ行 | Activity Row | 未読またはアーカイブ済みのイベント1件の行。種別ラベル+タイトル+メタ行 | `ActivityRow` |
 
 ### 挙動
 
 - **選択**:チャンネル行のクリック。フィードとアクティビティをそのチャンネルにスコープする
 - **ジャンプ**:クエリ行やクエリ見出しの警告のクリックで、フィードの該当位置へスクロールすること
 - **折りたたみ**:チャンネルツリー・クエリグループの開閉。状態は起動間で保持される
-- **展開**:checkサマリからcheck一覧を開くこと。状態はセッション内のみ保持される
-- **表示/非表示**:クエリの表示専用フラグ。非表示でもポーリングとルーティングは動き続ける
-- **2段階クリック**:取り消せない操作(履歴の全消去など)の確定方式。1クリック目で確認状態になり、4秒で自動キャンセル
+- **展開**:checkを持つPR行のクリックでcheck一覧を開くこと。状態はセッション内のみ保持される
+- **2段階クリック**:破壊的操作(クエリやチャンネルの削除)を、1回目で武装・2回目で確定するインライン確認で実行すること(`DeleteConfirmButton`)
+- **アーカイブ**:選択中チャンネルの未読アクティビティを履歴に残したまま、アーカイブタブへ移すこと
 
 ## 旧称
 
