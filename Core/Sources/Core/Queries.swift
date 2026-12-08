@@ -96,7 +96,8 @@ public final class QueryConfigStore {
 
     /// 初回起動時のプリセット(従来の固定3クエリ相当)。
     /// idを固定し、呼び出しごとに同一インスタンスを返す(差分検出がid対応のため)。
-    public static let presets: [QueryConfig] = [
+    /// 不変の値なのでMainActorに縛らない(設定ファイルのテストなど純粋なコードから読む)
+    nonisolated public static let presets: [QueryConfig] = [
         QueryConfig(
             id: UUID(uuidString: "9DA9DE28-0000-4000-8000-000000000001")!,
             name: "レビュー依頼",
