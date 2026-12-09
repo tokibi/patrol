@@ -1,0 +1,4 @@
+# scripts/swift-test-parity.sh が参照する。Rustに移植しないSwiftテストを1行ずつ記録する。
+# 書式: SwiftFile.swift testName — 理由
+# ModelsTests / ChannelsTests / QueriesTests / HostsTests / QueryFormTests / SettingsFileTests は、
+# UserDefaultsの仕組みに依存するテストも `KeyValueStore`(MemoryStore)に置き換えて移植したため、スキップはない。

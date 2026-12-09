@@ -8,7 +8,7 @@ Decisions live in the Rust core. The UI only renders the core's `ViewState` and 
 
 | Path | Role |
 | --- | --- |
-| `crates/core/` | Package `patrol-core`. The core: `ViewState` (everything the UI draws), `Action` (every user intent) and `Core` (`dispatch(&mut self, Action)` and `view(&self) -> ViewState`). No tauri or objc dependencies, `#![forbid(unsafe_code)]`. Time, processes and the environment come in as arguments or traits: `clippy.toml` bans `SystemTime::now`, `Instant::now`, `Command::new` and `env::var` in this crate. The directory is `crates/core`, not `core/`, because macOS is case-insensitive and `Core/` is the Swift module |
+| `crates/core/` | Package `patrol-core`. The core: `ViewState` (everything the UI draws), `Action` (every user intent) and `Core` (`dispatch(&mut self, Action)` and `view(&self) -> ViewState`), plus the models ported from the Swift `Core` module (see "Core modules"). No tauri or objc dependencies, `#![forbid(unsafe_code)]`. Time, processes and the environment come in as arguments or traits: `clippy.toml` bans `SystemTime::now`, `Instant::now`, `Command::new` and `env::var` in this crate. The directory is `crates/core`, not `core/`, because macOS is case-insensitive and `Core/` is the Swift module |
 | `src-tauri/` | Package `patrol`. The Tauri shell: tray item (`tray.rs`), the NSPanel and its placement and show/hide rules (`panel.rs`, `panel/nspanel.rs`), the global shortcut (`main.rs`), and the IPC between core and UI (`ipc.rs`). Holds the `Core` in managed state behind a `Mutex`. `debug.rs` is compiled only in debug builds |
 | `src/ui/shared/core/` | The only place that may import `@tauri-apps/api`. Provides `useViewState()` and `dispatch(action)`. `generated/` holds the TS types that ts-rs generates from the Rust types (committed, never edited by hand) |
 | `src/main.tsx`, `src/ui/app/` | Entry point and app shell (`app.css` loads Tailwind and the tokens) |
@@ -17,6 +17,41 @@ Decisions live in the Rust core. The UI only renders the core's `ViewState` and 
 | `src/ui/shared/` | Code used by any page or widget. `ui/theme.css` holds the role tokens (font size, radius, shadow, colors) |
 | `lint/` | oxlint JS plugin that rejects raw font sizes, radii and shadows |
 | `scripts/bindings.sh`, `scripts/check-bindings.sh` | Generate the TS types, and check that the committed ones are current |
+
+## Core modules
+
+The Swift `Core/Sources/Core/` files are being ported one by one into `crates/core/src/` (migration step 2 did the models). The Swift code is the specification: behaviour, normalization, seeded defaults and migrations are kept 1:1, odd corners included.
+
+| Module | Swift source | Contents |
+| --- | --- | --- |
+| `models` | `Models.swift` | `LabelTag`, `LatestComment`, `PullRequest` (`Check`, `Reviewer`), `Issue`, `WorkItem`, `QuerySnapshot`, `HostIssue`, `Snapshot` |
+| `channels` | `Channels.swift` | `ChannelConfig`, `ChannelConfigStore` (seeds the default and muted channels once) |
+| `queries` | `Queries.swift` | `QueryConfig`, `QueryConfigStore`, `reassigning_channel` |
+| `hosts` | `Hosts.swift` | `GitHubHost`, `HostStore`, and `GitHubEndpoint` (defined in `GitHubClient.swift` in Swift, here because `GitHubHost::endpoint` returns it) |
+| `query_form` | `QueryForm.swift` | `QueryForm`: form model and its search string |
+| `settings_file` | `SettingsFile.swift` | YAML settings file `export` / `decode`. `settings_file/yaml.rs` ports the Yams composer, resolver and constructor on top of `libyaml-safer` so the output is byte-identical to the Swift app's and errors point to the same line |
+| `ids` | (Swift `UUID`) | `QueryId`, `ChannelId`, `HostId` newtypes, and `IdGenerator` |
+| `date` | (Swift `Date` coding) | serde adapter for persisted dates |
+| `kv_store` | (Swift `UserDefaults`) | `KeyValueStore` and the in-memory `MemoryStore` |
+
+Rules for ported modules:
+
+- **Persistence goes through `KeyValueStore`.** The core never touches files. The trait is `get(key) -> Option<String>` and `set(key, value)`, and every value is JSON text. Each store takes an `Arc<dyn KeyValueStore>` in its constructor. Keep the Swift key names (`channels.v1`, `channels.v1.mutedSeeded`, `sections.v1`, `hosts.v1`, ...) so the Swift app's UserDefaults can be imported by copying values key by key: a `Data` value becomes its JSON text, a `Bool` becomes `true` / `false`. The shell implements the trait (JSON files under Application Support); tests use `MemoryStore`.
+- **Persisted JSON keeps the Swift `Codable` keys and shapes** (`{type, value}` for `WorkItem`, `hostID`, `avatarURL`, ...), including the defaults for missing keys in the custom `init(from:)`. `nil` optionals are omitted, as Swift does.
+- **Dates** use `#[serde(with = "crate::date")]`: written as ISO 8601, read as ISO 8601 or as the Swift reference-date `Double` (seconds since 2001-01-01).
+- **IDs** are newtypes over `Uuid`, parsed in either case (hyphenated form only, like `UUID(uuidString:)`) and written in uppercase.
+- **Time and randomness are injected.** `settings_file::decode` takes an `IdGenerator` where Swift called `UUID()`.
+- Do not use `serde_yaml`-style typed parsing for the settings file. Swift's reading rules (YAML 1.1 booleans, quoting, line numbers in errors) come from Yams/libyaml, so keep them on the libyaml port.
+
+### Swift test parity
+
+Every Swift `func test…` of a ported file has a Rust `#[test]` with the snake_case name (`testIsCIFailingIsTrue…` → `is_ci_failing_is_true…`). `scripts/swift-test-parity.sh <TestFile>...` lists the Swift tests of the given files under `Core/Tests/CoreTests/`, and exits non-zero for any that has neither a `fn <name>` under `crates/core` nor a line in `crates/core/tests/swift-parity-skips.txt` (`SwiftFile.swift testName — reason`). Run it for the files of the step you port:
+
+```sh
+scripts/swift-test-parity.sh ModelsTests ChannelsTests QueriesTests HostsTests QueryFormTests SettingsFileTests
+```
+
+It is not part of `pnpm verify` yet. `crates/core/tests/swift_compat.rs` reads JSON written by the Swift encoder through the stores.
 
 IPC: `view_state` returns the current `ViewState` for the initial load. `dispatch(action)` calls the core and then emits the event `state` with the new `ViewState`. `useViewState` reads `view_state` once and then follows `state`.
 
@@ -47,6 +82,7 @@ All verification steps are defined in `package.json` scripts. Git hooks and CI o
 | --- | --- | --- |
 | commit | `.githooks/pre-commit` | `pnpm verify` |
 | CI | `.github/workflows/ci.yml` (manual only, because of the Actions billing limit) | `pnpm verify` |
+| before push | run by agent | `pnpm mutate` |
 
 Do not bypass the pre-commit hook with `--no-verify`.
 
@@ -58,6 +94,7 @@ Do not bypass the pre-commit hook with `--no-verify`.
 | `pnpm build` | `tsc --noEmit && vite build` (output to `dist-web/`) | `tsconfig.json`, `vite.config.ts` |
 | `pnpm verify` | `check`, `fallow`, `test`, `build` in that order | |
 | `pnpm bindings` | Regenerates the TS types from the Rust types | `.cargo/config.toml` (`TS_RS_EXPORT_DIR`) |
+| `pnpm mutate` | `cargo mutants --package patrol-core`: mutation testing of the core (about 5 minutes). Kill every surviving mutant with a test. Exclude one only when it is truly equivalent, with a comment giving the reason. Not part of `verify`. Pass `--in-diff <file>` to limit it to a diff | `.cargo/mutants.toml` |
 
 Vite's output goes to `dist-web/`, not `dist/`: `dist/` holds the Swift app's release zips.
 

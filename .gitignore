@@ -16,3 +16,7 @@ dist-web/
 /target/
 .fallow/
 /src-tauri/gen/
+
+# cargo-mutants の出力
+mutants.out/
+mutants.out.old/

@@ -1,0 +1,208 @@
+//! 永続化する日時のserdeアダプタ。
+//!
+//! SwiftのJSONEncoderは `Date` を、2001-01-01T00:00:00Zからの秒数(Appleの参照日)のDoubleで書く。
+//! Rust版は読みやすいISO 8601(RFC 3339、UTC)で書き、読み込みはISO 8601とその参照日のDoubleの両方を受け付ける。
+//! これによりSwift版が保存した値をそのまま読める。使い方は `#[serde(with = "crate::date")]`。
+
+use std::fmt;
+
+use chrono::{DateTime, SecondsFormat, Utc};
+use serde::de::{self, Visitor};
+use serde::{Deserializer, Serializer};
+
+/// 読み込みを受け付ける参照日からの秒数の絶対値の上限。chronoが表せる範囲(約±2.6e11秒)よりずっと大きい
+const MAX_ABS_SECONDS: f64 = 1e15;
+
+/// 参照日(2001-01-01T00:00:00Z)のUnix時刻
+const REFERENCE_DATE_UNIX_SECONDS: i64 = 978_307_200;
+
+pub fn serialize<S: Serializer>(date: &DateTime<Utc>, serializer: S) -> Result<S::Ok, S::Error> {
+    // 秒未満は、0でない桁だけを3桁単位で書く。ナノ秒まで往復できる
+    serializer.serialize_str(&date.to_rfc3339_opts(SecondsFormat::AutoSi, true))
+}
+
+pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<DateTime<Utc>, D::Error> {
+    deserializer.deserialize_any(DateVisitor)
+}
+
+/// 参照日からの秒数(Swiftの `timeIntervalSinceReferenceDate`)を日時にする
+pub fn from_reference_seconds(seconds: f64) -> Option<DateTime<Utc>> {
+    if !seconds.is_finite() {
+        return None;
+    }
+    let whole = seconds.floor();
+    let mut nanos = ((seconds - whole) * 1e9).round();
+    let mut whole = whole;
+    if nanos >= 1e9 {
+        whole += 1.0;
+        nanos = 0.0;
+    }
+    // i64に収まらない巨大な値はここで弾く(`as` の飽和変換で別の日時にならないように)
+    if !(-MAX_ABS_SECONDS..=MAX_ABS_SECONDS).contains(&whole) {
+        return None;
+    }
+    DateTime::from_timestamp(REFERENCE_DATE_UNIX_SECONDS + whole as i64, nanos as u32)
+}
+
+struct DateVisitor;
+
+impl Visitor<'_> for DateVisitor {
+    type Value = DateTime<Utc>;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("ISO 8601の文字列、または参照日(2001-01-01)からの秒数")
+    }
+
+    fn visit_str<E: de::Error>(self, text: &str) -> Result<Self::Value, E> {
+        DateTime::parse_from_rfc3339(text)
+            .map(|date| date.with_timezone(&Utc))
+            .map_err(|error| E::custom(format!("日時を読み取れません: {error}")))
+    }
+
+    fn visit_f64<E: de::Error>(self, seconds: f64) -> Result<Self::Value, E> {
+        from_reference_seconds(seconds).ok_or_else(|| E::custom("日時の範囲外です"))
+    }
+
+    fn visit_i64<E: de::Error>(self, seconds: i64) -> Result<Self::Value, E> {
+        self.visit_f64(seconds as f64)
+    }
+
+    fn visit_u64<E: de::Error>(self, seconds: u64) -> Result<Self::Value, E> {
+        self.visit_f64(seconds as f64)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::TimeZone;
+    use proptest::prelude::*;
+    use serde::{Deserialize, Serialize};
+
+    use super::*;
+
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct Holder {
+        #[serde(with = "super")]
+        at: DateTime<Utc>,
+    }
+
+    fn holder(json: &str) -> Result<Holder, serde_json::Error> {
+        serde_json::from_str(json)
+    }
+
+    #[test]
+    fn writes_iso_8601() {
+        let at = Utc.timestamp_opt(1_700_000_000, 0).unwrap();
+        assert_eq!(
+            serde_json::to_string(&Holder { at }).unwrap(),
+            r#"{"at":"2023-11-14T22:13:20Z"}"#
+        );
+        let at = Utc.timestamp_opt(1_700_000_000, 250_000_000).unwrap();
+        assert_eq!(
+            serde_json::to_string(&Holder { at }).unwrap(),
+            r#"{"at":"2023-11-14T22:13:20.250Z"}"#
+        );
+    }
+
+    #[test]
+    fn reads_iso_8601_with_offsets() {
+        let expected = Utc.timestamp_opt(1_700_000_000, 0).unwrap();
+        for text in [
+            "2023-11-14T22:13:20Z",
+            "2023-11-14T22:13:20+00:00",
+            "2023-11-15T07:13:20+09:00",
+        ] {
+            assert_eq!(
+                holder(&format!(r#"{{"at":"{text}"}}"#)).unwrap().at,
+                expected,
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn reads_swift_reference_date_numbers() {
+        // 721692800 = 2023-11-14T22:13:20Z (Unix時刻 1_700_000_000 - 978_307_200)
+        let expected = Utc.timestamp_opt(1_700_000_000, 0).unwrap();
+        assert_eq!(holder(r#"{"at":721692800}"#).unwrap().at, expected);
+        assert_eq!(holder(r#"{"at":721692800.0}"#).unwrap().at, expected);
+        assert_eq!(
+            holder(r#"{"at":721692800.5}"#).unwrap().at,
+            Utc.timestamp_opt(1_700_000_000, 500_000_000).unwrap()
+        );
+        assert_eq!(
+            holder(r#"{"at":0}"#).unwrap().at,
+            Utc.timestamp_opt(978_307_200, 0).unwrap()
+        );
+        assert_eq!(
+            holder(r#"{"at":-1.25}"#).unwrap().at,
+            Utc.timestamp_opt(978_307_198, 750_000_000).unwrap()
+        );
+    }
+
+    #[test]
+    fn reads_negative_integers_and_carries_rounded_nanoseconds() {
+        // 参照日の1秒前(整数のDouble)
+        assert_eq!(
+            holder(r#"{"at":-1}"#).unwrap().at,
+            Utc.timestamp_opt(978_307_199, 0).unwrap()
+        );
+        // 小数部が丸めで1秒に繰り上がる
+        assert_eq!(
+            from_reference_seconds(0.999_999_999_9),
+            Some(Utc.timestamp_opt(978_307_201, 0).unwrap())
+        );
+        assert_eq!(
+            from_reference_seconds(-0.000_000_000_1),
+            Some(Utc.timestamp_opt(978_307_200, 0).unwrap())
+        );
+        // 範囲外・非数
+        assert_eq!(from_reference_seconds(f64::NAN), None);
+        assert_eq!(from_reference_seconds(f64::INFINITY), None);
+        assert_eq!(from_reference_seconds(1e15), None);
+        assert_eq!(from_reference_seconds(-1e15), None);
+        assert_eq!(from_reference_seconds(1e16), None);
+    }
+
+    #[test]
+    fn errors_say_what_is_accepted() {
+        let message = holder(r#"{"at":true}"#).unwrap_err().to_string();
+        assert!(message.contains("ISO 8601"), "{message}");
+        let message = holder(r#"{"at":"yesterday"}"#).unwrap_err().to_string();
+        assert!(message.contains("日時を読み取れません"), "{message}");
+        let message = holder(r#"{"at":1e300}"#).unwrap_err().to_string();
+        assert!(message.contains("範囲外"), "{message}");
+    }
+
+    #[test]
+    fn rejects_garbage() {
+        for json in [
+            r#"{"at":"yesterday"}"#,
+            r#"{"at":null}"#,
+            r#"{"at":true}"#,
+            r#"{"at":1e300}"#,
+            r#"{"at":"2023-11-14"}"#,
+        ] {
+            assert!(holder(json).is_err(), "{json}");
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn date_round_trips_through_iso_8601(seconds in -62_000_000_000_i64..250_000_000_000, nanos in 0_u32..1_000_000_000) {
+            let at = DateTime::from_timestamp(seconds, nanos).unwrap();
+            let json = serde_json::to_string(&Holder { at }).unwrap();
+            prop_assert_eq!(holder(&json).unwrap().at, at);
+        }
+
+        #[test]
+        fn reference_seconds_agree_with_unix_time(seconds in -1_000_000_000_i64..4_000_000_000, millis in 0_u32..1000) {
+            // Swiftが書いたDoubleを読んだ結果が、同じ瞬間のISO 8601を読んだ結果と一致する
+            let double = seconds as f64 + f64::from(millis) / 1000.0;
+            let from_double = from_reference_seconds(double).unwrap();
+            let unix = DateTime::from_timestamp(REFERENCE_DATE_UNIX_SECONDS + seconds, millis * 1_000_000).unwrap();
+            let delta = (from_double - unix).num_microseconds().unwrap().abs();
+            prop_assert!(delta <= 1, "{delta}");
+        }
+    }
+}

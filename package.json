@@ -12,6 +12,7 @@
     "fix": "ultracite fix && cargo fmt --all",
     "fallow": "fallow",
     "bindings": "scripts/bindings.sh",
+    "mutate": "cargo mutants --package patrol-core",
     "tauri": "tauri",
     "prepare": "git config core.hooksPath .githooks",
     "verify": "pnpm check && pnpm fallow && pnpm test && pnpm build"

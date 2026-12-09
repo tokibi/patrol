@@ -6,7 +6,19 @@ publish.workspace = true
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 ts-rs = "12.0.1"
+# コアは現在時刻を直接取得しない(clippy.toml で禁止)ため、chrono の clock は有効にしない
+chrono = { version = "0.4", default-features = false, features = [
+  "std",
+  "serde",
+] }
+# 乱数もコアでは使わない(v4 は有効にしない)。IDの生成は IdGenerator で外から渡す
+uuid = { version = "1", default-features = false }
+url = { version = "2", features = ["serde"] }
+# 設定ファイル(YAML)の読み書き。Swift版が使うYamsと同じlibyaml由来のパーサ・エミッタ
+libyaml-safer = "0.3"
+regex = "1"
 
 [dev-dependencies]
-serde_json = "1"
+proptest = "1"
