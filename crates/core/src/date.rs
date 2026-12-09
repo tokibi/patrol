@@ -44,6 +44,11 @@ pub fn from_reference_seconds(seconds: f64) -> Option<DateTime<Utc>> {
     DateTime::from_timestamp(REFERENCE_DATE_UNIX_SECONDS + whole as i64, nanos as u32)
 }
 
+/// Unix時刻(秒)を日時にする。HTTPヘッダーの `X-RateLimit-Reset` など
+pub fn from_unix_seconds(seconds: f64) -> Option<DateTime<Utc>> {
+    from_reference_seconds(seconds - REFERENCE_DATE_UNIX_SECONDS as f64)
+}
+
 struct DateVisitor;
 
 impl Visitor<'_> for DateVisitor {

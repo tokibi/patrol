@@ -21,6 +21,10 @@ libyaml-safer = "0.3"
 regex = "1"
 # GitHubFetching などの非同期traitをdynで扱うため
 async-trait = "0.1"
+# コメント抜粋の「200字」はSwiftのString.prefixと同じ拡張書記素クラスタ単位で数える
+unicode-segmentation = "1"
 
 [dev-dependencies]
 proptest = "1"
+# 非同期のテストを同期的に実行する(ランタイムはコアに入れない)
+futures = { version = "0.3", default-features = false, features = ["executor"] }

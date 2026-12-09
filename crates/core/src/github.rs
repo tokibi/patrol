@@ -4,6 +4,10 @@
 //! ポーリングはこのtraitだけに依存し、テストではテストダブルに差し替える。
 //! Swift版のエラーは型を持たないため、Swift版で `URLError` や `DecodingError` として投げられていた失敗は
 //! `GitHubClientError::Transport` にまとめる。
+pub mod client;
+mod decode;
+pub mod transport;
+
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 

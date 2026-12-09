@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 mod action;
+pub mod auth;
 pub mod channels;
 mod core;
 pub mod date;

@@ -33,6 +33,11 @@ The Swift `Core/Sources/Core/` files are being ported one by one into `crates/co
 | `ids` | (Swift `UUID`) | `QueryId`, `ChannelId`, `HostId` newtypes, and `IdGenerator` |
 | `date` | (Swift `Date` coding) | serde adapter for persisted dates |
 | `kv_store` | (Swift `UserDefaults`) | `KeyValueStore` and the in-memory `MemoryStore` |
+| `github` | `PollingService.swift` (`GitHubFetching`), `GitHubClient.swift`, `TokenProvider.swift` (`TokenError`) | The contract shared with polling: `GitHubFetching`, `GitHubClientError`, `QueryFetchResult`, `TokenError` |
+| `github::client` | `GitHubClient.swift` | `GitHubClient` (implements `GitHubFetching`: `viewer_login`, `fetch_queries`) and the `TokenSource` trait it takes the token from. Builds the batched GraphQL document and request, maps HTTP status to `GitHubClientError` |
+| `github::decode` (private) | `GitHubClient.swift` (response decoding) | Reads the GraphQL response and normalizes it: latest check run per name, check order, rollup state correction, the two latest-comment streams, per-query error isolation |
+| `github::transport` | (Swift `URLSession`) | `HttpTransport` trait and `HttpRequest` / `HttpResponse` / `TransportError` |
+| `auth` | `Auth/` | `CommandRunner` trait with `CommandError` (`CommandRunning`, `CommandError`, `CommandFailure`) and `TokenProvider` (caches `gh auth token` per hostname behind a `Mutex`), plus `HostTokenSource`, the per-host `TokenSource` |
 
 Rules for ported modules:
 
@@ -41,6 +46,8 @@ Rules for ported modules:
 - **Dates** use `#[serde(with = "crate::date")]`: written as ISO 8601, read as ISO 8601 or as the Swift reference-date `Double` (seconds since 2001-01-01).
 - **IDs** are newtypes over `Uuid`, parsed in either case (hyphenated form only, like `UUID(uuidString:)`) and written in uppercase.
 - **Time and randomness are injected.** `settings_file::decode` takes an `IdGenerator` where Swift called `UUID()`.
+- **No HTTP and no processes in the core.** The core talks to the network only through `HttpTransport` and starts processes only through `CommandRunner` (clippy bans `Command::new`). The shell implements both (reqwest, `std::process`) and passes them to `GitHubClient::new` and `TokenProvider::new`. Tests use test doubles: `StubTransport` (`github/transport.rs`) and `FakeRunner` (`auth/command_runner.rs`), which stand in for the Swift `URLProtocol` stub and `FakeRunner`. The rules `ProcessCommandRunner` follows (127 means not found, stderr is trimmed, pipes are drained before waiting) are written on the `CommandRunner` trait for the shell implementation.
+- **Requests and decoding match Swift.** The GraphQL document is byte-for-byte the one Swift sent, and the variables, headers and batching (one request per host) are the same, because API behaviour and rate-limit cost depend on them. Only JSON string escaping differs (Swift's `JSONEncoder` writes `/` as `\/`). `search_document_matches_the_swift_document` pins the document. Errors Swift threw as `URLError` or `DecodingError` become `GitHubClientError::Transport`.
 - Do not use `serde_yaml`-style typed parsing for the settings file. Swift's reading rules (YAML 1.1 booleans, quoting, line numbers in errors) come from Yams/libyaml, so keep them on the libyaml port.
 
 ### Swift test parity
@@ -48,7 +55,7 @@ Rules for ported modules:
 Every Swift `func test…` of a ported file has a Rust `#[test]` with the snake_case name (`testIsCIFailingIsTrue…` → `is_ci_failing_is_true…`). `scripts/swift-test-parity.sh <TestFile>...` lists the Swift tests of the given files under `Core/Tests/CoreTests/`, and exits non-zero for any that has neither a `fn <name>` under `crates/core` nor a line in `crates/core/tests/swift-parity-skips.txt` (`SwiftFile.swift testName — reason`). Run it for the files of the step you port:
 
 ```sh
-scripts/swift-test-parity.sh ModelsTests ChannelsTests QueriesTests HostsTests QueryFormTests SettingsFileTests
+scripts/swift-test-parity.sh ModelsTests ChannelsTests QueriesTests HostsTests QueryFormTests SettingsFileTests GitHubClientTests TokenProviderTests
 ```
 
 It is not part of `pnpm verify` yet. `crates/core/tests/swift_compat.rs` reads JSON written by the Swift encoder through the stores.
