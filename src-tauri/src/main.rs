@@ -98,7 +98,7 @@ fn main() {
             app.manage(panel::PanelState::default());
             app.manage(polling_loop::Refresher::default());
 
-            let presenter = notification::NotificationPresenter::start(app.handle());
+            let presenter = notification::NotificationPresenter::start();
             app.manage(presenter.clone());
 
             // tray::build がコアの状態を読むため、CoreState を管理した後に呼ぶ

@@ -40,7 +40,6 @@ tokio = { version = "1", features = [
 # 実行時の時計(Utc::now)と乱数のUUID(v4)。コアはどちらも持たず、シェルが渡す
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 uuid = { version = "1", features = ["v4"] }
-user-notify = "0.4"
 tauri-plugin-opener = "2"
 
 [dev-dependencies]
@@ -102,6 +101,19 @@ objc2-core-foundation = { version = "0.3.2", default-features = false, features 
   "CFPreferences",
   "CFString",
 ] }
+# 通知(UNUserNotificationCenter)。音を付けるため、user-notifyではなく直接使う。バージョンはobjc2-foundationに合わせる
+objc2-user-notifications = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "bitflags",
+  "UNNotification",
+  "UNNotificationContent",
+  "UNNotificationRequest",
+  "UNNotificationResponse",
+  "UNNotificationSound",
+  "UNNotificationTrigger",
+  "UNUserNotificationCenter",
+] }
 objc2-foundation = { version = "0.3.2", features = [
   "NSData",
   "NSGeometry",
@@ -112,5 +124,7 @@ objc2-foundation = { version = "0.3.2", features = [
   "NSValue",
   "NSURL",
   "NSError",
+  "NSBundle",
+  "NSObject",
   "block2",
 ] }
