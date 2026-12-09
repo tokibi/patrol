@@ -120,6 +120,20 @@
         }
         return out;
       },
+      /** AppState.badgeSegments: menu bar channels, each with its distinct item count. */
+      badgeSegments() {
+        return channels.filter((c) => c.showsInMenuBar).map((channel) => {
+          const ids = new Set(api.queryConfigs(channel.id).flatMap((q) => api.items(q.id)).map((i) => i.value.id));
+          return { channelID: channel.id, symbolName: channel.symbolName, count: ids.size };
+        });
+      },
+      /** AppState.hasCIFailure: a failing PR in a query of a channel with CI notifications on. */
+      hasCIFailure() {
+        const ciChannels = new Set(channels.filter((c) => c.notifyOnCIChange).map((c) => c.id));
+        const watched = new Set(configs.filter((c) => ciChannels.has(c.channelID)).map((c) => c.id));
+        return snapshot.queries.some((q) => watched.has(q.id)
+          && q.items.some((i) => i.type === "pullRequest" && api.isCIFailing(i.value)));
+      },
       isCIFailing: (pr) => pr.ciState === "FAILURE" || pr.ciState === "ERROR",
     };
     return api;

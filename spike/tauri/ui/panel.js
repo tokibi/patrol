@@ -553,6 +553,25 @@
     }
   }
 
+  // The tray shows Patrol's menu bar label, and a click on a channel's part selects that channel.
+  async function syncMenuBar() {
+    const tauri = window.__TAURI__;
+    if (!tauri) return;
+    const select = store.setSelectedChannel;
+    store.setSelectedChannel = (id) => {
+      select(id);
+      tauri.core.invoke("set_selected_channel", { id: store.effectiveSelectedChannelID() });
+    };
+    tauri.event.listen("select-channel", ({ payload: id }) => { select(id); renderAll(); });
+    try {
+      const label = await window.renderMenuBarLabel(store);
+      await tauri.core.invoke("set_tray_label", { ...label, selected: store.effectiveSelectedChannelID() });
+      tauri.core.invoke("ui_log", { msg: `menu bar font: ${label.font}` });
+    } catch (err) {
+      tauri.core.invoke("ui_log", { msg: `menu bar label failed: ${err}` });
+    }
+  }
+
   async function boot() {
     let fixture;
     try { fixture = await loadFixture(); }
@@ -573,6 +592,7 @@
     // The page lays out once at the configured window size, before resize_panel fits the window to the
     // panel: measure-dependent passes run again whenever the viewport changes.
     window.addEventListener("resize", () => { snapText(); truncateMiddle(); pushOut(); });
+    syncMenuBar();
     setInterval(tickTimes, 15000);
     window.PatrolPanel = { store, renderAll, applyLayout, derivedPanelWidth };
     document.documentElement.dataset.ready = "1";

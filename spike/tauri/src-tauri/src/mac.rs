@@ -57,3 +57,27 @@ pub fn hide(app: &AppHandle) {
         p.hide();
     }
 }
+
+/// Sets the status item's image at its real size in points. Tauri's tray API reads an image at one pixel
+/// per point, so the label's 2x PNG would be drawn twice as large (capped at 22pt), and a 1x PNG is blurry
+/// on a Retina display. Patrol hands AppKit a 2x image sized in points (MenuBarLabel, ImageRenderer.scale = 2).
+pub fn set_status_item_image(app: &AppHandle, png: Vec<u8>, width_pt: f64, height_pt: f64) -> Result<(), String> {
+    use objc2::AllocAnyThread;
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::NSImage;
+    use objc2_foundation::{NSData, NSSize};
+
+    let tray = app.tray_by_id(crate::TRAY).ok_or("no tray")?;
+    tray.with_inner_tray_icon(move |inner| -> Result<(), String> {
+        let item = inner.ns_status_item().ok_or("no status item")?;
+        let mtm = MainThreadMarker::new().ok_or("not on the main thread")?;
+        let data = NSData::with_bytes(&png);
+        let image = NSImage::initWithData(NSImage::alloc(), &data).ok_or("not an image")?;
+        image.setSize(NSSize::new(width_pt, height_pt));
+        image.setTemplate(true);
+        item.button(mtm).ok_or("no status item button")?.setImage(Some(&image));
+        Ok(())
+    })
+    .map_err(|e| e.to_string())?
+}
+

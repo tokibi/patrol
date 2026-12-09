@@ -52,6 +52,8 @@ add(["line.3.horizontal.decrease", "arrow.clockwise", "plus", "gearshape",
 // Sidebar channel icon (inlineIcon 12) and channel bar icon (barIcon 13)
 add(channelSymbols, 12)
 add(channelSymbols, 13)
+// Menu bar label (MenuBarLabel.swift): .font(.system(size: 13, weight: .medium)) on every part
+add(channelSymbols + ["exclamationmark.triangle.fill", "tray"], 13, .medium)
 // Font.barIcon (13): activity toggle
 add(["chevron.left.2", "list.bullet.rectangle"], 13)
 // Font.controlIcon (12 medium): channel row "+", activity archive button; Font.annotationStrong (12 medium): header badge xmark

@@ -69,7 +69,25 @@ struct Settings {
     mac_panel: MacPanel,
 }
 
+/// One channel's part of the menu bar label, as an x range in the label image (points).
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+struct SegmentHit {
+    channel_id: String,
+    start: f64,
+    end: f64,
+}
+
+/// What the tray click needs to resolve a channel, like AppController.menuBarSegmentHits.
+#[derive(Default)]
+struct TrayLabel {
+    width_pt: f64,
+    hits: Vec<SegmentHit>,
+    selected: Option<String>,
+}
+
 struct Spike {
+    tray_label: Mutex<TrayLabel>,
     blur_hidden_at: Mutex<Option<Instant>>,
     shortcut: Mutex<Option<String>>,
     settings: Mutex<Settings>,
@@ -498,6 +516,74 @@ fn resize_panel(app: AppHandle, width: f64, height: f64) -> Result<(), String> {
     Ok(())
 }
 
+/// The page renders Patrol's menu bar label (MenuBarLabel.render) to a 2x PNG, 18pt high; it becomes
+/// the tray's template icon.
+#[tauri::command]
+fn set_tray_label(
+    app: AppHandle,
+    png: Vec<u8>,
+    width_pt: f64,
+    hits: Vec<SegmentHit>,
+    selected: Option<String>,
+) -> Result<(), String> {
+    let tray = app.tray_by_id(TRAY).ok_or("no tray")?;
+    tray.set_title(None::<&str>).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    mac::set_status_item_image(&app, png, width_pt, 18.0)?;
+    #[cfg(not(target_os = "macos"))]
+    {
+        let image = tauri::image::Image::from_bytes(&png).map_err(|e| e.to_string())?;
+        tray.set_icon(Some(image)).map_err(|e| e.to_string())?;
+    }
+    log(&app, format!("tray label: {width_pt:.1}pt wide, {} channel segments", hits.len()));
+    let state = app.state::<Spike>();
+    let mut label = state.tray_label.lock().unwrap();
+    label.width_pt = width_pt;
+    label.hits = hits;
+    if selected.is_some() {
+        label.selected = selected;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_selected_channel(app: AppHandle, id: String) {
+    app.state::<Spike>().tray_label.lock().unwrap().selected = Some(id);
+}
+
+/// AppController.statusItemClicked: a click on a channel's segment selects that channel. If the panel is
+/// open and the channel changed, it only switches the channel; otherwise it toggles the panel.
+fn on_tray_left_click(app: &AppHandle, position: PhysicalPosition<f64>, rect: tauri::Rect) {
+    let scale = app
+        .monitor_from_point(position.x, position.y)
+        .ok()
+        .flatten()
+        .map(|m| m.scale_factor())
+        .unwrap_or(1.0);
+    let origin = rect.position.to_physical::<f64>(scale);
+    let size = rect.size.to_physical::<f64>(scale);
+    let state = app.state::<Spike>();
+    let (clicked, previous) = {
+        let mut label = state.tray_label.lock().unwrap();
+        // The image is centred in the button.
+        let x = (position.x - origin.x) / scale - (size.width / scale - label.width_pt) / 2.0;
+        let clicked = label.hits.iter().find(|h| h.start <= x && x < h.end).map(|h| h.channel_id.clone());
+        let previous = label.selected.clone();
+        if clicked.is_some() {
+            label.selected = clicked.clone();
+        }
+        (clicked, previous)
+    };
+    if let Some(id) = &clicked {
+        let _ = app.emit("select-channel", id);
+    }
+    if panel_visible(app) && clicked.is_some() && clicked != previous {
+        log(app, format!("tray: switched to channel {}", clicked.unwrap_or_default()));
+        return;
+    }
+    toggle(app, "tray");
+}
+
 /// Lets the page write to the same log as the Rust side (stderr, PATROL_SPIKE_LOG, the lab drawer).
 #[tauri::command]
 fn ui_log(app: AppHandle, msg: String) {
@@ -594,7 +680,7 @@ fn main() {
     builder
         .invoke_handler(tauri::generate_handler![
             platform, hide, set_counts, set_shortcut, notify, gh_token, settings, set_mac_panel, open_url, fixture,
-            resize_panel, ui_log
+            resize_panel, ui_log, set_tray_label, set_selected_channel
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -629,6 +715,7 @@ fn main() {
 
             let settings = load_settings(&handle);
             app.manage(Spike {
+                tray_label: Mutex::new(TrayLabel::default()),
                 blur_hidden_at: Mutex::new(None),
                 shortcut: Mutex::new(None),
                 settings: Mutex::new(settings.clone()),
@@ -675,10 +762,12 @@ fn main() {
                     if let TrayIconEvent::Click {
                         button: MouseButton::Left,
                         button_state: MouseButtonState::Up,
+                        position,
+                        rect,
                         ..
                     } = event
                     {
-                        toggle(tray.app_handle(), "tray");
+                        on_tray_left_click(tray.app_handle(), position, rect);
                     }
                 })
                 .build(app)?;
