@@ -220,7 +220,7 @@ To add a key, add it to `IMPORT_KEYS` with the kind that matches the Swift type 
 - Model state so that invalid combinations cannot be represented. Do not stack independent booleans.
 - In the UI, import only downward: `app` → `pages` → `widgets` → `shared`. Pages do not import other pages, and widgets do not import other widgets; the layer above composes them. `pnpm fallow` enforces this.
 - `@tauri-apps/*` may be imported only under `src/ui/shared/core/`. `pnpm check` (oxlint `no-restricted-imports`) rejects it elsewhere.
-- Specify font size, corner radius and shadow by role, never by value: `text-display` … `text-meta`, `rounded-nested` / `rounded-control` / `rounded-surface` / `rounded-full` / `rounded-none`, and `shadow-surface` / `shadow-overlay`. The roles are defined in `src/ui/shared/ui/theme.css`; `pnpm check` rejects raw values (`lint/design-token-plugin.ts`).
+- Specify font size, corner radius and shadow by role, never by value: `text-title` / `text-body` / `text-meta`, `rounded-nested` / `rounded-control` / `rounded-row` / `rounded-surface` / `rounded-panel` / `rounded-full` / `rounded-none`, and `shadow-surface` / `shadow-overlay`. The roles are defined in `src/ui/shared/ui/theme.css`; `pnpm check` rejects raw values (`lint/design-token-plugin.ts`).
 - Use `pnpm tauri` only through the scripts below. Never write to the UserDefaults domain `com.tokibi.Patrol`: it belongs to the installed Swift app. Only the import reads it, read-only.
 
 ## Adding state or an action
