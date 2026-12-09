@@ -2,6 +2,7 @@ import { useRef } from "react";
 
 import { dispatch, useViewState } from "../../shared/core";
 import type { PaneHandle, ViewState } from "../../shared/core";
+import { useQuitKey } from "../../shared/ui/use-quit-key";
 import { useSnappedText } from "../../shared/ui/use-typography";
 import { Activity } from "../../widgets/activity/activity";
 import { Feed } from "../../widgets/feed/feed";
@@ -30,6 +31,7 @@ export const PanelPage = () => {
 export const Panel = ({ view }: { view: ViewState }) => {
   const root = useRef<HTMLDivElement>(null);
   useSnappedText(root);
+  useQuitKey(() => dispatch({ type: "quit" }));
   const { layout, sidebar, screen } = view;
   // 選択中チャンネルが変わったら、フィードとアクティビティはスクロール位置を引き継がず、先頭から表示する
   const scope = sidebar.selectedChannelId ?? "none";

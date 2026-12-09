@@ -140,6 +140,16 @@ fn refresh_now_asks_the_shell_to_refresh() {
 }
 
 #[test]
+fn quit_asks_the_shell_to_quit_and_changes_nothing() {
+    let mut fixture = two_channel_fixture();
+    let before = fixture.core.view();
+
+    assert_eq!(fixture.core.dispatch(Action::Quit), [Effect::Quit]);
+
+    assert_eq!(fixture.core.view(), before);
+}
+
+#[test]
 fn archive_timeline_action_archives_the_channel_and_asks_for_nothing() {
     let mut fixture = two_channel_fixture();
     TimelineStore::new(fixture.store.clone()).append(vec![timeline_event(1, &work_query(), None)]);

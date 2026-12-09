@@ -173,7 +173,7 @@ pub enum Recorded {
     Shortcut(Shortcut),
     /// 修飾キーなしのEsc。記録をやめる(いまの設定は変えない)
     Cancel,
-    /// 修飾キーなしのDeleteキー。ショートカットを解除する
+    /// 修飾キーなしのDeleteキー。ショートカットを解除する(記録は続く)
     Clear,
     /// 登録できない(修飾キーがない、表にないキー)。記録を続ける
     Rejected,
@@ -181,7 +181,9 @@ pub enum Recorded {
 
 /// 押されたキーを、記録の結果にする(KeyboardShortcutsのレコーダーと同じ規則)。
 /// 修飾キーなしのEscで取り消し、Delete・Backspaceで解除し、そのほかはcommand・option・controlのどれかが必要。
-/// ファンクションキーだけは、修飾キーなしで登録できる
+/// ファンクションキーだけは、修飾キーなしで登録できる。shiftだけの組み合わせは、Esc・Delete・Tabも含めて登録できない
+/// (KeyboardShortcutsの `RecorderCocoa.swift` の `keyDown` の判定と同じ。
+/// システムやアプリのメニューとの衝突の確認、macOS 15.0/15.1のサンドボックスの制限は、AppKit固有のため対象外)
 pub fn record(code: &str, modifiers: ModifierKeys) -> Recorded {
     if modifiers.is_empty() {
         match code {
@@ -406,6 +408,20 @@ mod tests {
             record("Backspace", COMMAND),
             Recorded::Shortcut(shortcut(51, 256))
         );
+    }
+
+    #[test]
+    fn shift_alone_does_not_make_escape_delete_or_tab_special_or_valid() {
+        let shift = ModifierKeys {
+            shift: true,
+            ..NONE
+        };
+        assert_eq!(record("Escape", shift), Recorded::Rejected);
+        assert_eq!(record("Backspace", shift), Recorded::Rejected);
+        assert_eq!(record("Delete", shift), Recorded::Rejected);
+        assert_eq!(record("Tab", shift), Recorded::Rejected);
+        // ファンクションキーはshiftだけでも登録できる
+        assert_eq!(record("F5", shift), Recorded::Shortcut(shortcut(96, 512)));
     }
 
     #[test]

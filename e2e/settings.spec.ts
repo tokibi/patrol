@@ -248,6 +248,29 @@ test.describe("the shortcut recorder", () => {
     );
   });
 
+  test("command-Q while recording is recorded as a key and does not quit", async ({
+    page,
+  }) => {
+    await open(page, "settings");
+    await page
+      .getByRole("button", { name: "パネルの表示/非表示のショートカット" })
+      .click();
+    await setView(
+      page,
+      coreViewState(FIXTURE, stateActions("settings-recording"))
+    );
+    await page.keyboard.press("Meta+KeyQ");
+    const actions = await dispatched(page);
+    expect(actions.some((action) => action.type === "quit")).toBe(false);
+    expect(await recordedKeys(page)).toEqual([
+      {
+        type: "recordShortcutKey",
+        code: "KeyQ",
+        modifiers: { ...NONE, meta: true },
+      },
+    ]);
+  });
+
   test("keys are not sent when the core is not recording", async ({ page }) => {
     await open(page, "settings");
     const field = page.getByRole("button", {

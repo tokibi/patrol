@@ -450,7 +450,7 @@ fn escape_cancels_the_recording_and_keeps_the_saved_shortcut() {
 }
 
 #[test]
-fn delete_clears_the_shortcut() {
+fn delete_clears_the_shortcut_and_recording_goes_on() {
     let mut fixture = settings_fixture();
     act(
         &mut fixture,
@@ -460,11 +460,41 @@ fn delete_clears_the_shortcut() {
     );
     act(&mut fixture, Action::StartRecordingShortcut);
 
-    let effects = act(&mut fixture, key("Backspace", NO_MODIFIERS));
+    // 記録中は登録を外してあり、消した後も記録が続くため、登録の指示は出ない
+    assert!(act(&mut fixture, key("Backspace", NO_MODIFIERS)).is_empty());
+
+    assert_eq!(label(&fixture), None);
+    assert!(settings(&fixture).recording_shortcut);
+
+    // 続けて押したキーが、新しい値になる
+    let recorded = act(&mut fixture, key("KeyP", OPTION_COMMAND));
+
+    assert_eq!(
+        recorded,
+        [Effect::RegisterShortcut(Some(Shortcut {
+            carbon_key_code: 35,
+            carbon_modifiers: 2304,
+        }))]
+    );
+    assert!(!settings(&fixture).recording_shortcut);
+}
+
+#[test]
+fn delete_while_recording_stays_cleared_after_the_recording_stops() {
+    let mut fixture = settings_fixture();
+    act(
+        &mut fixture,
+        Action::SetShortcut {
+            shortcut: Some(shortcut()),
+        },
+    );
+    act(&mut fixture, Action::StartRecordingShortcut);
+    act(&mut fixture, key("Delete", NO_MODIFIERS));
+
+    let effects = act(&mut fixture, Action::StopRecordingShortcut);
 
     assert_eq!(effects, [Effect::RegisterShortcut(None)]);
     assert_eq!(label(&fixture), None);
-    assert!(!settings(&fixture).recording_shortcut);
 }
 
 #[test]

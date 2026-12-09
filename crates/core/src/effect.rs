@@ -21,4 +21,6 @@ pub enum Effect {
     /// 読み込む設定ファイルを開くダイアログで選ばせ、内容を `Action::SettingsFileRead` で渡す。
     /// 読めなければ `Action::SettingsFileFailed` で報告する。選ばずに閉じたら何も渡さない
     ImportSettingsRequested,
+    /// アプリを終了する
+    Quit,
 }
