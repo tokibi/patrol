@@ -1,0 +1,12 @@
+/*
+ * app.css は、アプリのウィンドウ(透明で、はみ出しを隠し、高さがいっぱい)を前提にしている。
+ * Storybookのキャンバスでは、ストーリーの高さに合わせて伸ばし、背景はパネルの面にする。
+ * このファイルは app.css より後に読み込むため、(レイヤーに入っていない)ここの指定が勝つ
+ */
+html,
+body {
+  height: auto;
+  min-height: 100%;
+  overflow: auto;
+  background: var(--panel);
+}

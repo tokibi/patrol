@@ -1,4 +1,7 @@
 #!/bin/bash
+# UniversalなReleaseアプリをビルドして検証し、zipとSHA-256チェックサムを dist/ に作る。
+# 使い方: scripts/package-release.sh MAJOR.MINOR.PATCH [BUILD_NUMBER]
+# 署名はアドホックのみ(Developer IDと公証は使わない)。
 
 set -euo pipefail
 
@@ -16,9 +19,9 @@ if [[ ! "$build_number" =~ ^[1-9][0-9]*$ ]]; then
 fi
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-derived_data="$repo_root/build/release"
-app_path="$derived_data/Build/Products/Release/Patrol.app"
-executable_path="$app_path/Contents/MacOS/Patrol"
+app_path="$repo_root/target/universal-apple-darwin/release/bundle/macos/Patrol.app"
+plist_path="$app_path/Contents/Info.plist"
+executable_path="$app_path/Contents/MacOS/patrol"
 dist_dir="$repo_root/dist"
 archive_name="Patrol-$version-macOS.zip"
 checksum_name="$archive_name.sha256"
@@ -26,32 +29,37 @@ archive_path="$dist_dir/$archive_name"
 checksum_path="$dist_dir/$checksum_name"
 
 cd "$repo_root"
-xcodegen generate
 
-xcodebuild \
-  -project Patrol.xcodeproj \
-  -scheme Patrol \
-  -configuration Release \
-  -destination "generic/platform=macOS" \
-  -derivedDataPath "$derived_data" \
-  "ARCHS=arm64 x86_64" \
-  ONLY_ACTIVE_ARCH=NO \
-  MARKETING_VERSION="$version" \
-  CURRENT_PROJECT_VERSION="$build_number" \
-  build
+# Universalビルドには両方のターゲットが要る(すでに入っていれば何もしない)
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
-actual_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app_path/Contents/Info.plist")"
-actual_build_number="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app_path/Contents/Info.plist")"
+# バージョンとビルド番号は、リリース用の設定の上にコマンドラインで重ねる。
+# 設定の値(tauri.conf.json の version)はタグと無関係に固定されているため
+overrides="{\"version\":\"$version\",\"bundle\":{\"macOS\":{\"bundleVersion\":\"$build_number\"}}}"
+pnpm tauri build \
+  --bundles app \
+  --target universal-apple-darwin \
+  --config src-tauri/tauri.release.conf.json \
+  --config "$overrides"
 
-if [[ "$actual_version" != "$version" ]]; then
-  echo "error: built version is $actual_version, expected $version" >&2
-  exit 1
-fi
+plist_value() {
+  /usr/libexec/PlistBuddy -c "Print :$1" "$plist_path"
+}
 
-if [[ "$actual_build_number" != "$build_number" ]]; then
-  echo "error: built number is $actual_build_number, expected $build_number" >&2
-  exit 1
-fi
+expect() {
+  local key="$1" expected="$2" actual
+  actual="$(plist_value "$key")"
+  if [[ "$actual" != "$expected" ]]; then
+    echo "error: $key is $actual, expected $expected" >&2
+    exit 1
+  fi
+}
+
+expect CFBundleIdentifier com.tokibi.Patrol
+expect CFBundleName Patrol
+expect CFBundleShortVersionString "$version"
+expect CFBundleVersion "$build_number"
+expect LSUIElement true
 
 for arch in arm64 x86_64; do
   lipo "$executable_path" -verify_arch "$arch"

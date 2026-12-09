@@ -9,8 +9,7 @@ GitHubのPRとissueを監視するmacOS常駐アプリ。
 | [docs/ubiquitous-language.md](docs/ubiquitous-language.md) | 用語とコンポーネントの対応表 |
 | [docs/queries-and-channels.md](docs/queries-and-channels.md) | クエリとチャンネルの関係とルーティング |
 | [docs/event-pipeline.md](docs/event-pipeline.md) | データ取得からイベント生成までの流れ |
-| [docs/freeze-diagnostics.md](docs/freeze-diagnostics.md) | フリーズ診断と過去の調査事例 |
-| [tasks/plan.md](tasks/plan.md) / [tasks/todo.md](tasks/todo.md) | 実装計画とタスクリスト |
+| [AGENTS.md](AGENTS.md) | コードの構造、コアとUIの役割分担、検証の手順 |
 
 ## Objective
 
@@ -135,30 +134,31 @@ YAMLの解析と生成には、Coreが依存する [Yams](https://github.com/jps
 
 ## Tech Stack
 
-- Swift 6.3(Swift 6言語モード、strict concurrency)/ SwiftUI / macOS 14+(`@Observable` 使用のため)
-- AppKitライフサイクル(`NSApplicationDelegate`)+ `LSUIElement` でメニューバー常駐(SwiftUIの `Scene` は使わない)
-  - アイコンは `NSStatusItem`(左クリック=トグル、右クリック=メニュー。`MenuBarLabel` はボタン上の `NSHostingView` で、クリックを透過させる)
-  - ウィンドウは自前の `NSPanel`(`NSHostingView` で `PanelView` をホスト)1つのみ。`sizingOptions = []` でAppKitへのintrinsic計測供給を停止し、サイズはコンテンツがstateから自己決定して `onGeometryChange` → `setFrame` で追従させる
+- Tauri 2(シェル)/ Rust(コア)/ React + TypeScript(UI)/ macOS 14+
+- ロジックはすべてRustのコア(`crates/core`)に置く。UIはコアの `ViewState` を描画し、ユーザーの操作を `Action` としてコアへ返すだけにする。シェル(`src-tauri`)は、コアの依存(HTTP、プロセス実行、ファイル保存、通知、ログイン項目、グローバルショートカット)をOSの機能で実装し、Tauriに接続する
+- `LSUIElement` とActivationPolicyの `Accessory` でDockに出さず、メニューバーに常駐する
+  - アイコンは `NSStatusItem`(左クリック=トグル、右クリック=メニュー)。ラベルはコアの `MenuBarState` をAppKitで描画する
+  - ウィンドウは `NSPanel` 1つのみ。UIは、その中のWebViewで描画する
 - GitHub GraphQL API(1ホストあたり毎tick 1リクエスト)
-- 外部依存は、App層の [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts)(グローバルホットキー登録とキー録画UI)と、Coreの [Yams](https://github.com/jpsim/Yams)(設定ファイルのYAMLの解析と生成。2026-12-08にユーザーが承認)の2つ
-- ビルドツールにXcodeGen(`project.yml` の `packages:` にApp層のSPM依存を定義)。Coreはローカルパッケージのため、Yamsは `Core/Package.swift` に定義し、`cd Core && swift test` で使うバージョンは `Core/Package.resolved` で固定する
-- テストはXCTest
+- 外部依存の追加は事前に確認する。YAMLの解析と生成は、libyaml(`libyaml-safer`)の上に、Swift版のYams相当の挙動を移植して実装している
+- ビルドと検証のコマンドはすべて `package.json` のスクリプトで定義する(`Makefile` はそれを呼び出す)
+- テストはRustの `cargo test`、UIの `vitest`、パネルの `Playwright`(WebKit)
 
 ## Commands
 
 ```sh
-# Coreのテスト(開発の基本ループ)
-cd Core && swift test
+# 検証一式(リント、フォーマット、型、レイヤー境界、テスト、ビルド)。コミット時に自動実行される
+pnpm verify
 
-# Xcodeプロジェクト生成(project.ymlから。xcodeprojはgit管理外)
-xcodegen generate
+# パネルのe2eテスト
+pnpm e2e
 
-# アプリのビルド(要Xcode本体)
-xcodebuild -project Patrol.xcodeproj -scheme Patrol \
-  -configuration Debug -derivedDataPath build build
+# 開発サーバーでアプリを起動
+make dev
 
-# アプリの起動(手動確認用)
-open build/Build/Products/Debug/Patrol.app
+# Debugビルドの作成と起動
+make build
+make run
 
 # Releaseビルドを/Applicationsへ配置して起動(INSTALL_DIRで配置先を変更可能)
 make install
@@ -173,115 +173,72 @@ make package VERSION=1.0.0 BUILD_NUMBER=1
 patrol/
 ├── README.md                        # 導入・インストール・リリース手順
 ├── SPEC.md                          # 本ファイル(仕様)
-├── tasks/                           # 実装計画とタスクリスト
-│   ├── plan.md
-│   └── todo.md
+├── AGENTS.md                        # コードの構造と開発の規約
 ├── docs/                            # 開発者向け解説
 │   ├── ubiquitous-language.md       # 用語とコンポーネント名の対応表
 │   ├── queries-and-channels.md      # クエリとチャンネルの関係(出口の構造)
-│   ├── event-pipeline.md            # 取得データからイベント生成までのデータフロー
-│   └── freeze-diagnostics.md        # フリーズ診断と過去の調査事例
-├── project.yml                      # XcodeGen定義(xcodeprojは生成物)
-├── Core/                            # ローカルSwift Package(ロジック全部)
-│   ├── Package.swift
-│   ├── Package.resolved             # Yamsのバージョン固定(`swift test` 用)
-│   ├── Sources/Core/
-│   │   ├── Models.swift             # PullRequest, Issue, WorkItem, Snapshot
-│   │   ├── Queries.swift            # QueryConfig, QueryStore
-│   │   ├── QueryForm.swift          # フォーム条件 ↔ 検索式変換
-│   │   ├── Channels.swift           # ChannelConfig, ChannelStore
-│   │   ├── Hosts.swift              # GitHubHost, HostStore(GHESマルチホスト)
-│   │   ├── SettingsFile.swift       # チャンネル・クエリ設定のYAML書き出しと読み込み(Yams)
-│   │   ├── Auth/                    # CommandRunner, TokenProvider
-│   │   ├── GitHubClient/            # GraphQLクライアント
-│   │   ├── Polling/                 # SnapshotDiff, SnapshotStore, PollingService
-│   │   ├── Timeline.swift           # TimelineEvent, TimelineEntry, TimelineStore
-│   │   ├── Notifier.swift           # Event → NotificationContent 変換
-│   │   └── AppState.swift           # @Observable なアプリ状態
-│   └── Tests/CoreTests/             # 各Sourceファイルに対応するテスト
-└── App/                             # アプリターゲット(薄いUI層、テストなし)
-    ├── AppDelegate.swift            # @main(AppKitライフサイクル)
-    ├── AppController.swift          # 起動処理・ポーリングループ・通知発火・NSStatusItem
-    ├── CenteredPanelController.swift # 浮遊パネル(アプリ唯一のウィンドウ)
-    ├── HangWatchdog.swift           # メインスレッドハング検知と自動sample採取
-    ├── PanelView.swift              # パネルのシェル
-    ├── SidebarView.swift / ChannelBar.swift / FeedView.swift / ActivityView.swift
-    ├── ItemRows.swift / CheckViews.swift / SharedViews.swift
-    ├── PaneResizeHandle.swift / SidebarReorderHandle.swift / SymbolPalettePicker.swift
-    ├── DesignTokens.swift           # デザイントークン
-    ├── MenuBarLabel.swift / SettingsView.swift / QueryEditorView.swift
-    └── UserNotificationPresenter.swift
+│   └── event-pipeline.md            # 取得データからイベント生成までのデータフロー
+├── crates/core/                     # コア(ロジック全部。OS・Tauriに依存しない)
+├── src-tauri/                       # Tauriのシェル(OSアダプタ、トレイ、パネル、IPC)
+├── src/                             # UI(React)
+├── e2e/                             # Playwrightのテスト
+└── scripts/                         # バインディング生成・検証、リリースのパッケージング
 ```
 
-原則として、ロジックはすべてCoreに置いて `swift test` で検証可能にし、App層はCoreの `@Observable` 状態を表示するのみにとどめる。
+各ディレクトリの役割とモジュールの一覧は [AGENTS.md](AGENTS.md) を参照する。
+原則として、判断はすべてコアに置いてテストで検証し、UIはコアの状態を描画するのみにとどめる。
 
 ## Code Style
 
-公開コントラクトは [tasks/plan.md](tasks/plan.md) の「主要コントラクト」を正とする。スタイルの例:
-
-```swift
-public enum TickError: Error, Equatable { case network; case auth; case rateLimited(until: Date?) }
-
-public actor PollingService {
-    public init(client: any GitHubFetching,
-                refreshToken: @escaping @Sendable () async throws -> Void = {},
-                now: @escaping @Sendable () -> Date = { Date() })
-    public func tick() async -> TickOutcome
-}
-```
-
-規約:
-
-- Coreの公開型は `public` + `Sendable`、値型は `Equatable` を付ける
-- 依存(エンドポイント、トークン取得、時刻、プロセス実行、HTTP層)はすべて `init` で注入し、テストではプロトコルまたはクロージャの差し替えでモックする
-- 状態を持つ非同期コンポーネントは `actor`、UI状態は `@Observable @MainActor final class`
+- コアは時刻、環境変数、プロセス実行、HTTPを引数またはtraitで受け取り、テストではテストダブルに差し替える(`clippy.toml` が `SystemTime::now` などを禁止している)
 - エラーは列挙型で表現し、呼び出し側が分岐できる形にする(`GitHubClientError`、`TokenError` など)
-- GraphQL列挙値は `rawValue` で対応付ける(`case failure = "FAILURE"`)
+- 状態は、不正な組み合わせを表現できない型で表す。独立した真偽値を重ねない
+- コードのコメントは日本語で書く
+- リントとフォーマットは `pnpm check`(自動修正は `pnpm fix`)に従う
 
 ## Testing Strategy
 
-- フレームワーク：XCTest。テストは `Core/Tests/CoreTests/` に置き、Sourceファイル1つに対してテストファイル1つを対応させる
-- 実行：`cd Core && swift test`(Xcode不要)
-- TDDで進める：テストを書き失敗を確認 → 実装 → 全テスト通過 → コミット
-- HTTP層は `URLProtocol` スタブ、プロセス実行はプロトコルモックで差し替える
+- コアのテストは各モジュールの `#[cfg(test)]` と `crates/core/tests/` に置く。UIは `vitest`、パネルの表示と操作は Playwright の e2e で検証する
+- TDDで進める:テストを書き失敗を確認 → 実装 → 全テスト通過 → コミット
+- HTTP層は `StubTransport`、プロセス実行は `FakeRunner` で差し替える
 - 差分検出(`SnapshotDiff`)はアプリの核であるため、テーブル駆動テストで最も厚くする
-- App層(UI)はテスト対象外とし、`tasks/todo.md` の手動確認手順で検証する
+- e2eの状態は、実際のコアがフィクスチャに操作を適用して作る。UIに状態を組み立てるコードは置かない
+- Swift版のUserDefaultsを取り込む処理は、Swift版が書いたJSONを読み戻すテスト(`swift_compat`、`swift_import`)で守る
 
 ## Boundaries
 
 ### Always(常に行う)
 
-- コミット前に `cd Core && swift test` を実行し全テスト通過を確認する
-- `tasks/todo.md` のタスク単位でコミットし、完了チェックを更新する
-- 新しいロジックはCoreに置き、テストを先に書く
+- コミット前に `pnpm verify` を通す(コミットフックが実行する。`--no-verify` で回避しない)
+- 新しいロジックはコアに置き、テストを先に書く
 - APIエンドポイント、トークン取得、時刻などの依存は `init` で注入する
 - リリースタグは `vMAJOR.MINOR.PATCH` とし、タグからアプリのバージョンを導出する
 
 ### Ask first(事前に確認する)
 
 - 外部依存パッケージの追加
-- `tasks/plan.md` の主要コントラクトからの逸脱
+- コアとUIの役割分担([AGENTS.md](AGENTS.md))からの逸脱
 - GraphQLクエリの取得フィールド、件数上限(`first: 30`)の変更
-- 対象OSバージョン、Swiftバージョンの変更
-- `project.yml` の署名、Info.plist設定の変更
+- 対象OSバージョン、Rustツールチェーンのバージョンの変更
+- `src-tauri/tauri.conf.json` と `tauri.release.conf.json` の署名、識別子、Info.plist設定の変更
 
 ### Never(決して行わない)
 
 - トークンや秘密情報のコミット、ログ出力、ディスク保存
 - GitHubへの書き込み操作(マージ、Approve、コメントなど)の実装
 - 失敗するテストの削除や無効化による回避
-- 生成物(`Patrol.xcodeproj/`、`build/`、`.build/`)のコミット
+- 生成物(`target/`、`dist-web/`、`dist/`)のコミット
 - Apple Developer ID証明書や公証用認証情報をリポジトリまたはGitHub Actionsへ追加
 
 ## Success Criteria
 
 ### ビルド・配布・基本動作
 
-- `cd Core && swift test` が全件パスする
-- `xcodegen generate` + `xcodebuild` でアプリがビルドでき、起動するとDockに表示されずメニューバーに常駐する
+- `pnpm verify` が全件パスする
+- `pnpm tauri build` でアプリがビルドでき、起動するとDockに表示されずメニューバーに常駐する
 - cloneしたリポジトリで `make install` を実行すると、Releaseビルドが `/Applications/Patrol.app` に配置されて起動し、起動中のPatrolは終了してから置き換わる
 - `make package VERSION=1.0.0 BUILD_NUMBER=1` で、arm64とx86_64を含むアドホック署名済みアプリのzipとSHA-256チェックサムを生成できる
-- `vMAJOR.MINOR.PATCH` タグをpushするとGitHub Actionsがテスト、Releaseビルド、配布物検証を行い、GitHub Releaseへzipとチェックサムを公開する
+- `vMAJOR.MINOR.PATCH` タグをpushするとGitHub Actionsが `pnpm verify`、Releaseビルド、配布物検証を行い、GitHub Releaseへzipとチェックサムを公開する
 - `README.md` に必要環境、ソースからのビルドとインストール・更新方法、ビルド済みアプリの入手方法と未公証アプリを開く方法、リリース手順が記載されている
 
 ### パネル・表示・操作

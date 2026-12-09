@@ -1,0 +1,274 @@
+/**
+ * ダイアログと設定画面の、描画を確かめる状態の一覧。状態は、実際のコアが、フィクスチャに操作を適用して作る。
+ * ベースライン画像との比較(`baseline.spec.ts`)も、同じ一覧を使う
+ */
+import type { Action } from "../src/ui/shared/core/generated/Action.ts";
+
+export const FIXTURE = "e2e/fixtures/demo-fixture.json";
+/** フィクスチャの `demoNow`(Swiftの参照日からの秒数818478000)に当たるUNIX時刻(ms) */
+export const NOW_MS = (818_478_000 + 978_307_200) * 1000;
+
+export const CHANNEL_REVIEW = "00000000-0000-4000-8000-000000000101";
+export const CHANNEL_MAINTENANCE = "00000000-0000-4000-8000-000000000102";
+const CHANNEL_MUTED = "00000000-0000-4000-8000-000000000103";
+export const QUERY_REVIEW = "00000000-0000-4000-8000-000000000201";
+export const QUERY_DEPENDABOT = "00000000-0000-4000-8000-000000000204";
+const QUERY_GHES = "00000000-0000-4000-8000-000000000205";
+export const HOST_GHES = "00000000-0000-4000-8000-000000000301";
+
+export interface DialogState {
+  name: string;
+  actions: Action[];
+  /** フィクスチャの差し替え */
+  patch?: Record<string, unknown>;
+  /** 描画されているはずの文字 */
+  text: string;
+}
+
+const IMPORT_TEXT = (hostLine: string) =>
+  `version: 1
+channels:
+  - name: 取り込み
+    symbol: star
+    queries:
+      - name: GHESのレビュー
+        query: is:open is:pr
+${hostLine}      - name: 既定ホスト
+        query: is:open
+`;
+
+const record = (code: string, alt: boolean): Action => ({
+  type: "recordShortcutKey",
+  code,
+  modifiers: { meta: true, shift: false, alt, ctrl: false },
+});
+
+const removeChannel = (channelId: string, destination: string): Action[] => [
+  { type: "openChannelEditor", channelId },
+  { type: "beginChannelDelete" },
+  { type: "chooseDeleteDestination", channelId: destination },
+  { type: "deleteChannel" },
+];
+
+const edit = (change: Extract<Action, { type: "editQuery" }>["edit"]) =>
+  ({ type: "editQuery", edit: change }) satisfies Action;
+
+const SETTINGS: Action = { type: "openSettings" };
+
+export const DIALOG_STATES: DialogState[] = [
+  // クエリエディタ
+  {
+    name: "query-form",
+    actions: [{ type: "openQueryEditor", queryId: QUERY_REVIEW }],
+    text: "クエリ設定",
+  },
+  {
+    name: "query-form-filled",
+    actions: [
+      { type: "openQueryEditor", queryId: QUERY_REVIEW },
+      edit({ type: "kind", kind: "issue" }),
+      edit({ type: "involvement", involvement: null }),
+      edit({ type: "includeLabels", text: "bug, need_review" }),
+      edit({ type: "excludeLabels", text: "wip" }),
+      edit({ type: "repo", repo: "acme/widgets" }),
+    ],
+    text: "クエリ設定",
+  },
+  {
+    name: "query-ghes",
+    actions: [{ type: "openQueryEditor", queryId: QUERY_GHES }],
+    text: "ghes.example.test",
+  },
+  {
+    name: "query-raw",
+    actions: [{ type: "openQueryEditor", queryId: QUERY_DEPENDABOT }],
+    text: "フォームで編集",
+  },
+  {
+    name: "query-raw-hint",
+    actions: [
+      { type: "openQueryEditor", queryId: QUERY_REVIEW },
+      edit({ type: "mode", mode: "raw" }),
+      edit({ type: "searchQuery", text: "is:open is:pr author:app/x" }),
+      edit({ type: "mode", mode: "form" }),
+    ],
+    text: "この検索式はフォームで表現できないため",
+  },
+  {
+    name: "query-one-host",
+    actions: [
+      { type: "removeHost", hostId: HOST_GHES },
+      { type: "openQueryEditor", queryId: QUERY_REVIEW },
+    ],
+    text: "クエリ設定",
+  },
+  // チャンネルエディタ
+  {
+    name: "channel",
+    actions: [{ type: "openChannelEditor", channelId: CHANNEL_REVIEW }],
+    text: "チャンネル設定",
+  },
+  {
+    name: "channel-menu-bar-off",
+    actions: [{ type: "openChannelEditor", channelId: CHANNEL_MUTED }],
+    text: "チャンネル設定",
+  },
+  {
+    name: "channel-new",
+    actions: [{ type: "addChannel" }],
+    text: "新しいチャンネル",
+  },
+  {
+    name: "channel-delete-choose",
+    actions: [
+      { type: "openChannelEditor", channelId: CHANNEL_REVIEW },
+      { type: "beginChannelDelete" },
+    ],
+    text: "移動して削除",
+  },
+  {
+    name: "channel-delete-chosen",
+    actions: [
+      { type: "openChannelEditor", channelId: CHANNEL_REVIEW },
+      { type: "beginChannelDelete" },
+      { type: "chooseDeleteDestination", channelId: CHANNEL_MAINTENANCE },
+    ],
+    text: "メンテナンス",
+  },
+  {
+    name: "channel-delete-blocked",
+    actions: [
+      ...removeChannel(CHANNEL_MUTED, CHANNEL_REVIEW),
+      ...removeChannel(CHANNEL_MAINTENANCE, CHANNEL_REVIEW),
+      { type: "openChannelEditor", channelId: CHANNEL_REVIEW },
+    ],
+    // このフィクスチャは旧形式で、読み込むと「通知なし」が補われる。補われないようにする
+    patch: { "channels.v1.mutedSeeded": true },
+    text: "チャンネル設定",
+  },
+  // 確認と通知
+  {
+    name: "import-confirm",
+    actions: [
+      SETTINGS,
+      {
+        type: "settingsFileRead",
+        text: IMPORT_TEXT("        host: new.example.test\n"),
+      },
+    ],
+    text: "次のホストが追加されます: new.example.test",
+  },
+  {
+    name: "import-confirm-no-hosts",
+    actions: [SETTINGS, { type: "settingsFileRead", text: IMPORT_TEXT("") }],
+    text: "設定を置き換えますか?",
+  },
+  {
+    name: "notice-import-invalid",
+    actions: [
+      SETTINGS,
+      { type: "settingsFileRead", text: "version: 2\nchannels: []\n" },
+    ],
+    text: "設定ファイルを読み込めません",
+  },
+  {
+    name: "notice-read-failed",
+    actions: [
+      SETTINGS,
+      {
+        type: "settingsFileFailed",
+        failure: "read",
+        message: "ファイルを開けません",
+      },
+    ],
+    text: "ファイルを開けません",
+  },
+  {
+    name: "notice-write-failed",
+    actions: [
+      SETTINGS,
+      {
+        type: "settingsFileFailed",
+        failure: "write",
+        message: "権限がありません",
+      },
+    ],
+    text: "ファイルを保存できませんでした",
+  },
+  {
+    name: "notice-export-failed",
+    actions: [
+      SETTINGS,
+      { type: "removeHost", hostId: HOST_GHES },
+      { type: "exportSettings" },
+    ],
+    text: "設定を書き出せません",
+  },
+  // 設定画面
+  { name: "settings", actions: [SETTINGS], text: "パネルの表示/非表示" },
+  {
+    name: "settings-launch-at-login",
+    actions: [SETTINGS, { type: "syncLaunchAtLogin", enabled: true }],
+    text: "ログイン時に自動起動",
+  },
+  {
+    name: "settings-shortcut",
+    actions: [
+      SETTINGS,
+      { type: "startRecordingShortcut" },
+      record("KeyP", true),
+    ],
+    text: "⌥⌘P",
+  },
+  {
+    name: "settings-recording",
+    actions: [SETTINGS, { type: "startRecordingShortcut" }],
+    text: "Press Shortcut",
+  },
+  {
+    name: "settings-add-host",
+    actions: [SETTINGS, { type: "startAddingHost" }],
+    text: "キャンセル",
+  },
+  {
+    name: "settings-add-host-typed",
+    actions: [
+      SETTINGS,
+      { type: "startAddingHost" },
+      { type: "editNewHostname", text: "https://Ghes.Corp.test/x" },
+    ],
+    text: "キャンセル",
+  },
+  {
+    name: "settings-add-host-invalid",
+    actions: [
+      SETTINGS,
+      { type: "startAddingHost" },
+      { type: "editNewHostname", text: "bad host" },
+    ],
+    text: "キャンセル",
+  },
+  {
+    name: "settings-odd-interval",
+    actions: [SETTINGS],
+    patch: {
+      "hosts.v1": [
+        {
+          id: "9DA9DE28-0001-4000-8000-000000000001",
+          hostname: "github.com",
+          pollInterval: 30,
+          includeInBadge: true,
+          notifyOnNewNotification: true,
+        },
+        {
+          id: HOST_GHES,
+          hostname: "ghes.example.test",
+          pollInterval: 120,
+          includeInBadge: false,
+          notifyOnNewNotification: true,
+        },
+      ],
+    },
+    text: "2分",
+  },
+];

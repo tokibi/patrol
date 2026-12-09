@@ -1,6 +1,7 @@
 # Patrol
 
-Patrolは、GitHubのPull RequestとIssueを監視するmacOSアプリです。
+Patrolは、GitHubのPull RequestとIssueを監視するmacOSのメニューバーアプリです。
+コアをRustで書き、UIをReactで描画するTauriアプリです。
 ユーザーが定義した検索条件ごとに項目をまとめ、CI、レビュー、コメントの変化をmacOS通知とアプリ内のアクティビティへ表示します。
 
 ## 主な特徴
@@ -40,27 +41,16 @@ PatrolはApp Storeでは配布していないため、リポジトリをcloneし
 
 ビルドには次のツールが必要です。
 
-- Xcode 26.4以上
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+- Node.js 24以上と、`package.json` の `packageManager` に書かれたバージョンの[pnpm](https://pnpm.io/)
+- [rustup](https://rustup.rs/)（RustのバージョンはリポジトリのRust toolchain設定が固定し、初回のビルドで自動的にインストールされます）
+- Xcode Command Line Tools（`xcode-select --install`）
 
-XcodeGenはHomebrewで導入できます。
-
-```sh
-brew install xcodegen
-```
-
-Xcodeを初めて使う場合は、一度Xcodeを起動して追加コンポーネントのインストールを済ませます。
-`xcode-select -p` が `/Applications/Xcode.app/Contents/Developer` 以外を返す場合は、Xcode本体を使うように切り替えます。
-
-```sh
-sudo xcode-select --switch /Applications/Xcode.app
-```
-
-リポジトリをcloneし、アプリをビルドして配置します。
+リポジトリをcloneし、依存を入れてから、アプリをビルドして配置します。
 
 ```sh
 git clone https://github.com/tokibi/patrol.git
 cd patrol
+pnpm install
 make install
 ```
 
@@ -80,6 +70,7 @@ make install INSTALL_DIR="$HOME/Applications"
 
 ```sh
 git pull
+pnpm install
 make install
 ```
 
@@ -111,32 +102,50 @@ make install
 この操作はPatrolを例外として保存するため、次回からは通常どおり開けます。
 詳しい手順と注意点は[Appleの案内](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac)を参照してください。
 
+## Swift版からの移行
+
+PatrolはもともとSwiftで書かれたアプリでした。Swift版の設定と履歴は、Tauri版が初回の起動で引き継ぎます。
+Swift版を使っていたMacでTauri版を初めて起動すると、Swift版のUserDefaults（`com.tokibi.Patrol`）から、チャンネル、クエリ、ホスト、アクティビティの履歴、パネルの幅などを読み取り、Tauri版の保存先へコピーします。
+
+- 取り込みは初回の起動で一度だけ実行します。Tauri版にすでにデータがある場合は、上書きしません
+- Swift版のデータは読み取るだけで、書き換えも削除もしません
+- グローバルショートカットも、Swift版が保存した値を読み取って登録します
+- ログイン時に起動する設定は、ログイン項目がアプリごとに登録されるため、設定画面でTauri版に対してもう一度オンにします
+
+`make install` は `/Applications/Patrol.app` を置き換えるため、Swift版を同じ場所に入れている場合は、Swift版を終了して上書きします。
+
 ## 開発
 
-ビルドに必要なツールは[ソースからビルドする](#ソースからビルドする)場合と同じです。
-
 ```sh
-# Coreのテスト
-make test
+# 開発サーバーでアプリを起動（UIのホットリロード付き）
+make dev
 
-# Xcodeプロジェクトの生成とDebugビルド
-make gen
+# Debugビルドの作成と、起動中のアプリの入れ替え
 make build
-
-# アプリの再起動
 make restart
+
+# コミット前の検証（リント、フォーマット、型、テスト、ビルド）
+make verify
+
+# パネルのe2eテスト（初回のみ pnpm exec playwright install webkit）
+make e2e
 ```
+
+`make dev` と `make build` が作るアプリは、リリース版とは別の識別子（`com.tokibi.Patrol.dev`）と保存先を使います。
+インストール済みのPatrolの設定や通知の許可には影響しません。
+`make help` で、すべてのターゲットを確認できます。
+
+コードの構造と開発の規約は[AGENTS.md](AGENTS.md)にまとめています。
 
 ## ドキュメント
 
 | 文書 | 内容 |
 |---|---|
 | [SPEC.md](SPEC.md) | 動作要件、技術構成、プロジェクト構成、開発規約 |
+| [AGENTS.md](AGENTS.md) | コードの構造、コアとUIの役割分担、検証の手順 |
 | [docs/ubiquitous-language.md](docs/ubiquitous-language.md) | ドメイン概念・UI部位の用語とコンポーネント対応表 |
 | [docs/queries-and-channels.md](docs/queries-and-channels.md) | クエリとチャンネルの責務分割、ルーティング、重複排除 |
 | [docs/event-pipeline.md](docs/event-pipeline.md) | データ取得、差分検出、通知・アクティビティ出力の流れ |
-| [docs/freeze-diagnostics.md](docs/freeze-diagnostics.md) | フリーズ診断ツールの使い方と過去の調査事例 |
-| [tasks/plan.md](tasks/plan.md) | 実装計画と主要コントラクト |
 
 ## リリース
 
@@ -147,7 +156,8 @@ make package VERSION=1.0.0 BUILD_NUMBER=1
 ```
 
 このコマンドはUniversalなReleaseアプリをアドホック署名し、`dist/`へzipとSHA-256チェックサムを生成します。
-アプリ内のバージョン、arm64とx86_64、署名、zip、チェックサムも同じ処理で検証します。
+アプリ内の識別子、バージョン、Dockに表示しない設定、arm64とx86_64、署名、zip、チェックサムも同じ処理で検証します。
+ビルドには `aarch64-apple-darwin` と `x86_64-apple-darwin` のRustターゲットが必要で、スクリプトが `rustup target add` で追加します。
 
 GitHub Releaseは `vMAJOR.MINOR.PATCH` タグのpushで自動作成されます。
 
@@ -156,6 +166,6 @@ git tag -a v1.0.0 -m "Release 1.0.0"
 git push origin v1.0.0
 ```
 
-GitHub ActionsはCoreのテストと配布物の検証が通った場合のみ、zipとチェックサムを公開します。
+GitHub Actionsは `pnpm verify` と配布物の検証が通った場合のみ、zipとチェックサムを公開します。
 リリースノートはGitHubがタグ間の変更から生成します。
 公開済みタグは動かさず、修正が必要な場合は新しいパッチバージョンを作成します。

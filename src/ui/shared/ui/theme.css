@@ -1,0 +1,148 @@
+/*
+ * パネルの見た目のトークン。値は、Swift版の見た目を実機のNSColorで測った値である。
+ * デザインの意見ではないので、変える場合は実機の見た目と照らし合わせてから直す。
+ * 文字サイズ・角丸・影は値ではなく役割の名前で指定し、pnpm check が値の直接指定を拒否する（lint/design-token-plugin.ts）
+ */
+:root {
+  color-scheme: light dark;
+
+  /*
+   * 文字と面の色。Color.primary は labelColor（不透明度 0.8471）なので、トークンの不透明度はそれに掛け合わさる。
+   * 例: textPrimary = primary.opacity(0.94) なので 0.8471 * 0.94 = 0.7963
+   */
+  --ink-rgb: 0 0 0;
+  --ink: rgb(var(--ink-rgb) / 0.7963);
+  --ink-secondary: rgb(var(--ink-rgb) / 0.6099);
+  --ink-tertiary: rgb(var(--ink-rgb) / 0.4235);
+  --ink-faint: rgb(var(--ink-rgb) / 0.2372);
+  --hover: rgb(var(--ink-rgb) / 0.0508);
+  --hover-strong: rgb(var(--ink-rgb) / 0.0678);
+  --selected: rgb(var(--ink-rgb) / 0.0762);
+  --chip: rgb(var(--ink-rgb) / 0.0424);
+  /* .separator と .quaternary は、どちらもこの値になる */
+  --separator: rgb(var(--ink-rgb) / 0.098);
+  --scroll-thumb: rgb(var(--ink-rgb) / 0.45);
+  /* windowBackgroundColor。フィードとアクティビティのカードの背景 */
+  --panel: #fff;
+  /* サイドバーとカードの外周。NSColor(white: 0.965) */
+  --chrome: rgb(246 246 246);
+  /* 「色は行動が必要なものにだけ灯る」の色 */
+  --critical: rgb(219 112 112);
+  --critical-strong: rgb(158 46 46);
+  --caution: rgb(255 141 40);
+  --positive: rgb(52 199 89);
+  --muted: rgb(142 142 147);
+  /* フォームの文字。Color.primary そのもの（labelColor） */
+  --label: rgb(var(--ink-rgb) / 0.8471);
+  /* groupedなFormのカードの面と、行の区切り。設定画面のカードは少し薄い */
+  --form-card: rgb(var(--ink-rgb) / 0.04);
+  --form-separator: rgb(var(--ink-rgb) / 0.053);
+  /* ポップアップのバッジ、ボーダー付きボタン */
+  --control-fill: rgb(var(--ink-rgb) / 0.08);
+  --control-fill-pressed: rgb(var(--ink-rgb) / 0.14);
+  /* アイコンのパレットの選択面。Color.accentColor.opacity(0.25) をカードの上に描いた結果を測った値 */
+  --palette-selected: rgb(194 209 245);
+  /* NSMenu の面と、その文字、輪郭の影 */
+  --menu: rgb(246 246 246 / 0.78);
+  --menu-ink: rgb(0 0 0 / 0.85);
+  --shadow-menu: 0 0 0 0.5px rgb(0 0 0 / 0.18), 0 8px 24px rgb(0 0 0 / 0.25);
+  font-family:
+    system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP",
+    sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink-rgb: 255 255 255;
+    --panel: #1e1e1e;
+    --chrome: rgb(51 51 51);
+    --critical: rgb(250 148 148);
+    --critical-strong: rgb(255 158 158);
+    --caution: rgb(255 146 48);
+    --positive: rgb(48 209 88);
+    --muted: rgb(152 152 157);
+    --palette-selected: rgb(39 56 91);
+    --menu: rgb(48 48 48 / 0.78);
+    --menu-ink: rgb(255 255 255 / 0.85);
+    --shadow-menu:
+      0 0 0 0.5px rgb(255 255 255 / 0.18), 0 8px 24px rgb(0 0 0 / 0.5);
+  }
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-tertiary: var(--ink-tertiary);
+  --color-ink-faint: var(--ink-faint);
+  --color-hover: var(--hover);
+  --color-hover-strong: var(--hover-strong);
+  --color-selected: var(--selected);
+  --color-chip: var(--chip);
+  --color-separator: var(--separator);
+  --color-scroll-thumb: var(--scroll-thumb);
+  --color-panel: var(--panel);
+  --color-chrome: var(--chrome);
+  --color-critical: var(--critical);
+  --color-critical-strong: var(--critical-strong);
+  --color-caution: var(--caution);
+  --color-positive: var(--positive);
+  --color-muted: var(--muted);
+  --color-label: var(--label);
+  --color-form-card: var(--form-card);
+  --color-form-separator: var(--form-separator);
+  --color-control-fill: var(--control-fill);
+  --color-control-fill-pressed: var(--control-fill-pressed);
+  --color-palette-selected: var(--palette-selected);
+  --color-menu: var(--menu);
+  --color-menu-ink: var(--menu-ink);
+  /* ドロップ位置の挿入線。システムのアクセントカラー（Swift版の Color.accentColor） */
+  --color-accent: AccentColor;
+}
+
+/*
+ * 文字サイズの役割。行の高さはフォントのメトリクスから決まるSwiftUIのTextに合わせ、
+ * 12pt→15px、13pt→16px、14pt→17px にする（line-height: normal だと高さが変わる）。
+ * ウェイトは役割に含めず、font-medium などで指定する
+ */
+@theme {
+  /* 主役。行タイトル、サイドバーの名前、チャンネルバーの名前 */
+  --text-title: 14px;
+  --text-title--line-height: 17px;
+  /* 副。構造見出し、check名、空表示 */
+  --text-body: 13px;
+  --text-body--line-height: 16px;
+  /* 注釈。メタ行、件数、チップ、相対時刻 */
+  --text-meta: 12px;
+  --text-meta--line-height: 15px;
+  /* 補足の本文。等幅の検索式のチップ */
+  --text-micro: 11px;
+  --text-micro--line-height: 14px;
+  /* フォームの脚注 */
+  --text-caption: 10px;
+  --text-caption--line-height: 13px;
+}
+
+/* 角丸の役割。角を丸めない場合は rounded-none、正円やカプセルは rounded-full を使う */
+@theme static {
+  /* 行内の小さな面。check行、メトリクスの最小単位 */
+  --radius-nested: 4px;
+  /* 小さな操作ボタン */
+  --radius-control: 5px;
+  /* 行。ホバーの面、サイドバーの行 */
+  --radius-row: 6px;
+  /* カードや状況カードなど、面の中にある面 */
+  --radius-surface: 8px;
+  /* パネルのウィンドウ。枠のないウィンドウの角は、ページが自前で丸める */
+  --radius-panel: 12px;
+  /* ダイアログ、その中のフォームのカード、ポップアップのメニュー */
+  --radius-dialog: 10px;
+  /* ボーダー付きのボタンとポップアップ(AppKitのコントロール) */
+  --radius-button: 7px;
+}
+
+/* 影の役割。置いてある面は shadow-surface、ほかの表示の上に浮かぶものは shadow-overlay */
+@theme static {
+  --shadow-surface: 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.18);
+  /* ダイアログ。パネルの上で最も手前に出る */
+  --shadow-dialog: 0 8px 24px rgb(0 0 0 / 0.25);
+}

@@ -1,0 +1,6 @@
+# Tauri 2.13 は rustc 1.92 以上を要求する。ただし macOS 27.2 は 1.92 でビルドした
+# proc-macro の dylib を読み込めない("mis-aligned LINKEDIT string pool")ため、
+# 動作を確認した 1.100.1 に固定する。
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]

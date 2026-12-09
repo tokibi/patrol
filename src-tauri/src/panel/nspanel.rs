@@ -1,0 +1,85 @@
+//! パネルのウィンドウを、アクティブ化しない NSPanel に変える(全Space・フルスクリーンアプリの上・
+//! アプリをアクティブにせずにキー入力を受ける)。Swift版の CenteredPanelController と同じ振る舞い。
+// tauri_panel! の構文が戻り値の型 `-> ()` を要求するため、clippy の unused_unit が出る
+#![allow(clippy::unused_unit)]
+
+use tauri::{AppHandle, Manager};
+use tauri_nspanel::{
+    tauri_panel, CollectionBehavior, ManagerExt, PanelLevel, StyleMask, WebviewWindowExt,
+};
+
+use crate::PANEL;
+
+tauri_panel! {
+    panel!(PatrolPanel {
+        config: {
+            can_become_key_window: true,
+            is_floating_panel: true
+        }
+    })
+
+    panel_event!(PatrolPanelEvents {
+        window_did_resign_key(notification: &NSNotification) -> ()
+    })
+}
+
+pub fn convert(app: &AppHandle) -> tauri::Result<()> {
+    let window = app.get_webview_window(PANEL).expect("panel window");
+    let panel = window.to_panel::<PatrolPanel>()?;
+    panel.set_level(PanelLevel::Floating.value());
+    panel.set_collection_behavior(
+        CollectionBehavior::new()
+            .can_join_all_spaces()
+            .full_screen_auxiliary()
+            .into(),
+    );
+    if let Err(e) = panel.add_style_mask(StyleMask::empty().nonactivating_panel().into()) {
+        eprintln!("[patrol] nonactivating のスタイルマスクを設定できない: {e:?}");
+    }
+    let handler = PatrolPanelEvents::new();
+    let h = app.clone();
+    handler.window_did_resign_key(move |_| {
+        let h2 = h.clone();
+        let _ = h.run_on_main_thread(move || super::on_blur(&h2));
+    });
+    panel.set_event_handler(Some(handler.as_ref()));
+    Ok(())
+}
+
+pub fn is_visible(app: &AppHandle) -> bool {
+    app.get_webview_panel(PANEL)
+        .map(|p| p.is_visible())
+        .unwrap_or(false)
+}
+
+pub fn show(app: &AppHandle) {
+    if let Ok(p) = app.get_webview_panel(PANEL) {
+        p.show_and_make_key();
+    }
+}
+
+pub fn hide(app: &AppHandle) {
+    if let Ok(p) = app.get_webview_panel(PANEL) {
+        p.hide();
+    }
+}
+
+/// モーダルを前面に出すため、アプリを有効化する(パネルは非アクティブ化パネルなので、アプリは非アクティブのことがある)
+pub fn activate_app() {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::NSApplication;
+
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    // macOS 14未満にも有効化の要求がある方を使う
+    #[allow(deprecated)]
+    NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
+}
+
+/// パネルへキーを戻す
+pub fn make_key(app: &AppHandle) {
+    if let Ok(p) = app.get_webview_panel(PANEL) {
+        p.make_key_and_order_front();
+    }
+}

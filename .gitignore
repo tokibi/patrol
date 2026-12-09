@@ -1,6 +1,28 @@
 .DS_Store
-.build/
-build/
+
+# リリース用のzipとチェックサム(scripts/package-release.sh の出力)
 dist/
-DerivedData/
-Patrol.xcodeproj/
+
+# Tauri 版 (Rust ワークスペース、React UI)
+node_modules/
+# Vite の出力は dist-web/(dist/ はリリース用のzip)
+dist-web/
+/target/
+.fallow/
+/src-tauri/gen/
+
+# cargo-mutants の出力
+mutants.out/
+mutants.out.old/
+# サブエージェントの作業用worktree(入れ子の設定ファイルをリンタが拾うため、作業後は削除する)
+.claude/worktrees/
+
+# e2e (Playwright)。SFシンボルの画像(ライセンス)と、実行の出力
+/e2e/.cache/
+/test-results/
+/playwright-report/
+
+# Storybook の出力
+/storybook-static/
+# Storybook が警告やエラーを書き出す(実行したディレクトリに作られる)
+debug-storybook.log
