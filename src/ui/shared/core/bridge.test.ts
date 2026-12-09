@@ -12,9 +12,10 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: tauri.listen }));
 
 type Handler = (event: { payload: ViewState }) => void;
 
-const view = (selectedChannelId: string): ViewState => ({
-  channels: [],
-  selectedChannelId,
+const view = (name: string): ViewState => ({
+  channels: [{ count: 0, id: name, name, selected: true, symbol: "tray.full" }],
+  lastUpdated: null,
+  status: { kind: "ok" },
 });
 
 /** listen の購読を手元で操作できるようにする。unlisten は購読を解除した回数の確認に使う */
@@ -54,8 +55,8 @@ describe("subscribeViewState", () => {
   it("delivers the initial view state, then each state event", async () => {
     const events = fakeEvents();
     tauri.invoke.mockResolvedValue(view("default"));
-    const seen: string[] = [];
-    subscribeViewState((s) => seen.push(s.selectedChannelId));
+    const seen: (string | undefined)[] = [];
+    subscribeViewState((s) => seen.push(s.channels[0]?.name));
     await vi.waitFor(() => expect(seen).toEqual(["default"]));
     events.emit(view("review"));
     expect(seen).toEqual(["default", "review"]);
@@ -67,8 +68,8 @@ describe("subscribeViewState", () => {
     const events = fakeEvents();
     const initial = Promise.withResolvers<ViewState>();
     tauri.invoke.mockReturnValue(initial.promise);
-    const seen: string[] = [];
-    subscribeViewState((s) => seen.push(s.selectedChannelId));
+    const seen: (string | undefined)[] = [];
+    subscribeViewState((s) => seen.push(s.channels[0]?.name));
     await ready();
     events.emit(view("review"));
     initial.resolve(view("default"));
@@ -79,9 +80,9 @@ describe("subscribeViewState", () => {
   it("stops delivering and unlistens after unsubscribe", async () => {
     const events = fakeEvents();
     tauri.invoke.mockResolvedValue(view("default"));
-    const seen: string[] = [];
+    const seen: (string | undefined)[] = [];
     const unsubscribe = subscribeViewState((s) =>
-      seen.push(s.selectedChannelId)
+      seen.push(s.channels[0]?.name)
     );
     await vi.waitFor(() => expect(seen).toEqual(["default"]));
     unsubscribe();

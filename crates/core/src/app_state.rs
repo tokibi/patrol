@@ -17,12 +17,14 @@ use crate::models::{Snapshot, WorkItem};
 use crate::queries::QueryConfig;
 use crate::timeline::{TimelineEntry, TimelineEvent, TimelineEventKind};
 
+/// 取得状態の種類。表示する文言はUI側が持つため、コアは種類だけを保持する
+/// (Swift版の `authError(message:)` は文言を抱えていたが、再ログインの案内文はUIの責務)
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppStatus {
     SettingUp,
     Ok,
     NetworkError,
-    AuthError { message: String },
+    AuthError,
     RateLimited { until: Option<DateTime<Utc>> },
 }
 
@@ -224,29 +226,37 @@ impl AppState {
         let Some(snapshot) = &self.snapshot else {
             return Vec::new();
         };
-        let items_by_query_id: HashMap<QueryId, &Vec<WorkItem>> =
-            first_by_key(&snapshot.queries, |query| query.id)
-                .into_iter()
-                .map(|(id, query)| (id, &query.items))
-                .collect();
+        let items_by_query_id = items_by_query_id(snapshot);
         self.channels
             .iter()
             .filter(|channel| channel.shows_in_menu_bar)
-            .map(|channel| {
-                let unique_item_ids: HashSet<&str> = self
-                    .configs
-                    .iter()
-                    .filter(|config| config.channel_id == channel.id)
-                    .filter_map(|config| items_by_query_id.get(&config.id))
-                    .flat_map(|items| items.iter().map(WorkItem::id))
-                    .collect();
-                BadgeSegment {
-                    channel_id: channel.id,
-                    symbol_name: channel.symbol_name.clone(),
-                    count: unique_item_ids.len(),
-                }
+            .map(|channel| BadgeSegment {
+                channel_id: channel.id,
+                symbol_name: channel.symbol_name.clone(),
+                count: self.unique_item_count(channel.id, &items_by_query_id),
             })
             .collect()
+    }
+
+    /// 指定チャンネルのユニークなアイテム数(バッジと同じ数え方)。スナップショット未取得は0
+    pub fn channel_item_count(&self, channel_id: ChannelId) -> usize {
+        self.snapshot.as_ref().map_or(0, |snapshot| {
+            self.unique_item_count(channel_id, &items_by_query_id(snapshot))
+        })
+    }
+
+    fn unique_item_count(
+        &self,
+        channel_id: ChannelId,
+        items_by_query_id: &HashMap<QueryId, &Vec<WorkItem>>,
+    ) -> usize {
+        self.configs
+            .iter()
+            .filter(|config| config.channel_id == channel_id)
+            .filter_map(|config| items_by_query_id.get(&config.id))
+            .flat_map(|items| items.iter().map(WorkItem::id))
+            .collect::<HashSet<&str>>()
+            .len()
     }
 
     /// CI通知がONのチャンネルに所属するクエリ内にCI失敗PRがあるか(アイコンの警告表示に使う)
@@ -286,6 +296,13 @@ impl AppState {
             self.store.set(Self::COLLAPSED_QUERY_IDS_KEY, &json);
         }
     }
+}
+
+fn items_by_query_id(snapshot: &Snapshot) -> HashMap<QueryId, &Vec<WorkItem>> {
+    first_by_key(&snapshot.queries, |query| query.id)
+        .into_iter()
+        .map(|(id, query)| (id, &query.items))
+        .collect()
 }
 
 /// 「同じ検知」の判定キー(クエリ違いの重複畳みに使う)。GitHubのPR/issue番号は

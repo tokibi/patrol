@@ -3,4 +3,4 @@
 /**
  * ユーザーの操作すべて。UIはこれをコアに渡すだけで、結果の判断はコアが行う。
  */
-export type Action = { "type": "selectChannel", channelId: string, };
+export type Action = { "type": "selectChannel", channelId: string, } | { "type": "refreshNow" } | { "type": "archiveTimeline", channelId: string, };

@@ -8,8 +8,10 @@ mod ipc;
 mod panel;
 mod tray;
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
+use patrol_core::ids::SequentialIdGenerator;
+use patrol_core::kv_store::MemoryStore;
 use patrol_core::Core;
 use tauri::{Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
@@ -41,7 +43,13 @@ fn main() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
-            app.manage(CoreState(Mutex::new(Core::new())));
+            // 暫定: OSのアダプタが結線されるまでの仮の構成(メモリ上の保存先、固定の時計、連番のID)
+            let core = Core::new(
+                Arc::new(MemoryStore::new()),
+                Box::new(Default::default),
+                Box::new(SequentialIdGenerator::new()),
+            );
+            app.manage(CoreState(Mutex::new(core)));
             app.manage(panel::PanelState::default());
 
             tray::build(app)?;

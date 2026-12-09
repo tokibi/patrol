@@ -1,7 +1,17 @@
 import { dispatch, useViewState } from "../../shared/core";
+import type { StatusView } from "../../shared/core";
 import { ChannelList } from "../../widgets/channel-list/channel-list";
 
-/** ステップ1のプレースホルダー。コアからの往復(状態の読み込みと `SelectChannel`)を確かめる */
+/** 取得状態の文言。文言はUIが決め、コアは種類だけを渡す */
+const STATUS_TEXT: Record<StatusView["kind"], string> = {
+  authError: "認証エラー",
+  networkError: "オフライン",
+  ok: "最新",
+  rateLimited: "レート制限中",
+  settingUp: "準備中",
+};
+
+/** ステップ5aのプレースホルダー。コアからの状態の読み込みと `SelectChannel` の往復を確かめる */
 export const ChannelsPage = () => {
   const view = useViewState();
   if (!view) {
@@ -13,8 +23,11 @@ export const ChannelsPage = () => {
       <ChannelList
         channels={view.channels}
         onSelect={(channelId) => dispatch({ type: "selectChannel", channelId })}
-        selectedChannelId={view.selectedChannelId}
       />
+      <p className="text-meta text-ink-muted mt-3">
+        {STATUS_TEXT[view.status.kind]}
+        {view.lastUpdated ? ` ・ ${view.lastUpdated}` : ""}
+      </p>
     </main>
   );
 };

@@ -5,7 +5,8 @@ use async_trait::async_trait;
 
 use super::command_runner::{CommandError, CommandRunner};
 use crate::github::client::TokenSource;
-use crate::github::TokenError;
+use crate::github::{GitHubClientError, TokenError};
+use crate::polling::TokenRefresher;
 
 /// `gh auth token --hostname <host>` で取得したトークンをメモリにのみ保持する(hostname単位)。
 pub struct TokenProvider {
@@ -76,6 +77,18 @@ impl HostTokenSource {
 impl TokenSource for HostTokenSource {
     async fn token(&self) -> Result<String, TokenError> {
         self.provider.token(&self.hostname, false).await
+    }
+}
+
+/// 401を受けたホストのトークンを `gh auth token` から取り直す。
+/// Swift版の `refreshToken: { try await tokenProvider.token(hostname:, forceRefresh: true) }` に相当する
+#[async_trait]
+impl TokenRefresher for TokenProvider {
+    async fn refresh_token(&self, hostname: &str) -> Result<(), GitHubClientError> {
+        self.token(hostname, true)
+            .await
+            .map(|_| ())
+            .map_err(GitHubClientError::Token)
     }
 }
 
@@ -261,5 +274,32 @@ mod tests {
             ["auth", "token", "--hostname", "ghes.example.com"].map(str::to_owned)
         );
         assert_eq!(runner.calls().len(), 1, "キャッシュを使う");
+    }
+
+    #[test]
+    fn refresh_token_bypasses_the_cache_and_stores_the_new_token() {
+        let (runner, provider) = provider(vec![ok("old\n"), ok("new\n")]);
+        assert_eq!(token(&provider).as_deref(), Ok("old"));
+
+        let refreshed = block_on(provider.refresh_token(GitHubHost::DOT_COM_HOSTNAME));
+
+        assert_eq!(refreshed, Ok(()));
+        assert_eq!(runner.calls().len(), 2, "キャッシュがあっても取り直す");
+        assert_eq!(token(&provider).as_deref(), Ok("new"));
+        assert_eq!(
+            runner.calls().len(),
+            2,
+            "取り直したトークンがキャッシュされる"
+        );
+    }
+
+    #[test]
+    fn refresh_token_failure_is_a_token_error() {
+        let (_, provider) = provider(vec![Err(CommandError::ExecutableNotFound)]);
+
+        assert_eq!(
+            block_on(provider.refresh_token(GitHubHost::DOT_COM_HOSTNAME)),
+            Err(GitHubClientError::Token(TokenError::GhNotInstalled))
+        );
     }
 }

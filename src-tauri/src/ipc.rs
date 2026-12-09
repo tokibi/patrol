@@ -29,8 +29,11 @@ pub fn apply(app: &AppHandle, action: Action) -> Result<(), String> {
     app.emit(STATE_EVENT, &view).map_err(|e| e.to_string())?;
     #[cfg(debug_assertions)]
     eprintln!(
-        "[patrol] state emitted: selected={}",
-        view.selected_channel_id
+        "[patrol] state emitted: selected={:?}",
+        view.channels
+            .iter()
+            .find(|channel| channel.selected)
+            .map(|channel| &channel.name)
     );
     Ok(())
 }

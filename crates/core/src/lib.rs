@@ -29,5 +29,5 @@ pub mod timeline;
 mod view_state;
 
 pub use action::Action;
-pub use core::Core;
-pub use view_state::{ChannelView, ViewState};
+pub use core::{polling_service, Core, Effects, MenuBarSegment, MenuBarState, TickInput};
+pub use view_state::{ChannelView, StatusView, ViewState};
