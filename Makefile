@@ -59,5 +59,5 @@ stop-installed:
 	@pkill -f "$(INSTALLED_PATTERN)" 2>/dev/null || true
 	@while pgrep -f "$(INSTALLED_PATTERN)" > /dev/null; do sleep 0.2; done
 
-clean: ## target/ と dist-web/ を削除(Swift 版の build/ と dist/ は触らない)
+clean: ## target/ と dist-web/ を削除(リリース用のzipの dist/ は残す)
 	rm -rf target dist-web

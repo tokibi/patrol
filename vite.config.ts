@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), ...(mode === "e2e" ? [e2eSymbols()] : [])],
   // Tauri が devUrl（src-tauri/tauri.conf.json）として開くため、ポートを固定する
   server: { port: 1420, strictPort: true },
-  // dist/ は Swift 版のリリースの zip の置き場なので、Vite の出力は別のディレクトリにする（Vite は出力先を空にする）
+  // dist/ はリリース用の zip の置き場なので、Vite の出力は別のディレクトリにする（Vite は出力先を空にする）
   build: { outDir: "dist-web", target: "es2022" },
   test: {
     include: ["src/**/*.test.{ts,tsx}"],

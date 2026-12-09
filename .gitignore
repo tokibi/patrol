@@ -1,15 +1,11 @@
 .DS_Store
 
-# Swift版が作っていたディレクトリ。build/ と dist/ には、手元に残っているSwift版のビルドとリリース成果物がある
-.build/
-build/
+# リリース用のzipとチェックサム(scripts/package-release.sh の出力)
 dist/
-DerivedData/
-Patrol.xcodeproj/
 
 # Tauri 版 (Rust ワークスペース、React UI)
 node_modules/
-# Vite の出力は dist-web/(dist/ は Swift 版の成果物)
+# Vite の出力は dist-web/(dist/ はリリース用のzip)
 dist-web/
 /target/
 .fallow/
