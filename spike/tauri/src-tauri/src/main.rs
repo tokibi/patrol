@@ -527,7 +527,6 @@ fn set_tray_label(
     selected: Option<String>,
 ) -> Result<(), String> {
     let tray = app.tray_by_id(TRAY).ok_or("no tray")?;
-    tray.set_title(None::<&str>).map_err(|e| e.to_string())?;
     #[cfg(target_os = "macos")]
     mac::set_status_item_image(&app, png, width_pt, 18.0)?;
     #[cfg(not(target_os = "macos"))]
@@ -535,7 +534,12 @@ fn set_tray_label(
         let image = tauri::image::Image::from_bytes(&png).map_err(|e| e.to_string())?;
         tray.set_icon(Some(image)).map_err(|e| e.to_string())?;
     }
+    // After the image: tray-icon tracks clicks with a view over the button and resizes it to the button
+    // only in its own setters. set_title is one of them, so the wider label stays clickable.
+    tray.set_title(None::<&str>).map_err(|e| e.to_string())?;
     log(&app, format!("tray label: {width_pt:.1}pt wide, {} channel segments", hits.len()));
+    #[cfg(target_os = "macos")]
+    log(&app, format!("tray label: {}", mac::status_item_frames(&app)));
     let state = app.state::<Spike>();
     let mut label = state.tray_label.lock().unwrap();
     label.width_pt = width_pt;

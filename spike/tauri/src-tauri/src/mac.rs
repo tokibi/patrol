@@ -81,3 +81,18 @@ pub fn set_status_item_image(app: &AppHandle, png: Vec<u8>, width_pt: f64, heigh
     .map_err(|e| e.to_string())?
 }
 
+/// For the log: the status item button's width and the widths of the views over it (tray-icon's click
+/// tracking view among them), to confirm the whole label is clickable.
+pub fn status_item_frames(app: &AppHandle) -> String {
+    use objc2::MainThreadMarker;
+    let Some(tray) = app.tray_by_id(crate::TRAY) else { return "no tray".into() };
+    tray.with_inner_tray_icon(|inner| {
+        let Some(item) = inner.ns_status_item() else { return "no status item".to_string() };
+        let Some(mtm) = MainThreadMarker::new() else { return "not on the main thread".to_string() };
+        let Some(button) = item.button(mtm) else { return "no button".to_string() };
+        let subviews: Vec<String> = button.subviews().iter().map(|v| format!("{:.1}", v.frame().size.width)).collect();
+        format!("button {:.1}pt, subviews [{}]", button.frame().size.width, subviews.join(", "))
+    })
+    .unwrap_or_else(|e| e.to_string())
+}
+

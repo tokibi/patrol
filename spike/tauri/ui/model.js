@@ -40,6 +40,48 @@
     return { sidebar, feed, activity, activityVisible };
   }
 
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  const newUUID = () => (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => ((Math.random() * 16) | 0).toString(16))).toUpperCase();
+
+  /** GitHubHost.isValidHostname: lowercase letters, digits, dots and hyphens, optional :port. */
+  function isValidHostname(hostname) {
+    const parts = hostname.split(":");
+    if (parts.length > 2) return false;
+    const host = parts[0];
+    if (!host || !/^[a-z0-9.-]+$/.test(host) || /^[-.]/.test(host) || /[-.]$/.test(host)) return false;
+    if (parts.length === 2) {
+      const port = Number(parts[1]);
+      if (!/^\d+$/.test(parts[1]) || port < 1 || port > 65535) return false;
+    }
+    return true;
+  }
+
+  /** HostStore.load: github.com is always first (only its poll interval is taken from storage); invalid and duplicate hosts are dropped. */
+  function loadHosts(stored) {
+    const dotCom = { id: DOT_COM_HOST_ID, hostname: "github.com", pollInterval: 60 };
+    const saved = (stored ?? []).find((h) => h.id === DOT_COM_HOST_ID);
+    if (saved && typeof saved.pollInterval === "number") dotCom.pollInterval = saved.pollInterval;
+    const seen = new Set([dotCom.hostname]);
+    const extras = [];
+    for (const h of stored ?? []) {
+      if (h.id === DOT_COM_HOST_ID || !isValidHostname(h.hostname) || seen.has(h.hostname)) continue;
+      seen.add(h.hostname);
+      extras.push({ id: h.id, hostname: h.hostname, pollInterval: typeof h.pollInterval === "number" ? h.pollInterval : 60 });
+    }
+    return [dotCom, ...extras];
+  }
+
+  /** Array<QueryConfig>.reassigningChannel: moved queries keep their relative order and land after the destination's last query. */
+  function reassigningChannel(queries, source, destination) {
+    const moved = queries.filter((q) => q.channelID === source).map((q) => ({ ...q, channelID: destination }));
+    if (!moved.length) return queries;
+    const rest = queries.filter((q) => q.channelID !== source);
+    let at = -1;
+    rest.forEach((q, i) => { if (q.channelID === destination) at = i; });
+    rest.splice(at >= 0 ? at + 1 : rest.length, 0, ...moved);
+    return rest;
+  }
+
   function createStore(fixture) {
     const d = fixture.defaults ?? {};
     const channels = fixture["channels.v1"] ?? [];
@@ -52,6 +94,10 @@
     const timeline = (fixture["timeline.v1"] ?? [])
       .filter((e) => e.kind !== "notification" && e.queryID)
       .map((e) => ({ ...e, occurredAtMs: toMs(e.occurredAt) }));
+    // What Patrol keeps in UserDefaults. The editors read and write this copy and the displayed state
+    // (channels / configs above) follows it the same way AppState follows the stores: in memory only, so a
+    // restart returns to the fixture.
+    const persisted = { channels: clone(channels), configs: clone(configs), hosts: loadHosts(fixture["hosts.v1"]) };
     const layout = initialLayout(d);
     const now = typeof fixture.demoNow === "number" ? toMs(fixture.demoNow) : null;
 
@@ -67,8 +113,25 @@
       fixedNow: now,
     };
 
+    const replaceAll = (target, source) => target.splice(0, target.length, ...clone(source));
+
     const api = {
       state,
+      persisted,
+      maxQueries: 10,
+      DOT_COM_HOST_ID,
+      newUUID,
+      isValidHostname,
+      reassigningChannel,
+      /** ChannelConfigStore / QueryConfigStore / HostStore: load returns a copy, save replaces the stored list. */
+      channelStore: { load: () => clone(persisted.channels), save: (list) => { persisted.channels = clone(list); } },
+      queryStore: { load: () => clone(persisted.configs), save: (list) => { persisted.configs = clone(list); } },
+      hostStore: { load: () => loadHosts(persisted.hosts), save: (list) => { persisted.hosts = clone(list); } },
+      /** AppController.reloadChannels: state.channels = channelStore.load() */
+      reloadChannels: () => replaceAll(channels, persisted.channels),
+      /** state.configs = QueryConfigStore().load() */
+      reloadConfigs: () => replaceAll(configs, persisted.configs),
+      setConfigs(list) { persisted.configs = clone(list); replaceAll(configs, list); },
       now: () => state.fixedNow ?? Date.now(),
       effectiveSelectedChannelID() {
         if (state.selectedChannelID && channels.some((c) => c.id === state.selectedChannelID)) return state.selectedChannelID;

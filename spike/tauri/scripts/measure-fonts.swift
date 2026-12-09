@@ -30,8 +30,8 @@ func run() {
         print(row)
     }
     print("two-line wrapped (width 200)")
-    let long = "ノード更新後のネットワーク同期時に自分が保存したファイルをダウンロードし直さないようにする"
-    let longMixed = "feat(room): AI の参加者に、全員の同意を得た間だけデータを送る Worker HTTP"
+    let long = "検索結果の一覧を更新する前に、保存済みのフィルター条件をサーバーから読み直さないようにする"
+    let longMixed = "feat(sync): API の利用者に、全員の承認を得た間だけ通知を送る Worker HTTP"
     for (n, f) in fonts where n.hasPrefix("14 medium") || n.hasPrefix("13 regular") || n.hasPrefix("12 regular") {
         let a = height(long, f, width: 200, lines: 2), b = height(longMixed, f, width: 200, lines: 2), c = height(long, f, width: 2000, lines: 2)
         print(n, "ja2:", a.height, "mixed2:", b.height, "ja-1line:", c.height)

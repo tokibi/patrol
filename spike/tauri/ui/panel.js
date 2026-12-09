@@ -1,10 +1,11 @@
 // The Patrol panel UI (PanelView / SidebarView / FeedView / ItemRows / CheckViews / ActivityView / ChannelBar),
-// reproduced in DOM. Behaviour that has no visible entry point in the panel (settings, editors, drag-reorder,
-// context menus) is not implemented; buttons that lead there render and do nothing.
+// reproduced in DOM. The editors, the dialog and the settings pane they lead to are in editors.js. Drag-reorder and
+// context menus are not implemented; buttons that lead there render and do nothing.
 (function () {
   "use strict";
   const { createStore, Metrics } = window.PatrolModel;
   const { relativeTime, dayBucket } = window.PatrolFormat;
+  const Editors = window.PatrolEditors;
   const tauri = window.__TAURI__ ?? null;
   const invoke = tauri ? tauri.core.invoke : null;
 
@@ -39,8 +40,8 @@
           <span class="ch-icon">${icon}</span>
           <span class="ch-name nowrap">${esc(ch ? ch.name : "不明なチャンネル")}</span>
           <span class="spacer"></span>
-          ${ch ? `<button class="hover-only sb-btn" data-action="noop" title="チャンネル設定">${sf("gearshape", 12)}</button>` : ""}
-          ${ch && canAdd ? `<button class="hover-only sb-btn" data-action="noop" title="このチャンネルにクエリを追加">${sf("plus", 12, "medium")}</button>` : ""}
+          ${ch ? `<button class="hover-only sb-btn" data-action="edit-channel" data-id="${esc(ch.id)}" title="チャンネル設定">${sf("gearshape", 12)}</button>` : ""}
+          ${ch && canAdd ? `<button class="hover-only sb-btn" data-action="add-query" data-id="${esc(ch.id)}" title="このチャンネルにクエリを追加">${sf("plus", 12, "medium")}</button>` : ""}
           <button class="sb-btn sb-chevron ${collapsed ? "shown" : "hover-only"}" data-action="toggle-channel" data-id="${esc(key)}" title="${collapsed ? "クエリを表示" : "クエリを隠す"}">${sf("chevron.left", 10, "semibold")}</button>
         </div>`;
       const queries = collapsed ? "" : `<div class="group-queries"><div class="rail"></div>${group.configs.map((config) => {
@@ -51,7 +52,7 @@
             <span class="name ellipsis" title="${esc(config.name)}">${esc(config.name)}</span>
             ${issue ? `<span class="host-issue" title="${esc(issue)}">${sf("exclamationmark.triangle", 10)}</span>` : ""}
             <span class="spacer" style="min-width:4px"></span>
-            <button class="hover-only sb-btn" data-action="noop" title="クエリ設定">${sf("gearshape", 12)}</button>
+            <button class="hover-only sb-btn" data-action="edit-query" data-id="${esc(config.id)}" title="クエリ設定">${sf("gearshape", 12)}</button>
             ${count > 0 ? `<span class="count f-strong tnum">${count}</span>` : ""}
           </div>`;
       }).join("")}</div>`;
@@ -398,6 +399,7 @@
     root.setProperty("--activity-w", `${s.activityW}px`);
     root.setProperty("--activity-extra", s.activityVisible ? `${1 + s.activityW}px` : "0px");
     const w = derivedPanelWidth();
+    window.PatrolEditors?.placeDialog();
     const key = `${w}x${Metrics.contentHeight}`;
     if (invoke && key !== lastSize) {
       lastSize = key;
@@ -479,7 +481,13 @@
         if (!state.collapsedChannels.delete(id)) state.collapsedChannels.add(id);
         renderSidebar();
         break;
+      case "add-channel": Editors.addChannel(); break;
+      case "edit-channel": e.stopPropagation(); Editors.openChannelEditor(id); break;
+      case "add-query": e.stopPropagation(); Editors.addQuery(id); break;
+      case "edit-query": e.stopPropagation(); Editors.openQueryEditor(id); break;
+      case "toggle-settings": setScreen(state.screen === "settings" ? "main" : "settings"); break;
       case "jump-query": {
+        if (state.screen !== "main") setScreen("main");
         if (t.dataset.channel !== store.effectiveSelectedChannelID() && state.channels.some((c) => c.id === t.dataset.channel)) {
           store.setSelectedChannel(t.dataset.channel);
           renderAll();
@@ -516,6 +524,42 @@
     }
   }
 
+  // ------------------------------------------------------------------ settings screen (PanelView.screen)
+  /** `screen == .settings` replaces the card's feed and activity with the settings pane; the sidebar stays. */
+  function setScreen(next) {
+    const { state } = store;
+    if (state.screen === next) return;
+    state.screen = next;
+    const settings = next === "settings";
+    document.querySelector(".card").classList.toggle("settings", settings);
+    $("settings-pane").hidden = !settings;
+    $("nav-settings").classList.toggle("selected", settings);
+    if (settings) {
+      const form = Editors.renderSettings();
+      attachThumb(form);
+    } else {
+      // FeedView is rebuilt when the card returns: expanded check lists and scroll positions are gone
+      state.expandedChecks.clear();
+      renderAll();
+      $("feed-scroll").scrollTop = 0; $("act-scroll").scrollTop = 0;
+    }
+  }
+
+  // ------------------------------------------------------------------ keys
+  /** cancelAction: Esc closes the dialog, cancels adding a host, or leaves the settings pane, before it reaches the panel. */
+  function onKey(e) {
+    if (e.key === "Escape") {
+      if (Editors.handleKey(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+      if (store.state.screen === "settings" && !Editors.hasDialog()) {
+        e.stopImmediatePropagation(); e.preventDefault();
+        const cancel = $("settings-pane").querySelector("[data-cancel]");
+        if (cancel) cancel.click(); else setScreen("main");
+      }
+    } else if (e.key === "Enter") {
+      if (Editors.handleKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }
+  }
+
   // ------------------------------------------------------------------ boot
   function renderChrome() { renderFeedHeader(); renderActivity(); snapText(); pushOut(); }
   function renderAll() { renderSidebar(); renderFeedHeader(); renderFeedBody(); renderActivity(); applyLayout(); snapText(); truncateMiddle(); pushOut(); }
@@ -532,28 +576,50 @@
   // the SwiftUI ScrollViews get. The native bars are hidden in CSS; this draws an overlay thumb that shows
   // while scrolling and fades out, like NSScroller's overlay style.
   function overlayScrollbars() {
-    for (const el of document.querySelectorAll("#panel .scroll, #panel .sb-scroll")) {
-      const host = el.parentElement;
-      if (getComputedStyle(host).position === "static") host.style.position = "relative";
-      const thumb = document.createElement("div");
-      thumb.className = "overlay-thumb";
-      host.appendChild(thumb);
-      let timer;
-      el.addEventListener("scroll", () => {
-        const { scrollTop, scrollHeight, clientHeight } = el;
-        if (scrollHeight <= clientHeight) return;
-        const h = Math.max(18, (clientHeight * clientHeight) / scrollHeight - 4);
-        const top = el.offsetTop + 2 + ((clientHeight - 4 - h) * scrollTop) / (scrollHeight - clientHeight);
-        thumb.style.height = `${h}px`;
-        thumb.style.top = `${top}px`;
-        thumb.classList.add("on");
-        clearTimeout(timer);
-        timer = setTimeout(() => thumb.classList.remove("on"), 700);
-      }, { passive: true });
-    }
+    for (const el of document.querySelectorAll("#panel .scroll, #panel .sb-scroll")) attachThumb(el);
+  }
+  function attachThumb(el) {
+    const host = el.parentElement;
+    if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    const thumb = document.createElement("div");
+    thumb.className = "overlay-thumb";
+    host.appendChild(thumb);
+    let timer;
+    el.addEventListener("scroll", () => {
+      const { scrollTop, scrollHeight, clientHeight } = el;
+      if (el._quiet || scrollHeight <= clientHeight) return;
+      const h = Math.max(18, (clientHeight * clientHeight) / scrollHeight - 4);
+      const top = el.offsetTop + 2 + ((clientHeight - 4 - h) * scrollTop) / (scrollHeight - clientHeight);
+      thumb.style.height = `${h}px`;
+      thumb.style.top = `${top}px`;
+      thumb.classList.add("on");
+      clearTimeout(timer);
+      timer = setTimeout(() => thumb.classList.remove("on"), 700);
+    }, { passive: true });
   }
 
   // The tray shows Patrol's menu bar label, and a click on a channel's part selects that channel.
+  let menuBarKey = "", menuBarSeq = 0;
+  /** Draws the label and hands it to the tray. Called again whenever a channel or a query's channel changes
+   *  (AppState.badgeSegments / hasCIFailure are derived from them); an unchanged label is not pushed again. */
+  async function pushMenuBar() {
+    const tauri = window.__TAURI__;
+    if (!tauri) return;
+    const selected = store.effectiveSelectedChannelID();
+    const key = JSON.stringify([store.hasCIFailure(), store.badgeSegments(), selected]);
+    if (key === menuBarKey) return;
+    menuBarKey = key;
+    const seq = ++menuBarSeq;
+    try {
+      const label = await window.renderMenuBarLabel(store);
+      if (seq !== menuBarSeq) return; // a newer label is on its way
+      await tauri.core.invoke("set_tray_label", { ...label, selected });
+      tauri.core.invoke("ui_log", { msg: `menu bar font: ${label.font}` });
+    } catch (err) {
+      tauri.core.invoke("ui_log", { msg: `menu bar label failed: ${err}` });
+    }
+  }
+
   async function syncMenuBar() {
     const tauri = window.__TAURI__;
     if (!tauri) return;
@@ -563,13 +629,7 @@
       tauri.core.invoke("set_selected_channel", { id: store.effectiveSelectedChannelID() });
     };
     tauri.event.listen("select-channel", ({ payload: id }) => { select(id); renderAll(); });
-    try {
-      const label = await window.renderMenuBarLabel(store);
-      await tauri.core.invoke("set_tray_label", { ...label, selected: store.effectiveSelectedChannelID() });
-      tauri.core.invoke("ui_log", { msg: `menu bar font: ${label.font}` });
-    } catch (err) {
-      tauri.core.invoke("ui_log", { msg: `menu bar label failed: ${err}` });
-    }
+    await pushMenuBar();
   }
 
   async function boot() {
@@ -582,13 +642,30 @@
     if (params.get("channel")) store.setSelectedChannel(params.get("channel"));
     if (params.get("expand")) params.get("expand").split(",").forEach((id) => store.state.expandedChecks.add(id));
     if (params.get("tab")) store.state.tab = params.get("tab");
+    Editors.init({
+      store, sf, attachThumb,
+      redraw: () => { renderAll(); pushMenuBar(); },
+      afterChannelsChanged: () => { renderAll(); pushMenuBar(); },
+    });
     $("panel").addEventListener("click", onClick);
+    document.addEventListener("keydown", onKey);
     bindHandle($("gutter"), resizers.sidebar);
     bindHandle($("divider-handle"), resizers.activity);
     bindHandle($("edge-l"), resizers.feed, -1);
     bindHandle($("edge-r"), resizers.feed, 1);
     renderAll();
     overlayScrollbars();
+    // Debug entry points for the capture tools (PATROL_SPIKE_PARAMS / the query string): open an editor or the
+    // settings pane at launch, the way Patrol's DEBUG notifications do (editChannel / editQuery).
+    const byName = (list, name) => list.find((x) => x.name === name)?.id;
+    if (params.get("open")) {
+      const [kind, ...rest] = params.get("open").split(":"), name = rest.join(":");
+      if (kind === "ch") Editors.openChannelEditor(byName(store.state.channels, name));
+      if (kind === "q") Editors.openQueryEditor(byName(store.state.configs, name));
+      if (kind === "settings") setScreen("settings");
+      if (kind === "newch") Editors.addChannel();
+      if (kind === "newq") Editors.addQuery(byName(store.state.channels, name));
+    }
     // The page lays out once at the configured window size, before resize_panel fits the window to the
     // panel: measure-dependent passes run again whenever the viewport changes.
     window.addEventListener("resize", () => { snapText(); truncateMiddle(); pushOut(); });

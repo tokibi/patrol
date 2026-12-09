@@ -20,5 +20,5 @@ serde_json = "1"
 tauri-nspanel = "2.1"
 # The same versions tray-icon uses, to set the status item image at its real point size.
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3.2", features = ["NSImage", "NSStatusItem", "NSStatusBarButton", "NSButton", "NSControl", "NSView", "NSResponder"] }
+objc2-app-kit = { version = "0.3.2", features = ["NSImage", "NSStatusItem", "NSStatusBarButton", "NSButton", "NSControl", "NSView", "NSResponder", "objc2-core-foundation"] }
 objc2-foundation = { version = "0.3.2", features = ["NSData", "NSGeometry"] }

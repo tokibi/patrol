@@ -1,0 +1,134 @@
+/* The editors' screens: the in-panel dialog (PanelView.dialog), SwiftUI's grouped Form and the AppKit controls it
+   draws on macOS (pop-up button, switch, bordered button, borderless text field), the settings pane.
+   Values are measured from the app's own SwiftUI views rendered on a real Mac (light and dark), not guessed. */
+
+:root {
+  --label: rgba(var(--ink), 0.8471);          /* Color.primary (labelColor) */
+  --card-fill: rgba(var(--ink), 0.04);
+  --row-sep: rgba(var(--ink), 0.053);
+  --accent: #007aff;
+  --ctl-fill: rgba(var(--ink), 0.08);          /* pop-up badge, bordered buttons */
+  --pal-sel: rgb(194, 209, 245);               /* Color.accentColor.opacity(0.25) over the card, as rendered */
+}
+
+@supports (color: -apple-system-control-accent) { :root { --accent: -apple-system-control-accent; } }
+
+@media (prefers-color-scheme: dark) { :root { --pal-sel: rgb(39, 56, 91); } }
+
+/* ---- modal dialog */
+.dlg-layer { position: absolute; inset: 0; z-index: 3; animation: dlg-in 150ms ease-out; }
+.dlg-layer.out { animation: dlg-out 150ms ease-out forwards; pointer-events: none; }
+@keyframes dlg-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes dlg-out { to { opacity: 0; transform: scale(0.97); } }
+.dlg-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.25); }
+.dlg {
+  position: absolute; width: 480px; background: var(--panel-bg); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.dlg::after { content: ""; position: absolute; inset: 0; border-radius: 10px; border: 1px solid var(--separator); pointer-events: none; }
+.dlg-head { height: 40px; display: flex; align-items: center; padding: 0 10px 0 16px; }
+.dlg-head .f-heading { color: var(--text-2); }
+.dlg-hr { height: 1px; background: var(--separator); }
+.dlg-body { position: relative; overflow: hidden; border-radius: 0 0 10px 10px; }
+.qeditor, .ceditor { height: 100%; display: flex; flex-direction: column; position: relative; }
+.notfound { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 16px; color: var(--text-2); }
+
+/* ---- grouped Form */
+.form { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; padding: 20px 20px 12px; font-size: 13px; line-height: 16px; color: var(--label); }
+.form::-webkit-scrollbar { display: none; }
+.fsec { display: block; }
+.fsec.empty-foot { padding-bottom: 8px; } /* Section { } footer: { if !useForm { ... } } still reserves the footer's spacing */
+.fsec + .fsec { margin-top: 20px; }
+.fcard { background: var(--card-fill); border-radius: 10px; padding: 0 10px; }
+.frow { position: relative; display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.frow + .frow { margin-top: 1px; }
+.frow + .frow::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: var(--row-sep); }
+.frow:has(> .pop:not(.bordered)) { min-height: 38px; }  /* 37.5 in SwiftUI; the pixel grid alternates 38 / 37 */
+.frow:has(> .pop:not(.bordered)) + .frow:has(> .pop:not(.bordered)) { min-height: 37px; }
+.frow:has(> .pop:not(.bordered)) > .flabel { position: relative; top: -1px; }
+.frow.top { align-items: flex-start; padding: 10px 0; gap: 20px; }
+.flabel { flex: none; white-space: nowrap; }
+.fhead { display: flex; align-items: center; padding: 0 10px; min-height: 36px; font-weight: 600; color: var(--label); }
+.ffoot { padding: 10px 10px 0; font-size: 10px; line-height: 13px; color: var(--text-2); }
+.fhint.caution { color: var(--caution); margin-top: 2px; }
+.mode-link { font-weight: 600; cursor: default; }
+.mode-link:hover { text-decoration: underline; cursor: pointer; }
+
+/* borderless text field */
+.ftext { flex: 1 1 0; min-width: 0; border: 0; outline: 0; background: none; padding: 0; margin: 0; text-align: right; font: inherit; color: inherit; -webkit-user-select: text; user-select: text; cursor: text; caret-color: var(--accent); }
+.ftext::placeholder { color: rgba(var(--ink), 0.5); }
+.ftext.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; }
+.ftext, .ftext::placeholder { text-autospace: normal; }
+.ftext.left { text-align: left; }
+
+/* pop-up button (Picker) */
+.pop { margin-left: auto; margin-right: 3px; display: flex; align-items: center; gap: 12px; font: inherit; color: inherit; }
+.pop .bub { width: 20px; height: 20px; border-radius: 50%; background: var(--ctl-fill); display: flex; align-items: center; justify-content: center; flex: none; }
+.pop.open .bub { background: rgba(var(--ink), 0.14); }
+.pop.bordered { margin-left: 0; margin-right: 0; height: 24px; padding: 0 9px 0 12px; border-radius: 7px; background: var(--ctl-fill); gap: 21px; }
+.pop.bordered .v { display: grid; text-align: left; }
+.pop.bordered .v > * { grid-area: 1 / 1; }
+.pop.bordered .v > .sz { visibility: hidden; }
+.pop.bordered .bub { background: none; width: 8px; border-radius: 0; }
+
+/* switch (Toggle) */
+.sw { margin-left: auto; width: 36px; height: 16px; border-radius: 8px; background: rgba(var(--ink), 0.16); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; left: 1px; top: 1px; width: 22px; height: 14px; border-radius: 7px; background: #fff; box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.25); }
+.sw.on { background: var(--accent); }
+.sw.on::after { left: 13px; }
+
+/* bordered push button; default = accent */
+.pbtn { height: 24px; padding: 0 11px; border-radius: 7px; background: var(--ctl-fill); font-size: 13px; line-height: 16px; color: var(--label); white-space: nowrap; flex: none; }
+.pbtn:active { background: rgba(var(--ink), 0.14); }
+.pbtn.default { background: var(--accent); color: #fff; }
+.pbtn:disabled { opacity: 0.4; }
+
+/* DestructiveButtonLabel */
+.dbtn { display: flex; align-items: center; flex: none; }
+.dlabel { display: inline-block; font-size: 13px; line-height: 16px; color: var(--critical); padding: 3px 8px; border-radius: 999px; }
+.dlabel.emph { color: var(--critical-strong); background: rgba(219, 112, 112, 0.10); }
+.dbtn:disabled { opacity: 0.4; }
+
+/* symbol palette */
+.palette { display: grid; grid-template-columns: repeat(8, 30px); gap: 4px; justify-items: center; }
+.pal { width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: rgba(var(--ink), 0.5); }
+.pal .sf { position: relative; top: -1px; }
+.pal.sel { background: var(--pal-sel); }
+
+/* footers */
+.dfoot { font-size: 13px; line-height: 16px; flex: none; display: flex; align-items: center; gap: 8px; padding: 12px; }
+.dest-note { white-space: nowrap; flex: none; font-size: 13px; line-height: 16px; color: var(--text-2); padding-left: 8px; }
+.chip-box { flex: none; padding: 0 20px; }
+.qchip { padding: 6px 8px; border-radius: 4px; background: var(--chip); font: 11px/14px ui-monospace, "SF Mono", Menlo, monospace; color: var(--text-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.chip-box[hidden] { display: none; }
+
+/* ---- NSMenu of a pop-up button */
+.nsmenu {
+  position: absolute; z-index: 9; min-width: 120px; padding: 5px; border-radius: 10px;
+  background: rgba(246, 246, 246, 0.78); backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 8px 24px rgba(0, 0, 0, 0.25);
+  font-size: 13px; line-height: 16px; color: rgba(0, 0, 0, 0.85);
+}
+@media (prefers-color-scheme: dark) { .nsmenu { background: rgba(48, 48, 48, 0.78); color: rgba(255, 255, 255, 0.85); box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.18), 0 8px 24px rgba(0, 0, 0, 0.5); } }
+.nsmenu .mi { height: 24px; padding: 0 12px 0 8px; display: flex; align-items: center; border-radius: 6px; white-space: nowrap; }
+.nsmenu .chk { width: 18px; flex: none; }
+.nsmenu .mi.hl { background: var(--accent); color: #fff; }
+
+/* ---- settings pane (PanelView.settingsPane + GeneralSettingsView) */
+.card.settings > .feed-col, .card.settings > .pane-divider, .card.settings > .activity-col { display: none; }
+.settings-pane { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.settings-pane[hidden] { display: none; }
+.settings-head { height: 38px; flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 14px 6px 8px; }
+.settings-head .gear { color: var(--text-2); display: flex; }
+.settings-form { align-self: center; width: 560px; max-width: 100%; padding-top: 20px; }
+.nav-row.selected { background: rgba(var(--ink), 0.0763); }
+.host-title .hostname { font-size: 13px; font-weight: 600; }
+.host-title .cap3 { font-size: 10px; line-height: 12px; color: var(--text-3); }
+.frow.indent { padding-left: 16px; color: var(--text-2); }
+.trash { color: var(--text-2); display: flex; }
+.addhost { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
+.recorder { margin-left: auto; width: 132px; height: 26px; border-radius: 13px; border: 1px solid rgba(var(--ink), 0.07); background: var(--panel-bg); display: flex; align-items: center; justify-content: center; color: rgba(var(--ink), 0.5); }
+.settings-form { --card-fill: rgba(var(--ink), 0.031); --row-sep: rgba(var(--ink), 0.05); }
+.frow:has(> .pbtn), .frow:has(> .recorder) { min-height: 40px; }
+.frow.addrow { min-height: 44px; }
+.recorder { margin-top: -4px; }

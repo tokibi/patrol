@@ -61,6 +61,10 @@ add(["plus", "archivebox", "xmark"], 12, .medium)
 // Font.sectionChevron (11 semibold), Font.channelChevron / linkOutGlyph (10 semibold)
 add(["chevron.right"], 11, .semibold)
 add(["chevron.left", "arrow.up.right"], 10, .semibold)
+// Editors (PanelView dialogs, SettingsView): dialog close button and settings back button (Font.inlineIcon), host delete
+// (system 12), "ホストを追加" label icon (body 13). The palette picker's symbols are the 13 regular channelSymbols above.
+add(["xmark", "chevron.left", "trash"], 12)
+add(["plus"], 13)
 // SidebarQueryRow host issue icon (10 regular)
 add(["exclamationmark.triangle"], 10)
 // Font.summaryGlyph (9 medium): check summary
