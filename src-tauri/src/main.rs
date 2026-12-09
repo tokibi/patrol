@@ -10,6 +10,7 @@ mod debug;
 mod file_store;
 mod http_transport;
 mod ipc;
+mod login_path;
 mod menu_bar_label;
 mod notification;
 mod panel;
@@ -84,11 +85,18 @@ fn main() {
                 eprintln!("[patrol] ショートカット {SHORTCUT} を登録できない: {e}");
             }
 
+            // ログインシェルのPATHを裏で解決する。`gh` を起動するランナーが完了を待つので、最初のtickも正しいPATHで動く
+            let login_path = Arc::new(login_path::LoginPath::from_env());
+            app.manage(login_path.clone());
+            let resolving = login_path.clone();
+            tauri::async_runtime::spawn(async move {
+                resolving.get().await;
+            });
             let transport = http_transport::ReqwestTransport::new()
                 .map_err(|error| format!("HTTPクライアントを作れない: {error:?}"))?;
             let service = polling_service(
                 Arc::new(transport),
-                Arc::new(command_runner::ProcessCommandRunner),
+                Arc::new(command_runner::ProcessCommandRunner::new(login_path)),
                 system_clock(),
             );
             tauri::async_runtime::spawn(polling_loop::run(

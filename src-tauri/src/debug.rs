@@ -3,7 +3,8 @@
 //! - `PATROL_DISPATCH_ON_LAUNCH=<channelId>`: 起動の約3秒後に `SelectChannel` を1回 dispatch する(UIが `state` イベントを受けて描画し直すことの確認用)
 //! - `PATROL_REFRESH_ON_LAUNCH=<秒>`: 起動の指定秒後に `RefreshNow` を1回 dispatch する(初回のtickの後に、間隔を待たず2回目のtickが走ることの確認用)
 //! - `PATROL_NOTIFY_ON_LAUNCH=<url>`: 起動の約3秒後に、`<url>` を開く通知を1件出す(クリックでURLが開くことの確認用)
-//! - `PATROL_PROBE_COMMAND=<name>`: 起動時に、このアプリが見るPATHと、`ProcessCommandRunner` で `<name> --version` を実行した結果を出す
+//! - `PATROL_PROBE_COMMAND=<name>`: 起動時に、このアプリが継承したPATHと、`ProcessCommandRunner`(ログインシェルのPATHを渡す)で `<name> --version` を実行した結果を出す
+use std::sync::Arc;
 use std::time::Duration;
 
 use patrol_core::auth::CommandRunner as _;
@@ -13,6 +14,7 @@ use patrol_core::Action;
 use tauri::{AppHandle, Manager};
 
 use crate::command_runner::ProcessCommandRunner;
+use crate::login_path::LoginPath;
 use crate::notification::NotificationPresenter;
 use crate::{ipc, panel};
 
@@ -45,9 +47,10 @@ pub fn run_launch_hooks(app: &AppHandle) {
         });
     }
     if let Ok(command) = std::env::var("PATROL_PROBE_COMMAND") {
+        let runner = ProcessCommandRunner::new(app.state::<Arc<LoginPath>>().inner().clone());
         tauri::async_runtime::spawn(async move {
             let path = std::env::var("PATH").unwrap_or_default();
-            let result = ProcessCommandRunner.run(&command, &["--version"]).await;
+            let result = runner.run(&command, &["--version"]).await;
             eprintln!("[patrol] PATROL_PROBE_COMMAND: PATH={path}");
             eprintln!("[patrol] PATROL_PROBE_COMMAND: {command} --version -> {result:?}");
         });

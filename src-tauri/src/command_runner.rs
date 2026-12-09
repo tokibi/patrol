@@ -1,31 +1,53 @@
 //! `CommandRunner` のプロセス実装。Swift版の `ProcessCommandRunner` と同じ規則で外部コマンドを実行する。
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use patrol_core::auth::{CommandError, CommandRunner};
 
-pub struct ProcessCommandRunner;
+use crate::login_path::LoginPath;
+
+/// 子プロセスには、ログインシェルのPATH(`LoginPath`)を `PATH` として渡す。解決できなかった場合は継承したPATHのまま。
+/// アプリ自身の環境変数は変えない(`set_var` は安全でなく、他のスレッドから見えるため)
+pub struct ProcessCommandRunner {
+    path: Arc<LoginPath>,
+}
+
+impl ProcessCommandRunner {
+    pub fn new(path: Arc<LoginPath>) -> Self {
+        Self { path }
+    }
+}
 
 #[async_trait]
 impl CommandRunner for ProcessCommandRunner {
     async fn run(&self, executable: &str, arguments: &[&str]) -> Result<String, CommandError> {
         // 生成から終了待ちまでをブロッキングのスレッド内に閉じる(Swift版のTask.detachedと同じ)
+        // 解決の完了を待つ(上限は `LoginPath` のタイムアウト)ので、最初の `gh auth token` から正しいPATHで動く
+        let path = self.path.get().await.map(str::to_owned);
         let executable = executable.to_owned();
         let arguments: Vec<String> = arguments
             .iter()
             .map(|&argument| argument.to_owned())
             .collect();
-        tokio::task::spawn_blocking(move || run_blocking(&executable, &arguments))
+        tokio::task::spawn_blocking(move || run_blocking(&executable, &arguments, path.as_deref()))
             .await
             .unwrap_or(Err(CommandError::ExecutableNotFound))
     }
 }
 
-fn run_blocking(executable: &str, arguments: &[String]) -> Result<String, CommandError> {
+fn run_blocking(
+    executable: &str,
+    arguments: &[String],
+    path: Option<&str>,
+) -> Result<String, CommandError> {
     // PATHの解決をenvに任せるため、実行ファイルが存在しない場合はenvが127で終了する
-    let child = Command::new("/usr/bin/env")
-        .arg(executable)
-        .args(arguments)
+    let mut command = Command::new("/usr/bin/env");
+    command.arg(executable).args(arguments);
+    if let Some(path) = path {
+        command.env("PATH", path);
+    }
+    let child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -65,15 +87,40 @@ fn exit_code(status: &std::process::ExitStatus) -> i32 {
 mod tests {
     use super::*;
 
+    /// 継承したPATHのまま動くランナー
+    fn inherited() -> ProcessCommandRunner {
+        ProcessCommandRunner::new(Arc::new(LoginPath::fixed(None)))
+    }
+
+    #[tokio::test]
+    async fn the_resolved_path_is_passed_to_the_child_and_used_to_find_the_executable() {
+        let directory = tempfile::tempdir().unwrap();
+        let tool = directory.path().join("patrol-test-tool");
+        std::fs::write(&tool, "#!/bin/sh\necho \"tool:$PATH\"\n").unwrap();
+        std::fs::set_permissions(&tool, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .unwrap();
+        let path = format!("{}:/usr/bin:/bin", directory.path().display());
+        let runner = ProcessCommandRunner::new(Arc::new(LoginPath::fixed(Some(path.clone()))));
+
+        let output = runner.run("patrol-test-tool", &[]).await.unwrap();
+
+        assert_eq!(output, format!("tool:{path}\n"));
+        // 継承したPATHのままのランナーには見つからない
+        assert_eq!(
+            inherited().run("patrol-test-tool", &[]).await,
+            Err(CommandError::ExecutableNotFound)
+        );
+    }
+
     #[tokio::test]
     async fn captures_stdout_of_real_process() {
-        let output = ProcessCommandRunner.run("echo", &["hello"]).await.unwrap();
+        let output = inherited().run("echo", &["hello"]).await.unwrap();
         assert_eq!(output, "hello\n");
     }
 
     #[tokio::test]
     async fn missing_executable_throws_executable_not_found() {
-        let result = ProcessCommandRunner
+        let result = inherited()
             .run("definitely-not-a-real-command-xyz", &[])
             .await;
         assert_eq!(result, Err(CommandError::ExecutableNotFound));
@@ -81,7 +128,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_non_zero_exit_carries_its_code_and_trimmed_stderr() {
-        let result = ProcessCommandRunner
+        let result = inherited()
             .run("sh", &["-c", "printf '  boom \\n\\n' >&2; exit 3"])
             .await;
         assert_eq!(
@@ -95,7 +142,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_executable_that_exits_127_is_treated_as_not_found() {
-        let result = ProcessCommandRunner.run("sh", &["-c", "exit 127"]).await;
+        let result = inherited().run("sh", &["-c", "exit 127"]).await;
         assert_eq!(result, Err(CommandError::ExecutableNotFound));
     }
 
@@ -103,11 +150,11 @@ mod tests {
     async fn output_larger_than_the_pipe_buffer_does_not_deadlock() {
         // パイプバッファ(通常64KiB)を超える量を、stdoutとstderrの両方へ書く
         let script = "yes x | head -c 300000; yes y | head -c 300000 >&2";
-        let output = ProcessCommandRunner.run("sh", &["-c", script]).await;
+        let output = inherited().run("sh", &["-c", script]).await;
         assert_eq!(output.unwrap().len(), 300_000);
 
         let failing = "yes y | head -c 300000 >&2; exit 1";
-        let result = ProcessCommandRunner.run("sh", &["-c", failing]).await;
+        let result = inherited().run("sh", &["-c", failing]).await;
         let Err(CommandError::Failed { exit_code, stderr }) = result else {
             panic!("Failedになるはず");
         };
@@ -118,7 +165,7 @@ mod tests {
     #[tokio::test]
     async fn arguments_are_passed_through_env_without_a_shell() {
         // 引数はシェルを通らない(空白・クォート・$を含んでもそのまま渡る)
-        let output = ProcessCommandRunner
+        let output = inherited()
             .run("printf", &["%s|", "a b", "$HOME", "'q'"])
             .await
             .unwrap();
