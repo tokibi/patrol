@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dispatch, subscribeViewState } from "./bridge";
 import type { ViewState } from "./generated/ViewState";
+import type { ViewStateUpdate } from "./generated/ViewStateUpdate";
 
 const tauri = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -10,7 +11,7 @@ const tauri = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/core", () => ({ invoke: tauri.invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: tauri.listen }));
 
-type Handler = (event: { payload: ViewState }) => void;
+type Handler = (event: { payload: ViewStateUpdate }) => void;
 
 const view = (name: string): ViewState => ({
   dialog: null,
@@ -53,6 +54,12 @@ const view = (name: string): ViewState => ({
   status: { kind: "ok" },
 });
 
+/** シェルが版番号を付けて流す更新 */
+const update = (revision: number, name: string): ViewStateUpdate => ({
+  revision,
+  view: view(name),
+});
+
 /** listen の購読を手元で操作できるようにする。unlisten は購読を解除した回数の確認に使う */
 const fakeEvents = () => {
   const unlisten = vi.fn();
@@ -61,7 +68,7 @@ const fakeEvents = () => {
     handlers.push(handler);
     return Promise.resolve(unlisten);
   });
-  const emit = (payload: ViewState) => {
+  const emit = (payload: ViewStateUpdate) => {
     for (const handler of handlers) {
       handler({ payload });
     }
@@ -89,46 +96,81 @@ describe("subscribeViewState", () => {
 
   it("delivers the initial view state, then each state event", async () => {
     const events = fakeEvents();
-    tauri.invoke.mockResolvedValue(view("default"));
+    tauri.invoke.mockResolvedValue(update(1, "default"));
     const seen: (string | undefined)[] = [];
     subscribeViewState((s) => seen.push(s.sidebar.groups[0]?.channel?.name));
     await vi.waitFor(() => expect(seen).toEqual(["default"]));
-    events.emit(view("review"));
+    events.emit(update(2, "review"));
     expect(seen).toEqual(["default", "review"]);
     expect(tauri.listen).toHaveBeenCalledWith("state", expect.any(Function));
     expect(tauri.invoke).toHaveBeenCalledWith("view_state");
   });
 
-  it("drops a stale initial response that arrives after an event", async () => {
+  it("drops an initial response that is older than an event it already saw", async () => {
     const events = fakeEvents();
-    const initial = Promise.withResolvers<ViewState>();
+    const initial = Promise.withResolvers<ViewStateUpdate>();
     tauri.invoke.mockReturnValue(initial.promise);
     const seen: (string | undefined)[] = [];
     subscribeViewState((s) => seen.push(s.sidebar.groups[0]?.channel?.name));
     await ready();
-    events.emit(view("review"));
-    initial.resolve(view("default"));
+    events.emit(update(2, "review"));
+    initial.resolve(update(1, "default"));
     await initial.promise;
     expect(seen).toEqual(["review"]);
   });
 
+  it("keeps an initial response that is newer than an event it already saw", async () => {
+    const events = fakeEvents();
+    const initial = Promise.withResolvers<ViewStateUpdate>();
+    tauri.invoke.mockReturnValue(initial.promise);
+    const seen: (string | undefined)[] = [];
+    subscribeViewState((s) => seen.push(s.sidebar.groups[0]?.channel?.name));
+    await ready();
+    events.emit(update(2, "review"));
+    initial.resolve(update(3, "latest"));
+    await vi.waitFor(() => expect(seen).toEqual(["review", "latest"]));
+  });
+
+  it("drops an event that arrives after a newer one", async () => {
+    const events = fakeEvents();
+    tauri.invoke.mockResolvedValue(update(1, "default"));
+    const seen: (string | undefined)[] = [];
+    subscribeViewState((s) => seen.push(s.sidebar.groups[0]?.channel?.name));
+    await vi.waitFor(() => expect(seen).toEqual(["default"]));
+    // 別のスレッドが流した2つの更新が、逆の順で届く
+    events.emit(update(3, "newest"));
+    events.emit(update(2, "older"));
+    expect(seen).toEqual(["default", "newest"]);
+  });
+
+  it("drops a repeated revision", async () => {
+    const events = fakeEvents();
+    tauri.invoke.mockResolvedValue(update(1, "default"));
+    const seen: (string | undefined)[] = [];
+    subscribeViewState((s) => seen.push(s.sidebar.groups[0]?.channel?.name));
+    await vi.waitFor(() => expect(seen).toEqual(["default"]));
+    events.emit(update(2, "review"));
+    events.emit(update(2, "review"));
+    expect(seen).toEqual(["default", "review"]);
+  });
+
   it("stops delivering and unlistens after unsubscribe", async () => {
     const events = fakeEvents();
-    tauri.invoke.mockResolvedValue(view("default"));
+    tauri.invoke.mockResolvedValue(update(1, "default"));
     const seen: (string | undefined)[] = [];
     const unsubscribe = subscribeViewState((s) =>
       seen.push(s.sidebar.groups[0]?.channel?.name)
     );
     await vi.waitFor(() => expect(seen).toEqual(["default"]));
     unsubscribe();
-    events.emit(view("review"));
+    events.emit(update(2, "review"));
     expect(seen).toEqual(["default"]);
     expect(events.unlisten).toHaveBeenCalledTimes(1);
   });
 
   it("unlistens even when unsubscribed before the listener is ready", async () => {
     const events = fakeEvents();
-    tauri.invoke.mockResolvedValue(view("default"));
+    tauri.invoke.mockResolvedValue(update(1, "default"));
     subscribeViewState(() => {})();
     await vi.waitFor(() => expect(events.unlisten).toHaveBeenCalledTimes(1));
   });

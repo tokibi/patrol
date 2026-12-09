@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize};
 
+use crate::revision::LatestRevision;
 use crate::PANEL;
 
 /// パネルの高さ(pt)。Swift版の `Metrics.contentHeight`。幅だけがペイン幅に応じて変わる
@@ -24,6 +25,8 @@ pub struct PanelState {
     modal_depth: AtomicUsize,
     /// 最後に反映したパネルの幅(pt)。変わっていなければウィンドウに触らない
     fitted_width: Mutex<Option<f64>>,
+    /// 最後に幅へ反映した版。メインスレッドの上で確認し、古い版の幅でウィンドウを戻さない
+    applied_revision: LatestRevision,
 }
 
 #[cfg(target_os = "macos")]
@@ -121,9 +124,24 @@ pub fn run_modal<T>(app: &AppHandle, body: impl FnOnce() -> T) -> T {
 }
 
 /// コアが公開したパネルの幅にウィンドウを合わせる。ペイン幅のドラッグやアクティビティの開閉で幅が変わるたびに、
-/// `ipc::publish` から呼ばれる。幅は切り上げて整数ptにする(Swift版の `integral`)。
+/// `ipc::publish` から呼ばれる。どのスレッドからでも呼べ、メインスレッドの完了は待たない。
+/// 反映はメインスレッドへ渡して行い、`revision`(`Revisions::snapshot` が付けた版)の確認もそこで行う。
+/// 反映の順がメインスレッドで決まり、古い版の幅が新しい版の幅を上書きしない
+pub fn fit_to_width(app: &AppHandle, revision: u64, panel_width: f64) {
+    let on_main = app.clone();
+    if let Err(e) =
+        app.run_on_main_thread(move || fit_on_main_thread(&on_main, revision, panel_width))
+    {
+        eprintln!("[patrol] パネルの大きさをメインスレッドへ渡せない: {e}");
+    }
+}
+
+/// `fit_to_width` の本体。幅は切り上げて整数ptにする(Swift版の `integral`)。
 /// 表示中は、上端の位置を保ったまま、いるディスプレイの横中央に置き直す
-pub fn fit_to_width(app: &AppHandle, panel_width: f64) {
+fn fit_on_main_thread(app: &AppHandle, revision: u64, panel_width: f64) {
+    if !app.state::<PanelState>().applied_revision.admit(revision) {
+        return;
+    }
     let width = panel_width.ceil();
     let resized = resize_if_changed(&app.state::<PanelState>().fitted_width, width, || {
         let win = app.get_webview_window(PANEL).ok_or("no panel")?;

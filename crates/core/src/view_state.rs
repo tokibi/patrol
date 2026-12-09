@@ -56,6 +56,19 @@ pub struct ViewState {
     pub dialog: Option<DialogView>,
 }
 
+/// UIへ流す1回分の状態。`revision` はシェルが、コアのロックを持ったまま採番する(コアは値を解釈しない)。
+/// 複数のスレッドが `ViewState` を流すと、古い状態が新しい状態の後に届くことがあるため、
+/// UIは持っている版より古い更新を捨てる。`view_state` の応答も同じ番号の列に属する
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct ViewStateUpdate {
+    /// 状態の変更の順に増える番号。1から始まる
+    #[ts(type = "number")]
+    pub revision: u64,
+    pub view: ViewState,
+}
+
 /// ペインの幅と、そこから導出するパネル全体の幅。幅の許容範囲への収めはコアが済ませている
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]

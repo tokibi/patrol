@@ -208,7 +208,7 @@ The core does not port the legacy `UserDefaults` migrations (`migrateLegacy*` in
 
 The fallback "tray" icon for the menu bar without segments, and the copy for each status kind, are the shell's and the UI's job.
 
-IPC: `view_state` returns the current `ViewState` for the initial load. `dispatch(action)` calls the core and then emits the event `state` with the new `ViewState`. `useViewState` reads `view_state` once and then follows `state`.
+IPC: `view_state` returns the current state for the initial load as a `ViewStateUpdate` (`{ revision, view }`). `dispatch(action)` calls the core and then emits the event `state` with the new `ViewStateUpdate`. `useViewState` reads `view_state` once and then follows `state`. The revision is assigned by the shell (see "Revisions") and the response and the events share one sequence. The bridge (`shared/core/bridge.ts`) drops an update whose revision is not newer than the one it has, and hands only `view` to the callers, so `e2e-bridge.ts` and the Storybook mock bridge, which feed a bare `ViewState`, are unchanged.
 
 ## Shell modules
 
@@ -250,11 +250,19 @@ One loop iteration (`src-tauri/src/polling_loop.rs`):
 
 1. If `Refresher` has a pending request, call `invalidate_schedule()`.
 2. `tick_once`: lock, `begin_tick`, unlock; `PollingService::tick` with no core lock held; lock, `finish_tick`, unlock. It returns the notifications and the log line (`polled: queries=[a/b/c] events=N` or `tick failed: <error>`, the same text as Swift), which the loop prints to stderr.
-3. `ipc::publish`: emit `state` with `view()` and set the tray label from `menu_bar()`. The two always change together, so every state change goes through it.
+3. `ipc::publish`: take a `Snapshot` (`view()`, `menu_bar()` and a revision), then set the tray label, fit the panel width and emit `state`. They always change together, so every state change goes through it.
 4. `NotificationPresenter::present` for each notification.
 5. Sleep for `next_tick_delay()` seconds with `tokio::select!` against `Refresher`'s `Notify`.
 
 `ipc::apply(app, action)` is the one path for a user operation (IPC `dispatch`, tray clicks, debug hooks): `Core::dispatch`, then `run_effects` (`Effect::RefreshNow` calls `Refresher::request()`; the other effects are in "Settings effects"), then `publish`. `Refresher::request` sets a flag and calls `Notify::notify_one`; the loop takes the flag after it wakes and calls `invalidate_schedule()` itself, so the `PollingService` needs no lock. A request that arrives during a tick is kept (the flag and the `Notify` permit) and the next iteration starts at once, with all hosts due.
+
+### Revisions
+
+`publish` runs on IPC threads, the tray (main thread) and the polling loop at the same time, so two of them can interleave: one takes a state, another takes a newer one and delivers it, then the first delivers the old one and the screen goes back. A publish lock would not do: the tray, window and emit calls can wait on the main thread, and `publish` also runs on the main thread. So every state carries a revision and every consumer drops an older one (`revision.rs`):
+
+- `Revisions::snapshot(&Mutex<Core>)` takes the revision while it holds the `Core` lock, so the order of revisions is the order of state changes. `view_state` takes its snapshot the same way, so the initial load and the `state` events share one sequence. Nothing is held after it returns.
+- `LatestRevision::admit(revision)` is true only for a revision newer than any seen before. Each consumer owns one and calls it on the thread that applies the effect, so the order is decided where the effect happens: the UI bridge (in the webview), `tray::set_label` (inside `with_inner_tray_icon`, on the main thread, together with the click geometry) and `panel::fit_to_width` (hands the work to the main thread with `run_on_main_thread`, without waiting for it).
+- A new consumer of `ViewState` must take a `Snapshot` from `Revisions` and admit it the same way. Do not call `Core::view()` for something that is shown on the screen.
 
 ## Importing the Swift app's data
 
