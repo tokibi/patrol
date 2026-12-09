@@ -1,0 +1,119 @@
+//! UIとやり取りするJSONの形(`src/ui/shared/core/generated/` の型と一致させる)
+
+use serde_json::json;
+
+use super::*;
+use crate::dialog::{EditorMode, QueryEdit};
+use crate::layout::PaneHandle;
+use crate::panel_state::ActivityTab;
+use crate::shell_settings::Shortcut;
+use crate::sidebar_tree::{QueryDropTarget, SidebarGroup};
+
+fn parse(value: serde_json::Value) -> Action {
+    serde_json::from_value(value).unwrap()
+}
+
+#[test]
+fn actions_deserialize_from_the_camel_case_tagged_json() {
+    let id = work().id.to_string();
+    assert_eq!(parse(json!({"type": "refreshNow"})), Action::RefreshNow);
+    assert_eq!(
+        parse(json!({"type": "selectChannel", "channelId": id})),
+        Action::SelectChannel {
+            channel_id: work().id
+        }
+    );
+    assert_eq!(
+        parse(json!({"type": "dragPane", "handle": "sidebarFeed", "dx": -12.5})),
+        Action::DragPane {
+            handle: PaneHandle::SidebarFeed,
+            dx: -12.5
+        }
+    );
+    assert_eq!(
+        parse(json!({"type": "setActivityTab", "tab": "archived"})),
+        Action::SetActivityTab {
+            tab: ActivityTab::Archived
+        }
+    );
+    assert_eq!(
+        parse(json!({"type": "toggleSidebarGroup", "group": {"type": "unaffiliated"}})),
+        Action::ToggleSidebarGroup {
+            group: SidebarGroup::Unaffiliated
+        }
+    );
+    assert_eq!(
+        parse(json!({
+            "type": "moveQuery",
+            "queryId": work_query().id.to_string(),
+            "target": {"type": "query", "queryId": quiet_query().id.to_string(), "after": true},
+        })),
+        Action::MoveQuery {
+            query_id: work_query().id,
+            target: QueryDropTarget::Query {
+                query_id: quiet_query().id,
+                after: true
+            },
+        }
+    );
+    assert_eq!(
+        parse(json!({"type": "editQuery", "edit": {"type": "mode", "mode": "raw"}})),
+        Action::EditQuery {
+            edit: QueryEdit::Mode {
+                mode: EditorMode::Raw
+            }
+        }
+    );
+    assert_eq!(
+        parse(json!({"type": "editQuery", "edit": {"type": "host", "hostId": null}})),
+        Action::EditQuery {
+            edit: QueryEdit::Host { host_id: None }
+        }
+    );
+    assert_eq!(
+        parse(json!({
+            "type": "setShortcut",
+            "shortcut": {"carbonKeyCode": 117, "carbonModifiers": 4096},
+        })),
+        Action::SetShortcut {
+            shortcut: Some(Shortcut {
+                carbon_key_code: 117,
+                carbon_modifiers: 4096
+            })
+        }
+    );
+    assert_eq!(
+        parse(json!({"type": "setShortcut", "shortcut": null})),
+        Action::SetShortcut { shortcut: None }
+    );
+}
+
+#[test]
+fn an_unknown_action_is_rejected() {
+    assert!(serde_json::from_value::<Action>(json!({"type": "nope"})).is_err());
+}
+
+#[test]
+fn the_view_tree_serializes_the_discriminated_unions_with_a_type_tag() {
+    let mut fixture = two_channel_fixture();
+    let json = serde_json::to_value(fixture.core.view()).unwrap();
+    assert_eq!(json["screen"]["type"], "main");
+    assert_eq!(json["screen"]["feed"]["body"]["type"], "groups");
+    assert_eq!(json["layout"]["panelWidth"], 997.0);
+    assert!(json["dialog"].is_null());
+    assert_eq!(json["sidebar"]["selectedChannelId"], work().id.to_string());
+
+    act(&mut fixture, Action::OpenSettings);
+    act(&mut fixture, Action::StartAddingHost);
+    act(
+        &mut fixture,
+        Action::OpenChannelEditor {
+            channel_id: work().id,
+        },
+    );
+    let json = serde_json::to_value(fixture.core.view()).unwrap();
+    assert_eq!(json["screen"]["type"], "settings");
+    assert_eq!(json["screen"]["settings"]["addHost"]["type"], "open");
+    assert_eq!(json["dialog"]["type"], "channelEditor");
+    assert_eq!(json["dialog"]["delete"]["type"], "needsDestination");
+}

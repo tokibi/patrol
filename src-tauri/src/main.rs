@@ -38,6 +38,16 @@ fn system_clock() -> Clock {
     Box::new(chrono::Utc::now)
 }
 
+/// 端末のタイムゾーンでのUTCオフセット。アクティビティの「今日・昨日」の日付の境界に使う
+fn local_offset() -> patrol_core::LocalOffset {
+    use chrono::{Offset, TimeZone};
+    Box::new(|at| {
+        chrono::Local
+            .offset_from_utc_datetime(&at.naive_utc())
+            .fix()
+    })
+}
+
 fn main() {
     // WebViewのアイコンはSFシンボルを描いて返す(画像は同梱しない)
     let symbols = symbol_scheme::SymbolCache::default();
@@ -68,7 +78,9 @@ fn main() {
                 Arc::new(file_store::FileStore::for_app(app.handle())?),
                 system_clock(),
                 Box::new(random_ids::RandomIdGenerator),
-            );
+            )
+            .with_local_offset(local_offset());
+            let startup_effects = core.startup_effects();
             app.manage(CoreState(Mutex::new(core)));
             app.manage(panel::PanelState::default());
             app.manage(polling_loop::Refresher::default());
@@ -80,6 +92,9 @@ fn main() {
             tray::build(app, tray::StatusItemCallbacks::for_core(app.handle()))?;
             #[cfg(target_os = "macos")]
             panel::convert_to_nspanel(app.handle())?;
+
+            // 起動時の処理(保存済みショートカットの登録)。いまは未対応のため記録だけ残す
+            ipc::run_effects(app.handle(), startup_effects);
 
             if let Err(e) = app.global_shortcut().register(SHORTCUT) {
                 eprintln!("[patrol] ショートカット {SHORTCUT} を登録できない: {e}");

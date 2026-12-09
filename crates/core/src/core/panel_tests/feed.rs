@@ -1,0 +1,656 @@
+use super::*;
+use crate::ids::QueryId;
+use crate::models::{Check, CheckState, HostIssue, LabelTag, PullRequest, Reviewer, ReviewerState};
+use crate::test_data;
+use crate::test_support as td;
+use crate::view_state::FeedBody;
+use crate::view_state::{
+    ChecksView, CiGlyph, FeedEmpty, ItemView, PullRequestRow, QueryErrorCause, QueryGroupView,
+};
+
+fn groups(fixture: &Fixture) -> Vec<QueryGroupView> {
+    match feed(fixture).body {
+        FeedBody::Groups { groups } => groups,
+        FeedBody::Empty { .. } => panic!("空のフィード"),
+    }
+}
+
+fn tick(fixture: &mut Fixture, queries: Vec<crate::models::QuerySnapshot>) {
+    fixture
+        .core
+        .finish_tick(TickOutcome::Updated(td::snapshot(queries), Vec::new()));
+}
+
+fn pr_row(item: &ItemView) -> &PullRequestRow {
+    match item {
+        ItemView::PullRequest(row) => row,
+        ItemView::Issue(_) => panic!("issue行"),
+    }
+}
+
+fn pr_with_checks(id: &str, states: &[CheckState], total: i64) -> PullRequest {
+    PullRequest {
+        id: id.to_owned(),
+        checks: states
+            .iter()
+            .enumerate()
+            .map(|(index, state)| Check {
+                name: format!("check{index}"),
+                state: *state,
+                url: (index == 0).then(|| test_data::url("https://ci.example.com/1")),
+            })
+            .collect(),
+        checks_total_count: total,
+        ..test_data::pr()
+    }
+}
+
+fn pr_item_of(pr: PullRequest) -> WorkItem {
+    WorkItem::PullRequest(Box::new(pr))
+}
+
+fn one_query_fixture() -> Fixture {
+    let store = Arc::new(MemoryStore::new());
+    seed(
+        &store,
+        &[work(), quiet()],
+        &[
+            work_query(),
+            td::query_with(0x13, "2つ目", work().id),
+            quiet_query(),
+        ],
+        &[GitHubHost::dot_com()],
+    );
+    new_core(&store)
+}
+
+#[test]
+fn the_header_names_the_selected_channel_with_query_and_unique_item_counts() {
+    let mut fixture = one_query_fixture();
+    // 2つのクエリが同じPR_2にマッチする
+    tick(
+        &mut fixture,
+        vec![
+            td::query_snapshot(
+                work_query().id,
+                vec![td::pr_item("PR_1"), td::pr_item("PR_2")],
+            ),
+            td::query_snapshot(QueryId::from_u128(0x13), vec![td::pr_item("PR_2")]),
+        ],
+    );
+
+    let header = feed(&fixture).header;
+
+    let channel = header.channel.unwrap();
+    assert_eq!(
+        (channel.name.as_str(), channel.symbol.as_str()),
+        ("仕事", "briefcase")
+    );
+    assert_eq!(header.query_count, 2);
+    assert_eq!(header.item_count, 2, "重複は1件に畳む");
+    assert!(!header.shows_activity_toggle);
+}
+
+#[test]
+fn the_header_shows_the_activity_toggle_only_while_the_activity_is_hidden() {
+    let mut fixture = one_query_fixture();
+
+    act(&mut fixture, Action::ToggleActivity);
+
+    assert!(feed(&fixture).header.shows_activity_toggle);
+    assert_eq!(activity(&fixture), None);
+}
+
+#[test]
+fn groups_follow_the_configured_order_of_the_selected_channel_only() {
+    let fixture = one_query_fixture();
+
+    let names: Vec<_> = groups(&fixture)
+        .iter()
+        .map(|group| group.name.clone())
+        .collect();
+
+    assert_eq!(names, ["仕事のクエリ", "2つ目"]);
+}
+
+#[test]
+fn an_empty_feed_says_why() {
+    let store = Arc::new(MemoryStore::new());
+    seed(&store, &[work()], &[], &[GitHubHost::dot_com()]);
+    let fixture = new_core(&store);
+    assert_eq!(
+        feed(&fixture).body,
+        FeedBody::Empty {
+            reason: FeedEmpty::NoQueries
+        }
+    );
+
+    let store = Arc::new(MemoryStore::new());
+    seed(&store, &[], &[], &[GitHubHost::dot_com()]);
+    let fixture = new_core(&store);
+    assert_eq!(
+        feed(&fixture).body,
+        FeedBody::Empty {
+            reason: FeedEmpty::NoChannels
+        }
+    );
+    assert_eq!(feed(&fixture).header.channel, None);
+}
+
+#[test]
+fn a_group_counts_its_items_and_the_failing_pull_requests() {
+    let mut fixture = one_query_fixture();
+    tick(
+        &mut fixture,
+        vec![td::query_snapshot(
+            work_query().id,
+            vec![
+                td::pr_item("PR_1"),
+                pr_item_of(td::pr_with("PR_2", CiState::Failure, ReviewDecision::None)),
+                pr_item_of(td::pr_with("PR_3", CiState::Error, ReviewDecision::None)),
+                td::issue_item("I_1"),
+            ],
+        )],
+    );
+
+    let group = &groups(&fixture)[0];
+
+    assert_eq!((group.item_count, group.failure_count), (4, 2));
+    assert_eq!(group.items.len(), 4);
+    assert!(!group.collapsed);
+}
+
+#[test]
+fn collapsing_a_group_hides_its_items_but_keeps_the_counts_and_is_persisted() {
+    let mut fixture = one_query_fixture();
+    tick(
+        &mut fixture,
+        vec![td::query_snapshot(
+            work_query().id,
+            vec![pr_item_of(td::pr_with(
+                "PR_2",
+                CiState::Failure,
+                ReviewDecision::None,
+            ))],
+        )],
+    );
+
+    act(
+        &mut fixture,
+        Action::ToggleQueryCollapsed {
+            query_id: work_query().id,
+        },
+    );
+
+    let group = &groups(&fixture)[0];
+    assert!(group.collapsed);
+    assert!(group.items.is_empty());
+    assert_eq!((group.item_count, group.failure_count), (1, 1));
+    assert!(new_core(&fixture.store)
+        .core
+        .state
+        .is_query_collapsed(work_query().id));
+    act(
+        &mut fixture,
+        Action::ToggleQueryCollapsed {
+            query_id: work_query().id,
+        },
+    );
+    assert_eq!(groups(&fixture)[0].items.len(), 1);
+}
+
+#[test]
+fn a_query_error_is_shown_as_a_query_problem_unless_its_host_has_an_issue() {
+    let mut fixture = one_query_fixture();
+    let failed = crate::models::QuerySnapshot {
+        error_message: Some("検索式が不正です".to_owned()),
+        ..td::query_snapshot(work_query().id, Vec::new())
+    };
+    tick(&mut fixture, vec![failed.clone()]);
+
+    let error = groups(&fixture)[0].error.clone().unwrap();
+    assert_eq!(error.message, "検索式が不正です");
+    assert_eq!(error.cause, QueryErrorCause::Query);
+    assert_eq!(groups(&fixture)[1].error, None);
+
+    let mut snapshot = td::snapshot(vec![failed]);
+    snapshot.host_issues = vec![HostIssue {
+        host_id: GitHubHost::DOT_COM_ID,
+        hostname: "github.com".to_owned(),
+        message: "接続エラー".to_owned(),
+    }];
+    fixture
+        .core
+        .finish_tick(TickOutcome::Updated(snapshot, Vec::new()));
+    assert_eq!(
+        groups(&fixture)[0].error.clone().unwrap().cause,
+        QueryErrorCause::Host
+    );
+}
+
+#[test]
+fn the_ci_glyph_follows_the_rollup_state() {
+    let cases = [
+        (CiState::Failure, CiGlyph::Failure),
+        (CiState::Error, CiGlyph::Failure),
+        (CiState::Success, CiGlyph::Success),
+        (CiState::Pending, CiGlyph::Pending),
+        (CiState::Expected, CiGlyph::Pending),
+        (CiState::None, CiGlyph::NotRun),
+    ];
+    for (ci_state, expected) in cases {
+        let mut fixture = one_query_fixture();
+        tick(
+            &mut fixture,
+            vec![td::query_snapshot(
+                work_query().id,
+                vec![pr_item_of(td::pr_with(
+                    "PR_1",
+                    ci_state,
+                    ReviewDecision::None,
+                ))],
+            )],
+        );
+
+        assert_eq!(
+            pr_row(&groups(&fixture)[0].items[0]).ci_glyph,
+            expected,
+            "{ci_state:?}"
+        );
+    }
+}
+
+#[test]
+fn a_pull_request_row_carries_its_display_fields() {
+    let mut fixture = one_query_fixture();
+    let pr = PullRequest {
+        is_draft: true,
+        ..td::pr("PR_1")
+    };
+    tick(
+        &mut fixture,
+        vec![td::query_snapshot(work_query().id, vec![pr_item_of(pr)])],
+    );
+
+    let row = pr_row(&groups(&fixture)[0].items[0]).clone();
+
+    assert_eq!(row.id, "PR_1");
+    assert_eq!(row.title, "Fix the bug");
+    assert_eq!(row.url, "https://github.com/octocat/hello/pull/12");
+    assert_eq!((row.repository.as_str(), row.number), ("octocat/hello", 12));
+    assert!(row.is_draft);
+}
+
+#[test]
+fn labels_are_capped_at_four_with_the_overflow_counted() {
+    let mut fixture = one_query_fixture();
+    let label = |n: usize| LabelTag {
+        name: format!("l{n}"),
+        color_hex: "d73a4a".to_owned(),
+    };
+    let pr = |n: usize| PullRequest {
+        labels: (0..n).map(label).collect(),
+        ..td::pr("PR_1")
+    };
+    for (count, visible, overflow) in [(0, 0, 0), (4, 4, 0), (5, 4, 1), (9, 4, 5)] {
+        tick(
+            &mut fixture,
+            vec![td::query_snapshot(
+                work_query().id,
+                vec![pr_item_of(pr(count))],
+            )],
+        );
+
+        let labels = pr_row(&groups(&fixture)[0].items[0]).labels.clone();
+
+        assert_eq!(
+            (labels.visible.len(), labels.overflow),
+            (visible, overflow),
+            "{count}"
+        );
+    }
+    tick(
+        &mut fixture,
+        vec![td::query_snapshot(work_query().id, vec![pr_item_of(pr(2))])],
+    );
+    let labels = pr_row(&groups(&fixture)[0].items[0]).labels.clone();
+    assert_eq!(labels.visible[1].name, "l1");
+    assert_eq!(labels.visible[1].color_hex, "d73a4a");
+}
+
+#[test]
+fn reviewers_are_capped_at_four_with_the_overflow_counted() {
+    let mut fixture = one_query_fixture();
+    let reviewer = |n: usize| Reviewer {
+        login: format!("user{n}"),
+        avatar_url: (n == 0).then(|| test_data::url("https://avatars.example.com/u0")),
+        state: if n == 1 {
+            ReviewerState::Approved
+        } else {
+            ReviewerState::Requested
+        },
+    };
+    let pr = |n: usize| PullRequest {
+        reviewers: (0..n).map(reviewer).collect(),
+        ..td::pr("PR_1")
+    };
+    for (count, visible, overflow) in [(0, 0, 0), (4, 4, 0), (5, 4, 1), (7, 4, 3)] {
+        tick(
+            &mut fixture,
+            vec![td::query_snapshot(
+                work_query().id,
+                vec![pr_item_of(pr(count))],
+            )],
+        );
+
+        let reviewers = pr_row(&groups(&fixture)[0].items[0]).reviewers.clone();
+
+        assert_eq!(
+            (reviewers.visible.len(), reviewers.overflow),
+            (visible, overflow),
+            "{count}"
+        );
+    }
+    tick(
+        &mut fixture,
+        vec![td::query_snapshot(work_query().id, vec![pr_item_of(pr(3))])],
+    );
+    let reviewers = pr_row(&groups(&fixture)[0].items[0]).reviewers.clone();
+    assert_eq!(
+        reviewers.visible[0].avatar_url.as_deref(),
+        Some("https://avatars.example.com/u0")
+    );
+    assert_eq!(reviewers.visible[1].state, ReviewerState::Approved);
+    assert_eq!(reviewers.visible[2].avatar_url, None);
+}
+
+#[test]
+fn the_check_summary_counts_states_in_triage_order_and_skips_empty_ones() {
+    let mut fixture = one_query_fixture();
+    let pr = pr_with_checks(
+        "PR_1",
+        &[
+            CheckState::Skipped,
+            CheckState::Success,
+            CheckState::Failure,
+            CheckState::Success,
+            CheckState::Cancelled,
+            CheckState::Failure,
+            CheckState::Success,
+        ],
+        7,
+    );
+    tick(
+        &mut fixture,
+        vec![td::query_snapshot(work_query().id, vec![pr_item_of(pr)])],
+    );
+
+    let summary: Vec<_> = pr_row(&groups(&fixture)[0].items[0])
+        .check_summary
+        .iter()
+        .map(|segment| (segment.state, segment.count))
+        .collect();
+
+    assert_eq!(
+        summary,
+        [
+            (CheckState::Failure, 2),
+            (CheckState::Cancelled, 1),
+            (CheckState::Success, 3),
+            (CheckState::Skipped, 1),
+        ]
+    );
+}
+
+#[test]
+fn checks_are_none_collapsed_or_expanded_by_the_row_click() {
+    let mut fixture = one_query_fixture();
+    tick(
+        &mut fixture,
+        vec![td::query_snapshot(
+            work_query().id,
+            vec![
+                td::pr_item("PR_PLAIN"),
+                pr_item_of(pr_with_checks(
+                    "PR_1",
+                    &[
+                        CheckState::Failure,
+                        CheckState::Failure,
+                        CheckState::Success,
+                    ],
+                    3,
+                )),
+            ],
+        )],
+    );
+    let items = |fixture: &Fixture| groups(fixture)[0].items.clone();
+    assert_eq!(pr_row(&items(&fixture)[0]).checks, ChecksView::None);
+    assert_eq!(pr_row(&items(&fixture)[1]).checks, ChecksView::Collapsed);
+
+    act(
+        &mut fixture,
+        Action::ToggleChecks {
+            pr_id: "PR_1".to_owned(),
+        },
+    );
+    // checkのないPRを開いても何も起きない
+    act(
+        &mut fixture,
+        Action::ToggleChecks {
+            pr_id: "PR_PLAIN".to_owned(),
+        },
+    );
+
+    assert_eq!(pr_row(&items(&fixture)[0]).checks, ChecksView::None);
+    let ChecksView::Expanded {
+        groups: check_groups,
+        more,
+    } = pr_row(&items(&fixture)[1]).checks.clone()
+    else {
+        panic!("展開されていない");
+    };
+    assert_eq!(more, None);
+    assert_eq!(check_groups.len(), 2, "連続する同状態が1つの塊");
+    assert_eq!(check_groups[0].state, CheckState::Failure);
+    let names: Vec<_> = check_groups[0]
+        .checks
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    assert_eq!(names, ["check0", "check1"]);
+    assert_eq!(
+        check_groups[0].checks[0].url.as_deref(),
+        Some("https://ci.example.com/1")
+    );
+    assert_eq!(check_groups[0].checks[1].url, None);
+    assert_eq!(check_groups[1].state, CheckState::Success);
+
+    act(
+        &mut fixture,
+        Action::ToggleChecks {
+            pr_id: "PR_1".to_owned(),
+        },
+    );
+    assert_eq!(pr_row(&items(&fixture)[1]).checks, ChecksView::Collapsed);
+}
+
+#[test]
+fn separate_runs_of_the_same_state_form_separate_check_groups() {
+    let mut fixture = one_query_fixture();
+    tick(
+        &mut fixture,
+        vec![td::query_snapshot(
+            work_query().id,
+            vec![pr_item_of(pr_with_checks(
+                "PR_1",
+                &[
+                    CheckState::Success,
+                    CheckState::Failure,
+                    CheckState::Success,
+                ],
+                3,
+            ))],
+        )],
+    );
+    act(
+        &mut fixture,
+        Action::ToggleChecks {
+            pr_id: "PR_1".to_owned(),
+        },
+    );
+
+    let ChecksView::Expanded {
+        groups: check_groups,
+        ..
+    } = pr_row(&groups(&fixture)[0].items[0]).checks.clone()
+    else {
+        panic!("展開されていない");
+    };
+
+    assert_eq!(check_groups.len(), 3);
+}
+
+#[test]
+fn an_expanded_list_links_to_the_checks_tab_when_the_fetch_was_capped() {
+    let mut fixture = one_query_fixture();
+    tick(
+        &mut fixture,
+        vec![td::query_snapshot(
+            work_query().id,
+            vec![pr_item_of(pr_with_checks(
+                "PR_1",
+                &[CheckState::Success, CheckState::Success],
+                5,
+            ))],
+        )],
+    );
+    act(
+        &mut fixture,
+        Action::ToggleChecks {
+            pr_id: "PR_1".to_owned(),
+        },
+    );
+
+    let ChecksView::Expanded { more, .. } = pr_row(&groups(&fixture)[0].items[0]).checks.clone()
+    else {
+        panic!("展開されていない");
+    };
+
+    let more = more.unwrap();
+    assert_eq!(more.count, 3);
+    assert_eq!(more.url, "https://github.com/octocat/hello/pull/12/checks");
+}
+
+#[test]
+fn a_total_below_the_fetched_count_shows_no_more_row() {
+    let mut fixture = one_query_fixture();
+    tick(
+        &mut fixture,
+        vec![td::query_snapshot(
+            work_query().id,
+            vec![pr_item_of(pr_with_checks(
+                "PR_1",
+                &[CheckState::Success, CheckState::Success],
+                -1,
+            ))],
+        )],
+    );
+    act(
+        &mut fixture,
+        Action::ToggleChecks {
+            pr_id: "PR_1".to_owned(),
+        },
+    );
+
+    let ChecksView::Expanded { more, .. } = pr_row(&groups(&fixture)[0].items[0]).checks.clone()
+    else {
+        panic!("展開されていない");
+    };
+
+    assert_eq!(more, None);
+}
+
+#[test]
+fn the_expanded_state_is_shared_by_every_group_showing_the_same_pull_request() {
+    let mut fixture = one_query_fixture();
+    let shared = || pr_item_of(pr_with_checks("PR_1", &[CheckState::Failure], 1));
+    tick(
+        &mut fixture,
+        vec![
+            td::query_snapshot(work_query().id, vec![shared()]),
+            td::query_snapshot(QueryId::from_u128(0x13), vec![shared()]),
+        ],
+    );
+
+    act(
+        &mut fixture,
+        Action::ToggleChecks {
+            pr_id: "PR_1".to_owned(),
+        },
+    );
+
+    for group in groups(&fixture) {
+        assert!(matches!(
+            pr_row(&group.items[0]).checks,
+            ChecksView::Expanded { .. }
+        ));
+    }
+}
+
+#[test]
+fn an_issue_row_carries_its_display_fields() {
+    let mut fixture = one_query_fixture();
+    let issue = crate::models::Issue {
+        labels: vec![LabelTag {
+            name: "bug".to_owned(),
+            color_hex: "ff0000".to_owned(),
+        }],
+        ..td::issue("I_9")
+    };
+    tick(
+        &mut fixture,
+        vec![td::query_snapshot(
+            work_query().id,
+            vec![WorkItem::Issue(Box::new(issue))],
+        )],
+    );
+
+    let ItemView::Issue(row) = groups(&fixture)[0].items[0].clone() else {
+        panic!("issue行ではない");
+    };
+
+    assert_eq!(row.id, "I_9");
+    assert_eq!(row.url, "https://github.com/octocat/hello/issues/34");
+    assert_eq!((row.repository.as_str(), row.number), ("octocat/hello", 34));
+    assert_eq!(row.labels.visible[0].name, "bug");
+}
+
+#[test]
+fn opening_settings_forgets_the_expanded_checks() {
+    let mut fixture = one_query_fixture();
+    tick(
+        &mut fixture,
+        vec![td::query_snapshot(
+            work_query().id,
+            vec![pr_item_of(pr_with_checks(
+                "PR_1",
+                &[CheckState::Failure],
+                1,
+            ))],
+        )],
+    );
+    act(
+        &mut fixture,
+        Action::ToggleChecks {
+            pr_id: "PR_1".to_owned(),
+        },
+    );
+
+    act(&mut fixture, Action::OpenSettings);
+    act(&mut fixture, Action::CloseSettings);
+
+    assert_eq!(
+        pr_row(&groups(&fixture)[0].items[0]).checks,
+        ChecksView::Collapsed
+    );
+}

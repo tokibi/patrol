@@ -12,7 +12,7 @@ const STATUS_TEXT: Record<StatusView["kind"], string> = {
   settingUp: "準備中",
 };
 
-/** ステップ5aのプレースホルダー。コアからの状態の読み込みと `SelectChannel` の往復を確かめる */
+/** プレースホルダー。コアからの状態の読み込みと `SelectChannel` の往復を確かめる。パネルの画面は6bで作る */
 export const ChannelsPage = () => {
   const view = useViewState();
   if (!view) {
@@ -25,7 +25,7 @@ export const ChannelsPage = () => {
         Patrol
       </h1>
       <ChannelList
-        channels={view.channels}
+        groups={view.sidebar.groups}
         onSelect={(channelId) => dispatch({ type: "selectChannel", channelId })}
       />
       <p className="text-meta text-ink-muted mt-3">

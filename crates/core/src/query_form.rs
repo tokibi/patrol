@@ -1,5 +1,8 @@
 //! クエリ編集のフォームモードの背後のモデル。
 
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
 /// クエリ編集のフォームモードの背後のモデル。
 /// 保存形式はあくまで検索式で、フォームはそれを生成/解析するUIの道具。
 /// フォームで表現できない検索式の場合は `QueryForm::parsing` が `None` を返すため、UIは詳細モードで開く。
@@ -14,13 +17,17 @@ pub struct QueryForm {
     pub repo: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
 pub enum Kind {
     PullRequest,
     Issue,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
 pub enum Involvement {
     ReviewRequested,
     Authored,

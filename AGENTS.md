@@ -42,7 +42,15 @@ The Swift `Core/Sources/Core/` files are being ported one by one into `crates/co
 | `timeline` | `Timeline.swift` | `TimelineEvent` (`make` takes the id as an argument), `TimelineEntry`, `TimelineStore` (key `timeline.v1`, newest first, `MAX_EVENTS` = 200) |
 | `notifier` | `Notifier.swift` | `contents(events, channels)` → `NotificationContent` (channel toggles, de-duplication per channel, item and kind) |
 | `app_state` | `AppState.swift` | `AppState` (plain struct, turned into `ViewState` by `Core::view`), `AppStatus` (kind only: `AuthError` carries no message, the copy belongs to the UI), `BadgeSegment`. Persists `selectedChannelID` and `collapsedSections` through `KeyValueStore`. `channel_item_count` is the per-channel count that `badge_segments` also uses |
-| `core` | `App/AppController.swift` | `Core`, `TickInput`, `Effects`, `MenuBarState` / `MenuBarSegment` and `polling_service`: the decisions around each poll tick and the user operations. `Action` (`action.rs`) and `ViewState` / `ChannelView` / `StatusView` (`view_state.rs`) are the wire types the UI uses |
+| `core` | `App/AppController.swift` | `Core`, `TickInput`, `MenuBarState` / `MenuBarSegment`, `LocalOffset` and `polling_service`: the decisions around each poll tick and the user operations. `core/sidebar_ops.rs`, `core/dialog_ops.rs` and `core/settings_ops.rs` hold the `Action` handlers by area; `core/fixture.rs` and `core/panel_tests/` hold the test fixture and the panel tests |
+| `action` | (intents in the SwiftUI views) | `Action`: every user intent of the panel, with `ChannelEdit` and `FileFailure`. Deserialize + TS only |
+| `effect` | (side effects in `AppController`) | `Effect`: what the shell must do after an operation (see "Effects") |
+| `layout` | `PanelView`, `PaneResizeHandle`, `SidebarView` | `PaneWidths`, `PaneHandle`, the clamping ranges and the panel width. dx is rounded and a boundary drag keeps the sum of its two panes |
+| `panel_state` | `PanelView` `@State`, `AppController.DefaultsKey` | `PanelState`: screen, dialog, pane widths, activity visibility and tab, jump target, collapsed sidebar groups and expanded checks. Persists the UI prefs (see "Persisted keys") |
+| `sidebar_tree` | `SidebarView`, `SidebarReorderHandle` | `channel_groups` (display grouping with the trailing unaffiliated group), `moved_queries` and `moved_channels` (the drag rules; the UI sends semantic drop targets, never coordinates) |
+| `dialog` | `QueryEditorView`, `ChannelEditor*`, `SymbolPalettePicker` | `Dialog` (a union: query editor, channel editor, import confirmation, notice), `QueryEditorSession` (QueryForm canonicalisation, comma-label splitting, the mode-switch hint) and `SYMBOL_PALETTE` |
+| `shell_settings` | `SettingsView`, `KeyboardShortcuts` | `ShellSettings`: launch at login and the global shortcut, which the core persists and the shell applies |
+| `view_state` | `PanelView`, `SidebarView`, `FeedView`, `ActivityView`, `ItemRows`, `CheckViews`, `SettingsView` | `ViewState` and its tree, one file per area (`sidebar`, `feed`, `activity`, `settings`, `dialog`). Built by `Core::view` from a `ViewContext` |
 | `collections` | (Swift `Dictionary(uniquingKeysWith:)`) | `first_by_key` |
 
 Rules for ported modules:
@@ -63,8 +71,10 @@ Rules for ported modules:
 
 ```rust
 Core::new(store: Arc<dyn KeyValueStore>, clock: Clock, ids: Box<dyn IdGenerator + Send + Sync>) -> Core
-core.dispatch(Action) -> Effects        // SelectChannel, RefreshNow, ArchiveTimeline { channel_id }
-core.view() -> ViewState                // channels (name, SF Symbol, count, selected), status kind, lastUpdated
+core.dispatch(Action) -> Vec<Effect>   // every panel intent (see `action.rs`); the effects run in order
+core.view() -> ViewState                // status, layout, sidebar, screen (main: feed + activity, or settings), dialog
+core.startup_effects() -> Vec<Effect>   // run once at launch (registers the saved shortcut)
+core.with_local_offset(LocalOffset)     // UTC offset of the user's time zone, for the activity's day groups (default UTC)
 core.menu_bar() -> MenuBarState         // segments in channel order + has_ci_failure
 core.begin_tick() -> TickInput          // re-reads queries, hosts and channels from the stores
 core.finish_tick(TickOutcome) -> Vec<NotificationContent>
@@ -78,9 +88,41 @@ The shell runs one loop iteration like this:
 3. Lock the core, call `finish_tick(outcome)`, unlock, then deliver the returned notifications and emit the new `ViewState` and `MenuBarState`.
 4. Sleep for `PollingService::next_tick_delay()`, interruptibly.
 
-`Effects { refresh_now: true }` (from `RefreshNow` and `apply_imported_settings`) means: call `PollingService::invalidate_schedule()`, then interrupt the sleep so the next tick runs at once. `Core::new` loads the saved snapshot and timeline for the first paint; the snapshot does not go to the diff, so a restart does not notify about changes made while the app was closed.
+`Effect::RefreshNow` (from `RefreshNow`, the host and import operations, and closing the query editor) means: call `PollingService::invalidate_schedule()`, then interrupt the sleep so the next tick runs at once. `Core::new` loads the saved snapshot and timeline for the first paint; the snapshot does not go to the diff, so a restart does not notify about changes made while the app was closed.
 
-Operations that are not `Action`s yet, because the UI that triggers them comes later: `reload_channels`, `export_settings_file`, `decode_settings_file` (takes ids from the generator, saves nothing) and `apply_imported_settings`.
+Operations that stay outside `Action`: `reload_channels`, `export_settings_file`, `decode_settings_file` (takes ids from the generator, saves nothing) and `apply_imported_settings`. The settings-file actions (`ExportSettings`, `ImportSettings`, `SettingsFileRead`, `SettingsFileFailed`, `ConfirmImport`) call them.
+
+### Effects
+
+`Core::dispatch` returns `Vec<Effect>` (`effect.rs`). The shell runs them in order (`ipc::run_effects`):
+
+| Effect | Meaning |
+|---|---|
+| `RefreshNow` | `invalidate_schedule()`, then wake the loop |
+| `SetLaunchAtLogin(bool)` | Register or remove the login item. On failure the shell reports the real state with `Action::SyncLaunchAtLogin` |
+| `RegisterShortcut(Option<Shortcut>)` | Register the global shortcut (`None` removes it). `Shortcut` is a Carbon key code and modifiers |
+| `ExportSettings { text }` | Write `text` to a file the user picks. On failure send `Action::SettingsFileFailed` |
+| `ImportSettingsRequested` | Let the user pick a file and send its text with `Action::SettingsFileRead`; on failure `SettingsFileFailed` |
+
+The shell implements only `RefreshNow` so far. It logs the others as `not yet implemented in the shell`. The core persists a setting the shell applies (`launchAtLogin`, the shortcut) and shows it from `ViewState`, so the UI never keeps its own copy.
+
+### Persisted keys
+
+UI prefs go through `KeyValueStore` under the Swift `UserDefaults` key names, so the import copies them. Values are JSON: a number, a bool, or an array of uppercase UUID strings. An unset key is written as `null`.
+
+| Key | JSON | Owner | Meaning |
+|---|---|---|---|
+| `selectedChannelID` | string or `null` | `app_state` | Selected channel |
+| `collapsedSections` | array of query ids | `app_state` | Collapsed query groups in the feed |
+| `collapsedSidebarChannels` | array of strings (channel id, or `unaffiliated`) | `panel_state` | Collapsed sidebar groups |
+| `sidebarWidth` | integer | `panel_state` | Sidebar width, 160 to 400, default 200 |
+| `workColumnWidth` | integer | `panel_state` | Feed width, min 300, default 390 |
+| `rightPaneWidth` | integer | `panel_state` | Activity width, 260 to 700, default 390 |
+| `rightPaneVisible` | bool | `panel_state` | Activity pane visible, default true |
+| `launchAtLogin` | bool | `shell_settings` | Launch at login |
+| `KeyboardShortcuts_togglePopover` | string holding `{"carbonKeyCode":..,"carbonModifiers":..}`, or `null` | `shell_settings` | Global shortcut, in the format of the Swift KeyboardShortcuts library |
+
+Widths are written when a drag ends (`EndPaneDrag`), not on every move. First-run fallbacks read keys that the import copies: the feed width falls back to `popoverWidth` minus the sidebar, the activity width to `notificationColumnWidth`, and the visibility to `notificationsPaneVisible` or `timelinePaneVisible`. Everything else on the screen (open dialog, current screen, activity tab, expanded checks, jump target) is in memory only and resets on restart.
 
 The core does not port the legacy `UserDefaults` migrations (`migrateLegacy*` in `AppController`). The Rust app imports data that the Swift app has already migrated, so those keys are never read.
 
@@ -128,7 +170,7 @@ One loop iteration (`src-tauri/src/polling_loop.rs`):
 4. `NotificationPresenter::present` for each notification.
 5. Sleep for `next_tick_delay()` seconds with `tokio::select!` against `Refresher`'s `Notify`.
 
-`ipc::apply(app, action)` is the one path for a user operation (IPC `dispatch`, tray clicks, debug hooks): `Core::dispatch`, then `Refresher::request()` if `Effects.refresh_now`, then `publish`. `Refresher::request` sets a flag and calls `Notify::notify_one`; the loop takes the flag after it wakes and calls `invalidate_schedule()` itself, so the `PollingService` needs no lock. A request that arrives during a tick is kept (the flag and the `Notify` permit) and the next iteration starts at once, with all hosts due.
+`ipc::apply(app, action)` is the one path for a user operation (IPC `dispatch`, tray clicks, debug hooks): `Core::dispatch`, then `run_effects` (`Effect::RefreshNow` calls `Refresher::request()`), then `publish`. `Refresher::request` sets a flag and calls `Notify::notify_one`; the loop takes the flag after it wakes and calls `invalidate_schedule()` itself, so the `PollingService` needs no lock. A request that arrives during a tick is kept (the flag and the `Notify` permit) and the next iteration starts at once, with all hosts due.
 
 ## Core and UI rule
 
@@ -143,7 +185,7 @@ One loop iteration (`src-tauri/src/polling_loop.rs`):
 
 ## Adding state or an action
 
-1. Change the Rust types: add the field to `ViewState` in `crates/core/src/view_state.rs` (and fill it in `Core::view`), or a variant to `Action` in `crates/core/src/action.rs`, and handle it in `Core::dispatch` (`crates/core/src/core.rs`) with a unit test.
+1. Change the Rust types: add the field to the `ViewState` tree in `crates/core/src/view_state/` (the file of its area; `Core::view` builds the root), or a variant to `Action` in `crates/core/src/action.rs`, and handle it in `Core::dispatch` (`crates/core/src/core.rs`, handlers in `core/*_ops.rs`) with a unit test in `core/panel_tests/`. If the shell must act, add an `Effect`.
 2. Run `pnpm bindings`. It regenerates `src/ui/shared/core/generated/` through ts-rs. Commit the result.
 3. Use the new field in the UI, and the new action through `dispatch`.
 

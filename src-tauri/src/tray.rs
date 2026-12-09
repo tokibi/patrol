@@ -41,10 +41,7 @@ impl StatusItemCallbacks {
             selected_channel: Box::new(move || {
                 let core = reader.state::<CoreState>();
                 let view = core.0.lock().unwrap().view();
-                view.channels
-                    .iter()
-                    .find(|channel| channel.selected)
-                    .map(|channel| channel.id)
+                view.sidebar.selected_channel_id
             }),
             on_select: Box::new(move |channel_id| {
                 dispatch(&selector, Action::SelectChannel { channel_id });
