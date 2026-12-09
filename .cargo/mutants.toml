@@ -1,5 +1,5 @@
 # cargo-mutants の設定。`pnpm mutate` が読む。
-# 移植したモジュール(models, channels, queries, hosts, query_form, settings_file, ids, date, kv_store, github, auth)が対象。
+# 移植したモジュール(models, channels, queries, hosts, query_form, settings_file, ids, date, kv_store, github, auth, polling, timeline, notifier, app_state, collections)が対象。
 # ステップ1のプレースホルダー(Core, ViewState, Action)は、UIを結線する後のステップで置き換わるため対象外にする。
 exclude_globs = [
   "crates/core/src/core.rs",

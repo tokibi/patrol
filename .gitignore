@@ -20,3 +20,5 @@ dist-web/
 # cargo-mutants の出力
 mutants.out/
 mutants.out.old/
+# サブエージェントの作業用worktree(入れ子の設定ファイルをリンタが拾うため、作業後は削除する)
+.claude/worktrees/

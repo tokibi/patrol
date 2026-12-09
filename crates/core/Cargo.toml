@@ -23,8 +23,13 @@ regex = "1"
 async-trait = "0.1"
 # コメント抜粋の「200字」はSwiftのString.prefixと同じ拡張書記素クラスタ単位で数える
 unicode-segmentation = "1"
+# ホスト別の取得を並列に待つ(join_all)。非同期ランタイム(tokio)にはコアが依存しない
+futures = { version = "0.3", default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
 proptest = "1"
-# 非同期のテストを同期的に実行する(ランタイムはコアに入れない)
-futures = { version = "0.3", default-features = false, features = ["executor"] }
+# テストの非同期処理を同期的に実行する(block_on)
+futures = { version = "0.3", default-features = false, features = [
+  "alloc",
+  "executor",
+] }

@@ -5,8 +5,10 @@
 #![forbid(unsafe_code)]
 
 mod action;
+pub mod app_state;
 pub mod auth;
 pub mod channels;
+mod collections;
 mod core;
 pub mod date;
 pub mod github;
@@ -14,11 +16,16 @@ pub mod hosts;
 pub mod ids;
 pub mod kv_store;
 pub mod models;
+pub mod notifier;
+pub mod polling;
 pub mod queries;
 pub mod query_form;
 pub mod settings_file;
 #[cfg(test)]
 mod test_data;
+#[cfg(test)]
+mod test_support;
+pub mod timeline;
 mod view_state;
 
 pub use action::Action;
