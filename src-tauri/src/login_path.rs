@@ -3,6 +3,7 @@
 //! 起動時に1回だけユーザーのログインシェルへ PATH を問い合わせ、`ProcessCommandRunner` が子プロセスへ渡す。
 //! Swift版にはない挙動で、意図して変えている(アプリ自身の環境変数は変えない)。
 use std::io::Read as _;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -91,7 +92,7 @@ impl LoginPath {
         }
         let shell = self.shell.clone();
         let timeout = self.timeout;
-        let result = tokio::task::spawn_blocking(move || resolve(&shell, timeout))
+        let result = tokio::task::spawn_blocking(move || resolve(&shell, timeout, &[]))
             .await
             .unwrap_or_else(|error| Err(format!("問い合わせが異常終了した: {error}")));
         match result {
@@ -112,20 +113,20 @@ impl LoginPath {
 }
 
 /// `<shell> -i -l -c` でPATHを出力させる。`-i` が要るのは、miseなどの有効化がインタラクティブ用のrcにあるため。
-/// rcファイルが余計な出力をしても読み分けられるよう、PATHは2つの目印で挟む
-fn resolve(shell: &str, timeout: Duration) -> Result<String, String> {
+/// rcファイルが余計な出力をしても読み分けられるよう、PATHは2つの目印で挟む。
+/// コマンドはsh、bash、zsh、fishのどれでも同じ意味になるよう、シェルの構文(`${PATH}` はfishで使えず、fishのPATHはリスト)に
+/// 頼らず、外部コマンドで出力する。シェルの変数ではなく子プロセスに渡る環境変数を読むので、fishでもコロン区切りになる。
+/// `envs` は子プロセスへ足す環境変数で、本番では空(テストがrcファイルの場所を差し替えるのに使う)
+fn resolve(shell: &str, timeout: Duration, envs: &[(&str, &Path)]) -> Result<String, String> {
     let marker = uuid::Uuid::new_v4().simple().to_string();
     let (start, end) = (
         format!("PATROL_PATH_START_{marker}"),
         format!("PATROL_PATH_END_{marker}"),
     );
+    let script = format!("/usr/bin/printf {start}; /usr/bin/printenv PATH; /usr/bin/printf {end}");
     let mut child = Command::new(shell)
-        .args([
-            "-i",
-            "-l",
-            "-c",
-            &format!("printf '%s' \"{start}${{PATH}}{end}\""),
-        ])
+        .args(["-i", "-l", "-c", &script])
+        .envs(envs.iter().copied())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -171,7 +172,6 @@ fn extract_path(output: &str, start: &str, end: &str) -> Result<String, String> 
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::PermissionsExt as _;
-    use std::path::Path;
     use std::sync::Arc;
 
     use super::*;
@@ -219,7 +219,7 @@ mod tests {
         );
 
         assert_eq!(
-            resolve(&shell, Duration::from_secs(5)),
+            resolve(&shell, Duration::from_secs(5), &[]),
             Ok("/fake/bin:/usr/bin".to_owned())
         );
     }
@@ -234,8 +234,24 @@ mod tests {
         );
 
         assert_eq!(
-            resolve(&shell, Duration::from_secs(5)),
+            resolve(&shell, Duration::from_secs(5), &[]),
             Ok("/ok".to_owned())
+        );
+    }
+
+    /// fishのように、`${PATH}` などのPOSIXシェルの構文や組み込みコマンドを使えないシェルでも読めること。
+    /// `$` を含むスクリプトと、絶対パスで始まらないコマンドを拒否する偽のシェルで、コマンドの形を検証する
+    #[test]
+    fn the_command_uses_only_external_commands_without_shell_syntax() {
+        let directory = tempfile::tempdir().unwrap();
+        let shell = fake_shell(
+            directory.path(),
+            "case \"$4\" in *'$'*|*'{'*|*\"'\"*|*'\"'*) exit 7;; esac\nPATH=/fish-like; export PATH\neval \"$4\"",
+        );
+
+        assert_eq!(
+            resolve(&shell, Duration::from_secs(5), &[]),
+            Ok("/fish-like".to_owned())
         );
     }
 
@@ -245,7 +261,7 @@ mod tests {
         let shell = fake_shell(directory.path(), "exec sleep 30");
 
         let started = std::time::Instant::now();
-        let result = resolve(&shell, Duration::from_millis(300));
+        let result = resolve(&shell, Duration::from_millis(300), &[]);
 
         assert!(result.unwrap_err().contains("終わらなかった"));
         assert!(started.elapsed() < Duration::from_secs(5));
@@ -256,12 +272,84 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let shell = fake_shell(directory.path(), "eval \"$4\"; exit 3");
 
-        assert!(resolve(&shell, Duration::from_secs(5)).is_err());
+        assert!(resolve(&shell, Duration::from_secs(5), &[]).is_err());
     }
 
     #[test]
     fn a_missing_shell_is_a_failure() {
-        assert!(resolve("/nonexistent/shell", Duration::from_secs(1)).is_err());
+        assert!(resolve("/nonexistent/shell", Duration::from_secs(1), &[]).is_err());
+    }
+
+    /// 本物のシェルで、rcファイルが先頭へ足したPATHを読めるか。ユーザーの実際のrcを読まないよう、
+    /// HOMEなどを空のディレクトリへ向け、そこへ置いたrcだけを読ませる。
+    /// `setup` は一時ディレクトリを受け取り、シェルごとのrcファイルを書いて、追加のPATHを入れたPATHの先頭を返す
+    fn assert_real_shell_resolves(shell: &str, rc: &str, rc_file: &str) {
+        if !Path::new(shell).exists() {
+            eprintln!("skip: {shell} がないため検証しない");
+            return;
+        }
+        let home = tempfile::tempdir().unwrap();
+        let rc_path = home.path().join(rc_file);
+        std::fs::create_dir_all(rc_path.parent().unwrap()).unwrap();
+        std::fs::write(&rc_path, rc).unwrap();
+        let envs: [(&str, &Path); 5] = [
+            ("HOME", home.path()),
+            ("ZDOTDIR", home.path()),
+            ("XDG_CONFIG_HOME", &home.path().join(".config")),
+            ("ENV", &home.path().join(".shrc")),
+            ("BASH_ENV", &home.path().join(".shrc")),
+        ];
+
+        let path = resolve(shell, Duration::from_secs(10), &envs).unwrap_or_else(|error| {
+            panic!("{shell} でPATHを取れない: {error}");
+        });
+
+        assert!(
+            path.starts_with("/patrol-test/a:/patrol-test/b:")
+                || path.contains(":/patrol-test/a:/patrol-test/b:"),
+            "{shell}: rcが足した2要素が、順序を保ちコロン区切りで入っていない: {path}"
+        );
+        assert!(!path.contains(' '), "{shell}: 空白区切りのまま: {path}");
+        assert!(!path.contains('\n'), "{shell}: 改行が残っている: {path}");
+    }
+
+    #[test]
+    fn a_real_sh_login_shell_resolves_the_path() {
+        assert_real_shell_resolves(
+            "/bin/sh",
+            "PATH=/patrol-test/a:/patrol-test/b:$PATH; export PATH\n",
+            ".profile",
+        );
+    }
+
+    #[test]
+    fn a_real_zsh_login_shell_resolves_the_path() {
+        assert_real_shell_resolves(
+            "/bin/zsh",
+            "export PATH=/patrol-test/a:/patrol-test/b:$PATH\n",
+            ".zshrc",
+        );
+    }
+
+    /// fishのPATHはリストで、`${PATH}` は構文エラーになる。子プロセスへはコロン区切りで渡る。
+    /// fishが入っていない環境では検証できないため、見つからなければ飛ばす
+    #[test]
+    fn a_real_fish_login_shell_resolves_the_path() {
+        let Some(fish) = [
+            "/opt/homebrew/bin/fish",
+            "/usr/local/bin/fish",
+            "/usr/bin/fish",
+        ]
+        .into_iter()
+        .find(|candidate| Path::new(candidate).exists()) else {
+            eprintln!("skip: fish が入っていないため検証しない");
+            return;
+        };
+        assert_real_shell_resolves(
+            fish,
+            "set -gx PATH /patrol-test/a /patrol-test/b $PATH\n",
+            ".config/fish/config.fish",
+        );
     }
 
     /// 進められる時計。`LoginPath` の `now` に渡す
