@@ -8,7 +8,7 @@
 用語は2層に分かれる。
 **ドメインの語彙**は監視の仕組みを構成する概念で、UIの形が変わっても残る。
 一方、**パネルの語彙**はUIの部位の名前で、ドメインの語彙を画面上の領域と部品に対応付ける。
-SwiftUIコンポーネントの型名は、パネルの語彙の英語名に一致させる。
+UIコンポーネントの名前は、パネルの語彙の英語名に一致させる(ファイル名はkebab-case)。
 
 ## ドメインの語彙
 
@@ -21,15 +21,15 @@ SwiftUIコンポーネントの型名は、パネルの語彙の英語名に一�
 | チャンネル | Channel | メニューバー表示とmacOS通知の出口の単位。サイドバーの最上位ナビゲーション | `ChannelConfig` |
 | ルーティング | Routing | クエリのマッチ結果(アイテムとイベント)を所属チャンネルへ送ること | (概念のみ) |
 | アイテム | Work Item | クエリにマッチしたPRまたはissue | `WorkItem` / `PullRequest` / `Issue` |
-| check | Check | PRの個々のCI実行(GitHub ActionsのCheckRun、外部CIのcommit status)。状態は5値に正規化する | `PullRequest.Check` |
-| レビュワー | Reviewer | PRのレビュー依頼相手とそのレビュー状態 | `PullRequest.Reviewer` |
+| check | Check | PRの個々のCI実行(GitHub ActionsのCheckRun、外部CIのcommit status)。状態は5値に正規化する | `Check` |
+| レビュワー | Reviewer | PRのレビュー依頼相手とそのレビュー状態 | `Reviewer` |
 | ラベル | Label | PR/issueに付いたGitHubのラベル | `LabelTag` |
 | ホスト | Host | 取得先のGitHub API(github.com / GHES) | `GitHubHost` |
 | スナップショット | Snapshot | 1回のポーリングで写し取った全クエリの状態。差分検出の入力 | `Snapshot` |
 | tick | Tick | ポーリングの1周期 | `PollingService.tick` |
 | イベント | Event | 新旧スナップショットの差分から再構成した出来事(新規マッチ / CI失敗 / CI回復 / 承認 / 修正リクエスト / 新規コメント) | `TimelineEvent`(旧称由来) |
 | アクティビティ | Activity | 検知したイベントの履歴。パネルでは右ペインに表示される | `TimelineEntry` / `TimelineStore`(旧称由来) |
-| セグメント | Segment | メニューバーに並ぶチャンネルのアイコン+件数の組 | `AppState.BadgeSegment` / `MenuBarLabel` |
+| セグメント | Segment | メニューバーに並ぶチャンネルのアイコン+件数の組 | `BadgeSegment` / `MenuBarSegment` |
 | 設定ファイル | Settings File | チャンネルとクエリの設定を書き出し、読み込むためのYAMLファイル。ホストはホスト名で参照する | `SettingsFile` / `ImportedSettings` |
 
 ## パネルの解剖
@@ -59,32 +59,32 @@ flowchart TB
 
 | 用語 | 英語名 | 定義 | 実装 |
 |---|---|---|---|
-| パネル | Panel | 浮遊するアプリ唯一のウィンドウ | `PanelView` / `CenteredPanelController` |
-| ステータスバナー | Status Banner | 認証エラー・レート制限・ネットワーク断の場合のみ上部に現れる帯 | `StatusBanner` |
-| サイドバー | Sidebar | 左ペイン。チャンネルツリーと設定ナビ | `SidebarView` |
-| チャンネル見出し | Channel Name Header | フィード列の固定見出し。選択中チャンネルのアイコン・名前・件数と、アクティビティ非表示時のみ開閉ボタンを持つ | `ChannelNameHeader` |
-| フィード | Feed | 中央ペイン。選択中チャンネル配下の全クエリ結果を単一スクロールで表示する | `FeedView` |
-| アクティビティ(右ペイン) | Activity | 右ペイン。選択中チャンネルのイベント履歴と、タブ・アーカイブ・開閉ボタンを持つ固定見出し | `ActivityView` |
-| 設定 | Settings | サイドバーの「設定」から右側全域に表示する一般設定 | `GeneralSettingsView` |
-| クエリエディタ | Query Editor | クエリの条件・所属チャンネルを編集するパネル内モーダル | `QueryEditorDialog` / `QueryEditorView` |
+| パネル | Panel | 浮遊するアプリ唯一のウィンドウ | `Panel`(`PanelPage`) |
+| ステータスバナー | Status Banner | 認証エラー・レート制限・ネットワーク断の場合のみサイドバーに現れるカード | `StatusCard` / `StatusView` |
+| サイドバー | Sidebar | 左ペイン。チャンネルツリーと設定ナビ | `Sidebar` |
+| チャンネル見出し | Channel Name Header | フィード列の固定見出し。選択中チャンネルのアイコン・名前・件数と、アクティビティ非表示時のみ開閉ボタンを持つ | `Feed` の見出し(`FeedHeader`) |
+| フィード | Feed | 中央ペイン。選択中チャンネル配下の全クエリ結果を単一スクロールで表示する | `Feed` / `FeedView` |
+| アクティビティ(右ペイン) | Activity | 右ペイン。選択中チャンネルのイベント履歴と、タブ・アーカイブ・開閉ボタンを持つ固定見出し | `Activity` |
+| 設定 | Settings | サイドバーの「設定」から右側全域に表示する一般設定 | `SettingsPane` |
+| クエリエディタ | Query Editor | クエリの条件・所属チャンネルを編集するパネル内モーダル | `QueryEditor` / `Dialog` |
 
 ### 行と部品
 
 | 用語 | 英語名 | 定義 | 実装 |
 |---|---|---|---|
-| チャンネル行 | Channel Row | サイドバー最上位の行。クリックで選択、ホバーで「+」(クエリ追加)と開閉シェブロン | `SidebarChannelRow` |
-| クエリ行 | Query Row | チャンネル配下の行。クリックでフィードの該当クエリグループへジャンプ | `SidebarQueryRow` |
-| ツリーレール | Tree Rail | 包含を示す垂直レール。サイドバーのチャンネルツリーとcheck一覧の展開部で同じ言語 | (`SidebarView` 内のオーバーレイ) |
-| ナビ行 | Nav Row | サイドバー下部の設定への入口 | `SidebarNavRow` |
+| チャンネル行 | Channel Row | サイドバー最上位の行。クリックで選択、ホバーで「+」(クエリ追加)と開閉シェブロン | `ChannelRow` |
+| クエリ行 | Query Row | チャンネル配下の行。クリックでフィードの該当クエリグループへジャンプ | `QueryRow` |
+| ツリーレール | Tree Rail | 包含を示す垂直レール。サイドバーのチャンネルツリーとcheck一覧の展開部で同じ言語 | (`Sidebar` 内のオーバーレイ) |
+| ナビ行 | Nav Row | サイドバー下部の設定への入口 | `NavRow` |
 | クエリグループ | Query Group | フィード内の1クエリ分のまとまり(クエリ見出し+アイテム行の束)。見出しクリックで折りたたみ | `QueryGroup` |
 | PR行 / Issue行 | Pull Request Row / Issue Row | アイテム1件の行。タイトルとリポジトリリンクのクリックでブラウザを開き、checkを持つPRは行全体のクリックでcheck一覧を展開する | `PullRequestRow` / `IssueRow` |
 | ホバー行 | Hover Row | hover背景を持つ行コンポーネントの基底 | `HoverRow` |
-| グリフ | Glyph | 行頭の状態アイコン列(CI状態・イベント種別。checkを持つPR行はホバー時に開閉シェブロンへ切り替わる) | `rowGlyph` |
-| メタ行 | Meta Line | リポジトリ#番号・相対時刻などを `·` で連結した注釈行 | `metaLine` |
+| グリフ | Glyph | 行頭の状態アイコン列(CI状態・イベント種別。checkを持つPR行はホバー時に開閉シェブロンへ切り替わる) | `ItemGlyph` |
+| メタ行 | Meta Line | リポジトリ#番号・相対時刻などを `·` で連結した注釈行 | (各行コンポーネント内) |
 | ラベルチップ | Label Chips | ラベルの一覧。色はドットで示す | `LabelChips` |
 | レビュワースタック | Reviewer Stack | レビュワーのアバターを重ねた列。状態はリング色で示す | `ReviewerStack` |
 | checkサマリ | Check Summary | PR行のメタ行右端に常設する、状態グリフ+件数の対の列(クリック操作は持たず、展開はPR行全体のクリックで行う) | `CheckSummary` |
-| check一覧 | Check List | checkサマリの直下に展開される内訳。要行動順に状態ごとの塊で並ぶ | `CheckList` / `CheckRow` |
+| check一覧 | Check List | checkサマリの直下に展開される内訳。要行動順に状態ごとの塊で並ぶ | `CheckList` |
 | アクティビティ行 | Activity Row | 未読またはアーカイブ済みのイベント1件の行。種別ラベル+タイトル+メタ行 | `ActivityRow` |
 
 ### 挙動
@@ -98,7 +98,7 @@ flowchart TB
 
 ## 旧称
 
-改名済みの用語。保存キーとCore層の型名は既存データとの互換のため旧名のまま残っており、改名の対象にしない。
+改名済みの用語。保存キーとコアの型名は既存データとの互換のため旧名のまま残っており、改名の対象にしない。
 新しいコード・文書・UI文言では現行の用語のみを使う。
 
 | 旧称 | 現行 | 旧名が残る場所 |

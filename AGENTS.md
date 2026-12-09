@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Patrol is a macOS menu bar app that watches GitHub. It is being migrated from Swift to Tauri: a Rust core, a React UI and a thin Tauri shell. The Swift app in `App/` and `Core/` stays, untouched, until the last step of the migration. Do not edit it as part of Tauri work (`project.yml`, `Makefile` and `spike/` likewise). Throwaway experiments live in `spike/`.
+Patrol is a macOS menu bar app that watches GitHub: a Rust core, a React UI and a thin Tauri shell. It was migrated from a Swift app (SwiftUI and a Swift package). The Swift code, its build files and the spike that measured the screen were removed after the migration; the last commit that holds them is `ce58ee4`. The comments that say "the Swift app" describe behaviour that was kept on purpose.
 
 ## Code structure
 
@@ -8,7 +8,7 @@ Decisions live in the Rust core. The UI only renders the core's `ViewState` and 
 
 | Path | Role |
 | --- | --- |
-| `crates/core/` | Package `patrol-core`. The core: `ViewState` (everything the UI draws), `Action` (every user intent) and `Core` (the port of the decision logic of the Swift `AppController`, see "Core API and the tick protocol"), plus the models ported from the Swift `Core` module (see "Core modules"). No tauri or objc dependencies, `#![forbid(unsafe_code)]`. Time, processes and the environment come in as arguments or traits: `clippy.toml` bans `SystemTime::now`, `Instant::now`, `Command::new` and `env::var` in this crate. The directory is `crates/core`, not `core/`, because macOS is case-insensitive and `Core/` is the Swift module |
+| `crates/core/` | Package `patrol-core`. The core: `ViewState` (everything the UI draws), `Action` (every user intent) and `Core` (the port of the decision logic of the former Swift `AppController`, see "Core API and the tick protocol"), plus the models ported from the former Swift `Core` module (see "Core modules"). No tauri or objc dependencies, `#![forbid(unsafe_code)]`. Time, processes and the environment come in as arguments or traits: `clippy.toml` bans `SystemTime::now`, `Instant::now`, `Command::new` and `env::var` in this crate. The directory is `crates/core`, not `core/`, because macOS is case-insensitive and `Core/` is the Swift module |
 | `src-tauri/` | Package `patrol`. The Tauri shell: the OS adapters for the core's traits and the glue to Tauri. Tray item and menu bar label (`tray.rs`, `menu_bar_label.rs`), the NSPanel and its placement and show/hide rules (`panel.rs`, `panel/nspanel.rs`), the global shortcut (`shortcut.rs`), the login item (`login_item.rs`), the settings file dialogs (`settings_dialog.rs`), the IPC between core and UI (`ipc.rs`), and the adapters listed in "Shell modules". Holds the `Core` in managed state behind a `Mutex`. `debug.rs` is compiled only in debug builds |
 | `src/ui/shared/core/` | The only place that may import `@tauri-apps/api`. Provides `useViewState()` and `dispatch(action)`. `generated/` holds the TS types that ts-rs generates from the Rust types (committed, never edited by hand) |
 | `src/main.tsx`, `src/ui/app/` | Entry point and app shell (`app.css` loads Tailwind and the tokens) |
@@ -19,6 +19,7 @@ Decisions live in the Rust core. The UI only renders the core's `ViewState` and 
 | `crates/core/examples/e2e_view_state.rs` | Loads a fixture into a `MemoryStore`, applies actions and prints the `ViewState` as JSON. The e2e tests build every screen state with it |
 | `lint/` | oxlint JS plugin that rejects raw font sizes, radii and shadows |
 | `scripts/bindings.sh`, `scripts/check-bindings.sh` | Generate the TS types, and check that the committed ones are current |
+| `scripts/package-release.sh`, `Makefile` | The universal release build, its checks and the zip with its SHA-256 (see "Dev and release builds"). The `Makefile` only wraps the scripts of `package.json` and this one |
 
 ## UI structure
 
@@ -39,13 +40,15 @@ app/app.tsx
   +- widgets/channel-editor/      ChannelEditor: name, SymbolPalette (the core's 32 symbols), toggles, the three delete footers
   +- widgets/alerts/              ImportConfirm and Notice (Swift's NSAlert, drawn in the panel)
   +- widgets/settings/            SettingsPane: switch, ShortcutRecorder, HostRows, AddHostRow, file buttons
-  shared/ui/                      Primitives and the rendering rules of the Swift app (below)
+  shared/ui/                      Primitives and the rendering rules measured from the former Swift app (below)
   shared/core/                    useViewState, dispatch, openUrl (the only importer of @tauri-apps/api), generated/ types
 ```
 
 Widgets take props only, so they do not import `dispatch`; the page maps their callbacks to actions. The exception is the dialog and settings widgets: nearly every control is one `Action`, so they take `onAction: (action: Action) => void` and build the `Action` themselves; the page passes `dispatch`. A widget that must be clickable as a whole puts an `absolute inset-0` button behind its content and lifts the real links and buttons above it with `relative` (a button cannot contain a button or a link). `SymbolIcon` is `pointer-events-none` so the icons never swallow that click.
 
-### Rendering rules ported from the spike (`spike/tauri/README.md`, "画面の再現")
+### Rendering rules ported from the spike
+
+The spike was a throwaway Tauri prototype that measured the Swift panel. The rules it found are kept here and in the code that applies them.
 
 | Rule | Where |
 | --- | --- |
@@ -79,7 +82,7 @@ Widgets take props only, so they do not import `dispatch`; the page maps their c
 
 ## Core modules
 
-The Swift `Core/Sources/Core/` files are being ported one by one into `crates/core/src/` (migration step 2 did the models). The Swift code is the specification: behaviour, normalization, seeded defaults and migrations are kept 1:1, odd corners included.
+The modules were ported one by one from the Swift `Core/Sources/Core/` files, which are no longer in the tree (see `ce58ee4`). The "Swift source" column names the file a module came from. Behaviour, normalization, seeded defaults and migrations were kept 1:1, odd corners included, and the tests in `crates/core/tests/swift_compat.rs` and `swift_import.rs` keep reading data that the Swift app wrote.
 
 | Module | Swift source | Contents |
 | --- | --- | --- |
@@ -189,16 +192,6 @@ The core does not port the legacy `UserDefaults` migrations (`migrateLegacy*` in
 
 The fallback "tray" icon for the menu bar without segments, and the copy for each status kind, are the shell's and the UI's job.
 
-### Swift test parity
-
-Every Swift `func test…` of a ported file has a Rust `#[test]` with the snake_case name (`testIsCIFailingIsTrue…` → `is_ci_failing_is_true…`). `scripts/swift-test-parity.sh <TestFile>...` lists the Swift tests of the given files under `Core/Tests/CoreTests/`, and exits non-zero for any that has neither a `fn <name>` under `crates/core` or `src-tauri/src` nor a line in `crates/core/tests/swift-parity-skips.txt` (`SwiftFile.swift testName — reason`). Run it for the files of the step you port:
-
-```sh
-scripts/swift-test-parity.sh ModelsTests ChannelsTests QueriesTests HostsTests QueryFormTests SettingsFileTests GitHubClientTests TokenProviderTests
-```
-
-It is not part of `pnpm verify` yet. `crates/core/tests/swift_compat.rs` reads JSON written by the Swift encoder through the stores.
-
 IPC: `view_state` returns the current `ViewState` for the initial load. `dispatch(action)` calls the core and then emits the event `state` with the new `ViewState`. `useViewState` reads `view_state` once and then follows `state`.
 
 ## Shell modules
@@ -294,7 +287,7 @@ To add a key, add it to `IMPORT_KEYS` with the kind that matches the Swift type 
 - In the UI, import only downward: `app` → `pages` → `widgets` → `shared`. Pages do not import other pages, and widgets do not import other widgets; the layer above composes them. `pnpm fallow` enforces this.
 - `@tauri-apps/*` may be imported only under `src/ui/shared/core/`. `pnpm check` (oxlint `no-restricted-imports`) rejects it elsewhere.
 - Specify font size, corner radius and shadow by role, never by value: `text-title` / `text-body` / `text-meta`, `rounded-nested` / `rounded-control` / `rounded-row` / `rounded-surface` / `rounded-panel` / `rounded-full` / `rounded-none`, and `shadow-surface` / `shadow-overlay`. The roles are defined in `src/ui/shared/ui/theme.css`; `pnpm check` rejects raw values (`lint/design-token-plugin.ts`).
-- Use `pnpm tauri` only through the scripts below. Never write to the UserDefaults domain `com.tokibi.Patrol`: it belongs to the installed Swift app. Only the import reads it, read-only.
+- Use `pnpm tauri` only through the scripts below. Never write to the UserDefaults domain `com.tokibi.Patrol`: it belongs to the Swift app that may still be installed. Only the import reads it, read-only.
 
 ## Adding state or an action
 
@@ -312,9 +305,10 @@ All verification steps are defined in `package.json` scripts. Git hooks and CI o
 | --- | --- | --- |
 | commit | `.githooks/pre-commit` | `pnpm verify` |
 | CI | `.github/workflows/ci.yml` (manual only, because of the Actions billing limit) | `pnpm verify` |
-| before push | run by agent | `pnpm e2e` | Playwright (WebKit) tests of the panel against the real core's `ViewState`. Not part of `verify` (it needs the WebKit browser and macOS for the SF Symbols) | `playwright.config.ts`, `e2e/` |
-| `pnpm mutate` |
+| release | `.github/workflows/release.yml` (a `v*` tag) | `pnpm verify`, then `make package` |
 | before push | run by agent | `pnpm e2e` |
+
+`pnpm e2e` runs the Playwright (WebKit) tests of the panel against the real core's `ViewState`, see "E2E tests". It is not part of `verify`: it needs the WebKit browser and macOS for the SF Symbols (`playwright.config.ts`, `e2e/`).
 
 Do not bypass the pre-commit hook with `--no-verify`.
 
@@ -325,22 +319,23 @@ Do not bypass the pre-commit hook with `--no-verify`.
 | `pnpm test` | `vitest run` and `cargo test --workspace` | `vite.config.ts` |
 | `pnpm build` | `tsc --noEmit && vite build` (output to `dist-web/`) | `tsconfig.json`, `vite.config.ts` |
 | `pnpm verify` | `check`, `fallow`, `test`, `build` in that order | |
+| `pnpm e2e` | `playwright test` | `playwright.config.ts` |
 | `pnpm bindings` | Regenerates the TS types from the Rust types | `.cargo/config.toml` (`TS_RS_EXPORT_DIR`) |
 | `pnpm mutate` | `cargo mutants --package patrol-core`: mutation testing of the core (about 5 minutes). Kill every surviving mutant with a test. Exclude one only when it is truly equivalent, with a comment giving the reason. Not part of `verify`. Pass `--in-diff <file>` to limit it to a diff | `.cargo/mutants.toml` |
 
-Vite's output goes to `dist-web/`, not `dist/`: `dist/` holds the Swift app's release zips.
+Vite's output goes to `dist-web/`. `dist/` holds the release zips of `make package`.
 
 ## Setup
 
 - Node.js 24 or later, and pnpm (the version in `packageManager`).
 - Rust: `rust-toolchain.toml` pins 1.100.1, which rustup installs on first use (`rustup toolchain install`). Tauri 2.13 needs rustc 1.92 or later, and macOS 27.2 refuses proc-macro dylibs built by 1.92, so do not lower the pin.
 - `pnpm install` runs the `prepare` script, which sets `core.hooksPath` to `.githooks`.
-- `pnpm tauri dev` runs the app with the Vite dev server. `pnpm tauri build --bundles app` builds `target/release/bundle/macos/Patrol Dev.app`.
+- `make dev` (`pnpm tauri dev`) runs the app with the Vite dev server. `make build` builds the debug bundle `target/debug/bundle/macos/Patrol Dev.app`, and `make run` / `make restart` open it. `make help` lists every target.
 - Debug builds only: `PATROL_OPEN_ON_LAUNCH=1` opens the panel about 1.5 s after launch, and `PATROL_DISPATCH_ON_LAUNCH=<channelId>` (a channel UUID) dispatches `SelectChannel` once about 3 s after launch. They are for screenshots and round-trip checks without clicking. Run the binary directly (`target/debug/patrol`, or the one inside the bundle) to see stderr.
 
 ## Dev and release builds
 
-`src-tauri/tauri.conf.json` is the dev build: identifier `com.tokibi.Patrol.dev`, product name `Patrol Dev`. A dev build never shares data or notification settings with the installed Swift Patrol (`com.tokibi.Patrol`).
+`src-tauri/tauri.conf.json` is the dev build: identifier `com.tokibi.Patrol.dev`, product name `Patrol Dev`. A dev build never shares data or notification settings with the installed Patrol (`com.tokibi.Patrol`).
 
 `src-tauri/tauri.release.conf.json` overrides them for a release: identifier `com.tokibi.Patrol`, product name `Patrol`. Pass it with `--config`:
 
@@ -348,8 +343,14 @@ Vite's output goes to `dist-web/`, not `dist/`: `dist/` holds the Swift app's re
 pnpm tauri build --bundles app --config src-tauri/tauri.release.conf.json
 ```
 
+`make release` runs that command and `make install` copies the result to `/Applications` (it quits the running Patrol first, and the Swift Patrol if it is installed there). `make package VERSION=1.0.0 BUILD_NUMBER=1` (`scripts/package-release.sh`) builds a universal app (`--target universal-apple-darwin`, which needs the `aarch64` and `x86_64` Rust targets; the script adds them), sets the version and `CFBundleVersion` from the arguments, checks the identifier, `LSUIElement`, both architectures and the ad-hoc signature, and writes `dist/Patrol-<version>-macOS.zip` and its `.sha256`.
+
+The release is ad-hoc signed (`signingIdentity` is `-` in `tauri.conf.json`, which the release config inherits). There is no Developer ID, no notarization and no signing secret. `src-tauri/Info.plist` adds `LSUIElement`, so the app never shows in the Dock, not even at launch.
+
+`.github/workflows/release.yml` runs on a `v*` tag: `pnpm verify`, `make package` with the version of the tag and the run number as the build number, then `gh release create` with the zip and the checksum.
+
 ## Change rules
 
 - Add new checks to `package.json` scripts; do not edit `.githooks/` or `ci.yml` directly.
 - Whenever relaxing a lint rule or adding an ignore, document the reason in the config file.
-- Write code comments in Japanese, in the plain style of the existing Swift code.
+- Write code comments in Japanese, in the plain style of the existing code.
