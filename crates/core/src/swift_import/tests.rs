@@ -337,6 +337,100 @@ fn existing_tauri_data_is_never_overwritten() {
     }
 }
 
+/// n回目の書き込みで落ちる(panicする)ストア。マーカーとキーの書き込みの途中で終了した状況を作る
+struct CrashingStore {
+    inner: MemoryStore,
+    writes_left: std::sync::atomic::AtomicUsize,
+}
+
+impl KeyValueStore for CrashingStore {
+    fn get(&self, key: &str) -> Option<String> {
+        self.inner.get(key)
+    }
+
+    fn set(&self, key: &str, value: &str) {
+        use std::sync::atomic::Ordering;
+        let left = self.writes_left.load(Ordering::SeqCst);
+        assert!(left > 0, "アプリが終了した");
+        self.writes_left.store(left - 1, Ordering::SeqCst);
+        self.inner.set(key, value);
+    }
+}
+
+/// キーを書いている途中で落ちても、次の起動で最初から取り込み直して完了する
+#[test]
+fn a_crash_between_the_keys_is_finished_by_the_next_launch() {
+    // 書き込みの順番は、マーカー(importing)、channels.v1、...。3回目で落ちると channels.v1 だけが残る
+    let crashing = CrashingStore {
+        inner: MemoryStore::new(),
+        writes_left: std::sync::atomic::AtomicUsize::new(2),
+    };
+    let crashed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        import_on_first_launch(&sample_source(), &crashing)
+    }));
+    assert!(crashed.is_err());
+    let store = crashing.inner;
+    assert_eq!(store.get(MARKER_KEY).as_deref(), Some(MARKER_IMPORTING));
+    assert!(store.get("channels.v1").is_some());
+    assert_eq!(store.get("sidebarWidth"), None);
+
+    let outcome = import_on_first_launch(&sample_source(), &store);
+
+    assert!(matches!(outcome, ImportOutcome::Imported(_)));
+    assert_eq!(store.get("sidebarWidth").as_deref(), Some("200.0"));
+    assert_eq!(store.get(MARKER_KEY).as_deref(), Some(MARKER_DONE));
+}
+
+/// 書き込み途中のマーカーが残っていれば、書き込み済みのキーも元の値で上書きして取り込み直す
+#[test]
+fn an_importing_marker_restarts_the_import_and_overwrites() {
+    let store = MemoryStore::new();
+    store.set(MARKER_KEY, MARKER_IMPORTING);
+    store.set("channels.v1", r#"[{"name":"partial"}]"#);
+
+    let outcome = import_on_first_launch(&sample_source(), &store);
+
+    assert!(matches!(outcome, ImportOutcome::Imported(_)));
+    assert_eq!(
+        store.get("channels.v1").as_deref(),
+        Some(r#"[{"name":"a"}]"#)
+    );
+    assert_eq!(store.get(MARKER_KEY).as_deref(), Some(MARKER_DONE));
+    // 完了後はもう取り込まない
+    assert_eq!(
+        import_on_first_launch(&sample_source(), &store),
+        ImportOutcome::AlreadyImported
+    );
+}
+
+/// 取り込み中は、マーカーが最初のキーより前に書かれている
+#[test]
+fn the_importing_marker_is_written_before_the_first_key() {
+    struct Recording(std::sync::Mutex<Vec<String>>, MemoryStore);
+    impl KeyValueStore for Recording {
+        fn get(&self, key: &str) -> Option<String> {
+            self.1.get(key)
+        }
+        fn set(&self, key: &str, value: &str) {
+            self.0.lock().unwrap().push(format!("{key}={value}"));
+            self.1.set(key, value);
+        }
+    }
+    let store = Recording(std::sync::Mutex::new(Vec::new()), MemoryStore::new());
+
+    import_on_first_launch(&sample_source(), &store);
+
+    let writes = store.0.lock().unwrap();
+    assert_eq!(
+        writes.first().map(String::as_str),
+        Some(r#"importedFromSwift.v1="importing""#)
+    );
+    assert_eq!(
+        writes.last().map(String::as_str),
+        Some("importedFromSwift.v1=true")
+    );
+}
+
 /// 値のあるキーでも、ドメインのキー一覧になければ読まない(CFPreferencesの大域ドメインへのフォールバックを避ける)
 #[test]
 fn only_keys_listed_by_the_source_are_read() {

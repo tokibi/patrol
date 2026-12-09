@@ -22,8 +22,12 @@ use serde::de::IgnoredAny;
 
 use crate::kv_store::KeyValueStore;
 
-/// 取り込みが済んだことを示すキー。このキーがあれば何度起動しても取り込まない
+/// 取り込みの進み具合を示すキー。値は `MARKER_IMPORTING`(書き込み中)か `MARKER_DONE`(済み)
 pub const MARKER_KEY: &str = "importedFromSwift.v1";
+/// 最初のキーより前に書く。この値のまま残っていれば、書き込みの途中で落ちたので次回に最初からやり直す
+pub const MARKER_IMPORTING: &str = r#""importing""#;
+/// 最後のキーのあとに書く。この値があれば何度起動しても取り込まない
+pub const MARKER_DONE: &str = "true";
 
 /// plistの値。UserDefaultsが保持できる型を一通り持つ(変換の対象になるのは一部)
 #[derive(Debug, Clone, PartialEq)]
@@ -144,7 +148,7 @@ pub struct ImportReport {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportOutcome {
-    /// 取り込み済み(マーカーがある)。何もしない
+    /// 取り込み済み(マーカーが `MARKER_DONE`)。何もしない
     AlreadyImported,
     /// Tauri版のデータがすでにある。上書きしないよう、何も取り込まない
     ExistingData,
@@ -167,19 +171,28 @@ impl fmt::Display for ImportOutcome {
 
 /// 初回起動のときだけ、Swift版の値を `store` へ取り込む。`Core::new` より前に呼ぶ。
 ///
-/// マーカーがなく、取り込み対象のキーがストアに1つもないときだけ実行する(Tauri版のデータを上書きしない)。
-/// 変換できたキーを書き込んだあと、最後にマーカーを書く。したがって途中で落ちた場合は、
-/// 書き込み済みのキーがあるため次回は取り込まず、マーカーも書かれないまま残る
+/// 最初のキーより前にマーカーを `MARKER_IMPORTING` にし、最後のキーのあとで `MARKER_DONE` にする。
+/// 実行するかどうかはマーカーで決まる。
+///
+/// - `MARKER_DONE` のとき: 取り込み済み。何もしない。
+/// - `MARKER_IMPORTING` のとき: 前回は途中で落ちた。最初から書き直す(同じ値で上書きするので何度やっても同じ結果になる)。
+///   取り込みは `Core::new` より前に走るため、途中の状態からTauri版のデータはできていない。
+/// - マーカーがなく、取り込み対象のキーがストアにある: Tauri版のデータなので、上書きしないよう何もしない。
+/// - どちらもない: 取り込む。
 pub fn import_on_first_launch(
     source: &dyn PreferencesSource,
     store: &dyn KeyValueStore,
 ) -> ImportOutcome {
-    if store.get(MARKER_KEY).is_some() {
-        return ImportOutcome::AlreadyImported;
+    match store.get(MARKER_KEY).as_deref() {
+        Some(MARKER_IMPORTING) => {}
+        Some(_) => return ImportOutcome::AlreadyImported,
+        None => {
+            if import_keys().any(|key| store.get(key).is_some()) {
+                return ImportOutcome::ExistingData;
+            }
+        }
     }
-    if import_keys().any(|key| store.get(key).is_some()) {
-        return ImportOutcome::ExistingData;
-    }
+    store.set(MARKER_KEY, MARKER_IMPORTING);
     let source_keys = source.keys();
     let mut report = ImportReport::default();
     for key in import_keys() {
@@ -199,7 +212,7 @@ pub fn import_on_first_launch(
         .iter()
         .filter(|name| !import_keys().any(|key| key == name.as_str()))
         .count();
-    store.set(MARKER_KEY, "true");
+    store.set(MARKER_KEY, MARKER_DONE);
     ImportOutcome::Imported(report)
 }
 
