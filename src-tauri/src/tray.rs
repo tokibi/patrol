@@ -14,6 +14,7 @@ use tauri::{
 };
 
 use crate::menu_bar_label::{self, SegmentHit};
+use crate::revision::{LatestRevision, Revisions};
 use crate::{ipc, panel, CoreState};
 
 const TRAY_ID: &str = "main";
@@ -67,12 +68,15 @@ struct Geometry {
 struct StatusItem {
     callbacks: StatusItemCallbacks,
     geometry: Mutex<Geometry>,
+    /// 最後にラベルへ反映した版。メインスレッドの上で確認するので、古い版は新しい版のラベルを上書きしない
+    applied: LatestRevision,
 }
 
 pub fn build(app: &App, callbacks: StatusItemCallbacks) -> tauri::Result<()> {
     app.manage(StatusItem {
         callbacks,
         geometry: Mutex::default(),
+        applied: LatestRevision::default(),
     });
     // statusItem.menuを常設すると左クリックまでメニュー表示になるため、左クリックでは出さない。右クリックでメニューが出る
     let menu = Menu::with_items(
@@ -108,51 +112,66 @@ pub fn build(app: &App, callbacks: StatusItemCallbacks) -> tauri::Result<()> {
         })
         .build(app)?;
     // 保存済みのスナップショットがあれば、最初のポーリングを待たずにその件数を出す
-    let menu_bar = app.state::<CoreState>().0.lock().unwrap().menu_bar();
-    set_label(app.handle(), menu_bar);
+    let initial = app
+        .state::<Revisions>()
+        .snapshot(&app.state::<CoreState>().0);
+    set_label(app.handle(), initial.revision, initial.menu_bar);
     Ok(())
 }
 
 /// ラベルを描き直してステータスアイテムに設定する。どのスレッドからでも呼べる。
+/// `revision` は `Revisions::snapshot` が付けた版。反映済みの版より古ければ何もしない(確認はメインスレッドで行う)。
 /// macOS以外には描画がなく、起動時のアイコンのまま
-pub fn set_label(app: &AppHandle, label: MenuBarState) {
+pub fn set_label(app: &AppHandle, revision: u64, label: MenuBarState) {
     #[cfg(target_os = "macos")]
-    if let Err(error) = apply_label(app, label) {
+    if let Err(error) = apply_label(app, revision, label) {
         eprintln!("[patrol] メニューバーのラベルを設定できない: {error}");
     }
     #[cfg(not(target_os = "macos"))]
-    let _ = (app, label);
+    let _ = (app, revision, label);
 }
 
 #[cfg(target_os = "macos")]
-fn apply_label(app: &AppHandle, label: MenuBarState) -> Result<(), String> {
+fn apply_label(app: &AppHandle, revision: u64, label: MenuBarState) -> Result<(), String> {
     use objc2::MainThreadMarker;
 
     let tray = app.tray_by_id(TRAY_ID).ok_or("トレイがない")?;
+    let applier = app.clone();
     // 描画とボタンへの設定はメインスレッドで行う(`with_inner_tray_icon` がメインスレッドで実行する)。
+    // 版の確認とクリック判定の範囲の更新も、画像の設定と同じメインスレッドの中で行い、反映の順をここで決める。
     // Tauriのトレイ APIは画像を1ピクセル=1ptで読むため、2xの画像が倍の大きさになり、1xではぼやける。
     // ラベルはpt単位の大きさを持つNSImageなので、AppKitのボタンへ直接設定する
-    let (width, hits) = tray
-        .with_inner_tray_icon(move |inner| -> Result<(f64, Vec<SegmentHit>), String> {
-            let item = inner.ns_status_item().ok_or("ステータスアイテムがない")?;
+    let applied = tray
+        .with_inner_tray_icon(move |inner| -> Result<bool, String> {
+            let item = applier.state::<StatusItem>();
+            if !item.applied.admit(revision) {
+                return Ok(false);
+            }
+            let button = inner.ns_status_item().ok_or("ステータスアイテムがない")?;
             let mtm = MainThreadMarker::new().ok_or("メインスレッドではない")?;
             let rendered = menu_bar_label::appkit::render(&label);
-            item.button(mtm)
+            button
+                .button(mtm)
                 .ok_or("ステータスアイテムのボタンがない")?
                 .setImage(Some(&rendered.image));
-            Ok((rendered.width, rendered.hits))
+            #[cfg(debug_assertions)]
+            eprintln!(
+                "[patrol] メニューバーのラベル: 版 {revision}、幅 {:.2}pt、範囲 {:?}",
+                rendered.width, rendered.hits
+            );
+            let mut geometry = item.geometry.lock().unwrap();
+            geometry.width = rendered.width;
+            geometry.hits = rendered.hits;
+            Ok(true)
         })
         .map_err(|error| error.to_string())??;
+    if !applied {
+        return Ok(());
+    }
     // 画像の後に呼ぶ。tray-iconはボタンの上に重ねたビューでクリックを受けていて、そのビューの大きさを
     // 自身のsetterの中でだけボタンに合わせる。set_titleもsetterの1つなので、幅が変わっても全体がクリックできる
     tray.set_title(None::<&str>)
         .map_err(|error| error.to_string())?;
-    #[cfg(debug_assertions)]
-    eprintln!("[patrol] メニューバーのラベル: 幅 {width:.2}pt、範囲 {hits:?}");
-    let item = app.state::<StatusItem>();
-    let mut geometry = item.geometry.lock().unwrap();
-    geometry.width = width;
-    geometry.hits = hits;
     Ok(())
 }
 

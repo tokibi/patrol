@@ -1,17 +1,23 @@
 //! コアとUIの橋渡し。UIは `view_state` で初期状態を読み、`dispatch` で操作を渡す。
 //! `dispatch` はコアを更新したあと、新しい `ViewState` をイベント `state` で流す。
-use patrol_core::{Action, Effect, ViewState};
+use patrol_core::{Action, Effect, ViewStateUpdate};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::polling_loop::Refresher;
+use crate::revision::Revisions;
 use crate::{login_item, panel, settings_dialog, shortcut, tray, CoreState};
 
 /// UIが購読するイベントの名前
 pub const STATE_EVENT: &str = "state";
 
+/// 初期状態の読み込み。イベント `state` と同じ版番号の列に属し、UIは新しいほうを残す
 #[tauri::command]
-pub fn view_state(core: State<'_, CoreState>) -> ViewState {
-    core.0.lock().unwrap().view()
+pub fn view_state(core: State<'_, CoreState>, revisions: State<'_, Revisions>) -> ViewStateUpdate {
+    let snapshot = revisions.snapshot(&core.0);
+    ViewStateUpdate {
+        revision: snapshot.revision,
+        view: snapshot.view,
+    }
 }
 
 /// URLの `open` の許可。UIと通知が開くのはGitHubのPR・issue・checkのURLだけなので、http(s)以外は開かない
@@ -95,21 +101,26 @@ fn on_off(enabled: bool) -> &'static str {
 }
 
 /// コアの現在の状態をUI(イベント `state`)、メニューバーのラベル、パネルの幅へ流す。
-/// 選択の変更や取得の完了で、パネルの件数とラベルの両方が変わるため、3つは必ず一緒に更新する
+/// 選択の変更や取得の完了で、パネルの件数とラベルの両方が変わるため、3つは必ず一緒に更新する。
+/// IPCのスレッド、トレイ、ポーリングのループから並行して呼ばれる。状態を切り出すときに版番号を付け、
+/// 反映する側(UIのブリッジ、`tray::set_label`、`panel::fit_to_width`)が古い版を捨てる。ロックは持ち越さない
 pub fn publish(app: &AppHandle) -> Result<(), String> {
-    let (view, menu_bar) = {
-        let core = app.state::<CoreState>();
-        let core = core.0.lock().unwrap();
-        (core.view(), core.menu_bar())
+    let snapshot = app
+        .state::<Revisions>()
+        .snapshot(&app.state::<CoreState>().0);
+    tray::set_label(app, snapshot.revision, snapshot.menu_bar);
+    panel::fit_to_width(app, snapshot.revision, snapshot.view.layout.panel_width);
+    let update = ViewStateUpdate {
+        revision: snapshot.revision,
+        view: snapshot.view,
     };
-    tray::set_label(app, menu_bar);
-    panel::fit_to_width(app, view.layout.panel_width);
-    app.emit(STATE_EVENT, &view).map_err(|e| e.to_string())?;
+    app.emit(STATE_EVENT, &update).map_err(|e| e.to_string())?;
     #[cfg(debug_assertions)]
     eprintln!(
-        "[patrol] state emitted: selected={:?} {}",
-        view.sidebar.selected_channel_id,
-        crate::debug::describe(&view)
+        "[patrol] state emitted: revision={} selected={:?} {}",
+        update.revision,
+        update.view.sidebar.selected_channel_id,
+        crate::debug::describe(&update.view)
     );
     Ok(())
 }

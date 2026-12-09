@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 
 import type { Action } from "./generated/Action";
 import type { ViewState } from "./generated/ViewState";
+import type { ViewStateUpdate } from "./generated/ViewStateUpdate";
 
 /** コアが状態の更新を流すイベントの名前(src-tauri/src/ipc.rs の STATE_EVENT と同じ) */
 const STATE_EVENT = "state";
@@ -53,7 +54,9 @@ const subscribeToE2e = (onState: (state: ViewState) => void): (() => void) => {
 
 /**
  * 初期状態（`view_state`）を読み、以降はコアの `state` イベントで更新を受け取る。
- * イベントの購読を先に始め、初期状態の応答より先にイベントが届いた場合は、新しいほうを残す。
+ * 初期状態の応答とイベントは、シェルが付けた同じ版番号の列に属する。
+ * 複数のスレッドが並行して状態を流すため、届く順は状態の変更の順とは限らない。持っている版以前の更新は捨てる。
+ * イベントの購読を先に始めるので、初期状態の応答より先にイベントが届いた場合も、新しいほうが残る。
  * 戻り値は購読を解除する関数。
  */
 export const subscribeViewState = (
@@ -63,16 +66,20 @@ export const subscribeViewState = (
     return subscribeToE2e(onState);
   }
   let active = true;
-  let receivedEvent = false;
+  let latestRevision = 0;
   let unlisten: (() => void) | undefined;
+
+  const accept = (update: ViewStateUpdate) => {
+    if (active && update.revision > latestRevision) {
+      latestRevision = update.revision;
+      onState(update.view);
+    }
+  };
 
   const start = async () => {
     try {
-      const stop = await listen<ViewState>(STATE_EVENT, (event) => {
-        if (active) {
-          receivedEvent = true;
-          onState(event.payload);
-        }
+      const stop = await listen<ViewStateUpdate>(STATE_EVENT, (event) => {
+        accept(event.payload);
       });
       // 購読の確立前に解除された場合は、確立した時点で解除する
       if (!active) {
@@ -80,10 +87,7 @@ export const subscribeViewState = (
         return;
       }
       unlisten = stop;
-      const initial = await invoke<ViewState>("view_state");
-      if (active && !receivedEvent) {
-        onState(initial);
-      }
+      accept(await invoke<ViewStateUpdate>("view_state"));
     } catch (error) {
       reportError(error);
     }
