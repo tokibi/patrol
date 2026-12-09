@@ -4,9 +4,8 @@ import SwiftUI
 // 複数のペインで使う共有部品。用語は docs/ubiquitous-language.md の「行と部品」に対応する。
 
 /// ホバー行: hover背景と、contentへホバー状態の受け渡しを担う基底。
-/// **行クリックではURLを開かない** — 明示的なリンクはメタ行の`RepoLink`が担う(2026-07-31)。
-/// content内のホバー状態は、ホバー時のみの操作表示・アバター縁取りの背景色補正・
-/// `RepoLink`の外部リンクアイコン出し入れなどに使う
+/// 明示的なリンクはメタ行の`RepoLink`が担うため、**行クリックではURLを開かない**(2026-07-31)。
+/// content内のホバー状態は、ホバー時のみの操作表示やアバター縁取りの背景色補正などに使う
 struct HoverRow<Content: View>: View {
     @ViewBuilder let content: (Bool) -> Content
 
@@ -26,7 +25,7 @@ struct HoverRow<Content: View>: View {
 }
 
 /// 行の一覧をインセットDividerで区切って並べる。
-/// 空のときはemptyTextを行テキストの開始位置(textRail)に揃えて出す(nilなら何も出さない)
+/// 空の場合はemptyTextを行テキストの開始位置(textRail)に揃えて表示する(nilの場合は何も表示しない)
 struct DividedRows<Item: Identifiable, Row: View>: View {
     let items: [Item]
     var emptyText: String?
@@ -80,9 +79,9 @@ struct RowIconButton: View {
     }
 }
 
-/// ダイアログフッタの削除ボタン(2段階確認)。通常は赤テキストだけに沈め、確認中は
+/// ダイアログフッタの削除ボタン(2段階確認)。通常は赤テキストのみに沈め、確認中は
 /// 柔らかい赤の面で「もう一度」を示す、削除確認用の共通ボタン。
-/// 確認状態は4秒で自動解除。confirmationDialogは枠なしパネル内で不安定なため自前描画
+/// 確認状態は4秒で自動解除する。confirmationDialogは枠なしパネル内で不安定なため、自前で描画する
 struct DeleteConfirmButton: View {
     let help: String
     let onConfirm: () -> Void
@@ -109,8 +108,8 @@ struct DeleteConfirmButton: View {
     }
 }
 
-/// 削除系ボタンのラベル。通常は赤テキストだけに沈め、確定の直前(emphasized)は
-/// 柔らかい赤の面で示す。無効時は薄くする(plainスタイルは独自色を自動で減光しないため)
+/// 削除系ボタンのラベル。通常は赤テキストのみに沈め、確定の直前(emphasized)は
+/// 柔らかい赤の面で示す。plainスタイルは独自色を自動で減光しないため、無効時は薄くする
 struct DestructiveButtonLabel: View {
     let title: String
     var emphasized = false
@@ -157,10 +156,10 @@ struct FooterIconButton: View {
 
 // MARK: - テキスト部品
 
-/// 行タイトル(PR/Issue/Activity)。URLを持てば `RepoLink` と同じ流儀で
+/// 行タイトル(PR/Issue/Activity)。URLを持つ場合は `RepoLink` と同じ流儀で
 /// クリック可能なリンクになる: テキストホバーで下線+ポインタカーソル、
 /// クリックで `NSWorkspace.shared.open`。URLなし(呼び側が nil を渡した場合)は
-/// 単なるテキストとしてふるまう。日本語タイトルは文末に要点が来ることが多いので
+/// 単なるテキストとしてふるまう。日本語タイトルは文末に要点が来ることが多いため、
 /// 2行まで許容する
 struct TitleLink: View {
     let text: String
@@ -196,7 +195,7 @@ struct TitleLink: View {
 }
 
 /// メタ行: 左端のRepoLink(クリック可能な `repo#number`)+ `·` 区切りの残りパーツ。
-/// 残りはText連結なので一続きに切り詰まる(切り詰めるのはテール)
+/// 残りはText連結のため、一続きに切り詰まる(切り詰めるのはテール)
 func metaLine<Link: View>(_ link: Link, rest: [Text]) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 0) {
         link
@@ -215,9 +214,9 @@ func metaLine<Link: View>(_ link: Link, rest: [Text]) -> some View {
 /// メタ行の左端に置く**外部リンク付きテキスト**。行全体のクリックは廃止したため、
 /// リンクへの入口はこの部品に集約する:
 /// - テキストをホバーすると下線+ポインタカーソル、クリックでURLを開く
-/// (2026-08-04: 行ホバー時の `arrow.up.right` アイコンは撤去。リンクである
-///  ことはテキストホバー時の下線+カーソルで十分伝わる。右隣の要素が横に
-///  ズレる要因も同時に消える。`rowHovered` 引数は互換のため残置)
+/// (2026-08-04: リンクであることはテキストホバー時の下線+カーソルで十分伝わるため、
+///  行ホバー時の `arrow.up.right` アイコンは撤去した。右隣の要素が横に
+///  ズレる要因も同時に解消した。`rowHovered` 引数は互換のため残置)
 struct RepoLink: View {
     let text: String
     let url: URL?

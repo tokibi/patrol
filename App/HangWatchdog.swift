@@ -4,10 +4,10 @@ import os
 /// メインスレッドのハング(=UIフリーズ)を検知し、その最中にsample(1)で
 /// 全スレッドのスタックを採取して ~/Library/Logs/Patrol/ に保存する。
 ///
-/// バックグラウンドのタイマーがメインキューへ定期的にpingを送り、応答が
-/// ないまま閾値を超えたらハングとみなす。採取はハング1回につき1度。
-/// 検知・回復・採取の記録は hang-watchdog.log にも追記する(`open`起動では
-/// stdoutが捨てられるため、printだけでは残らない)。
+/// バックグラウンドのタイマーがメインキューへ定期的にpingを送信し、応答が
+/// ないまま閾値を超えた場合にハングとみなす。採取はハング1回につき1度。
+/// `open`起動ではstdoutが破棄され、printのみでは記録が残らないため、
+/// 検知・回復・採取の記録は hang-watchdog.log にも追記する。
 final class HangWatchdog: Sendable {
     /// これ以上メインスレッドが無応答ならハングとみなす秒数。
     /// スクロール中の一時的な引っかかり(数百ms)では発火しない値にする
@@ -88,7 +88,7 @@ final class HangWatchdog: Sendable {
         }
     }
 
-    /// メインキューで実行される。ここが動く=メインスレッドは生きている
+    /// メインキューで実行される。ここが動作する=メインスレッドは生きている
     private func pong() {
         let now = DispatchTime.now()
         let hangDuration: TimeInterval? = state.withLock { state in
@@ -146,7 +146,7 @@ final class HangWatchdog: Sendable {
         } catch {
             return (-1, "\(error)")
         }
-        // waitUntilExitより先に読み切る(パイプが詰まるとデッドロックするため)
+        // パイプが詰まるとデッドロックするため、waitUntilExitより先に読み切る
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         return (process.terminationStatus, String(data: data, encoding: .utf8) ?? "")

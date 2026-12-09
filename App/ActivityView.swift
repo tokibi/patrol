@@ -2,14 +2,14 @@ import Core
 import SwiftUI
 
 /// アクティビティ(右ペイン): 検知イベントの履歴。開閉はチャンネルバーのボタンから。
-/// イベントはクエリ紐付けなので、クエリのチャンネル移動に過去の行も追従する
+/// イベントはクエリに関連付けられているため、クエリのチャンネル移動に過去の行も追従する
 struct ActivityView: View {
     /// タイトル、2タブ、操作2個を8pt間隔で無理なく並べられるヘッダ内幅。
     private static let titledHeaderMinWidth: CGFloat = 290
 
     let controller: AppController
     /// Activity列の固定ヘッダに載せる開閉トグルのハンドラ。ChannelNameHeaderと役割を
-    /// 分担しており、activityVisible時のみこちら側に出る(非表示時はFeed側の右端に出る)
+    /// 分担しており、activityVisible時のみこちら側に表示される(非表示時はFeed側の右端に表示される)
     let onToggleActivity: () -> Void
 
     @State private var selectedTab: ActivityTab = .unread
@@ -30,7 +30,7 @@ struct ActivityView: View {
     }
 
     /// Activity列の固定ヘッダ。表示切り替えと操作も同じ行にまとめる。
-    /// 最小幅ではタイトルだけを省き、タブと操作は常に残す。
+    /// 最小幅ではタイトルのみを省き、タブと操作は常に残す。
     private func header(unreadCount: Int, archivedCount: Int) -> some View {
         GeometryReader { geometry in
             headerContent(
@@ -43,8 +43,8 @@ struct ActivityView: View {
         .frame(height: Metrics.barHeight)
     }
 
-    /// 未読とアーカイブ済みの切り替えと操作群。アーカイブは履歴を消さないため
-    /// 確認操作を挟まない。ホバーアイコンの領域は常に確保してレイアウト移動を防ぐ。
+    /// 未読とアーカイブ済みの切り替えと操作群。アーカイブは履歴を削除しないため、
+    /// 確認操作を挟まない。また、レイアウト移動を防ぐため、ホバーアイコンの領域は常に確保する。
     @ViewBuilder
     private func headerContent(
         unreadCount: Int,
@@ -98,17 +98,17 @@ struct ActivityView: View {
     }
 
     /// アクティビティの一覧。選択中チャンネルにスコープされ、
-    /// 複数クエリが同時に拾った同一イベントは1行に畳まれている。
+    /// 複数クエリが同時に検出した同一イベントは1行に畳まれている。
     /// 発生日でグルーピング(今日/昨日/曜日/月日)して境界を掲げる(フィードのクエリ見出し
-    /// と同じ罫線+`Font.heading`の文法。折りたたみは持たない — 履歴は流し読み前提で、
-    /// 隠す価値のある単位でもない)
+    /// と同じ罫線+`Font.heading`の文法。履歴は流し読みを前提とし、隠す価値のある単位でも
+    /// ないため、折りたたみは持たない)
     private func list(_ entries: [TimelineEntry]) -> some View {
         ScrollView {
             // 通常のVStack。理由はサイドバー・フィードと同じ(SwiftUIのlivelock回避。
             // docs/freeze-diagnostics.md)。タイムラインは上限200件(TimelineStore.maxEvents)
-            // なのでVStackで十分。
-            // 行間にDividerを挟まない(フィードと同じ文法。行の区切りは行頭グリフ・
-            // 種別ラベル・タイトル15pxのリズムが担う)
+            // のため、VStackで十分。
+            // フィードと同じ文法で、行の区切りは行頭グリフ・種別ラベル・タイトル15pxの
+            // リズムが担うため、行間にDividerを挟まない
             VStack(alignment: .leading, spacing: 0) {
                 if entries.isEmpty {
                     Text("なし")
@@ -147,7 +147,7 @@ struct ActivityView: View {
     }
 
     /// 発生日で連続する範囲をまとめる(entriesはoccurredAt降順の前提)。
-    /// バケット: 今日 / 昨日 / 直近6日は曜日 / それ以前はM月D日(年をまたぐと年も出す)
+    /// バケット: 今日 / 昨日 / 直近6日は曜日 / それ以前はM月D日(年をまたぐ場合は年も表示する)
     private func groupedByDay(_ entries: [TimelineEntry]) -> [DayGroup] {
         let calendar = Calendar(identifier: .gregorian)
         let now = Date()
@@ -231,8 +231,8 @@ private struct ActivityTabButton: View {
     }
 }
 
-/// アクティビティ行: イベント1件。クリックで該当PR/issueをブラウザで開く。
-/// クエリ名は現在名で表示し、複数クエリが同時に拾ったイベントは併記になる。
+/// アクティビティ行: イベント1件。タイトルとrepo#numberのクリックで該当PR/issueをブラウザで開く。
+/// クエリ名は表示せず、複数クエリが同時に検出したイベントは1行に畳まれる。
 /// コメントイベントは取得済みの抜粋を1行で添える。
 struct ActivityRow: View {
     let entry: TimelineEntry
@@ -243,8 +243,8 @@ struct ActivityRow: View {
         return HoverRow { hovering in
             VStack(alignment: .leading, spacing: 3) {
                 // 1行目: グリフ + 種別(左)+ Spacer + 相対時刻(右)。
-                // クエリ名はメタ行(RepoLinkの後ろ)に移した(2026-08-03: 1行目の情報密度を
-                // 下げ、時刻だけを右上に置く)。グリフを1行目のHStackに入れることで
+                // 1行目の情報密度を下げ、時刻のみを右上に置くため、クエリ名は1行目から
+                // 外した(2026-08-03。メタ行にも表示しない)。グリフを1行目のHStackに入れることで
                 // 種別テキストとベースラインが揃う
                 HStack(alignment: .firstTextBaseline, spacing: Metrics.glyphTextGap) {
                     glyph(event)
@@ -263,8 +263,8 @@ struct ActivityRow: View {
                     Spacer(minLength: 6)
                     relativeTimeText(event.occurredAt)
                 }
-                // 2行目以降はグリフ列の右へ寄せる(タイトル・抜粋・メタが1行目のテキストと
-                // 縦揃いする)。インデント幅 = グリフ列 + テキストとの間隔
+                // タイトル・抜粋・メタを1行目のテキストと縦に揃えるため、2行目以降はグリフ列の
+                // 右へ寄せる。インデント幅 = グリフ列 + テキストとの間隔
                 Group {
                     TitleLink(text: event.title, url: event.url)
                     if let excerpt = event.commentExcerpt, !excerpt.isEmpty {
@@ -274,8 +274,8 @@ struct ActivityRow: View {
                             .lineLimit(1)
                     }
                     // メタ行は repo#number のみ。クエリ名は表示しない
-                    // (2026-08-03: どのクエリが拾ったかは行動判断に寄与しないため撤去。
-                    // 複数クエリが同じイベントを拾った際の畳み込みロジックは維持)
+                    // (2026-08-03: どのクエリが検出したかは行動判断に寄与しないため撤去。
+                    // 複数クエリが同じイベントを検出した際の畳み込みロジックは維持)
                     RepoLink(text: repoLabel, url: event.url, rowHovered: hovering)
                 }
                 .padding(.leading, Metrics.glyphColumnWidth + Metrics.glyphTextGap)
@@ -309,7 +309,7 @@ struct ActivityRow: View {
     }
 
     /// イベント種別の日本語ラベル。macOS通知(Notifier)の文言と揃える(2026-08-03:
-    /// 「失敗・復旧」だけでは何が起きたか読み取れず、Notifierとの表記統一もユーザー要望)。
+    /// 「失敗・復旧」のみでは何が起きたか読み取れず、Notifierとの表記統一もユーザー要望)。
     /// 通知由来(レガシー)は主要reasonに専用ラベル、その他は「通知」
     static func kindLabel(_ event: TimelineEvent) -> String {
         switch event.kind {
@@ -331,7 +331,7 @@ struct ActivityRow: View {
     }
 
     /// ラベル右横の補足(誰が承認したか・何件失敗したか・誰のコメントか)。textTertiaryで
-    /// 一段沈める(2026-08-03: ラベルだけでは分からない「主体・件数」を出す)
+    /// 一段沈める(2026-08-03: ラベルのみでは分からない「主体・件数」を表示する)
     static func kindDetail(_ event: TimelineEvent) -> String? {
         switch event.kind {
         case .reviewApproved, .changesRequested:

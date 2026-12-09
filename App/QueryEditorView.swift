@@ -2,13 +2,13 @@ import Core
 import SwiftUI
 
 /// 1クエリの編集。条件はフォーム/詳細(検索式直書き)の2モード。
-/// シートではなくインラインで表示する(枠なしパネル内のシートは閉じたときに
-/// パネルごと落ちる挙動が過去にあり、モーダルダイアログを自前描画している)。
+/// 枠なしパネル内のシートは閉じたときにパネルごと落ちる挙動が過去にあったため、
+/// シートではなくインラインで表示する(モーダルダイアログは自前で描画している)。
 struct QueryEditorView: View {
     @Binding var query: QueryConfig
     /// 完了時に呼ばれる(親が一覧へ戻す)
     var onDone: () -> Void
-    /// 削除時に呼ばれる(nilなら削除ボタンを出さない)
+    /// 削除時に呼ばれる(nilの場合は削除ボタンを表示しない)
     var onDelete: (() -> Void)?
 
     private let hostStore = HostStore()
@@ -16,7 +16,7 @@ struct QueryEditorView: View {
     private let channelStore = ChannelConfigStore()
     @State private var channels: [ChannelConfig] = []
     @State private var useForm = true
-    /// フォームに切り替えようとしてパースに失敗したときの説明表示
+    /// フォームに切り替えようとしてパースに失敗した場合の説明表示
     @State private var showsFormUnavailableHint = false
     /// 条件見出しのモード切替リンクのホバー(下線表示用)
     @State private var modeSwitchHovered = false
@@ -30,7 +30,7 @@ struct QueryEditorView: View {
                 // クエリの属性(名前・取得元・所属)。条件と分けて一定にする
                 Section {
                     TextField("名前", text: $query.name)
-                    // ホストが1つ(github.comのみ)なら選択の余地がないので出さない
+                    // ホストが1つ(github.comのみ)の場合は選択の余地がないため、表示しない
                     if hosts.count > 1 {
                         Picker("ホスト", selection: $query.hostID) {
                             ForEach(hosts) { host in
@@ -45,8 +45,8 @@ struct QueryEditorView: View {
                         }
                     }
                 }
-                // 条件。フォーム/検索式のモード切替はメタ操作なので、セグメントで面と彩度を
-                // 取らせず見出しの端の小さなリンクに降格する(色はダイアログの主ボタンにだけ残す)
+                // 条件。フォーム/検索式のモード切替はメタ操作のため、セグメントで面と彩度を
+                // 取らせず見出しの端の小さなリンクに降格する(色はダイアログの主ボタンにのみ残す)
                 Section {
                     if useForm {
                         Picker("種別", selection: $form.kind) {
@@ -60,8 +60,8 @@ struct QueryEditorView: View {
                             Text("メンションされている").tag(QueryForm.Involvement?.some(.mentioned))
                             Text("指定なし").tag(QueryForm.Involvement?.none)
                         }
-                        // 書式のヒントはラベルではなくプレースホルダに置く(ラベルは1語で
-                        // 走査できる長さを保ち、ヒントは空欄のときだけ現れる)
+                        // ラベルは1語で走査できる長さを維持し、ヒントは空欄の場合のみ表示されるよう、
+                        // 書式のヒントはラベルではなくプレースホルダに置く
                         TextField("ラベル", text: $includeLabelsText, prompt: Text("カンマ区切り(例: bug, need_review)"))
                         TextField("除外ラベル", text: $excludeLabelsText, prompt: Text("カンマ区切り"))
                         TextField("リポジトリ", text: $form.repo, prompt: Text("owner/name または org:name"))
@@ -94,7 +94,7 @@ struct QueryEditorView: View {
                 } footer: {
                     if !useForm {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("GitHubの検索構文が使えます(例: is:open is:pr review-requested:@me label:need_review)")
+                            Text("GitHubの検索構文を利用できます(例: is:open is:pr review-requested:@me label:need_review)")
                                 .font(.caption)
                                 .foregroundStyle(Color.textSecondary)
                             if showsFormUnavailableHint {
@@ -108,7 +108,7 @@ struct QueryEditorView: View {
             }
             .formStyle(.grouped)
             // grouped Formの規定背景はpanelBackgroundと別色で、ダイアログのヘッダ・フッタ
-            // だけ沈んで見える継ぎ目になるため透過する(セクションのカード面は残る)
+            // のみ沈んで見える継ぎ目になるため、透過する(セクションのカード面は残る)
             .scrollContentBackground(.hidden)
 
             if useForm {
@@ -155,7 +155,7 @@ struct QueryEditorView: View {
         }
         .onChange(of: useForm) { _, nowForm in
             if nowForm {
-                // 詳細→フォーム: パースできない検索式はフォームで表現できないので詳細に留める
+                // 詳細→フォーム: パースできない検索式はフォームで表現できないため、詳細に留める
                 if QueryForm(parsing: query.searchQuery) != nil {
                     loadFormFromQuery()
                     showsFormUnavailableHint = false

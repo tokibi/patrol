@@ -2,13 +2,13 @@ import Core
 import SwiftUI
 
 /// フィード: 中央ペイン。選択中チャンネル配下の全クエリ結果を、設定順のクエリグループで
-/// 単一スクロールに表示する。役割見出しは持たない — 文脈はチャンネルバーが掲げており、
-/// 主内容の列にラベルは不要(クエリ見出しから直接始める)。
-/// 列全体の件数も出さない — 各クエリ見出しに件数があり、複数クエリに
-/// 重複マッチしたアイテムを含む合計は誤解を招くため。
-/// グループ境界は見出しから右端まで伸びる罫線が示す。行間のDividerはこの列では使わない —
-/// 線の意味を「グループ境界」と一対一にするため(行区切りの線が混在すると、スクロール中に
-/// 境界の線が行の線に紛れる)。行の区切りは余白と、行頭グリフ・タイトルのリズムが担う。
+/// 単一スクロールに表示する。文脈はチャンネルバーが掲げており、主内容の列にラベルは
+/// 不要なため、役割見出しは持たない(クエリ見出しから直接始める)。
+/// また、各クエリ見出しに件数があり、複数クエリに重複マッチしたアイテムを含む合計は
+/// 誤解を招くため、列全体の件数も表示しない。
+/// グループ境界は見出しから右端まで伸びる罫線が示す。線の意味を「グループ境界」と
+/// 一対一にするため、行間のDividerはこの列では使わない(行区切りの線が混在すると、
+/// スクロール中に境界の線が行の線に紛れる)。行の区切りは余白と、行頭グリフ・タイトルのリズムが担う。
 /// 経緯はsystem.md。
 struct FeedView: View {
     let state: AppState
@@ -16,7 +16,7 @@ struct FeedView: View {
     /// 設定し、スクロールが収束したらフィードがnilへ戻す
     @Binding var jumpTargetID: String?
 
-    /// check一覧を展開中のPR(セッション内のみ保持)。同一PRが複数クエリに出る場合は揃って開く
+    /// check一覧を展開中のPR(セッション内のみ保持)。同一PRが複数クエリに表示される場合は揃って開く
     @State private var expandedCheckPRIDs: Set<String> = []
 
     var body: some View {
@@ -45,8 +45,8 @@ struct FeedView: View {
                 .padding(.horizontal, Metrics.listInset)
                 .padding(.bottom, 12)
             }
-            // チャンネル切替でフィードの中身が入れ替わるので、スクロール位置をトップへ戻す
-            // (前のチャンネルの位置を引き継ぐと切替直後に何もない領域が見え得る)
+            // チャンネル切替でフィードの中身が入れ替わり、前のチャンネルの位置を引き継ぐと
+            // 切替直後に何もない領域が見え得るため、スクロール位置をトップへ戻す
             .onChange(of: state.selectedChannelID) { _, _ in
                 guard jumpTargetID == nil else { return } // ジャンプ由来の切替はジャンプ先を優先
                 proxy.scrollTo("feedTop", anchor: .top)
@@ -54,11 +54,11 @@ struct FeedView: View {
             // initial: 設定画面からのジャンプでは列がこの後に現れるため、出現時にも判定する
             .onChange(of: jumpTargetID, initial: true) { _, target in
                 guard let target else { return }
-                // クエリへのジャンプは折りたたみを先に解除する(クリックが空振りしないように)
+                // クリックが空振りしないよう、クエリへのジャンプでは先に折りたたみを解除する
                 if let queryID = UUID(uuidString: target) {
                     state.expandQuery(queryID)
                 }
-                // 折りたたみ展開と同フレームだとレイアウト前なので1tick遅らせる
+                // 折りたたみの展開と同じフレームではレイアウト前のため、1tick遅らせる
                 Task { @MainActor in
                     // 2段スクロール: まずForEachのidentity(UUID)で対象付近へ寄せ、その後
                     // 目標の .id(String) で正確な位置へ寄せ直す。元はLazyVStackで未描画の
@@ -72,7 +72,7 @@ struct FeedView: View {
                             proxy.scrollTo(target, anchor: .top)
                         }
                     }
-                    // 着地後は目標が描画済みになるので、ヘッダ・行の .id で正確な位置へ
+                    // 着地後は目標が描画済みになるため、ヘッダ・行の .id で正確な位置へ
                     // 寄せ直す。周辺の実レイアウト確定で位置が数回ずれるため、収束するまで
                     // 繰り返す(収束済みならscrollToは何もしない)
                     for _ in 0..<6 {
@@ -122,8 +122,8 @@ struct FeedView: View {
 
     private func queryGroup(_ config: QueryConfig) -> QueryGroup {
         let querySnapshot = state.snapshot?.queries.first { $0.id == config.id }
-        // ホスト障害は行動できない継続状態なので灯さない(色=要行動の原則。全体はバナーが案内する)。
-        // 検索式不正はユーザーが直すものなので赤で示す
+        // ホスト障害は行動できない継続状態のため、灯さない(色=要行動の原則。全体はバナーが案内する)。
+        // 一方、検索式不正はユーザーが修正するものであるため、赤で示す
         let isHostIssue = state.snapshot?.hostIssues
             .contains { $0.hostID == config.hostID ?? GitHubHost.dotCom.id } ?? false
         return QueryGroup(
@@ -164,8 +164,8 @@ struct FeedView: View {
 
 /// クエリグループ: フィード内の1クエリ分のまとまり(クエリ見出し+アイテム行の束)。
 /// 見出しの右端まで伸びる罫線がグループの始まりを示す。見出しクリックで折りたたみ
-/// (見出し+罫線だけが残る)、警告クリックでCI失敗中の先頭PRへジャンプする。
-/// 0件のときは見出しのみ(件数0で十分。空クエリが一等地を占有しない)
+/// (見出し+罫線のみが残る)、警告クリックでCI失敗中の先頭PRへジャンプする。
+/// 件数0で十分であり、空クエリが一等地を占有しないよう、0件の場合は見出しのみとする
 struct QueryGroup: View {
     let config: QueryConfig
     let items: [WorkItem]
@@ -191,7 +191,7 @@ struct QueryGroup: View {
                     .padding(.bottom, 4)
             }
             if !isCollapsed {
-                // 行間にDividerを挟まない(横線=グループ境界の一対一を守る)。
+                // 横線=グループ境界の一対一を守るため、行間にDividerを挟まない。
                 // 行の区切りは余白と、行頭グリフ(secondary)・タイトル(15px)のリズムが担う
                 ForEach(items) { item in
                     itemRow(item)
@@ -215,7 +215,7 @@ struct QueryGroup: View {
                 .font(.heading)
                 .foregroundStyle(Color.textPrimary)
             // 件数はチップ状のバッジで示す(ラベルチップと同じ Capsule + chipFill の
-             // 文法。バッジの服はラベルと揃え、状態は文字色でだけ表す)
+             // 文法。バッジの服はラベルと揃え、状態は文字色のみで表す)
             HeaderBadge(
                 text: "\(items.count)",
                 foreground: AnyShapeStyle(Color.textSecondary)
@@ -236,7 +236,7 @@ struct QueryGroup: View {
                 .buttonStyle(.plain)
                 .help("チェック失敗中のPRへ移動")
             }
-            // 見出しから右端まで伸びる罫線 — フィード内の線はこれだけ(=グループ境界)
+            // 見出しから右端まで伸びる罫線 — フィード内の線はこれのみ(=グループ境界)
             Rectangle()
                 .fill(.separator)
                 .frame(height: 1)
@@ -269,7 +269,7 @@ struct QueryGroup: View {
 
 /// クエリ見出しに載せる小さなカプセルバッジ(総件数・CI失敗件数)。ラベルチップと
 /// 完全に同じ服(Capsule + `Color.chipFill` + `Metrics.controlPaddingH`/2 +
-/// `Font.annotationStrong`)で、名前の右横に対で並ぶ。状態は文字色でだけ表す
+/// `Font.annotationStrong`)で、名前の右横に対で並ぶ。状態は文字色のみで表す
 /// (失敗は `Color.criticalStrong`、総数は `Color.textSecondary`)
 private struct HeaderBadge: View {
     var symbol: String?

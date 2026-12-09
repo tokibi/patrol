@@ -5,14 +5,14 @@ import KeyboardShortcuts
 import Observation
 
 extension KeyboardShortcuts.Name {
-    /// パネルのトグル。デフォルトなし(設定の録画欄で登録して初めて有効)。
+    /// パネルのトグル。デフォルトのショートカットはなく、設定の録画欄で登録して初めて有効になる。
     /// キーの保存はKeyboardShortcutsがUserDefaultsで管理する
-    /// (識別子は旧名のまま。変えると登録済みショートカットが失われる)
+    /// (変更すると登録済みショートカットが失われるため、識別子は旧名のままにしている)
     static let togglePopover = Self("togglePopover")
 }
 
-/// Coreの部品を結線し、起動処理とポーリングループを回す。
-/// メニューバーアイコン(NSStatusItem)と浮遊パネルの持ち主でもある。
+/// Coreの部品を結線し、起動処理とポーリングループを実行する。
+/// また、メニューバーアイコン(NSStatusItem)と浮遊パネルを所有する。
 @MainActor
 final class AppController: NSObject {
     enum DefaultsKey {
@@ -23,13 +23,13 @@ final class AppController: NSObject {
         static let collapsedSidebarChannels = "collapsedSidebarChannels"  // [String](折りたたみ中のサイドバーグループ。チャンネルのuuidString)
         static let collapsedNotificationHosts = "collapsedNotificationHosts"  // [String](旧通知タブのホスト折りたたみ。タブ廃止後は未使用)
         static let notificationGroupHeights = "notificationGroupHeights"  // [String: Double](旧通知タブのグループ高さ配分。タブ廃止後は未使用)
-        static let notificationsPaneVisible = "notificationsPaneVisible"  // Bool(旧2ペイン開閉。activityVisibleへの初回移行にのみ読む)
+        static let notificationsPaneVisible = "notificationsPaneVisible"  // Bool(旧2ペイン開閉。activityVisibleへの初回移行にのみ読み込む)
         static let timelinePaneVisible = "timelinePaneVisible"      // Bool(同上)
         static let timelineColumnWidth = "timelineColumnWidth"      // Double(旧タイムライン列幅。移行後は未使用)
-        static let popoverWidth = "popoverWidth"                    // Double。旧モデルの全体幅(feedWidthへの初回移行にのみ読む)
+        static let popoverWidth = "popoverWidth"                    // Double。旧モデルの全体幅(feedWidthへの初回移行にのみ読み込む)
         static let sidebarWidth = "sidebarWidth"                    // Double、デフォルト200
         static let feedWidth = "workColumnWidth"                    // Double、デフォルト390(未保存なら旧popoverWidthから逆算。キーは旧名のまま)
-        static let notificationColumnWidth = "notificationColumnWidth"  // Double(旧通知列幅。activityWidthへの初回移行にのみ読む)
+        static let notificationColumnWidth = "notificationColumnWidth"  // Double(旧通知列幅。activityWidthへの初回移行にのみ読み込む)
         static let activityVisible = "rightPaneVisible"             // Bool(未保存なら旧2ペインの開閉から移行。キーは旧名のまま)
         static let rightPaneTab = "rightPaneTab"                    // String(旧タブ選択。通知タブ廃止後は未使用)
         static let activityWidth = "rightPaneWidth"                 // Double(未保存なら旧通知列幅から移行、デフォルト390。キーは旧名のまま)
@@ -47,8 +47,8 @@ final class AppController: NSObject {
     private let snapshotStore = SnapshotStore()
     private let notificationPresenter = UserNotificationPresenter()
     private let tokenProvider = TokenProvider()
-    /// VPN外のGHESなど到達不能ホストがtick全体を長時間ブロックしないよう、
-    /// タイムアウトをデフォルト(60秒)より短くする(全ホストの取得完了を待ってから表示を更新するため)。
+    /// 表示の更新は全ホストの取得完了を待ってから行うため、VPN外のGHESなど到達不能なホストが
+    /// tick全体を長時間ブロックしないよう、タイムアウトをデフォルト(60秒)より短くする。
     private let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 15
@@ -61,7 +61,7 @@ final class AppController: NSObject {
     /// メニューバー画像内のチャンネルセグメントのX範囲(クリック→チャンネル解決用)。
     /// ラベル画像の更新と同時に差し替える
     private var menuBarSegmentHits: [MenuBarLabel.SegmentHit] = []
-    /// 浮遊パネル。初回表示時に作って使い回す(スクロール位置などのUI状態を保つ)
+    /// 浮遊パネル。スクロール位置などのUI状態を維持するため、初回表示時に生成して再利用する
     private lazy var centeredPanel = CenteredPanelController(controller: self)
 
     func start() {
@@ -72,9 +72,9 @@ final class AppController: NSObject {
         state.hosts = hostStore.load()
         state.channels = channelStore.load()
         state.timelineEvents = timelineStore.load()
-        // 前回tickの取得結果を即座に画面へ出す(初回tick完了まで空表示だった穴を塞ぐ)。
-        // 差分検出には渡さない(ダウンタイム中の変化を再起動時に一斉通知しないため。
-        // 初回tickではPollingService内のprevious==nilなのでイベント発火なし)
+        // 初回tickの完了まで画面が空のままにならないよう、前回tickの取得結果を即座に表示する。
+        // ダウンタイム中の変化を再起動時に一斉通知しないため、差分検出には渡さない
+        // (初回tickではPollingService内のprevious==nilのため、イベントは発火しない)
         state.snapshot = snapshotStore.load()
         notificationPresenter.requestAuthorization()
         installStatusItem()
@@ -99,7 +99,7 @@ final class AppController: NSObject {
                 self?.centeredPanel.snapshotPanel(to: path)
             }
         }
-        // 開発用: メインスレッドを8秒間ビジーループで塞ぎ、HangWatchdogの検知〜採取を検証する。
+        // 開発用: メインスレッドを8秒間ビジーループでブロックし、HangWatchdogの検知〜採取を検証する。
         // 検知閾値2秒+sample起動の約1秒を差し引いても採取窓に確実に入る長さにしている
         DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name("com.tokibi.Patrol.debug.simulateHang"),
@@ -124,9 +124,9 @@ final class AppController: NSObject {
 
     // MARK: - Status item
 
-    /// メニューバーのアイコン。ラベル(バッジ)はMenuBarLabelが焼いたテンプレート
-    /// 画像をボタンに設定する(NSHostingViewを重ねる方式はステータスバーの
-    /// ボタン幅がautolayoutに追従せず表示されない)。
+    /// メニューバーのアイコン。NSHostingViewを重ねる方式ではステータスバーのボタン幅が
+    /// autolayoutに追従せず表示されないため、ラベル(バッジ)はMenuBarLabelが描画した
+    /// テンプレート画像としてボタンに設定する。
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
@@ -139,7 +139,7 @@ final class AppController: NSObject {
     }
 
     /// ラベル画像を@Observableの変更に追従して更新する。
-    /// SwiftUIの外なのでwithObservationTrackingで変更のたびに購読し直す
+    /// SwiftUIの外のため、withObservationTrackingで変更のたびに購読し直す
     private func updateStatusItemLabel() {
         guard let button = statusItem?.button else { return }
         withObservationTracking {
@@ -160,15 +160,15 @@ final class AppController: NSObject {
             if let clicked {
                 state.setSelectedChannel(clicked)
             }
-            // パネルが開いたまま別チャンネルのセグメントをクリックしたときは、
-            // 閉じずに表示スコープの切り替えだけを行う(閉じると「見たい」意図に反する)
+            // パネルが開いた状態で別チャンネルのセグメントをクリックした場合は、閉じると
+            // 「見たい」意図に反するため、閉じずに表示スコープの切り替えのみを行う
             if centeredPanel.isVisible, let clicked, clicked != previous { return }
             togglePanel()
         }
     }
 
     /// クリック位置をボタン→画像座標に変換し、チャンネルセグメントに解決する。
-    /// 範囲外(警告アイコン・余白)はnil = チャンネル選択を変えない
+    /// 範囲外(警告アイコン・余白)はnil = チャンネル選択を変更しない
     private func clickedChannelID() -> UUID? {
         guard let button = statusItem?.button,
               let event = NSApp.currentEvent,
@@ -211,7 +211,7 @@ final class AppController: NSObject {
         refreshNow()
     }
 
-    /// 待機中のsleepを中断して次のtickを即座に実行する(クエリ定義・ホスト設定の変更を即反映)。
+    /// クエリ定義・ホスト設定の変更を即時反映するため、待機中のsleepを中断して次のtickを即座に実行する。
     /// ホスト別スケジュールを無効化してから起こすことで、期限前のホストも取得し直す
     func refreshNow() {
         let service = service
@@ -223,7 +223,7 @@ final class AppController: NSObject {
     }
 
     /// チャンネル定義の変更を即時反映する(設定画面から呼ばれる)。
-    /// メニューバーのセグメントはstateの導出なので、これだけで次のtickを待たず反映される
+    /// メニューバーのセグメントはstateから導出されるため、これのみで次のtickを待たずに反映される
     func reloadChannels() {
         state.channels = channelStore.load()
     }
@@ -271,8 +271,8 @@ final class AppController: NSObject {
     // MARK: - Private
 
     private func run() async {
-        // gh CLIやghログインの事前チェックはしない。ホスト個別の未ログイン・gh未インストールは
-        // 1回目のtickで .failed(.auth) として表面化し、以降のtickで自動リトライされる
+        // ホスト個別の未ログイン・gh未インストールは1回目のtickで .failed(.auth) として表面化し、
+        // 以降のtickで自動リトライされるため、gh CLIやghログインの事前チェックは行わない
         // (再起動しなくても、gh auth login を済ませた次のtickで自然に復旧する)
         let session = session
         let tokenProvider = tokenProvider
@@ -289,7 +289,7 @@ final class AppController: NSObject {
         self.service = service
 
         while !Task.isCancelled {
-            // 毎tick読み直すことでクエリ定義・ホスト一覧・チャンネル定義の変更を次のtickから反映する
+            // 毎tick読み込み直すことで、クエリ定義・ホスト一覧・チャンネル定義の変更を次のtickから反映する
             let configs = queryStore.load()
             state.configs = configs
             let hosts = hostStore.load()
@@ -316,7 +316,7 @@ final class AppController: NSObject {
             let counts = snapshot.queries.map { "\($0.items.count)" }.joined(separator: "/")
             print("polled: queries=[\(counts)] events=\(events.count)")
             // タイムラインはNotifierの前段の生イベントを記録する(macOS通知トグルと独立)。
-            // 検知時刻はtickで1つに揃える(同時検知の重複を表示時に畳む際の判定キーになる)
+            // 同時検知の重複を表示時に畳む際の判定キーになるため、検知時刻はtickで1つに揃える
             let now = Date()
             let timelineEvents = events.map { TimelineEvent.make(from: $0, at: now) }
             if !timelineEvents.isEmpty {
@@ -357,13 +357,13 @@ final class AppController: NSObject {
         print("migrated legacy poll interval to hosts: \(value)")
     }
 
-    /// 旧全体「新着通知を通知」トグルの掃除(通知系統は2026-07廃止。移行先はもうない)。
+    /// 旧全体「新着通知を通知」トグルの削除(通知系統は2026-07に廃止されたため、移行先はない)。
     private func migrateLegacyNewNotificationToggleIfNeeded() {
         UserDefaults.standard.removeObject(forKey: DefaultsKey.notifyNewNotification)
     }
 
     /// 旧グローバルエンドポイント設定(URL 2つ)からホスト一覧への一度きりの移行。
-    /// dotCom以外を指していた場合はホストを作り、旧設定は全クエリ共通だったため
+    /// dotCom以外を指していた場合はホストを作成し、旧設定は全クエリ共通だったため
     /// hostID未設定の全クエリをそのホストに付け替える。移行後は旧キーを削除する。
     private func migrateLegacyEndpointIfNeeded() {
         let defaults = UserDefaults.standard
@@ -398,15 +398,15 @@ final class AppController: NSObject {
 
     // MARK: - Messages
 
-    // ポーリングは認証エラー中も走り続け、gh auth login 後の次tickで自動復旧するので
+    // ポーリングは認証エラー中も実行され続け、gh auth login 後の次tickで自動復旧するため、
     // 「再起動」は指示しない(以前は事前チェックで停止していたためこの文言だった)
-    static let reloginMessage = "GitHubの認証が切れています。ターミナルで gh auth login を実行してください。"
+    static let reloginMessage = "GitHubの認証が切れているため、ターミナルで gh auth login を実行してください。"
 }
 
 /// リダイレクトに追従しない。URLSessionはデフォルトでAuthorizationヘッダーごと
 /// リダイレクト先(クロスオリジン含む)へ引き継ぐため、ホストがトークンを外部へ
-/// 流出させる経路になる。GitHubのAPIエンドポイントは通常リダイレクトを返さないので、
-/// 追従自体を止める(3xxはそのままエラーとして表面化する)。
+/// 流出させる経路になる。GitHubのAPIエンドポイントは通常リダイレクトを返さないため、
+/// 追従自体を拒否する(3xxはそのままエラーとして表面化する)。
 private final class RedirectRefusingDelegate: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession,

@@ -1,8 +1,8 @@
 import AppKit
 
 /// AppKitライフサイクルのエントリポイント。SwiftUIのSceneは使わない。
-/// ウィンドウはCenteredPanelControllerの浮遊パネル1つだけで、
-/// メニューバーアイコンはAppControllerがNSStatusItemとして直接持つ
+/// ウィンドウはCenteredPanelControllerの浮遊パネル1つのみで、
+/// メニューバーアイコンはAppControllerがNSStatusItemとして直接保持する
 /// (MenuBarExtraはプログラムからの開閉・クリック制御に公式APIがなく、
 /// 回避策の温床だったため廃止した。SPEC「表示」)。
 @main
@@ -10,7 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: AppController?
 
     static func main() {
-        // ログをファイルにリダイレクトしたとき即時に出るよう行バッファリングにする
+        // ログをファイルにリダイレクトした場合に即時に出力されるよう、行バッファリングにする
         setvbuf(stdout, nil, _IOLBF, 0)
         // @mainのエントリポイントはメインスレッドで呼ばれる
         MainActor.assumeIsolated {

@@ -1,9 +1,9 @@
 import Core
 import SwiftUI
 
-// アイテム(クエリにマッチしたPR/issue)1件の行。クリックでブラウザの該当ページを開く。
+// アイテム(クエリにマッチしたPR/issue)1件の行。タイトルとrepo#numberのクリックで、ブラウザの該当ページを開く。
 
-/// PR行。checkを持つPRはメタ行の**checkサマリ**が展開の入口になる(領域で役割を分ける)
+/// PR行。checkを持つPRは**行の見出し**が展開の入口になる(領域で役割を分ける)
 struct PullRequestRow: View {
     let pr: PullRequest
     /// check一覧を展開中か(状態は同一PRの重複表示間で共有するため、フィード側が持つ)
@@ -15,16 +15,16 @@ struct PullRequestRow: View {
             // spacing 4: 展開一覧が行本文から浮かない(タイトル→メタの行間3と同じ密度圏)
             VStack(alignment: .leading, spacing: 4) {
                 // 行の見出し(グリフ+2行構成)。ここをクリックするとcheck展開をトグルする
-                // (checkを持つPRのみ。外部リンクはRepoLinkのonTapGestureが横取りするので発火しない)
-                // 2行構成: line1 タイトル + CheckSummary + Reviewers / line2 repo#number + Labels
+                // (checkを持つPRのみ。外部リンクはRepoLinkのonTapGestureが横取りするため発火しない)
+                // 2行構成: line1 タイトル + Reviewers / line2 repo#number + Labels + CheckSummary
                 // グリフ・右クラスターは.topでタイトル行にベースライン揃え(中央揃えは
                 // 2行目とのバランスが崩れたため2026-08-03に戻した)
                 HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
                     leadingGlyph(hovering: hovering)
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .top, spacing: Metrics.glyphTextGap) {
-                            // タイトルは自身の描画幅までしか伸ばさない(TitleLinkのホバー面が
-                            // 2行目の空白まで漏れないように)。右クラスターはSpacerで押す
+                            // TitleLinkのホバー面が2行目の空白まで漏れないよう、タイトルは
+                            // 自身の描画幅までしか伸ばさない。右クラスターはSpacerで押す
                             TitleLink(text: pr.title, url: pr.url, dimmed: pr.isDraft)
                             Spacer(minLength: 0)
                             if !pr.reviewers.isEmpty {
@@ -77,16 +77,16 @@ struct PullRequestRow: View {
         }
     }
 
-    /// 行頭のグリフ。通常はCI状態、行ホバー中(かつcheckを持つPR)は開閉シェブロンに
-    /// 切り替わる — 展開の入口が行全体になったので、そのアフォーダンスをここが担う。
-    /// 彩色は失敗のみ。成功・保留は灰色に沈めて「色 = 要行動」を保つ。
-    /// CI未実行(none)は空円で示す — 空白はグリフ列を欠けたまま並ばせ、行の頭が揃わない
+    /// 行頭のグリフ。展開の入口が行全体になったため、そのアフォーダンスをここが担い、
+    /// 通常はCI状態、行ホバー中(かつcheckを持つPR)は開閉シェブロンに切り替わる。
+    /// 彩色は失敗のみとし、成功・保留は灰色に沈めて「色 = 要行動」を維持する。
+    /// 空白ではグリフ列が欠けたまま並び、行の頭が揃わないため、CI未実行(none)は空円で示す
     @ViewBuilder
     private func leadingGlyph(hovering: Bool) -> some View {
         if hovering, !pr.checks.isEmpty {
             // 行ホバー時の開閉シェブロン。クエリ見出しと同じ言語(閉=右向き→開=下向き)。
-            // フォントは`.rowGlyph`(14pt regular)に完全に揃える — semiboldにすると
-            // chevronの細い線が太って周辺のcircleグリフより大きく見える
+            // semiboldにするとchevronの細い線が太り、周辺のcircleグリフより大きく見えるため、
+            // フォントは`.rowGlyph`(14pt regular)に完全に揃える
             rowGlyph(
                 isChecksExpanded ? Glyph.Chevron.open : Glyph.Chevron.closed,
                 style: AnyShapeStyle(Color.textSecondary)
@@ -96,7 +96,7 @@ struct PullRequestRow: View {
             case .failure, .error:
                 // 塗り円+背景色の×抜き。check一覧の失敗グリフと同じ描画に揃える
                 // (集約=行頭、内訳=check一覧で文法を共有する)。critical はくすませた
-                // 柔らかい赤なので、一覧の中で刺さりすぎない
+                // 柔らかい赤のため、一覧の中で刺さりすぎない
                 rowGlyph(Glyph.CI.failure, style: AnyShapeStyle(Color.critical))
             case .success:
                 rowGlyph(Glyph.CI.success, style: AnyShapeStyle(Color.textSecondary))
@@ -135,7 +135,7 @@ struct IssueRow: View {
     }
 }
 
-/// ラベルチップ: PR/issue行の3行目に出すラベルの一覧。色はドットで示し、チップ自体は静かに保つ。
+/// ラベルチップ: PR/issue行の2行目に表示するラベルの一覧。色はドットで示し、チップ自体は静かに保つ。
 struct LabelChips: View {
     let labels: [LabelTag]
 
@@ -225,7 +225,7 @@ private struct ReviewerAvatar: View {
         // 重なりの境界: 背景色の縁取りの上に状態リングを重ねる(重ねても弧が見えて状態が分かる)
         .overlay(Circle().stroke(Color.panelBackground, lineWidth: Metrics.avatarStroke))
         .overlay {
-            // 行ホバー中は背景がrowHoverFillで塗られるので、縁取りにも同じ色を重ねて合成色を一致させる
+            // 行ホバー中は背景がrowHoverFillで塗られるため、縁取りにも同じ色を重ねて合成色を一致させる
             if rowHovered {
                 Circle().stroke(Color.rowHoverFill, lineWidth: Metrics.avatarStroke)
             }

@@ -5,16 +5,16 @@ import SwiftUI
 // checkサマリとcheck一覧。PR行の行頭CIグリフ(集約値)の内訳を、行内の展開で見せる。
 
 /// checkサマリ: PR行のメタ行右端(行の右下)に常設する、展開一覧と同じ
-/// 状態グリフ+件数の対の列(`✗2 ◌1 ✓8`)。ラベル文字は持たない —
-/// 数字の意味は隣のグリフが自己記述し、合計は全状態の和として読める。
+/// 状態グリフ+件数の対の列(`✗2 ◌1 ✓8`)。数字の意味は隣のグリフが自己記述し、
+/// 合計は全状態の和として読めるため、ラベル文字は持たない。
 /// **クリック操作は持たない**(2026-07-31: 開閉はアイテム行全体のクリックに移動。
 /// 開閉状態は行頭のグリフがCI状態→シェブロンに切り替わって示す)。
-/// 常時塗りにしない — 深度戦略(面を持たない)に反し、ラベルチップと同じ服になるため。
+/// 深度戦略(面を持たない)に反し、ラベルチップと同じ服になるため、常時塗りにはしない。
 /// 赤いビーコンは行頭のCIグリフに一本化するため、ここは全てグレー階層
 struct CheckSummary: View {
     let checks: [PullRequest.Check]
 
-    /// 状態グリフと件数の対。一覧と同じ要行動順で、0件の状態は出さない。
+    /// 状態グリフと件数の対。一覧と同じ要行動順で、0件の状態は表示しない。
     /// 成功・失敗は素のグリフ(小さくても潰れない)、他は一覧と同じ円形
     private var segments: [(symbol: String, count: Int)] {
         let pairs: [(PullRequest.Check.State, String)] = [
@@ -31,9 +31,9 @@ struct CheckSummary: View {
     }
 
     var body: some View {
-        // 種類が多いときにタイトル行を圧迫しないよう、セグメント間もグリフ↔件数間も
+        // 種類が多い場合にタイトル行を圧迫しないよう、セグメント間もグリフ↔件数間も
         // 極力詰める(2026-08-03: 6 / 2 から 4 / 1 に。件数のmonospacedDigitで縦の
-        // 桁揃えは保つ)
+        // 桁揃えは維持する)
         HStack(spacing: 4) {
             ForEach(segments, id: \.symbol) { segment in
                 HStack(spacing: 1) {
@@ -57,7 +57,7 @@ struct CheckList: View {
     let pr: PullRequest
 
     var body: some View {
-        // 整列済み(GitHubClientのtriageRank)なので連続する同状態の並び=グループ
+        // 整列済み(GitHubClientのtriageRank)のため、連続する同状態の並び=グループ
         let groups: [[PullRequest.Check]] = pr.checks.reduce(into: []) { acc, check in
             if acc.last?.last?.state == check.state {
                 acc[acc.count - 1].append(check)
@@ -92,8 +92,8 @@ struct CheckList: View {
         }
     }
 
-    /// check一覧のグループ見出し。GitHub公式のステータス名(Checks APIのconclusion /
-    /// commit statusのstate)を英語のまま使う — GitHubの用語なので翻訳しない。
+    /// check一覧のグループ見出し。GitHubの用語のため翻訳せず、GitHub公式のステータス名
+    /// (Checks APIのconclusion / commit statusのstate)を英語のまま使う。
     /// pendingはqueued/in_progress等の未完了を束ねたバケットだが、代表名はPending
     static func stateLabel(_ state: PullRequest.Check.State) -> String {
         switch state {
@@ -155,7 +155,7 @@ struct CheckRow: View {
         .contentShape(RoundedRectangle(cornerRadius: Radius.inline))
     }
 
-    /// スキップは横棒(minus) — 斜線(slash)は小サイズで成功のチェックと紛れる
+    /// 斜線(slash)は小サイズで成功のチェックと紛れるため、スキップは横棒(minus)で示す
     private var stateSymbol: String {
         switch check.state {
         case .success: Glyph.CI.success
@@ -167,7 +167,7 @@ struct CheckRow: View {
     }
 
     /// 失敗=赤・成功=緑、他はグレー階層。展開一覧はユーザーが意図して開く
-    /// 詳細ビューなので状態色を灯す(集約側=行頭CIグリフ・サマリは従来どおり
+    /// 詳細ビューのため、状態色を灯す(集約側=行頭CIグリフ・サマリは従来どおり
     /// グレー+赤のみ。「色=要行動」の原則はそちらで維持する)
     private var stateStyle: AnyShapeStyle {
         switch check.state {
