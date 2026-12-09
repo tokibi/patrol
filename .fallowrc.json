@@ -1,0 +1,42 @@
+{
+  // This file is JSONC: fallow reads these comments; generic JSON tools may not.
+  "$schema": "./node_modules/fallow/schema.json",
+  // spike と Tauri のシェルは対象にしない（Swift 版・ビルドの出力は、既定の除外か TS を含まないため対象外）。ts-rs が生成する TS の型は、Rust 側が正で、未使用の export も含まれる
+  "ignorePatterns": [
+    "spike/**",
+    "src-tauri/**",
+    "src/ui/shared/core/generated/**"
+  ],
+  "entry": [
+    // oxlint と oxfmt の CLI が読むため、import グラフからは辿れない
+    "oxlint.config.ts",
+    "oxfmt.config.ts"
+  ],
+  "boundaries": {
+    "zones": [
+      // UI の層。app → pages → widgets → shared の向きにだけ import できる。
+      // pages と widgets は autoDiscover でフォルダごとに別のゾーンになり、ページどうし・ウィジェットどうしは import できない。組み合わせるのは 1 つ上の層
+      {
+        "name": "ui-app",
+        "patterns": ["index.html", "src/main.tsx", "src/ui/app/**"]
+      },
+      { "name": "ui-pages", "autoDiscover": ["src/ui/pages"] },
+      { "name": "ui-widgets", "autoDiscover": ["src/ui/widgets"] },
+      { "name": "ui-shared", "patterns": ["src/ui/shared/**"] },
+      // oxlint の JS プラグイン。アプリのコードには依存しない
+      { "name": "lint", "patterns": ["lint/**"] }
+    ],
+    "rules": [
+      { "from": "ui-app", "allow": ["ui-pages", "ui-widgets", "ui-shared"] },
+      { "from": "ui-pages", "allow": ["ui-widgets", "ui-shared"] },
+      { "from": "ui-widgets", "allow": ["ui-shared"] },
+      { "from": "ui-shared", "allow": [] },
+      { "from": "lint", "allow": [] }
+    ],
+    "coverage": {
+      "requireAllFiles": true,
+      "allowUnmatched": ["*.config.ts", "ignore-patterns.ts"]
+    }
+  },
+  "rules": {}
+}

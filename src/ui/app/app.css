@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@import "../shared/ui/theme.css";
+
+/* パネルのウィンドウは透明で枠がないため、背景は面(ページ側)が描く */
+html,
+body,
+#root {
+  height: 100%;
+  background: transparent;
+}

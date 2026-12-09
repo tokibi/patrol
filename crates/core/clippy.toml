@@ -1,0 +1,8 @@
+# コアは時刻・プロセス・環境などの外部の値を引数かtraitで受け取る。
+# 直接呼び出すとテストで値を差し替えられないため、clippyで禁止する。
+disallowed-methods = [
+  { path = "std::time::SystemTime::now", reason = "コアは時刻を引数かtraitで受け取る" },
+  { path = "std::time::Instant::now", reason = "コアは時刻を引数かtraitで受け取る" },
+  { path = "std::process::Command::new", reason = "コアはプロセスの起動をtraitで受け取る" },
+  { path = "std::env::var", reason = "コアは環境変数を引数で受け取る" },
+]

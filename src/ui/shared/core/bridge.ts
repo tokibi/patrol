@@ -1,0 +1,54 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+import type { Action } from "./generated/Action";
+import type { ViewState } from "./generated/ViewState";
+
+/** コアが状態の更新を流すイベントの名前(src-tauri/src/ipc.rs の STATE_EVENT と同じ) */
+const STATE_EVENT = "state";
+
+/** UIの操作をコアに渡す。結果はイベント経由で `subscribeViewState` に届く */
+export const dispatch = (action: Action): Promise<void> =>
+  invoke("dispatch", { action });
+
+/**
+ * 初期状態（`view_state`）を読み、以降はコアの `state` イベントで更新を受け取る。
+ * イベントの購読を先に始め、初期状態の応答より先にイベントが届いた場合は、新しいほうを残す。
+ * 戻り値は購読を解除する関数。
+ */
+export const subscribeViewState = (
+  onState: (state: ViewState) => void
+): (() => void) => {
+  let active = true;
+  let receivedEvent = false;
+  let unlisten: (() => void) | undefined;
+
+  const start = async () => {
+    try {
+      const stop = await listen<ViewState>(STATE_EVENT, (event) => {
+        if (active) {
+          receivedEvent = true;
+          onState(event.payload);
+        }
+      });
+      // 購読の確立前に解除された場合は、確立した時点で解除する
+      if (!active) {
+        stop();
+        return;
+      }
+      unlisten = stop;
+      const initial = await invoke<ViewState>("view_state");
+      if (active && !receivedEvent) {
+        onState(initial);
+      }
+    } catch (error) {
+      reportError(error);
+    }
+  };
+  start();
+
+  return () => {
+    active = false;
+    unlisten?.();
+  };
+};

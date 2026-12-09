@@ -1,0 +1,64 @@
+/*
+ * UIの役割のトークン。値は仮のもので、実際の値はステップ6で spike/tauri/ui/panel.css から移す。
+ * 文字サイズ・角丸・影は値ではなく役割の名前で指定し、pnpm check が値の直接指定を拒否する（lint/design-token-plugin.ts）
+ */
+:root {
+  color-scheme: light dark;
+  --surface: #ffffff;
+  --surface-selected: #e8eef8;
+  --ink: #161c19;
+  --ink-muted: #55625c;
+  --line: #dce2de;
+  --accent: #2563eb;
+  font-family:
+    system-ui, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #1c1f22;
+    --surface-selected: #26354f;
+    --ink: #e8edf0;
+    --ink-muted: #98a5ad;
+    --line: #2f363b;
+    --accent: #7aa7ff;
+  }
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-selected: var(--surface-selected);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+}
+
+/* 文字サイズの役割 */
+@theme {
+  --text-display: 1.5rem;
+  --text-display--line-height: 1.3;
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.4;
+  --text-body: 1rem;
+  --text-body--line-height: 1.7;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.45;
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1.5;
+}
+
+/* 角丸の役割。角を丸めない場合は rounded-none、正円や半円は rounded-full を使う */
+@theme static {
+  /* 最小の要素 */
+  --radius-nested: 4px;
+  /* 行やタイルなど、面の中の部品 */
+  --radius-control: 8px;
+  /* パネルなど、浮かぶ面 */
+  --radius-surface: 16px;
+}
+
+/* 影の役割。置いてある面は shadow-surface、ほかの表示の上に浮かぶものは shadow-overlay */
+@theme static {
+  --shadow-surface: 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.18);
+}

@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "src-tauri"]
+# Swift 版や spike の Cargo プロジェクトは別のロックファイルを持つため、ワークスペースに含めない
+exclude = ["spike"]
+
+[workspace.package]
+edition = "2021"
+publish = false

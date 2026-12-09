@@ -8,3 +8,11 @@ Patrol.xcodeproj/
 # Tauri spike: SF Symbols masks (licence) and the private fixture
 spike/tauri/ui/symbols/
 spike/tauri/.private/
+
+# Tauri 版 (Rust ワークスペース、React UI)
+node_modules/
+# dist/ は Swift 版のリリース成果物。Vite の出力は dist-web/
+dist-web/
+/target/
+.fallow/
+/src-tauri/gen/
