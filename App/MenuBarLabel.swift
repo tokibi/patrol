@@ -1,8 +1,8 @@
 import Core
 import SwiftUI
 
-/// メニューバーのクエリ別表示: バッジ対象クエリをアイコン+数値で、
-/// CI失敗があるときは警告アイコンを先頭に出す。件数は0でも表示する。
+/// メニューバーのチャンネル別表示: バッジ対象チャンネルをアイコン+数値で、
+/// CI失敗がある場合は警告アイコンを先頭に表示する。件数は0でも表示する。
 /// NSStatusItemのボタン画像としてImageRendererで1枚のテンプレート画像に焼く
 /// (テンプレート画像にすることでライト/ダーク・選択状態への追従をAppKitに任せる)。
 /// 状態変化への追従は呼び出し側(AppController)がwithObservationTrackingで行う。
@@ -24,8 +24,8 @@ enum MenuBarLabel {
         let renderer = ImageRenderer(content: content(parts: parts))
         renderer.scale = 2
         guard let image = renderer.nsImage, image.size.width > 0 else {
-            // 初回ポーリング前(snapshotなし)やバッジ対象チャンネルが無い場合。
-            // 空画像だとステータスアイテムが見えなくなるため既定アイコンを出す
+            // 初回ポーリング前(snapshotなし)やバッジ対象チャンネルが無い場合は、
+            // 空画像だとステータスアイテムが見えなくなるため、既定アイコンを表示する
             let fallback = NSImage(systemSymbolName: "tray", accessibilityDescription: "Patrol")
                 ?? NSImage()
             return (fallback, [])
@@ -83,7 +83,7 @@ enum MenuBarLabel {
         if state.hasCIFailure {
             parts.append(Part(view: AnyView(Image(systemName: "exclamationmark.triangle.fill")), channelID: nil))
         }
-        // バッジ対象クエリをそれぞれのアイコン+件数で並べる
+        // バッジ対象チャンネルをそれぞれのアイコン+件数で並べる
         for badge in state.badgeSegments {
             parts.append(Part(
                 view: AnyView(segment(icon: badge.symbolName, count: badge.count)),

@@ -2,7 +2,7 @@ import AppKit
 import Core
 import UserNotifications
 
-/// `UNUserNotificationCenter` のラッパー。通知クリックでURLをブラウザで開く。
+/// `UNUserNotificationCenter` のラッパーで、通知のクリック時にURLをブラウザで開く。
 @MainActor
 final class UserNotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
     private let center = UNUserNotificationCenter.current()
@@ -46,7 +46,7 @@ final class UserNotificationPresenter: NSObject, UNUserNotificationCenterDelegat
         }
     }
 
-    /// アプリがフォアグラウンド(ポップオーバー表示中など)でもバナーを出す
+    /// アプリがフォアグラウンド(ポップオーバー表示中など)でもバナーを表示する
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification

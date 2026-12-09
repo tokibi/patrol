@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// クエリ・チャンネルの編集で共用するSF Symbolパレット。
-/// メニューバーでも判別しやすい、塗りの少ないシンプルな図像に絞ってある。
+/// チャンネルの編集で使用するSF Symbolパレットで、
+/// メニューバーでも判別しやすいよう、塗りの少ないシンプルな図像に絞っている。
 struct SymbolPalettePicker: View {
     @Binding var selection: String
 

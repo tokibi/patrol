@@ -2,13 +2,13 @@ import AppKit
 import SwiftUI
 
 /// デザイントークン。値の正はこのファイルで、`.interface-design/system.md` はトークン名で参照する。
-/// トークン化するのはスケールを持つ値(タイプスケール・状態色・面・角丸・標準の余白・ペイン寸法・アニメーション)。
+/// トークン化するのはスケールを持つ値(タイプスケール・状態色・面・角丸・標準の余白・ペイン寸法・アニメーション)とし、
 /// 部品固有の位置合わせ(レール中心x=15など)は各コンポーネントの実測値として残す。
 
 // MARK: - タイプスケール(基準14・比率1.2の3段。階層はウェイトと不透明度で作る)
 
 /// ウェイトを状態で切り替える箇所(チャンネル行など)が使う生のサイズ。
-/// 固定の組み合わせは `Font` のトークンを使う。
+/// 一方、固定の組み合わせには `Font` のトークンを使う。
 enum TypeScale {
     /// 主役: 行タイトル・サイドバーの名前
     static let lead: CGFloat = 14
@@ -21,13 +21,13 @@ enum TypeScale {
 extension Font {
     /// 行タイトル(PR/issue・アクティビティ)。lead サイズで medium(サイドバー名は
     /// regular、チャンネル名は semibold と重みで差別化)。
-    /// 2026-08-03: 以前は 15pt(leadより半歩上げて行区切りを担わせていた)。
-    /// インセットレイアウトの導入でカードとchromeの色差が境界を担うようになり、
+    /// 2026-08-03: 以前は 15pt(leadより半歩上げて行区切りを担わせていた)だったが、
+    /// インセットレイアウトの導入でカードとchromeの色差が境界を担うようになったため、
     /// タイトル側は密度優先に戻した
     static let rowTitle = Font.system(size: TypeScale.lead, weight: .medium)
 
     // 主役 14
-    /// サイドバーの名前・ナビ(内容と対等なのでregular)
+    /// サイドバーの名前・ナビ(内容と対等のためregular)
     static let sidebarItem = Font.system(size: TypeScale.lead)
     /// チャンネルバーの選択中チャンネル名(配下の構造見出しの一段上)
     static let channelTitle = Font.system(size: TypeScale.lead, weight: .semibold)
@@ -64,12 +64,12 @@ extension Font {
     static let summaryChevron = Font.system(size: 9, weight: .semibold)
     /// checkサマリの状態グリフ(件数12pxと対になる)
     static let summaryGlyph = Font.system(size: 9, weight: .medium)
-    /// hover時に行末へ出す `arrow.up.right`
+    /// hover時に行末へ表示する `arrow.up.right`
     static let linkOutGlyph = Font.system(size: 10, weight: .semibold)
 }
 
 // MARK: - グリフ名(意味を持つSFシンボル。同じ意味は同じ名前で参照する)
-// トークン化するのは意味が複数箇所で再利用される状態・種別グリフのみ。設定画面の
+// トークン化するのは意味が複数箇所で再利用される状態・種別グリフのみとし、設定画面の
 // pencil・trash・gearshapeのような一回きりのUI操作アイコンは各所の実測値として残す。
 
 enum Glyph {
@@ -102,16 +102,16 @@ enum Glyph {
         static let changesRequested = "exclamationmark.bubble"
         static let newComment = "bubble.left"
     }
-    /// アイテム種別: Issue(PRは行の情報構造で示すのでグリフは持たない)
+    /// アイテム種別: Issue(PRは行の情報構造で示すため、グリフは持たない)
     static let issue = "smallcircle.filled.circle"
-    /// 外部リンクを開く合図(行末hoverで出る)
+    /// 外部リンクを開く合図(行末hoverで表示される)
     static let externalLink = "arrow.up.right"
 }
 
 // MARK: - 色(彩色は「色=要行動」の3色のみ。ほかはグレー階層とホバー面)
 
 extension Color {
-    /// 赤: CI失敗・認証エラー・検索式不正(ユーザーが直すもの)。
+    /// 赤: CI失敗・認証エラー・検索式不正(ユーザーが修正するもの)。
     /// `Color.red`(systemRed)は彩度が高く一覧の中で刺さりすぎるため、
     /// 半歩くすませた赤に(2026-08-03ユーザー要望)。dark/lightで別値を用意し、
     /// どちらのモードでも面から浮き上がりつつ「柔らかい」印象に収める
@@ -163,11 +163,11 @@ extension Color {
     }))
 
     // テキスト・グリフの階層色。SwiftUIの `.secondary` / `.tertiary` / `.quaternary`
-    // (HierarchicalShapeStyle)はシステム定義の不透明度で個別に微調整できない。この4つは
-    // 各段に明示した個別opacityなので独立に濃度を上下できる(2026-07-31ユーザー要望で
+    // (HierarchicalShapeStyle)はシステム定義の不透明度で個別に微調整できないが、この4つは
+    // 各段に明示した個別opacityのため、独立に濃度を上下できる(2026-07-31ユーザー要望で
     // 半歩濃くした。system色より濃いが「ほぼ黒に薄く沈んだ段」に収まる)
     /// 主役(primary相当)。行タイトル・チャンネル名など。真っ黒(=`Color.primary`)は
-    /// 一覧に対して重すぎるので半歩落とす(2026-08-03ユーザー要望)
+    /// 一覧に対して重すぎるため、半歩落とす(2026-08-03ユーザー要望)
     static let textPrimary = Color.primary.opacity(0.94)
     /// 副(secondary相当)。構造見出し・グリフのsuccess/pending・メタの一部・チップ本文
     static let textSecondary = Color.primary.opacity(0.72)
