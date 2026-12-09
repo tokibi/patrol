@@ -457,6 +457,53 @@ fn set_mac_panel(app: AppHandle, mode: MacPanel) -> Result<(), String> {
     app.restart();
 }
 
+/// The UI's data: the JSON file at PATROL_SPIKE_FIXTURE (a private export of the real app's defaults, see
+/// scripts/export-fixture.sh), otherwise the synthetic demo data compiled into the binary.
+#[tauri::command]
+fn fixture(app: AppHandle) -> Result<serde_json::Value, String> {
+    const DEMO: &str = include_str!("../../ui/demo-fixture.json");
+    let text = match std::env::var("PATROL_SPIKE_FIXTURE") {
+        Ok(path) if !path.is_empty() => {
+            log(&app, format!("fixture: {path}"));
+            std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?
+        }
+        _ => {
+            log(&app, "fixture: embedded demo");
+            DEMO.to_string()
+        }
+    };
+    let mut value: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| format!("fixture is not valid JSON: {e}"))?;
+    // Same keys as the page's URL query (channel, expand, tab), for scripted screenshots.
+    if let (Ok(params), Some(obj)) = (std::env::var("PATROL_SPIKE_PARAMS"), value.as_object_mut()) {
+        obj.insert("_params".into(), params.into());
+    }
+    Ok(value)
+}
+
+/// The page sizes the window to its content. The window is transparent and has no frame, so this is the
+/// panel's size. While visible it keeps the top edge and re-centres horizontally on the monitor it is on,
+/// the same rule `place_on_cursor_monitor` applies when showing.
+#[tauri::command]
+fn resize_panel(app: AppHandle, width: f64, height: f64) -> Result<(), String> {
+    let win = app.get_webview_window(PANEL).ok_or("no panel")?;
+    win.set_size(tauri::LogicalSize::new(width, height)).map_err(|e| e.to_string())?;
+    if panel_visible(&app) {
+        if let (Ok(Some(m)), Ok(pos), Ok(size)) = (win.current_monitor(), win.outer_position(), win.outer_size()) {
+            let wa = *m.work_area();
+            let x = wa.position.x + (wa.size.width as i32 - size.width as i32) / 2;
+            win.set_position(PhysicalPosition::new(x, pos.y)).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+/// Lets the page write to the same log as the Rust side (stderr, PATROL_SPIKE_LOG, the lab drawer).
+#[tauri::command]
+fn ui_log(app: AppHandle, msg: String) {
+    log(&app, format!("ui: {msg}"));
+}
+
 #[tauri::command]
 fn open_url(app: AppHandle, url: String) -> Result<(), String> {
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
@@ -546,7 +593,8 @@ fn main() {
 
     builder
         .invoke_handler(tauri::generate_handler![
-            platform, hide, set_counts, set_shortcut, notify, gh_token, settings, set_mac_panel, open_url
+            platform, hide, set_counts, set_shortcut, notify, gh_token, settings, set_mac_panel, open_url, fixture,
+            resize_panel, ui_log
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -646,6 +694,15 @@ fn main() {
 
             if std::env::var("PATROL_SPIKE_SELFTEST").is_ok() {
                 selftest(handle.clone());
+            }
+            // Opens the panel once after launch, so a script can screenshot it without sending keystrokes.
+            if std::env::var("PATROL_SPIKE_OPEN").is_ok() {
+                let h = handle.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(1500));
+                    let h2 = h.clone();
+                    let _ = h.run_on_main_thread(move || toggle(&h2, "PATROL_SPIKE_OPEN"));
+                });
             }
             Ok(())
         })

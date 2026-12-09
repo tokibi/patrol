@@ -4,3 +4,7 @@ build/
 dist/
 DerivedData/
 Patrol.xcodeproj/
+
+# Tauri spike: SF Symbols masks (licence) and the private fixture
+spike/tauri/ui/symbols/
+spike/tauri/.private/

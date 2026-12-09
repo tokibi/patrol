@@ -1,6 +1,13 @@
+// Lab drawer logic (OS-integration checks). The panel itself lives in panel.js. Without Tauri (a plain browser)
+// only the drawer toggle works.
+const $ = (id) => document.getElementById(id);
+const toggleLab = () => ($("lab").hidden = !$("lab").hidden);
+document.addEventListener("keydown", (e) => {
+  if (e.metaKey && e.shiftKey && e.key.toLowerCase() === "l") { e.preventDefault(); toggleLab(); }
+});
+if (window.__TAURI__) {
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
-const $ = (id) => document.getElementById(id);
 
 const logList = $("log");
 listen("log", ({ payload }) => {
@@ -22,10 +29,6 @@ listen("placement", ({ payload: p }) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") invoke("hide");
 });
-
-document.querySelectorAll(".row[data-url]").forEach((row) =>
-  row.addEventListener("click", () => invoke("open_url", { url: row.dataset.url }))
-);
 
 const status = (id, promise) =>
   promise.then((v) => ($(id).textContent = v ?? "ok")).catch((e) => ($(id).textContent = `エラー: ${e}`));
@@ -71,3 +74,4 @@ $("gh-run").onclick = () => status("gh-status", invoke("gh_token", { host: $("gh
     );
   }
 })();
+}

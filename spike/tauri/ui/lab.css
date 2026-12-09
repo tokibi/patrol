@@ -1,0 +1,18 @@
+/* Lab drawer only (the spike's OS-integration checks). Deliberately plain; the panel's look lives in panel.css. */
+#lab { --lab-hover: rgba(var(--ink), 0.06); font-size: 12px; line-height: normal; color: var(--text-1); -webkit-user-select: text; user-select: text; }
+#lab .bar { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--separator); flex: none; }
+#lab .scroll { overflow: auto; flex: 1; }
+#lab .heading { font-size: 13px; font-weight: 600; color: var(--text-2); }
+#lab .annotation { font-size: 12px; color: var(--text-3); }
+#lab .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+#lab fieldset { border: none; border-bottom: 1px solid var(--separator); margin: 0; padding: 10px 14px 12px; }
+#lab legend { font-size: 12px; font-weight: 600; color: var(--text-2); padding: 0; margin-bottom: 6px; float: left; width: 100%; }
+#lab .line { display: flex; gap: 6px; align-items: center; margin: 4px 0; flex-wrap: wrap; clear: both; }
+#lab input[type="text"], #lab input:not([type]), #lab input[type="number"] { font: inherit; font-size: 12px; padding: 4px 6px; border: 1px solid var(--separator); border-radius: 5px; background: transparent; color: inherit; flex: 1; min-width: 0; }
+#lab input[type="number"] { width: 56px; flex: none; }
+#lab label { font-size: 12px; color: var(--text-2); display: flex; align-items: center; gap: 4px; }
+#lab button { font: inherit; font-size: 12px; padding: 4px 10px; border: 1px solid var(--separator); border-radius: 5px; background: var(--lab-hover); color: inherit; cursor: pointer; }
+#lab button:hover { background: rgba(var(--ink), 0.12); }
+#lab .log { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; color: var(--text-2); clear: both; }
+#lab .log li { white-space: pre-wrap; word-break: break-all; padding: 1px 0; }
+#lab #placement { clear: both; word-break: break-all; }

@@ -43,6 +43,12 @@ jobs:
       - name: Install Tauri CLI
         run: npm ci
 
+      # SF Symbols are rendered on the machine (not committed: Apple's licence). Windows has none, so the
+      # panel's icons stay blank there.
+      - name: Render SF Symbols (macOS)
+        if: runner.os == 'macOS'
+        run: scripts/render-symbols.sh
+
       - name: Build
         run: npx tauri build
 

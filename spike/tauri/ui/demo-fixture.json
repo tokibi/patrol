@@ -1,0 +1,916 @@
+{
+ "_note": "Synthetic demo data for the Tauri UI spike. Same shape as the private fixture (scripts/export-fixture.sh). Fake repos and people.",
+ "demoNow": 818478000,
+ "defaults": {
+  "sidebarWidth": 224,
+  "workColumnWidth": 540,
+  "rightPaneWidth": 420,
+  "rightPaneVisible": true,
+  "selectedChannelID": "00000000-0000-4000-8000-000000000101",
+  "collapsedSections": [
+   "00000000-0000-4000-8000-000000000202"
+  ],
+  "collapsedSidebarChannels": []
+ },
+ "channels.v1": [
+  {
+   "id": "00000000-0000-4000-8000-000000000101",
+   "name": "要確認",
+   "symbolName": "tray.full",
+   "showsInMenuBar": true,
+   "notifyOnNewMatch": true,
+   "notifyOnCIChange": true,
+   "notifyOnReviewDecision": true,
+   "notifyOnNewComment": true
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000102",
+   "name": "メンテナンス",
+   "symbolName": "wrench.adjustable",
+   "showsInMenuBar": true,
+   "notifyOnNewMatch": false,
+   "notifyOnCIChange": true,
+   "notifyOnReviewDecision": false,
+   "notifyOnNewComment": false
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000103",
+   "name": "通知なし",
+   "symbolName": "bell.slash",
+   "showsInMenuBar": false,
+   "notifyOnNewMatch": false,
+   "notifyOnCIChange": false,
+   "notifyOnReviewDecision": false,
+   "notifyOnNewComment": false
+  }
+ ],
+ "hosts.v1": [
+  {
+   "id": "9DA9DE28-0001-4000-8000-000000000001",
+   "hostname": "github.com",
+   "pollInterval": 60,
+   "includeInBadge": true,
+   "notifyOnNewNotification": true
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000301",
+   "hostname": "ghes.example.test",
+   "pollInterval": 60,
+   "includeInBadge": false,
+   "notifyOnNewNotification": true
+  }
+ ],
+ "sections.v1": [
+  {
+   "id": "00000000-0000-4000-8000-000000000201",
+   "name": "レビュー依頼",
+   "channelID": "00000000-0000-4000-8000-000000000101",
+   "query": "is:open is:pr review-requested:@me"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000202",
+   "name": "自分のPR",
+   "channelID": "00000000-0000-4000-8000-000000000101",
+   "query": "is:open is:pr author:@me"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000203",
+   "name": "アサインされたissue",
+   "channelID": "00000000-0000-4000-8000-000000000102",
+   "query": "is:open is:issue assignee:@me"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000204",
+   "name": "Dependabot",
+   "channelID": "00000000-0000-4000-8000-000000000102",
+   "query": "is:open is:pr author:app/dependabot"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000205",
+   "name": "社内GHES(接続不可)",
+   "channelID": "00000000-0000-4000-8000-000000000103",
+   "query": "is:open is:pr review-requested:@me",
+   "hostID": "00000000-0000-4000-8000-000000000301"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000206",
+   "name": "空のクエリ",
+   "channelID": "00000000-0000-4000-8000-000000000103",
+   "query": "is:open is:pr label:nothing"
+  }
+ ],
+ "snapshot.v1": {
+  "hostIssues": [
+   {
+    "hostID": "00000000-0000-4000-8000-000000000301",
+    "hostname": "ghes.example.test",
+    "message": "接続エラー"
+   }
+  ],
+  "queries": [
+   {
+    "id": "00000000-0000-4000-8000-000000000201",
+    "items": [
+     {
+      "type": "pullRequest",
+      "value": {
+       "id": "PR_demo_1",
+       "title": "検索結果のページネーションを無限スクロールに置き換えて、ブラウザの戻る操作でも位置を復元できるようにする",
+       "url": "https://github.com/acme/widgets/pull/412",
+       "repository": "acme/widgets",
+       "number": 412,
+       "updatedAt": 818470800,
+       "isDraft": false,
+       "ciState": "FAILURE",
+       "checks": [
+        {
+         "name": "CI / unit-test (ubuntu)",
+         "state": "failure",
+         "url": "https://github.com/acme/widgets/actions/runs/10001/job/20001"
+        },
+        {
+         "name": "CI / e2e (chromium)",
+         "state": "failure",
+         "url": "https://github.com/acme/widgets/actions/runs/10002/job/20002"
+        },
+        {
+         "name": "CI / build / very-long-workflow-name-that-needs-the-middle-to-be-truncated-by-the-layout",
+         "state": "pending",
+         "url": "https://github.com/acme/widgets/actions/runs/10003/job/20003"
+        },
+        {
+         "name": "CI / lint",
+         "state": "cancelled",
+         "url": "https://github.com/acme/widgets/actions/runs/10004/job/20004"
+        },
+        {
+         "name": "CI / typecheck",
+         "state": "success",
+         "url": "https://github.com/acme/widgets/actions/runs/10005/job/20005"
+        },
+        {
+         "name": "CI / unit-test (macos)",
+         "state": "success",
+         "url": "https://github.com/acme/widgets/actions/runs/10006/job/20006"
+        },
+        {
+         "name": "docs/preview",
+         "state": "success"
+        },
+        {
+         "name": "CI / coverage",
+         "state": "skipped",
+         "url": "https://github.com/acme/widgets/actions/runs/10007/job/20007"
+        }
+       ],
+       "checksTotalCount": 112,
+       "reviewDecision": "NONE",
+       "reviewers": [
+        {
+         "login": "alice",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%23e5484d'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%23f5a524'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "approved"
+        },
+        {
+         "login": "bob",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%233e63dd'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%230ea5e9'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "changesRequested"
+        },
+        {
+         "login": "carol",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%2330a46c'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%2399d52a'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "commented"
+        },
+        {
+         "login": "dave",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%238e4ec6'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%23e93d82'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "requested"
+        }
+       ],
+       "labels": [
+        {
+         "name": "bug",
+         "colorHex": "d73a4a"
+        },
+        {
+         "name": "needs-review",
+         "colorHex": "0e8a16"
+        }
+       ]
+      }
+     },
+     {
+      "type": "pullRequest",
+      "value": {
+       "id": "PR_demo_2",
+       "title": "Fix race condition in token refresh",
+       "url": "https://github.com/acme/widgets/pull/409",
+       "repository": "acme/widgets",
+       "number": 409,
+       "updatedAt": 818470800,
+       "isDraft": false,
+       "ciState": "SUCCESS",
+       "checks": [
+        {
+         "name": "CI / build",
+         "state": "success",
+         "url": "https://github.com/acme/widgets/actions/runs/10001/job/20001"
+        },
+        {
+         "name": "CI / lint",
+         "state": "success",
+         "url": "https://github.com/acme/widgets/actions/runs/10002/job/20002"
+        },
+        {
+         "name": "CI / test",
+         "state": "success",
+         "url": "https://github.com/acme/widgets/actions/runs/10003/job/20003"
+        }
+       ],
+       "checksTotalCount": 3,
+       "reviewDecision": "NONE",
+       "reviewers": [
+        {
+         "login": "alice",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%23e5484d'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%23f5a524'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "approved"
+        }
+       ],
+       "labels": []
+      }
+     },
+     {
+      "type": "pullRequest",
+      "value": {
+       "id": "PR_demo_3",
+       "title": "ユーザー設定のスキーマに通知頻度を追加する(マイグレーションあり)",
+       "url": "https://github.com/acme/api/pull/88",
+       "repository": "acme/api",
+       "number": 88,
+       "updatedAt": 818470800,
+       "isDraft": false,
+       "ciState": "PENDING",
+       "checks": [
+        {
+         "name": "CI / test",
+         "state": "pending",
+         "url": "https://github.com/acme/widgets/actions/runs/10001/job/20001"
+        },
+        {
+         "name": "CI / lint",
+         "state": "success",
+         "url": "https://github.com/acme/widgets/actions/runs/10002/job/20002"
+        },
+        {
+         "name": "deploy-preview",
+         "state": "pending"
+        }
+       ],
+       "checksTotalCount": 3,
+       "reviewDecision": "NONE",
+       "reviewers": [
+        {
+         "login": "bob",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%233e63dd'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%230ea5e9'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "requested"
+        },
+        {
+         "login": "carol",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%2330a46c'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%2399d52a'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "requested"
+        },
+        {
+         "login": "dave",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%238e4ec6'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%23e93d82'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "requested"
+        },
+        {
+         "login": "erin",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%23ad7f58'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%23f76b15'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "requested"
+        },
+        {
+         "login": "frank",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%23687076'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%23202020'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "requested"
+        },
+        {
+         "login": "alice",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%23e5484d'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%23f5a524'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "requested"
+        }
+       ],
+       "labels": [
+        {
+         "name": "backend",
+         "colorHex": "1d76db"
+        },
+        {
+         "name": "migration",
+         "colorHex": "fbca04"
+        },
+        {
+         "name": "needs-design-review",
+         "colorHex": "c5def5"
+        },
+        {
+         "name": "breaking-change",
+         "colorHex": "b60205"
+        },
+        {
+         "name": "docs",
+         "colorHex": "0075ca"
+        },
+        {
+         "name": "wip",
+         "colorHex": "cccccc"
+        }
+       ]
+      }
+     },
+     {
+      "type": "pullRequest",
+      "value": {
+       "id": "PR_demo_4",
+       "title": "Draft: リトライ間隔を指数バックオフにする",
+       "url": "https://github.com/acme/api/pull/85",
+       "repository": "acme/api",
+       "number": 85,
+       "updatedAt": 818470800,
+       "isDraft": true,
+       "ciState": "NONE",
+       "checks": [],
+       "checksTotalCount": 0,
+       "reviewDecision": "NONE",
+       "reviewers": [],
+       "labels": [
+        {
+         "name": "enhancement",
+         "colorHex": "a2eeef"
+        }
+       ]
+      }
+     },
+     {
+      "type": "pullRequest",
+      "value": {
+       "id": "PR_demo_5",
+       "title": "README",
+       "url": "https://github.com/acme/docs/pull/31",
+       "repository": "acme/docs",
+       "number": 31,
+       "updatedAt": 818470800,
+       "isDraft": false,
+       "ciState": "EXPECTED",
+       "checks": [
+        {
+         "name": "required / docs-lint",
+         "state": "pending",
+         "url": "https://github.com/acme/widgets/actions/runs/10001/job/20001"
+        }
+       ],
+       "checksTotalCount": 1,
+       "reviewDecision": "NONE",
+       "reviewers": [
+        {
+         "login": "erin",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%23ad7f58'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%23f76b15'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "commented"
+        },
+        {
+         "login": "frank",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%23687076'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%23202020'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "approved"
+        }
+       ],
+       "labels": []
+      }
+     },
+     {
+      "type": "pullRequest",
+      "value": {
+       "id": "PR_demo_6",
+       "title": "Upgrade build toolchain; migrate from webpack 4 to Vite and drop the legacy polyfill bundle that nobody remembers adding in the first place, plus a very long tail so the title needs three lines to fit",
+       "url": "https://github.com/acme/widgets/pull/407",
+       "repository": "acme/widgets",
+       "number": 407,
+       "updatedAt": 818470800,
+       "isDraft": false,
+       "ciState": "ERROR",
+       "checks": [
+        {
+         "name": "legacy-ci/status",
+         "state": "failure"
+        },
+        {
+         "name": "CI / build",
+         "state": "success",
+         "url": "https://github.com/acme/widgets/actions/runs/10001/job/20001"
+        }
+       ],
+       "checksTotalCount": 2,
+       "reviewDecision": "NONE",
+       "reviewers": [
+        {
+         "login": "carol",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%2330a46c'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%2399d52a'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "approved"
+        },
+        {
+         "login": "dave",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%238e4ec6'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%23e93d82'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "approved"
+        },
+        {
+         "login": "alice",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%23e5484d'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%23f5a524'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "changesRequested"
+        }
+       ],
+       "labels": [
+        {
+         "name": "chore",
+         "colorHex": "ededed"
+        },
+        {
+         "name": "infra",
+         "colorHex": "5319e7"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "00000000-0000-4000-8000-000000000202",
+    "items": [
+     {
+      "type": "pullRequest",
+      "value": {
+       "id": "PR_demo_7",
+       "title": "ダークモードでチップの文字色が背景に埋もれる問題を修正",
+       "url": "https://github.com/acme/widgets/pull/415",
+       "repository": "acme/widgets",
+       "number": 415,
+       "updatedAt": 818470800,
+       "isDraft": false,
+       "ciState": "SUCCESS",
+       "checks": [
+        {
+         "name": "CI / build",
+         "state": "success",
+         "url": "https://github.com/acme/widgets/actions/runs/10001/job/20001"
+        },
+        {
+         "name": "CI / lint",
+         "state": "success",
+         "url": "https://github.com/acme/widgets/actions/runs/10002/job/20002"
+        },
+        {
+         "name": "CI / test",
+         "state": "success",
+         "url": "https://github.com/acme/widgets/actions/runs/10003/job/20003"
+        }
+       ],
+       "checksTotalCount": 3,
+       "reviewDecision": "NONE",
+       "reviewers": [
+        {
+         "login": "bob",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%233e63dd'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%230ea5e9'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "approved"
+        },
+        {
+         "login": "carol",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%2330a46c'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%2399d52a'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "approved"
+        }
+       ],
+       "labels": [
+        {
+         "name": "ui",
+         "colorHex": "bfd4f2"
+        }
+       ]
+      }
+     },
+     {
+      "type": "pullRequest",
+      "value": {
+       "id": "PR_demo_8",
+       "title": "GraphQLのN+1クエリを解消する",
+       "url": "https://github.com/acme/api/pull/90",
+       "repository": "acme/api",
+       "number": 90,
+       "updatedAt": 818470800,
+       "isDraft": false,
+       "ciState": "FAILURE",
+       "checks": [
+        {
+         "name": "CI / test",
+         "state": "failure",
+         "url": "https://github.com/acme/widgets/actions/runs/10001/job/20001"
+        },
+        {
+         "name": "CI / lint",
+         "state": "success",
+         "url": "https://github.com/acme/widgets/actions/runs/10002/job/20002"
+        }
+       ],
+       "checksTotalCount": 2,
+       "reviewDecision": "NONE",
+       "reviewers": [
+        {
+         "login": "erin",
+         "avatarURL": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'40'%20height%3D'40'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'1'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%23ad7f58'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%23f76b15'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'url(%23g)'%2F%3E%3Ccircle%20cx%3D'20'%20cy%3D'16'%20r%3D'7'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3Cellipse%20cx%3D'20'%20cy%3D'36'%20rx%3D'13'%20ry%3D'10'%20fill%3D'white'%20fill-opacity%3D'.8'%2F%3E%3C%2Fsvg%3E",
+         "state": "requested"
+        }
+       ],
+       "labels": []
+      }
+     },
+     {
+      "type": "pullRequest",
+      "value": {
+       "id": "PR_demo_9",
+       "title": "CLIにshell completionを追加",
+       "url": "https://github.com/acme/tools/pull/5",
+       "repository": "acme/tools",
+       "number": 5,
+       "updatedAt": 818470800,
+       "isDraft": false,
+       "ciState": "NONE",
+       "checks": [],
+       "checksTotalCount": 0,
+       "reviewDecision": "NONE",
+       "reviewers": [],
+       "labels": []
+      }
+     }
+    ]
+   },
+   {
+    "id": "00000000-0000-4000-8000-000000000203",
+    "items": [
+     {
+      "type": "issue",
+      "value": {
+       "id": "I_demo_1",
+       "title": "モバイルでサイドバーが開いたままスクロールできなくなる",
+       "url": "https://github.com/acme/widgets/issues/401",
+       "repository": "acme/widgets",
+       "number": 401,
+       "updatedAt": 818460000,
+       "labels": [
+        {
+         "name": "bug",
+         "colorHex": "d73a4a"
+        },
+        {
+         "name": "mobile",
+         "colorHex": "0e8a16"
+        }
+       ]
+      }
+     },
+     {
+      "type": "issue",
+      "value": {
+       "id": "I_demo_2",
+       "title": "Rate limit headers are not exposed through the proxy",
+       "url": "https://github.com/acme/api/issues/77",
+       "repository": "acme/api",
+       "number": 77,
+       "updatedAt": 818460000,
+       "labels": []
+      }
+     },
+     {
+      "type": "issue",
+      "value": {
+       "id": "I_demo_3",
+       "title": "セットアップ手順に、Windowsでのパスの扱いに関する注意書きと、WSL2を使う場合の追加手順、さらにプロキシ配下での設定例を足す",
+       "url": "https://github.com/acme/docs/issues/12",
+       "repository": "acme/docs",
+       "number": 12,
+       "updatedAt": 818460000,
+       "labels": [
+        {
+         "name": "documentation",
+         "colorHex": "0075ca"
+        },
+        {
+         "name": "good first issue",
+         "colorHex": "7057ff"
+        },
+        {
+         "name": "help wanted",
+         "colorHex": "008672"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "00000000-0000-4000-8000-000000000204",
+    "items": [
+     {
+      "type": "pullRequest",
+      "value": {
+       "id": "PR_demo_10",
+       "title": "Bump vite from 5.4.1 to 5.4.8",
+       "url": "https://github.com/acme/widgets/pull/420",
+       "repository": "acme/widgets",
+       "number": 420,
+       "updatedAt": 818470800,
+       "isDraft": false,
+       "ciState": "SUCCESS",
+       "checks": [
+        {
+         "name": "CI / build",
+         "state": "success",
+         "url": "https://github.com/acme/widgets/actions/runs/10001/job/20001"
+        },
+        {
+         "name": "CI / lint",
+         "state": "success",
+         "url": "https://github.com/acme/widgets/actions/runs/10002/job/20002"
+        },
+        {
+         "name": "CI / test",
+         "state": "success",
+         "url": "https://github.com/acme/widgets/actions/runs/10003/job/20003"
+        }
+       ],
+       "checksTotalCount": 3,
+       "reviewDecision": "NONE",
+       "reviewers": [],
+       "labels": [
+        {
+         "name": "dependencies",
+         "colorHex": "0366d6"
+        }
+       ]
+      }
+     },
+     {
+      "type": "pullRequest",
+      "value": {
+       "id": "PR_demo_11",
+       "title": "Bump eslint from 9.8.0 to 9.12.0",
+       "url": "https://github.com/acme/widgets/pull/419",
+       "repository": "acme/widgets",
+       "number": 419,
+       "updatedAt": 818470800,
+       "isDraft": false,
+       "ciState": "FAILURE",
+       "checks": [
+        {
+         "name": "CI / lint",
+         "state": "failure",
+         "url": "https://github.com/acme/widgets/actions/runs/10001/job/20001"
+        }
+       ],
+       "checksTotalCount": 1,
+       "reviewDecision": "NONE",
+       "reviewers": [],
+       "labels": [
+        {
+         "name": "dependencies",
+         "colorHex": "0366d6"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "00000000-0000-4000-8000-000000000205",
+    "items": [],
+    "errorMessage": "接続エラー(ghes.example.test)"
+   },
+   {
+    "id": "00000000-0000-4000-8000-000000000206",
+    "items": []
+   }
+  ]
+ },
+ "timeline.v1": [
+  {
+   "id": "00000000-0000-4000-8000-000000005001",
+   "occurredAt": 818477928,
+   "kind": "ciFailed",
+   "queryID": "00000000-0000-4000-8000-000000000201",
+   "title": "検索結果のページネーションを無限スクロールに置き換えて、ブラウザの戻る操作でも位置を復元できるようにする",
+   "repository": "acme/widgets",
+   "number": 412,
+   "url": "https://github.com/acme/widgets/pull/412",
+   "failedCheckCount": 2
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005002",
+   "occurredAt": 818476200,
+   "kind": "newComment",
+   "queryID": "00000000-0000-4000-8000-000000000201",
+   "title": "検索結果のページネーションを無限スクロールに置き換えて、ブラウザの戻る操作でも位置を復元できるようにする",
+   "repository": "acme/widgets",
+   "number": 412,
+   "url": "https://github.com/acme/widgets/pull/412#issuecomment-1",
+   "commentAuthor": "bob",
+   "commentExcerpt": "ここの分岐、無限スクロールの末尾判定と二重にならないですか?\n実機で確認したいです。"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005003",
+   "occurredAt": 818473680,
+   "kind": "reviewApproved",
+   "queryID": "00000000-0000-4000-8000-000000000201",
+   "title": "Fix race condition in token refresh",
+   "repository": "acme/widgets",
+   "number": 409,
+   "url": "https://github.com/acme/widgets/pull/409",
+   "approvedBy": "alice"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005004",
+   "occurredAt": 818473680,
+   "kind": "reviewApproved",
+   "queryID": "00000000-0000-4000-8000-000000000202",
+   "title": "Fix race condition in token refresh",
+   "repository": "acme/widgets",
+   "number": 409,
+   "url": "https://github.com/acme/widgets/pull/409",
+   "approvedBy": "alice"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005005",
+   "occurredAt": 818467200,
+   "kind": "changesRequested",
+   "queryID": "00000000-0000-4000-8000-000000000201",
+   "title": "Upgrade build toolchain; migrate from webpack 4 to Vite and drop the legacy polyfill bundle that nobody remembers adding in the first place, plus a very long tail so the title needs three lines to fit",
+   "repository": "acme/widgets",
+   "number": 407,
+   "url": "https://github.com/acme/widgets/pull/407",
+   "approvedBy": "alice"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005006",
+   "occurredAt": 818463600,
+   "kind": "newMatch",
+   "queryID": "00000000-0000-4000-8000-000000000201",
+   "title": "ユーザー設定のスキーマに通知頻度を追加する(マイグレーションあり)",
+   "repository": "acme/api",
+   "number": 88,
+   "url": "https://github.com/acme/api/pull/88"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005007",
+   "occurredAt": 818456400,
+   "kind": "ciRecovered",
+   "queryID": "00000000-0000-4000-8000-000000000202",
+   "title": "ダークモードでチップの文字色が背景に埋もれる問題を修正",
+   "repository": "acme/widgets",
+   "number": 415,
+   "url": "https://github.com/acme/widgets/pull/415"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005008",
+   "occurredAt": 818445600,
+   "kind": "newComment",
+   "queryID": "00000000-0000-4000-8000-000000000202",
+   "title": "GraphQLのN+1クエリを解消する",
+   "repository": "acme/api",
+   "number": 90,
+   "url": "https://github.com/acme/api/pull/90",
+   "commentAuthor": "erin",
+   "commentExcerpt": "LGTM except the naming of the second resolver, which is a very long identifier that should be cut off at the end of the line"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005009",
+   "occurredAt": 818427600,
+   "kind": "newMatch",
+   "queryID": "00000000-0000-4000-8000-000000000202",
+   "title": "GraphQLのN+1クエリを解消する",
+   "repository": "acme/api",
+   "number": 90,
+   "url": "https://github.com/acme/api/pull/90"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005010",
+   "occurredAt": 818406000,
+   "kind": "ciFailed",
+   "queryID": "00000000-0000-4000-8000-000000000202",
+   "title": "GraphQLのN+1クエリを解消する",
+   "repository": "acme/api",
+   "number": 90,
+   "url": "https://github.com/acme/api/pull/90",
+   "failedCheckCount": 1
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005011",
+   "occurredAt": 818370000,
+   "kind": "reviewApproved",
+   "queryID": "00000000-0000-4000-8000-000000000202",
+   "title": "ダークモードでチップの文字色が背景に埋もれる問題を修正",
+   "repository": "acme/widgets",
+   "number": 415,
+   "url": "https://github.com/acme/widgets/pull/415",
+   "approvedBy": "bob"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005012",
+   "occurredAt": 818290800,
+   "kind": "changesRequested",
+   "queryID": "00000000-0000-4000-8000-000000000202",
+   "title": "GraphQLのN+1クエリを解消する",
+   "repository": "acme/api",
+   "number": 90,
+   "url": "https://github.com/acme/api/pull/90",
+   "approvedBy": "carol"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005013",
+   "occurredAt": 818190000,
+   "kind": "newMatch",
+   "queryID": "00000000-0000-4000-8000-000000000201",
+   "title": "Upgrade build toolchain; migrate from webpack 4 to Vite and drop the legacy polyfill bundle that nobody remembers adding in the first place, plus a very long tail so the title needs three lines to fit",
+   "repository": "acme/widgets",
+   "number": 407,
+   "url": "https://github.com/acme/widgets/pull/407"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005014",
+   "occurredAt": 817938000,
+   "kind": "ciRecovered",
+   "queryID": "00000000-0000-4000-8000-000000000201",
+   "title": "Fix race condition in token refresh",
+   "repository": "acme/widgets",
+   "number": 409,
+   "url": "https://github.com/acme/widgets/pull/409"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005015",
+   "occurredAt": 817700400,
+   "kind": "newMatch",
+   "queryID": "00000000-0000-4000-8000-000000000201",
+   "title": "Fix race condition in token refresh",
+   "repository": "acme/widgets",
+   "number": 409,
+   "url": "https://github.com/acme/widgets/pull/409"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005016",
+   "occurredAt": 783918000,
+   "kind": "newMatch",
+   "queryID": "00000000-0000-4000-8000-000000000202",
+   "title": "ダークモードでチップの文字色が背景に埋もれる問題を修正",
+   "repository": "acme/widgets",
+   "number": 415,
+   "url": "https://github.com/acme/widgets/pull/415"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005017",
+   "occurredAt": 818470800,
+   "kind": "newMatch",
+   "queryID": "00000000-0000-4000-8000-000000000202",
+   "title": "ダークモードでチップの文字色が背景に埋もれる問題を修正",
+   "repository": "acme/widgets",
+   "number": 415,
+   "url": "https://github.com/acme/widgets/pull/415",
+   "archivedAt": 818474400
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005018",
+   "occurredAt": 818452800,
+   "kind": "ciFailed",
+   "queryID": "00000000-0000-4000-8000-000000000201",
+   "title": "検索結果のページネーションを無限スクロールに置き換えて、ブラウザの戻る操作でも位置を復元できるようにする",
+   "repository": "acme/widgets",
+   "number": 412,
+   "url": "https://github.com/acme/widgets/pull/412",
+   "failedCheckCount": 3,
+   "archivedAt": 818474400
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005019",
+   "occurredAt": 818469000,
+   "kind": "ciFailed",
+   "queryID": "00000000-0000-4000-8000-000000000204",
+   "title": "Bump eslint from 9.8.0 to 9.12.0",
+   "repository": "acme/widgets",
+   "number": 419,
+   "url": "https://github.com/acme/widgets/pull/419",
+   "failedCheckCount": 1
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000005020",
+   "occurredAt": 818438400,
+   "kind": "newMatch",
+   "queryID": "00000000-0000-4000-8000-000000000203",
+   "title": "モバイルでサイドバーが開いたままスクロールできなくなる",
+   "repository": "acme/widgets",
+   "number": 401,
+   "url": "https://github.com/acme/widgets/issues/401"
+  }
+ ]
+}
