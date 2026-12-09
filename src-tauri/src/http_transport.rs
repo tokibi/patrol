@@ -13,6 +13,11 @@ use reqwest::redirect::Policy;
 /// URLSessionの `timeoutIntervalForRequest` は「次のデータを待つ時間」のため、全体ではなく接続と読み取りに掛ける
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// 1リクエストの開始からレスポンス本文の読み終わりまでの上限。上の15秒は「次のデータを待つ時間」なので、
+/// 少しずつ送り続けるサーバーに対しては効かず、1ホストの取得が終わらないと全ホストの更新が止まる。
+/// GraphQLの1回の応答には十分な長さで、取得が終わらないホストだけを切り捨てる
+const REQUEST_TOTAL_TIMEOUT: Duration = Duration::from_secs(60);
+
 pub struct ReqwestTransport {
     client: reqwest::Client,
 }
@@ -21,15 +26,21 @@ impl ReqwestTransport {
     /// `version` はアプリのバージョン(リリースではタグの値)。User-Agentに入れる。
     /// GitHubのAPIはUser-Agentのないリクエストを拒否する。URLSessionは自動で付けていたため、ここで付ける
     pub fn new(version: &str) -> Result<Self, TransportError> {
-        Self::with_timeout(version, REQUEST_TIMEOUT)
+        Self::with_timeouts(version, REQUEST_TIMEOUT, REQUEST_TOTAL_TIMEOUT)
     }
 
-    fn with_timeout(version: &str, timeout: Duration) -> Result<Self, TransportError> {
+    /// `idle` は接続と読み取りの待ち時間、`total` はリクエスト全体の上限
+    fn with_timeouts(
+        version: &str,
+        idle: Duration,
+        total: Duration,
+    ) -> Result<Self, TransportError> {
         // cookieとキャッシュは、reqwestでは機能を有効にしない限り無い(URLSessionのephemeralと同じ)
         let client = reqwest::Client::builder()
             .user_agent(format!("Patrol/{version}"))
-            .connect_timeout(timeout)
-            .read_timeout(timeout)
+            .connect_timeout(idle)
+            .read_timeout(idle)
+            .timeout(total)
             // リダイレクトには追従しない。追従するとAuthorizationヘッダーごとリダイレクト先
             // (クロスオリジン含む)へ引き継がれうるため、ホストがトークンを外部へ流出させる経路になる。
             // GitHubのAPIエンドポイントは通常リダイレクトを返さないため、追従自体を拒否する
@@ -285,11 +296,54 @@ mod tests {
             let _held = listener.accept().await;
             tokio::time::sleep(Duration::from_secs(30)).await;
         });
-        let transport =
-            ReqwestTransport::with_timeout("1.2.3", Duration::from_millis(200)).unwrap();
+        let transport = ReqwestTransport::with_timeouts(
+            "1.2.3",
+            Duration::from_millis(200),
+            Duration::from_secs(30),
+        )
+        .unwrap();
 
         let error = transport.send(get(&url)).await.unwrap_err();
 
         assert!(error.0.to_lowercase().contains("timed out"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn a_server_that_drips_the_body_is_cut_off_at_the_total_timeout() {
+        // 本文を1バイトずつ、待ち時間の上限より短い間隔で送り続ける(待ち時間のタイムアウトには掛からない)
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
+        tokio::spawn(async move {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                return;
+            };
+            read_request(&mut socket).await;
+            let _ = socket
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n")
+                .await;
+            for _ in 0..1000 {
+                if socket.write_all(b"x").await.is_err() {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        });
+        let transport = ReqwestTransport::with_timeouts(
+            "1.2.3",
+            Duration::from_secs(5),
+            Duration::from_millis(500),
+        )
+        .unwrap();
+        let started = std::time::Instant::now();
+
+        let error = transport.send(get(&url)).await.unwrap_err();
+
+        assert!(error.0.to_lowercase().contains("timed out"), "{error}");
+        // 本文を全部待てば50秒かかる
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            started.elapsed()
+        );
     }
 }
