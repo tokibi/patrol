@@ -53,8 +53,6 @@ export const PopupButton = <V,>({
 }: PopupButtonProps<V>) => {
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  // ボタンを押してメニューを閉じたとき、続くclickで開き直さない
-  const skipClick = useRef(false);
   const selectedIndex = options.findIndex((option) => option.value === value);
   const current = options[selectedIndex];
 
@@ -68,13 +66,7 @@ export const PopupButton = <V,>({
         data-bordered={bordered || undefined}
         data-open={open || undefined}
         data-popup=""
-        onClick={() => {
-          if (skipClick.current) {
-            skipClick.current = false;
-            return;
-          }
-          setOpen(true);
-        }}
+        onClick={() => setOpen(true)}
         ref={button}
         type="button"
       >
@@ -99,17 +91,6 @@ export const PopupButton = <V,>({
         createPortal(
           <Menu
             anchor={button}
-            onAnchorPress={() => {
-              skipClick.current = true;
-              window.addEventListener(
-                "pointerup",
-                () =>
-                  setTimeout(() => {
-                    skipClick.current = false;
-                  }, 0),
-                { once: true }
-              );
-            }}
             onClose={() => setOpen(false)}
             onPick={(picked) => {
               setOpen(false);
@@ -124,14 +105,31 @@ export const PopupButton = <V,>({
   );
 };
 
+/** 押下に続くclickを、どこにも届けない。クリックが起きないまま離された場合に備えて、離した直後に外す */
+const swallow = (event: MouseEvent) => {
+  event.stopPropagation();
+  event.preventDefault();
+};
+
+const swallowNextClick = () => {
+  document.addEventListener("click", swallow, { capture: true, once: true });
+  window.addEventListener(
+    "pointerup",
+    () =>
+      setTimeout(
+        () => document.removeEventListener("click", swallow, { capture: true }),
+        0
+      ),
+    { once: true }
+  );
+};
+
 interface MenuProps<V> {
   anchor: RefObject<HTMLElement | null>;
   options: PopupOption<V>[];
   selectedIndex: number;
   onPick: (value: V) => void;
   onClose: () => void;
-  /** メニューを開いたボタンが押された(メニューの外の押下として、閉じる) */
-  onAnchorPress: () => void;
 }
 
 const Menu = <V,>({
@@ -140,14 +138,13 @@ const Menu = <V,>({
   selectedIndex,
   onPick,
   onClose,
-  onAnchorPress,
 }: MenuProps<V>) => {
   const menu = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(Math.max(selectedIndex, 0));
   // キー操作は、開いたときのメニューの状態を最新に保って読む
-  const state = useRef({ active, options, onPick, onClose, onAnchorPress });
+  const state = useRef({ active, options, onPick, onClose });
   useLayoutEffect(() => {
-    state.current = { active, options, onPick, onClose, onAnchorPress };
+    state.current = { active, options, onPick, onClose };
   });
 
   // ポップアップ(プルダウンではなく)は、選択中の項目がボタンの値の上に重なるように開く
@@ -182,9 +179,11 @@ const Menu = <V,>({
       if (menu.current?.contains(target)) {
         return;
       }
-      if (anchor.current?.contains(target)) {
-        state.current.onAnchorPress();
-      }
+      // NSMenuと同じく、メニューの外の押下は、メニューを閉じるだけで、その下の要素には届かない
+      // (ボタン自身を押したときに開き直さず、背景を押してもダイアログが閉じない)
+      event.stopPropagation();
+      event.preventDefault();
+      swallowNextClick();
       state.current.onClose();
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -216,7 +215,7 @@ const Menu = <V,>({
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [anchor]);
+  }, []);
 
   return (
     <div

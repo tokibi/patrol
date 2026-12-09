@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { cx } from "./cx";
 import { IconButton } from "./icon-button";
-import { useEscape } from "./use-escape";
+import { ESCAPE_LAYER, useEscape } from "./use-escape";
 
 interface DialogFrameProps {
   /** 見出し。なければ、見出しの行と区切り線を出さない(確認や通知) */
@@ -31,7 +31,7 @@ export const DialogFrame = ({
   children,
 }: DialogFrameProps) => {
   const frame = useRef<HTMLDialogElement>(null);
-  useEscape(onClose, !closing);
+  useEscape(onClose, ESCAPE_LAYER.dialog, !closing);
   useEffect(() => {
     if (closing) {
       return;

@@ -3,7 +3,7 @@ import { FormRow } from "../../shared/ui/form";
 import { PushButton } from "../../shared/ui/push-button";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
 import { TextField } from "../../shared/ui/text-field";
-import { useEscape } from "../../shared/ui/use-escape";
+import { ESCAPE_LAYER, useEscape } from "../../shared/ui/use-escape";
 
 /**
  * ホストの追加行。通常は「ホストを追加」のボタンだけで、押すと入力欄に変わる。
@@ -40,7 +40,7 @@ const OpenAddHostRow = ({
 }) => {
   const cancel = () => onAction({ type: "cancelAddingHost" });
   const add = () => onAction({ type: "addHost" });
-  useEscape(cancel);
+  useEscape(cancel, ESCAPE_LAYER.field);
   return (
     <FormRow minHeight={44}>
       <TextField

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { coreViewState } from "./core-state.ts";
-import { dispatched, openedUrls, setView, showPanel } from "./panel.ts";
+import { dispatched, openedUrls, showPanel } from "./panel.ts";
 
 /** 6b0 のフィクスチャが入るまでは、スパイクの合成データを使う */
 const FIXTURE = "spike/tauri/ui/demo-fixture.json";
@@ -158,26 +158,5 @@ test.describe("operations", () => {
     await expect
       .poll(() => dispatched(page))
       .toContainEqual({ type: "clearJumpTarget" });
-  });
-});
-
-test.describe("states the core can be in", () => {
-  test("shows settings and dialogs as placeholders", async ({ page }) => {
-    await showPanel(
-      page,
-      coreViewState(FIXTURE, [{ type: "openSettings" }]),
-      NOW_MS
-    );
-    await expect(page.getByText("設定（フェーズ7で実装）")).toBeVisible();
-    await setView(
-      page,
-      coreViewState(FIXTURE, [
-        {
-          type: "openChannelEditor",
-          channelId: "00000000-0000-4000-8000-000000000101",
-        },
-      ])
-    );
-    await expect(page.getByText(/ダイアログ/u)).toBeVisible();
   });
 });

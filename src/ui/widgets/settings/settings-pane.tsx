@@ -11,7 +11,7 @@ import { PushButton } from "../../shared/ui/push-button";
 import { ScrollArea } from "../../shared/ui/scroll-area";
 import { Switch } from "../../shared/ui/switch";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
-import { useEscape } from "../../shared/ui/use-escape";
+import { ESCAPE_LAYER, useEscape } from "../../shared/ui/use-escape";
 import { AddHostRow } from "./add-host-row";
 import { HostRows } from "./host-rows";
 import { ShortcutRecorder } from "./shortcut-recorder";
@@ -27,7 +27,7 @@ interface SettingsPaneProps {
  */
 export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
   const close = () => onAction({ type: "closeSettings" });
-  useEscape(close);
+  useEscape(close, ESCAPE_LAYER.screen);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
