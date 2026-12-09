@@ -15,8 +15,9 @@ Decisions live in the Rust core. The UI only renders the core's `ViewState` and 
 | `src/ui/pages/` | One folder per screen. A page reads state with `useViewState`, sends actions with `dispatch`, and composes widgets. Today only `panel/` (see "UI structure") |
 | `src/ui/widgets/` | One folder per screen region: `sidebar/`, `feed/`, `activity/`, `pane-resize/`. Takes props, does not talk to the core |
 | `src/ui/shared/` | Code used by any page or widget. `ui/theme.css` holds the role tokens (font size, radius, shadow, colors) |
-| `e2e/`, `playwright.config.ts` | Playwright (WebKit) tests of the panel UI, see "E2E tests" |
-| `crates/core/examples/e2e_view_state.rs` | Loads a fixture into a `MemoryStore`, applies actions and prints the `ViewState` as JSON. The e2e tests build every screen state with it |
+| `e2e/`, `playwright.config.ts` | Playwright (WebKit) tests of the panel UI, and the smoke test of every story, see "E2E tests" and "Storybook" |
+| `.storybook/`, `src/**/*.stories.tsx`, `src/ui/shared/storybook/` | Storybook: the config, a story next to every component, and the helpers the stories share (state access, surfaces). See "Storybook" |
+| `crates/core/examples/e2e_view_state.rs` | Loads a fixture into a `MemoryStore`, applies actions (and, with `tickFailure`, a failed tick for the status card) and prints the `ViewState` as JSON. The e2e tests and the stories build every screen state with it |
 | `lint/` | oxlint JS plugin that rejects raw font sizes, radii and shadows |
 | `scripts/bindings.sh`, `scripts/check-bindings.sh` | Generate the TS types, and check that the committed ones are current |
 | `scripts/package-release.sh`, `Makefile` | The universal release build, its checks and the zip with its SHA-256 (see "Dev and release builds"). The `Makefile` only wraps the scripts of `package.json` and this one |
@@ -73,12 +74,26 @@ The spike was a throwaway Tauri prototype that measured the Swift panel. The rul
 
 `pnpm e2e` runs Playwright with WebKit against `vite --mode e2e`. There is no shell: `shared/core/bridge.ts` branches on `import.meta.env.MODE === "e2e"` to `e2e-bridge.ts`, which exposes `window.__patrolE2e` (`setViewState`, the recorded `dispatched` actions and `opened` URLs). Vite removes the branch in the production build; check with `grep -r __patrolE2e dist-web` after `pnpm build`.
 
-- **States come from the real core.** `e2e/core-state.ts` runs the `e2e_view_state` example (a fixture plus a list of `Action`s) and the test injects the JSON. The UI has no state-building code of its own.
+- **States come from the real core.** `e2e/core-state.ts` runs the `e2e_view_state` example (a fixture plus a list of `Action`s) and the test injects the JSON. The UI has no state-building code of its own. The example is built once per process and a private copy of its binary is run directly (a state costs milliseconds, not a `cargo run`; the copy is checked to start, because macOS kills a binary that another process's `cargo build` relinks at that moment).
 - **Time is fixed** with `page.clock`, the time zone is `Asia/Tokyo`, and the color scheme is set per test with `emulateMedia`.
 - **SF Symbols** are rendered locally by `e2e/scripts/render-symbol.swift` and served by `e2e/symbols.ts` at `/__symbols/`, cached in the git-ignored `e2e/.cache/` (the licence forbids committing them). macOS only.
 - `e2e/dialog-states.ts` lists every dialog and settings state (query form, raw, hint, one host; channel normal, new, delete stages; import confirm, notices; settings with shortcut, recording, add host) as fixture + `Action`s (+ a `patch` of fixture keys). `dialogs.spec.ts` and `settings.spec.ts` render each in light and dark and drive the controls, asserting the dispatched actions. The demo fixture is a legacy-format store, so the core seeds a muted channel; the "delete blocked" state patches `channels.v1.mutedSeeded`.
 - Assertions are on observable behavior: what the panel shows and which actions it sends.
+- `e2e/storybook.spec.ts` is the smoke test of Storybook, see below. `playwright.config.ts` starts both dev servers (port 1421 for the app, 6007 for Storybook).
 - Install the browser once with `pnpm exec playwright install webkit`.
+
+## Storybook
+
+Every UI component has a story, so the components can be browsed and reworked in isolation. Storybook 11 with `@storybook/react-vite` (it supports Vite 8, React 19 and TypeScript 7; with TypeScript 7.0 Storybook cannot read prop types, so the Controls panel shows the args of each story and no prop table).
+
+- `pnpm storybook` serves it on http://127.0.0.1:6006 and does not open a browser. `pnpm storybook:build` writes `storybook-static/` (git-ignored, excluded from lint). Icons render only in the dev server (see SF Symbols below).
+- **A new component gets a story in the same commit.** Put `<component>.stories.tsx` next to it, titled `<layer>/<folder>/<Component>` (`shared/ui/PushButton`, `widgets/feed/Feed`). Add a story for each meaningful state (empty, error, collapsed and expanded, long text, every dialog mode). Log callbacks with `fn()` from `storybook/test`. Stories follow the layering of the component they sit next to (a widget story imports only `shared`), and the smoke test fails when one throws or logs a console error.
+- **Data comes from the real core, never from hand-built `ViewState`s.** `e2e/story-states.ts` lists named states (fixture + `Action`s + optional fixture `patch`, and it includes the dialog and settings states of `e2e/dialog-states.ts`). `.storybook/core-states.ts` is a Vite plugin: the virtual module `virtual:patrol-view-states` runs the `e2e_view_state` example for every name each time the dev server or the build loads it, so the data cannot drift from the core (restart Storybook after changing the core). Stories read it through `src/ui/shared/storybook/core-states.ts` (`viewState`, `mainScreen`, `activityOf`, `settingsOf`, `dialogOf`, `queryGroups`, `pullRequest`, `issue`, `activityRow`) and pass slices to the widget. To get a new state, add it to `STORY_STATES`. Primitives in `shared/ui` take plain props.
+- **Bridge.** `.storybook/vite-plugins.ts` replaces `shared/core/bridge.ts` with `.storybook/mock-bridge.ts`: `dispatch` and `openUrl` go to the Actions panel, and `PanelPage` gets the state named by the story parameter `viewState`. The `Action`s do not change the state, because no core runs in the browser.
+- **Look.** `preview.ts` loads `app.css`. The toolbar toggle (system, light, dark) rewrites the `prefers-color-scheme` media rules of the loaded CSS (`.storybook/theme.ts`), because the theme in `theme.css` is a media query. `Date.now()` is fixed to the demo fixture's "now" (`.storybook/fixed-clock.ts`), so relative times are stable. `shared/storybook/surfaces.tsx` puts a component on the surface it has in the panel (`onChrome`, `onCard`, `onDialog`).
+- **SF Symbols** take the e2e path: `symbol-icon.tsx` uses `/__symbols/` when `MODE === "e2e"` or `import.meta.env.STORYBOOK === "true"`, and the dev server serves them through `e2e/symbols.ts` from the git-ignored `e2e/.cache/`. They are never part of `storybook-static/` (the licence).
+- **Smoke test.** `e2e/storybook.spec.ts` opens one preview iframe of the dev server, switches through every story with the Storybook channel, and fails on a story that does not finish rendering or on any console error or page error (except Safari's `ResizeObserver loop` notice, which the title measuring pass causes). It runs with `pnpm e2e` (about 30 s), not in `verify`, because it needs WebKit and macOS like the rest of e2e.
+- `.storybook/` has its own fallow zone (`storybook`, which may read `e2e`, `ui-shared` and `ui-app/app.css`). Story files sit in the zone of their component.
 
 ## Core modules
 
@@ -287,6 +302,7 @@ To add a key, add it to `IMPORT_KEYS` with the kind that matches the Swift type 
 - In the UI, import only downward: `app` → `pages` → `widgets` → `shared`. Pages do not import other pages, and widgets do not import other widgets; the layer above composes them. `pnpm fallow` enforces this.
 - `@tauri-apps/*` may be imported only under `src/ui/shared/core/`. `pnpm check` (oxlint `no-restricted-imports`) rejects it elsewhere.
 - Specify font size, corner radius and shadow by role, never by value: `text-title` / `text-body` / `text-meta`, `rounded-nested` / `rounded-control` / `rounded-row` / `rounded-surface` / `rounded-panel` / `rounded-full` / `rounded-none`, and `shadow-surface` / `shadow-overlay`. The roles are defined in `src/ui/shared/ui/theme.css`; `pnpm check` rejects raw values (`lint/design-token-plugin.ts`).
+- A new UI component comes with its story (see "Storybook"), and a state the story needs comes from the core (`e2e/story-states.ts`), not from a hand-written `ViewState`.
 - Use `pnpm tauri` only through the scripts below. Never write to the UserDefaults domain `com.tokibi.Patrol`: it belongs to the Swift app that may still be installed. Only the import reads it, read-only.
 
 ## Adding state or an action
@@ -308,7 +324,7 @@ All verification steps are defined in `package.json` scripts. Git hooks and CI o
 | release | `.github/workflows/release.yml` (a `v*` tag) | `pnpm verify`, then `make package` |
 | before push | run by agent | `pnpm e2e` |
 
-`pnpm e2e` runs the Playwright (WebKit) tests of the panel against the real core's `ViewState`, see "E2E tests". It is not part of `verify`: it needs the WebKit browser and macOS for the SF Symbols (`playwright.config.ts`, `e2e/`).
+`pnpm e2e` runs the Playwright (WebKit) tests of the panel against the real core's `ViewState` and the smoke test of every Storybook story, see "E2E tests" and "Storybook". It is not part of `verify`: it needs the WebKit browser and macOS for the SF Symbols (`playwright.config.ts`, `e2e/`).
 
 Do not bypass the pre-commit hook with `--no-verify`.
 
@@ -319,7 +335,9 @@ Do not bypass the pre-commit hook with `--no-verify`.
 | `pnpm test` | `vitest run` and `cargo test --workspace` | `vite.config.ts` |
 | `pnpm build` | `tsc --noEmit && vite build` (output to `dist-web/`) | `tsconfig.json`, `vite.config.ts` |
 | `pnpm verify` | `check`, `fallow`, `test`, `build` in that order | |
-| `pnpm e2e` | `playwright test` | `playwright.config.ts` |
+| `pnpm e2e` | `playwright test` (the panel tests and the Storybook smoke test) | `playwright.config.ts` |
+| `pnpm storybook` | `storybook dev` on port 6006, no browser opened | `.storybook/` |
+| `pnpm storybook:build` | `storybook build` (output to `storybook-static/`) | `.storybook/` |
 | `pnpm bindings` | Regenerates the TS types from the Rust types | `.cargo/config.toml` (`TS_RS_EXPORT_DIR`) |
 | `pnpm mutate` | `cargo mutants --package patrol-core`: mutation testing of the core (about 5 minutes). Kill every surviving mutant with a test. Exclude one only when it is truly equivalent, with a comment giving the reason. Not part of `verify`. Pass `--in-diff <file>` to limit it to a diff | `.cargo/mutants.toml` |
 

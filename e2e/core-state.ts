@@ -2,8 +2,15 @@
  * 画面の状態は、実際のコアが作る。フィクスチャをコアに読ませ、操作を適用した後の `ViewState` を、
  * コアのexample(`crates/core/examples/e2e_view_state.rs`)から受け取る。UI側には状態の作り方を持たない
  */
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -13,17 +20,30 @@ import type { ViewState } from "../src/ui/shared/core/generated/ViewState.ts";
 const REPO = path.join(import.meta.dirname, "..");
 const MAX_BUFFER = 64 * 1024 * 1024;
 
-let binary: string | undefined;
+let scratch: string | undefined;
 
-/**
- * exampleをビルドし、実行ファイルのパスを返す(プロセスにつき1度だけ)。
- * 状態を作るたびに `cargo run` を起こすと、1回に1秒以上かかるため、ビルドは1度にして、実行ファイルを直接起動する。
- * パスは cargo が教える(`CARGO_TARGET_DIR` などで置き場が変わるため)
- */
-const exampleBinary = (): string => {
-  if (binary) {
-    return binary;
+/** このプロセスの作業用ディレクトリ(実行ファイルの複製と、状態ごとの入力)。プロセスの終了時に消す */
+const scratchDir = (): string => {
+  if (!scratch) {
+    const dir = mkdtempSync(path.join(tmpdir(), "patrol-core-state-"));
+    process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
+    scratch = dir;
   }
+  return scratch;
+};
+
+/** 実行ファイルを用意し直す回数と、その間隔(ms) */
+const ATTEMPTS = 5;
+const RETRY_DELAY = 300;
+
+interface CargoMessage {
+  reason?: string;
+  target?: { name?: string };
+  executable?: string | null;
+}
+
+/** exampleをビルドし、cargo が報告する実行ファイルのパスを返す(`CARGO_TARGET_DIR` などで置き場が変わるため、パスは cargo に聞く) */
+const buildExample = (): string => {
   const output = execFileSync(
     "cargo",
     [
@@ -37,25 +57,61 @@ const exampleBinary = (): string => {
     ],
     { cwd: REPO, maxBuffer: MAX_BUFFER }
   ).toString();
-  for (const line of output.split("\n")) {
-    if (!line.startsWith("{")) {
-      continue;
-    }
-    const message = JSON.parse(line) as {
-      reason?: string;
-      target?: { name?: string };
-      executable?: string | null;
-    };
-    if (
-      message.reason === "compiler-artifact" &&
-      message.target?.name === "e2e_view_state" &&
-      message.executable
-    ) {
-      binary = message.executable;
-      return binary;
+  const artifact = output
+    .split("\n")
+    .filter((line) => line.startsWith("{"))
+    .map((line) => JSON.parse(line) as CargoMessage)
+    .find(
+      (message) =>
+        message.reason === "compiler-artifact" &&
+        message.target?.name === "e2e_view_state"
+    );
+  if (!artifact?.executable) {
+    throw new Error("cargo did not report the e2e_view_state executable");
+  }
+  return artifact.executable;
+};
+
+/**
+ * 実行ファイルを、このプロセスだけの場所へ複製して、起動できるか確かめる。成功したら複製のパス、しなければ null。
+ * 別のプロセスの `cargo build` は、最新のときにも実行ファイルを置き直す。macOSは、その最中の実行ファイルを起動するとKillするため、
+ * 置き場から直接は起動しない
+ */
+const copyExample = (executable: string): string | null => {
+  const copy = path.join(
+    mkdtempSync(path.join(scratchDir(), "bin-")),
+    "e2e_view_state"
+  );
+  try {
+    copyFileSync(executable, copy);
+    chmodSync(copy, 0o755);
+  } catch {
+    // 複製の最中に、置き直された
+    return null;
+  }
+  // 引数がないと使い方を出して終わる。Killされた場合だけ、シグナルが残る
+  const probe = spawnSync(copy, { stdio: "ignore" });
+  return probe.signal || probe.error ? null : copy;
+};
+
+let binary: string | undefined;
+
+/**
+ * exampleの実行ファイル(プロセスにつき1度だけ用意する)。
+ * 状態を作るたびに `cargo run` を起こすと、1回に1秒以上かかるため、ビルドは1度にして、複製を直接起動する
+ */
+const exampleBinary = (): string => {
+  for (let attempt = 0; !binary && attempt < ATTEMPTS; attempt += 1) {
+    binary = copyExample(buildExample()) ?? undefined;
+    if (!binary) {
+      // Atomics.wait で、同期的に待つ
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RETRY_DELAY);
     }
   }
-  throw new Error("cargo did not report the e2e_view_state executable");
+  if (!binary) {
+    throw new Error("could not start the e2e_view_state example");
+  }
+  return binary;
 };
 
 /**
@@ -67,7 +123,7 @@ export const coreViewState = (
   actions: Action[] = [],
   patch: Record<string, unknown> = {}
 ): ViewState => {
-  const dir = mkdtempSync(path.join(tmpdir(), "patrol-e2e-"));
+  const dir = mkdtempSync(path.join(scratchDir(), "state-"));
   let fixturePath = path.join(REPO, fixture);
   if (Object.keys(patch).length > 0) {
     fixturePath = path.join(dir, "fixture.json");
