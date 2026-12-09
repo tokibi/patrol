@@ -1,5 +1,6 @@
 import { dispatch, useViewState } from "../../shared/core";
 import type { StatusView } from "../../shared/core";
+import { SymbolIcon } from "../../shared/ui/symbol-icon";
 import { ChannelList } from "../../widgets/channel-list/channel-list";
 
 /** 取得状態の文言。文言はUIが決め、コアは種類だけを渡す */
@@ -19,7 +20,10 @@ export const ChannelsPage = () => {
   }
   return (
     <main className="rounded-surface bg-surface shadow-overlay h-full p-4">
-      <h1 className="text-title text-ink mb-3">Patrol</h1>
+      <h1 className="text-title text-ink mb-3 flex items-center gap-2">
+        <SymbolIcon name="tray.full" size={18} weight="medium" />
+        Patrol
+      </h1>
       <ChannelList
         channels={view.channels}
         onSelect={(channelId) => dispatch({ type: "selectChannel", channelId })}

@@ -4,7 +4,7 @@
 #   引数は Core/Tests/CoreTests/ 内のファイル名(拡張子 .swift は省略できる)。
 #
 # 各Swiftの `func testFooBar` を snake_case(`foo_bar`)にして、次のどちらかがなければ報告し、非0で終了する。
-#   - crates/core 以下に `fn foo_bar` がある
+#   - crates/core または src-tauri 以下に `fn foo_bar` がある(src-tauri は、実プロセスなどコアで起動できないものをシェル側で移したテスト)
 #   - crates/core/tests/swift-parity-skips.txt に `SwiftFile.swift testFooBar — 理由` の行がある
 set -eu
 cd "$(dirname "$0")/.."
@@ -37,7 +37,7 @@ for name in "$@"; do
   for test_name in $tests; do
     total=$((total + 1))
     snake="$(to_snake "$test_name")"
-    if grep -rqE "fn[[:space:]]+$snake[[:space:]]*\(" crates/core --include='*.rs'; then
+    if grep -rqE "fn[[:space:]]+$snake[[:space:]]*\(" crates/core src-tauri/src --include='*.rs'; then
       continue
     fi
     if [ -f "$skips" ] && grep -qE "^$base $test_name " "$skips"; then

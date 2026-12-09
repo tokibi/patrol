@@ -3,8 +3,7 @@
 # ModelsTests / ChannelsTests / QueriesTests / HostsTests / QueryFormTests / SettingsFileTests は、
 # UserDefaultsの仕組みに依存するテストも `KeyValueStore`(MemoryStore)に置き換えて移植したため、スキップはない。
 # GitHubClientTests / TokenProviderTests: GitHubClientはHttpTransport、TokenProviderはCommandRunnerのテストダブルで、
-# URLProtocolスタブとFakeRunnerの検証をすべて移植した。移植しないのは実プロセスを起動する次の2件のみ。
-TokenProviderTests.swift testCapturesStdoutOfRealProcess — 実プロセスを起動するProcessCommandRunnerのsmokeテスト。コアはプロセスを起動しない。シェルがCommandRunnerを実装するステップ5で、シェル側のテストとして移す
-TokenProviderTests.swift testMissingExecutableThrowsExecutableNotFound — 同上(実行ファイルが存在しない場合のExecutableNotFound)
+# URLProtocolスタブとFakeRunnerの検証をすべて移植した。実プロセスを起動する2件(ProcessCommandRunnerのsmokeテスト)は、
+# コアがプロセスを起動しないため、シェル(src-tauri/src/command_runner.rs)のテストとして移した。
 # SnapshotDiffTests / SnapshotStoreTests / PollingServiceTests / TimelineTests / NotifierTests / AppStateTests も、
 # UserDefaultsとObservationに依存する部分を `KeyValueStore` と素の構造体に置き換えて移植したため、スキップはない。

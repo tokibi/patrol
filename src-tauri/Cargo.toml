@@ -16,6 +16,58 @@ tauri = { version = "~2.13", features = [
 ] }
 tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
+# コアのtraitを実装するアダプタの依存。ステップ5bで追加
+async-trait = "0.1"
+url = "2"
+# TLSはmacOS標準(Security.framework)を使う。システムのキーチェーンの証明書を信頼するため、URLSessionと同じく社内CAのGHESにも繋がる。
+# gzip/deflateはURLSessionが自動で行う圧縮の送受信、http2とsystem-proxyはURLSessionの既定の挙動に合わせる
+reqwest = { version = "0.13", default-features = false, features = [
+  "native-tls",
+  "http2",
+  "system-proxy",
+  "gzip",
+  "deflate",
+] }
+tokio = { version = "1", features = ["rt", "process", "time"] }
+user-notify = "0.4"
+tauri-plugin-opener = "2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros", "net", "io-util", "time"] }
+tempfile = "3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 tauri-nspanel = "2.1"
+# Tauri 2.13(tray-icon)が使うバージョンに合わせる。ステータスアイテムの画像とSFシンボルの描画に使う
+objc2 = "0.6"
+block2 = "0.6"
+objc2-app-kit = { version = "0.3.2", features = [
+  "NSImage",
+  "NSImageRep",
+  "NSBitmapImageRep",
+  "NSStatusItem",
+  "NSStatusBarButton",
+  "NSButton",
+  "NSControl",
+  "NSView",
+  "NSResponder",
+  "NSFont",
+  "NSColor",
+  "NSGraphics",
+  "NSGraphicsContext",
+  "NSStringDrawing",
+  "NSAttributedString",
+  "NSParagraphStyle",
+  "NSText",
+  "objc2-core-foundation",
+] }
+objc2-foundation = { version = "0.3.2", features = [
+  "NSData",
+  "NSGeometry",
+  "NSString",
+  "NSDictionary",
+  "NSAttributedString",
+  "NSArray",
+  "NSValue",
+  "block2",
+] }
