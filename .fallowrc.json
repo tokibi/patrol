@@ -1,12 +1,8 @@
 {
   // This file is JSONC: fallow reads these comments; generic JSON tools may not.
   "$schema": "./node_modules/fallow/schema.json",
-  // spike と Tauri のシェルは対象にしない（Swift 版・ビルドの出力は、既定の除外か TS を含まないため対象外）。ts-rs が生成する TS の型は、Rust 側が正で、未使用の export も含まれる
-  "ignorePatterns": [
-    "spike/**",
-    "src-tauri/**",
-    "src/ui/shared/core/generated/**"
-  ],
+  // Tauri のシェルは対象にしない（ビルドの出力は、既定の除外か TS を含まないため対象外）。ts-rs が生成する TS の型は、Rust 側が正で、未使用の export も含まれる
+  "ignorePatterns": ["src-tauri/**", "src/ui/shared/core/generated/**"],
   // e2e が SFシンボルを作るために呼ぶ、システムのSwiftコンパイラ
   "ignoreBinaries": ["swiftc"],
   "entry": [
