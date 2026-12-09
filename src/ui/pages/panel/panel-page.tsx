@@ -6,9 +6,9 @@ import { useSnappedText } from "../../shared/ui/use-typography";
 import { Activity } from "../../widgets/activity/activity";
 import { Feed } from "../../widgets/feed/feed";
 import { PaneResizeHandle } from "../../widgets/pane-resize/pane-resize-handle";
+import { SettingsPane } from "../../widgets/settings/settings-pane";
 import { Sidebar } from "../../widgets/sidebar/sidebar";
-import { DialogPlaceholder } from "./dialog-placeholder";
-import { SettingsPlaceholder } from "./settings-placeholder";
+import { DialogHost } from "./dialog-host";
 
 /** ペインの境界のハンドルが、コアに渡す2つの操作 */
 const paneDrag = (handle: PaneHandle) => ({
@@ -20,7 +20,7 @@ const paneDrag = (handle: PaneHandle) => ({
 /**
  * パネル。サイドバーと、選択中チャンネルのカード（フィードとアクティビティ）を、ペイン幅どおりに並べる。
  * 描画はコアの `ViewState` のとおりで、操作はすべて `dispatch` でコアに渡す。
- * 設定画面とダイアログは、フェーズ7までは仮の表示
+ * 設定画面とダイアログは、1つの操作ごとに `Action` を作るため、ウィジェットが `Action` を作り、ここでは `dispatch` を渡す
  */
 export const PanelPage = () => {
   const view = useViewState();
@@ -117,9 +117,7 @@ export const Panel = ({ view }: { view: ViewState }) => {
             )}
           </>
         ) : (
-          <SettingsPlaceholder
-            onClose={() => dispatch({ type: "closeSettings" })}
-          />
+          <SettingsPane onAction={dispatch} view={screen.settings} />
         )}
       </div>
       {/* ウィンドウの左右の端の見えないハンドル。フィードの幅だけを増減する */}
@@ -131,12 +129,7 @@ export const Panel = ({ view }: { view: ViewState }) => {
         className="absolute inset-y-0 right-0 z-[5] w-2"
         {...paneDrag("rightEdge")}
       />
-      {view.dialog && (
-        <DialogPlaceholder
-          dialog={view.dialog}
-          onClose={() => dispatch({ type: "closeDialog" })}
-        />
-      )}
+      <DialogHost dialog={view.dialog} onAction={dispatch} />
     </div>
   );
 };

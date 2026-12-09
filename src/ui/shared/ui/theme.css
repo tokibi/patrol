@@ -32,6 +32,20 @@
   --caution: rgb(255 141 40);
   --positive: rgb(52 199 89);
   --muted: rgb(142 142 147);
+  /* フォームの文字。Color.primary そのもの（labelColor） */
+  --label: rgb(var(--ink-rgb) / 0.8471);
+  /* groupedなFormのカードの面と、行の区切り。設定画面のカードは少し薄い */
+  --form-card: rgb(var(--ink-rgb) / 0.04);
+  --form-separator: rgb(var(--ink-rgb) / 0.053);
+  /* ポップアップのバッジ、ボーダー付きボタン */
+  --control-fill: rgb(var(--ink-rgb) / 0.08);
+  --control-fill-pressed: rgb(var(--ink-rgb) / 0.14);
+  /* アイコンのパレットの選択面。Color.accentColor.opacity(0.25) をカードの上に描いた結果を測った値 */
+  --palette-selected: rgb(194 209 245);
+  /* NSMenu の面と、その文字、輪郭の影 */
+  --menu: rgb(246 246 246 / 0.78);
+  --menu-ink: rgb(0 0 0 / 0.85);
+  --shadow-menu: 0 0 0 0.5px rgb(0 0 0 / 0.18), 0 8px 24px rgb(0 0 0 / 0.25);
   font-family:
     system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP",
     sans-serif;
@@ -46,6 +60,11 @@
     --caution: rgb(255 146 48);
     --positive: rgb(48 209 88);
     --muted: rgb(152 152 157);
+    --palette-selected: rgb(39 56 91);
+    --menu: rgb(48 48 48 / 0.78);
+    --menu-ink: rgb(255 255 255 / 0.85);
+    --shadow-menu:
+      0 0 0 0.5px rgb(255 255 255 / 0.18), 0 8px 24px rgb(0 0 0 / 0.5);
   }
 }
 
@@ -67,6 +86,14 @@
   --color-caution: var(--caution);
   --color-positive: var(--positive);
   --color-muted: var(--muted);
+  --color-label: var(--label);
+  --color-form-card: var(--form-card);
+  --color-form-separator: var(--form-separator);
+  --color-control-fill: var(--control-fill);
+  --color-control-fill-pressed: var(--control-fill-pressed);
+  --color-palette-selected: var(--palette-selected);
+  --color-menu: var(--menu);
+  --color-menu-ink: var(--menu-ink);
   /* ドロップ位置の挿入線。システムのアクセントカラー（Swift版の Color.accentColor） */
   --color-accent: AccentColor;
 }
@@ -86,6 +113,12 @@
   /* 注釈。メタ行、件数、チップ、相対時刻 */
   --text-meta: 12px;
   --text-meta--line-height: 15px;
+  /* 補足の本文。等幅の検索式のチップ */
+  --text-micro: 11px;
+  --text-micro--line-height: 14px;
+  /* フォームの脚注 */
+  --text-caption: 10px;
+  --text-caption--line-height: 13px;
 }
 
 /* 角丸の役割。角を丸めない場合は rounded-none、正円やカプセルは rounded-full を使う */
@@ -100,10 +133,16 @@
   --radius-surface: 8px;
   /* パネルのウィンドウ。枠のないウィンドウの角は、ページが自前で丸める */
   --radius-panel: 12px;
+  /* ダイアログ、その中のフォームのカード、ポップアップのメニュー */
+  --radius-dialog: 10px;
+  /* ボーダー付きのボタンとポップアップ(AppKitのコントロール) */
+  --radius-button: 7px;
 }
 
 /* 影の役割。置いてある面は shadow-surface、ほかの表示の上に浮かぶものは shadow-overlay */
 @theme static {
   --shadow-surface: 0 1px 2px rgb(0 0 0 / 0.08);
   --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.18);
+  /* ダイアログ。パネルの上で最も手前に出る */
+  --shadow-dialog: 0 8px 24px rgb(0 0 0 / 0.25);
 }

@@ -1,0 +1,333 @@
+/*
+ * SwiftUIのgrouped Formと、それがmacOSで描くAppKitのコントロール(ポップアップボタン、スイッチ、
+ * ボーダー付きのボタン、枠なしのテキストフィールド、NSMenu)の寸法と色。
+ * 値は、アプリ自身のSwiftUIビューを画面外で描画した画像を、ライトとダークで測ったもの(spike/tauri/ui/editors.css)。
+ * 構造のセレクタ(隣の行との区切り、ポップアップを含む行の高さ)はTailwindのクラスでは書けないため、ここに置く。
+ * 文字サイズと角丸は、役割(text-body、rounded-dialog など)をTSX側のクラスで指定する
+ */
+
+/* ---- grouped Form */
+.form-body {
+  padding: 20px 20px 12px;
+  color: var(--label);
+}
+.form-section + .form-section {
+  margin-top: 20px;
+}
+/* Section { } footer: { if !useForm { ... } } は、フッタが空でも余白を取る */
+.form-section[data-empty-footer] {
+  padding-bottom: 8px;
+}
+.form-card {
+  background: var(--form-card);
+  padding: 0 10px;
+}
+.form-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+.form-row + .form-row {
+  margin-top: 1px;
+}
+.form-row + .form-row::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 1px;
+  background: var(--form-separator);
+}
+/* ポップアップを含む行は37.5ptで、画素の格子には38と37が交互に並ぶ。隣り合う行は37にする */
+.form-row:has(> [data-popup]:not([data-bordered])) {
+  min-height: 38px;
+}
+.form-row:has(> [data-popup]:not([data-bordered]))
+  + .form-row:has(> [data-popup]:not([data-bordered])) {
+  min-height: 37px;
+}
+.form-row:has(> [data-popup]:not([data-bordered])) > .form-row[data-indent] {
+  padding-left: 16px;
+  color: var(--ink-secondary);
+}
+.form-label {
+  position: relative;
+  top: -1px;
+}
+.form-row:has(> .push-button),
+.form-row:has(> [data-recorder]) {
+  min-height: 40px;
+}
+.form-row[data-top] {
+  align-items: flex-start;
+  padding: 10px 0;
+  gap: 20px;
+}
+.form-row[data-indent] {
+  padding-left: 16px;
+  color: var(--ink-secondary);
+}
+.form-label {
+  flex: none;
+  white-space: nowrap;
+}
+.form-head {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  min-height: 36px;
+  font-weight: 600;
+}
+.form-foot {
+  padding: 10px 10px 0;
+  color: var(--ink-secondary);
+}
+
+/* 設定画面のカードは、ダイアログのものより薄い */
+.form-settings {
+  --form-card: rgb(var(--ink-rgb) / 0.031);
+  --form-separator: rgb(var(--ink-rgb) / 0.05);
+}
+
+/* 枠なしのテキストフィールド */
+.text-field {
+  flex: 1 1 0;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  text-align: right;
+  font: inherit;
+  color: inherit;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+  caret-color: AccentColor;
+  text-autospace: normal;
+}
+.text-field::placeholder {
+  color: rgb(var(--ink-rgb) / 0.5);
+  text-autospace: normal;
+}
+.text-field[data-align="left"] {
+  text-align: left;
+}
+
+/* ポップアップボタン(Picker) */
+.popup {
+  margin-left: auto;
+  margin-right: 3px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: inherit;
+  color: inherit;
+}
+.popup-badge {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--control-fill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.popup[data-open] .popup-badge {
+  background: var(--control-fill-pressed);
+}
+/* Formの外のポップアップは、値の左にボーダー付きの面を持つ */
+.popup[data-bordered] {
+  margin: 0;
+  height: 24px;
+  padding: 0 9px 0 12px;
+  border-radius: var(--radius-button);
+  background: var(--control-fill);
+  gap: 21px;
+}
+/* 最も広い項目の幅になる(NSPopUpButton)。全項目が1つの格子に重なり、いまの値だけ見える */
+.popup[data-bordered] .popup-value {
+  display: grid;
+  text-align: left;
+}
+.popup[data-bordered] .popup-value > * {
+  grid-area: 1 / 1;
+}
+.popup[data-bordered] .popup-value > [data-sizer] {
+  visibility: hidden;
+}
+.popup[data-bordered] .popup-badge {
+  background: none;
+  width: 8px;
+  border-radius: 0;
+}
+
+/* スイッチ(Toggle) */
+.switch {
+  margin-left: auto;
+  width: 36px;
+  height: 16px;
+  border-radius: 8px;
+  background: rgb(var(--ink-rgb) / 0.16);
+  position: relative;
+  flex: none;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  width: 22px;
+  height: 14px;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 0.5px 1px rgb(0 0 0 / 0.25);
+}
+.switch[aria-checked="true"] {
+  background: AccentColor;
+}
+.switch[aria-checked="true"]::after {
+  left: 13px;
+}
+
+/* ボーダー付きのボタン。既定のボタンはアクセントカラー */
+.push-button {
+  height: 24px;
+  padding: 0 11px;
+  border-radius: var(--radius-button);
+  background: var(--control-fill);
+  color: var(--label);
+  white-space: nowrap;
+  flex: none;
+}
+.push-button:active {
+  background: var(--control-fill-pressed);
+}
+.push-button[data-default] {
+  background: AccentColor;
+  color: #fff;
+}
+.push-button:disabled {
+  opacity: 0.4;
+}
+
+/* アイコンのパレット */
+.palette {
+  display: grid;
+  grid-template-columns: repeat(8, 30px);
+  gap: 4px;
+  justify-items: center;
+}
+.palette-cell {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgb(var(--ink-rgb) / 0.5);
+}
+.palette-cell > span {
+  position: relative;
+  top: -1px;
+}
+.palette-cell[aria-pressed="true"] {
+  background: var(--palette-selected);
+}
+
+/* ポップアップが開くNSMenu */
+.menu {
+  position: fixed;
+  z-index: 40;
+  min-width: 120px;
+  padding: 5px;
+  background: var(--menu);
+  backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: var(--shadow-menu);
+  color: var(--menu-ink);
+}
+.menu-item {
+  height: 24px;
+  padding: 0 12px 0 8px;
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.menu-item > .menu-check {
+  width: 18px;
+  flex: none;
+}
+.menu-item[data-highlighted] {
+  background: AccentColor;
+  color: #fff;
+}
+
+/* ダイアログの出入り(150ms ease-out、不透明度と0.97倍) */
+.dialog-layer {
+  animation: dialog-in 150ms ease-out;
+}
+.dialog-layer[data-closing] {
+  animation: dialog-out 150ms ease-out forwards;
+  pointer-events: none;
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* KeyboardShortcuts.Recorder。空のときは「Record Shortcut」、記録中は「Press Shortcut」 */
+.recorder {
+  position: relative;
+  margin-left: auto;
+  margin-top: -4px;
+  width: 132px;
+  height: 26px;
+  border-radius: 9999px;
+  border: 1px solid rgb(var(--ink-rgb) / 0.07);
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgb(var(--ink-rgb) / 0.5);
+}
+.recorder-field {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  color: inherit;
+  font: inherit;
+  padding: 0 8px;
+}
+/* 解除ボタンの分を除いた中央に、文字を置く */
+.recorder[data-has-shortcut] .recorder-field {
+  padding: 0 24px;
+}
+.recorder-clear {
+  position: absolute;
+  right: 8px;
+  display: flex;
+}
+.recorder[data-has-shortcut] {
+  color: var(--label);
+}
+.recorder[data-recording] {
+  border-color: AccentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, AccentColor 40%, transparent);
+  color: rgb(var(--ink-rgb) / 0.5);
+}

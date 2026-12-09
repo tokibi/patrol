@@ -32,7 +32,7 @@ describe("Panel", () => {
     expect(textOf(html)).not.toContain("未読");
   });
 
-  it("replaces the card with the settings placeholder while settings are open", () => {
+  it("replaces the card with the settings pane while settings are open", () => {
     const view = sampleViewState();
     view.screen = {
       type: "settings",
@@ -45,12 +45,16 @@ describe("Panel", () => {
         addHost: { type: "closed" },
       },
     };
-    expect(textOf(renderHtml(<Panel view={view} />))).toContain("設定");
+    expect(textOf(renderHtml(<Panel view={view} />))).toContain(
+      "ログイン時に自動起動"
+    );
   });
 
-  it("covers the panel with a placeholder while a dialog is open", () => {
+  it("covers the panel with the dialog the core opened", () => {
     const view = sampleViewState();
     view.dialog = { type: "notice", kind: "fileReadFailed", message: "x" };
-    expect(textOf(renderHtml(<Panel view={view} />))).toContain("ダイアログ");
+    expect(textOf(renderHtml(<Panel view={view} />))).toContain(
+      "設定ファイルを読み込めません"
+    );
   });
 });

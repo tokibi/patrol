@@ -1,4 +1,4 @@
-import { useImperativeHandle, useRef } from "react";
+import { useImperativeHandle, useLayoutEffect, useRef } from "react";
 import type { ReactNode, Ref } from "react";
 
 import { cx } from "./cx";
@@ -7,6 +7,8 @@ interface ScrollAreaProps {
   /** スクロールする要素。スクロール位置の操作に使う */
   ref?: Ref<HTMLDivElement>;
   className?: string;
+  /** 高さが収まらないとき、末尾までスクロールした状態で開く(SwiftUIのFormをダイアログに入れたときの挙動) */
+  startAtEnd?: boolean;
   children: ReactNode;
 }
 
@@ -18,16 +20,35 @@ const FADE_DELAY = 700;
  * SwiftUIのScrollViewはオーバーレイ表示だが、WKWebViewは設定がオーバーレイでも従来型のスクロールバー用に
  * 17px の幅を確保するため、そのままではカードの内側がずれる
  */
-export const ScrollArea = ({ ref, className, children }: ScrollAreaProps) => {
+export const ScrollArea = ({
+  ref,
+  className,
+  startAtEnd = false,
+  children,
+}: ScrollAreaProps) => {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useImperativeHandle(ref, () => scrollerRef.current as HTMLDivElement);
+  // 開いた位置はユーザーのスクロールではないため、つまみは出さない
+  const quiet = useRef(false);
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!(startAtEnd && scroller)) {
+      return;
+    }
+    quiet.current = true;
+    scroller.scrollTop = scroller.scrollHeight;
+    const timer = setTimeout(() => {
+      quiet.current = false;
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [startAtEnd]);
 
   const showThumb = () => {
     const scroller = scrollerRef.current;
     const thumb = thumbRef.current;
-    if (!(scroller && thumb)) {
+    if (!(scroller && thumb) || quiet.current) {
       return;
     }
     const { scrollTop, scrollHeight, clientHeight } = scroller;

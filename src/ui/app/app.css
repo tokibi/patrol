@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../shared/ui/theme.css";
+@import "../shared/ui/native-form.css";
 
 /*
  * WebViewの既定のままでは、SwiftUIのパネルと一致しない点を直す（理由は spike/tauri/README.md「画面の再現」の表）。

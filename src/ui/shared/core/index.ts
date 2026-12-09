@@ -1,8 +1,23 @@
 /** コアとの通信の公開API。@tauri-apps/api を import してよいのはこのディレクトリだけ */
 export { dispatch, openUrl } from "./bridge";
+export type { Action } from "./generated/Action";
 export type { ActivityRow } from "./generated/ActivityRow";
 export type { ActivityTab } from "./generated/ActivityTab";
 export type { ActivityView } from "./generated/ActivityView";
+export type { ChannelEdit } from "./generated/ChannelEdit";
+export type { ChannelEditorView } from "./generated/ChannelEditorView";
+export type { DialogView } from "./generated/DialogView";
+export type { ImportConfirmView } from "./generated/ImportConfirmView";
+export type { Involvement } from "./generated/Involvement";
+export type { Kind } from "./generated/Kind";
+export type { NoticeKind } from "./generated/NoticeKind";
+export type { NoticeView } from "./generated/NoticeView";
+export type { QueryEdit } from "./generated/QueryEdit";
+export type { QueryEditorView } from "./generated/QueryEditorView";
+export type { AddHostView } from "./generated/AddHostView";
+export type { HostView } from "./generated/HostView";
+export type { SettingsView } from "./generated/SettingsView";
+export type { ShortcutView } from "./generated/ShortcutView";
 export type { CiGlyph } from "./generated/CiGlyph";
 export type { CheckState } from "./generated/CheckState";
 export type { ChecksView } from "./generated/ChecksView";
