@@ -1,10 +1,10 @@
 /**
- * e2eのビルド(`vite --mode e2e`)で、`/__symbols/<name>?size&weight&scale` にSFシンボルのPNGを返す。
+ * e2eのビルド(`vite --mode e2e`)とStorybookの開発サーバーで、`/__symbols/<name>?size&weight&scale` にSFシンボルのPNGを返す。
  * 本番は、Tauriのカスタムスキーム `patrol-symbol` が同じ画像を返す(src-tauri/src/symbol_scheme.rs)。
  * 画像はシステムから `e2e/scripts/render-symbol.swift` で作り、`e2e/.cache/` に置く(コミットしない)
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import path from "node:path";
 
 import type { Plugin } from "vite";
@@ -20,15 +20,21 @@ const BLANK = Buffer.from(
   "base64"
 );
 
+/**
+ * e2eとStorybookの2つの開発サーバーが、同時に初めてのシンボルを求めることがある。
+ * 一時ファイルへコンパイルして置き換えるため、コンパイル中の未完成の実行ファイルを、もう一方が起動しない
+ */
 const ensureRenderer = () => {
   if (!existsSync(RENDERER)) {
     mkdirSync(CACHE, { recursive: true });
+    const temporary = `${RENDERER}.${process.pid}`;
     execFileSync("swiftc", [
       "-O",
       path.join(ROOT, "scripts", "render-symbol.swift"),
       "-o",
-      RENDERER,
+      temporary,
     ]);
+    renameSync(temporary, RENDERER);
   }
 };
 

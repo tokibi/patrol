@@ -9,6 +9,7 @@ export const IGNORE_PATTERNS = [
   "scripts/**",
   "target/**",
   "dist-web/**",
+  "storybook-static/**",
   "src-tauri/gen/**",
   "src-tauri/target/**",
   "*.md",

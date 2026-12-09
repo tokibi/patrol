@@ -2,7 +2,12 @@
   // This file is JSONC: fallow reads these comments; generic JSON tools may not.
   "$schema": "./node_modules/fallow/schema.json",
   // Tauri のシェルは対象にしない（ビルドの出力は、既定の除外か TS を含まないため対象外）。ts-rs が生成する TS の型は、Rust 側が正で、未使用の export も含まれる
-  "ignorePatterns": ["src-tauri/**", "src/ui/shared/core/generated/**"],
+  "ignorePatterns": [
+    "src-tauri/**",
+    "src/ui/shared/core/generated/**",
+    // Storybook のビルドの出力
+    "storybook-static/**"
+  ],
   // e2e が SFシンボルを作るために呼ぶ、システムのSwiftコンパイラ
   "ignoreBinaries": ["swiftc"],
   "entry": [
@@ -24,7 +29,9 @@
       // oxlint の JS プラグイン。アプリのコードには依存しない
       { "name": "lint", "patterns": ["lint/**"] },
       // Playwright のe2e。UIの型(コアとの契約)だけを読む
-      { "name": "e2e", "patterns": ["e2e/**", "playwright.config.ts"] }
+      { "name": "e2e", "patterns": ["e2e/**", "playwright.config.ts"] },
+      // Storybook の設定。e2e と同じ状態の作り方とSFシンボルの配信を使い、UIの型(コアとの契約)を読み、アプリのスタイル(app.css)を読み込む
+      { "name": "storybook", "patterns": [".storybook/**"] }
     ],
     "rules": [
       { "from": "ui-app", "allow": ["ui-pages", "ui-widgets", "ui-shared"] },
@@ -32,7 +39,8 @@
       { "from": "ui-widgets", "allow": ["ui-shared"] },
       { "from": "ui-shared", "allow": [] },
       { "from": "lint", "allow": [] },
-      { "from": "e2e", "allow": ["ui-shared"] }
+      { "from": "e2e", "allow": ["ui-shared"] },
+      { "from": "storybook", "allow": ["e2e", "ui-shared", "ui-app"] }
     ],
     "coverage": {
       "requireAllFiles": true,

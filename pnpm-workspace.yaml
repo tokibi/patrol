@@ -1,0 +1,3 @@
+# esbuild(Storybookが依存する)のインストールスクリプトは実行しない。実行ファイルはプラットフォーム別の optionalDependencies で入る
+allowBuilds:
+  esbuild: false

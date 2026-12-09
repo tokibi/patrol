@@ -16,7 +16,9 @@
     "tauri": "tauri",
     "prepare": "git config core.hooksPath .githooks",
     "verify": "pnpm check && pnpm fallow && pnpm test && pnpm build",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "storybook": "storybook dev --port 6006 --ci",
+    "storybook:build": "storybook build"
   },
   "dependencies": {
     "@tauri-apps/api": "~2.13.0",
@@ -25,6 +27,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
+    "@storybook/react-vite": "11.0.3",
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "~2.13.0",
     "@types/node": "^22.20.5",
@@ -34,6 +37,7 @@
     "fallow": "^3.44.0",
     "oxfmt": "^0.79.0",
     "oxlint": "^1.94.0",
+    "storybook": "11.0.3",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "ultracite": "8.3.1",

@@ -21,3 +21,8 @@ mutants.out.old/
 /e2e/.cache/
 /test-results/
 /playwright-report/
+
+# Storybook の出力
+/storybook-static/
+# Storybook が警告やエラーを書き出す(実行したディレクトリに作られる)
+debug-storybook.log

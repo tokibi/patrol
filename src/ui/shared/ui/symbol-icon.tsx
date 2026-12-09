@@ -17,10 +17,12 @@ type SymbolWeight = (typeof WEIGHTS)[number];
 /**
  * SFシンボルを返す場所。Tauriのシェルがカスタムスキーム `patrol-symbol` で、システムのシンボルをPNGにして返す
  * (画像はライセンス上アプリに同梱しない)。macOSのWebViewの形式で、Windowsでは `http://patrol-symbol.localhost/` になる。
- * e2eでは、シェルがないため、Viteの開発サーバーがキャッシュから返す(e2e/symbols.ts)
+ * e2eとStorybookでは、シェルがないため、Viteの開発サーバーがキャッシュから返す(e2e/symbols.ts)
  */
 const SYMBOL_BASE =
-  import.meta.env.MODE === "e2e" ? "/__symbols/" : "patrol-symbol://localhost/";
+  import.meta.env.MODE === "e2e" || import.meta.env.STORYBOOK === "true"
+    ? "/__symbols/"
+    : "patrol-symbol://localhost/";
 
 /** 画素密度。PNGの大きさをこの値で割ると、CSSピクセルの大きさになる */
 const SCALE = 2;

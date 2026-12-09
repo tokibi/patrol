@@ -14,6 +14,7 @@
     "types": ["vite/client", "node"]
   },
   "include": [
+    ".storybook",
     "src",
     "e2e",
     "lint",
