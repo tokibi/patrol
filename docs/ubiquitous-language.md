@@ -30,7 +30,7 @@ SwiftUIコンポーネントの型名は、パネルの語彙の英語名に一�
 | イベント | Event | 新旧スナップショットの差分から再構成した出来事(新規マッチ / CI失敗 / CI回復 / 承認 / 修正リクエスト / 新規コメント) | `TimelineEvent`(旧称由来) |
 | アクティビティ | Activity | 検知したイベントの履歴。パネルでは右ペインに表示される | `TimelineEntry` / `TimelineStore`(旧称由来) |
 | セグメント | Segment | メニューバーに並ぶチャンネルのアイコン+件数の組 | `AppState.BadgeSegment` / `MenuBarLabel` |
-| 設定ファイル | Settings File | チャンネルとクエリの設定を書き出し・読み込みするYAMLファイル。ホストはホスト名で参照する | `SettingsFile` / `ImportedSettings` |
+| 設定ファイル | Settings File | チャンネルとクエリの設定を書き出し、読み込むためのYAMLファイル。ホストはホスト名で参照する | `SettingsFile` / `ImportedSettings` |
 
 ## パネルの解剖
 

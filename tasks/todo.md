@@ -1804,23 +1804,23 @@ SPEC.md「メニューバー表示」「ポーリング」「APIホスト」「�
 
 ### Task 101: チャンネルとクエリのYAML書き出し・読み込み
 
-**Description:** チャンネルとクエリの設定をYAMLファイルへ書き出し、読み込める(バックアップと別Macへの移行用)。YAMLの読み書きはYamsに任せる(最初は自前の部分集合で実装したが、ユーザーが依存の追加を承認したためYamsに切り替えた。2026-12-08)。Coreに、チャンネル・クエリ・ホスト参照を扱う `SettingsFile`(書き出し `export`、検証つき読み込み `decode`)を追加する。`Yams.compose` で行番号つきの `Node` の木を作って歩き、書き出しも `Node` から作る。クエリは所属チャンネルの下に入れ子にし、idを書き出して履歴を保つ。ホストはホスト名で参照し、読み込みで未登録のホストだけ追加する。一般設定に「チャンネルとクエリ」グループを足し、書き出し(保存パネル)と読み込み(開くパネル、確認ダイアログ)のボタンを置く。これらのモーダルが出ている間もパネルが閉じないよう、`CenteredPanelController` にモーダル中はキー喪失で閉じない仕組みを入れる(設計は plan.md Phase 19を正とする)。
+**Description:** チャンネルとクエリの設定をYAMLファイルへ書き出し、読み込めるようにする(バックアップや別のMacへの移行用)。YAMLの解析と生成はYamsに任せる(当初は自前の部分集合で実装したが、ユーザーが依存の追加を承認したため、Yamsに切り替えた。2026-12-08)。Coreに、チャンネル、クエリ、ホスト参照を扱う `SettingsFile`(書き出しの `export`、検証付き読み込みの `decode`)を追加する。`Yams.compose` で行番号付きの `Node` の木を構築して走査し、書き出しも `Node` から生成する。クエリは所属チャンネルの下に入れ子にし、idを書き出して履歴を維持する。ホストはホスト名で参照し、読み込み時に未登録のホストのみを追加する。一般設定に「チャンネルとクエリ」グループを追加し、書き出し(保存パネル)と読み込み(開くパネル、確認ダイアログ)のボタンを配置する。これらのモーダルの表示中にパネルが閉じないよう、`CenteredPanelController` に、モーダル中はキーウィンドウでなくなってもパネルを閉じない仕組みを追加する(設計は plan.md Phase 19を正とする)。
 
 **Acceptance criteria:**
-- [x] プリセットを書き出したYAMLが期待する文字列と完全に一致し、読み込み直すとチャンネルとクエリ(id・並び・フラグ・hostID)が元に戻る
-- [x] ホスト名は github.com がnil、既存のGHESホストはそのid、未登録は1つだけ追加(2回参照しても1つ)、不正なホスト名はエラーになる
-- [x] idの省略は新しいUUID、重複・不正なid、未知のキー、必須キーの欠落、型の誤り、空の名前、未対応のversion、クエリ11件以上は、行番号つきの `SettingsFileError` になる
-- [x] 書き出しは、ホスト一覧に無いホストを指すクエリで失敗し、所属チャンネルが存在しないクエリは書かない
-- [x] 書き出したYAMLが実在のYAMLパーサ(PyYAML)で期待どおりの構造に読め、PyYAMLが書いたYAMLも読み込める
-- [ ] 一般設定の「書き出す…」でYAMLを保存でき、「読み込む…」で確認ダイアログを経てチャンネルとクエリが置き換わり、サイドバーとメニューバーに次のtickを待たず反映される
-- [ ] 保存パネル・開くパネル・アラートが出ている間も浮遊パネルが閉じず、閉じた後にパネルへ操作が戻る
-- [ ] 誤りのあるファイルはエラーアラートが出て、設定が変わらない
+- [x] プリセットを書き出したYAMLが期待する文字列と完全に一致し、読み込み直すとチャンネルとクエリ(id、並び順、フラグ、hostID)が元に戻る
+- [x] ホスト名は、github.com がnil、既存のGHESホストがそのidに解決され、未登録のホストは1つだけ追加される(2回参照しても1つ)。不正なホスト名はエラーになる
+- [x] idを省略すると新しいUUIDが割り当てられる。重複または不正なid、不明なキー、必須キーの欠落、型の誤り、空の名前、未対応のversion、11件以上のクエリは `SettingsFileError` になる(行に起因するものは行番号付き)
+- [x] 書き出しは、ホスト一覧に存在しないホストを参照するクエリがあるとエラーになり、所属チャンネルが存在しないクエリは出力しない
+- [x] 書き出したYAMLを実在のYAMLパーサ(PyYAML)で期待どおりの構造に読み込め、PyYAMLが出力したYAMLも読み込める
+- [ ] 一般設定の「書き出す…」でYAMLを保存でき、「読み込む…」では確認ダイアログを経てチャンネルとクエリが置き換えられ、次のtickを待たずにサイドバーとメニューバーへ反映される
+- [ ] 保存パネル、開くパネル、アラートの表示中も浮遊パネルが閉じず、それらを閉じた後にパネルへ操作が戻る
+- [ ] 誤りのあるファイルを読み込むとエラーのアラートが表示され、設定は変更されない
 
 **Verification:**
-- [x] Linux上のハーネスでCoreを `swift test`(@MainActorのテストを除く139件が全件パス。うち設定ファイルは SettingsFileExportTests 8件、SettingsFileRoundTripTests 5件、SettingsFileDecodeTests 21件)。書き出しで `represented()` を外して文字列を引用符なしにする、未知のキーの検査を外す、のどちらもわざと壊すと、該当テストが失敗することを確認
-- [x] Yamsで書き出したYAML(引用が要る名前・GHESホストを含む31チャンネル・10クエリ)を `yaml.safe_load` で読み、構造と型(文字列・真偽値)が期待と一致。PyYAMLが `safe_dump` したYAML(単一引用符、`\x80` と絵文字の `\U` のエスケープを含む)もCoreが同じ結果に読む
-- [ ] macOSで `cd Core && swift test` が全件パス
-- [ ] macOSで `make build` が通り、実アプリで書き出し→(クエリを編集)→読み込みを行い、上の受け入れ基準のうちUI側3項目を確認
-- [ ] 同じ手順をパネルを開いた状態で行い、モーダルの前後でパネルが閉じないことを確認(アプリが非アクティブな状態からの起動も含む)
+- [x] Linux上のハーネスでCoreの `swift test` を実行(@MainActorのテストを除く139件がすべて成功。うち設定ファイルのテストは SettingsFileExportTests 8件、SettingsFileRoundTripTests 5件、SettingsFileDecodeTests 21件)。また、書き出しで `represented()` を外して文字列を引用符なしで出力する変更と、不明なキーの検査を外す変更をそれぞれ意図的に加え、該当するテストが失敗することを確認
+- [x] Yamsで書き出したYAML(引用符が必要な名前とGHESホストを含む31チャンネル、10クエリ)を `yaml.safe_load` で読み込み、構造と型(文字列、真偽値)が期待と一致することを確認。PyYAMLが `safe_dump` で出力したYAML(単一引用符、`\x80` や絵文字の `\U` エスケープを含む)も、Coreが同じ結果に読み込むことを確認
+- [ ] macOSで `cd Core && swift test` がすべて成功する
+- [ ] macOSで `make build` が成功し、実アプリで書き出し→(クエリを編集)→読み込みを行って、上記の受け入れ基準のうちUI側の3項目を確認する
+- [ ] 同じ手順をパネルを開いた状態で行い、モーダルの前後でパネルが閉じないことを確認する(アプリが非アクティブな状態から開始する場合も含む)
 
 **Dependencies:** None / **Files:** `Core/Package.swift`, `Core/Package.resolved`, `Core/Sources/Core/SettingsFile.swift`, `Core/Sources/Core/Queries.swift`, `Core/Tests/CoreTests/SettingsFileTests.swift`, `App/SettingsView.swift`, `App/AppController.swift`, `App/CenteredPanelController.swift`, `SPEC.md`, `README.md`, `docs/queries-and-channels.md`, `docs/ubiquitous-language.md`, `tasks/plan.md`, `tasks/todo.md` / **Scope:** M

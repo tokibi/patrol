@@ -51,7 +51,7 @@ struct GeneralSettingsView: View {
             } header: {
                 Text("チャンネルとクエリ")
             } footer: {
-                Text("チャンネルとクエリをYAMLファイルに書き出し、バックアップや別のMacへの移行に使えます。読み込むと今のチャンネルとクエリはすべて置き換わります(APIホストは残り、ファイルが参照する未登録のホストだけ追加されます)")
+                Text("チャンネルとクエリの設定をYAMLファイルに書き出し、バックアップや別のMacへの移行に利用できます。読み込むと現在のチャンネルとクエリはすべて置き換えられます(APIホストは保持され、ファイルで参照されている未登録のホストのみ追加されます)")
                     .font(.caption)
                     .foregroundStyle(Color.textSecondary)
             }
@@ -186,7 +186,7 @@ struct GeneralSettingsView: View {
         do {
             text = try controller.exportSettingsFile()
         } catch {
-            showAlert("書き出せません", message: error.localizedDescription)
+            showAlert("設定を書き出せません", message: error.localizedDescription)
             return
         }
         controller.runModalKeepingPanel {
@@ -198,13 +198,13 @@ struct GeneralSettingsView: View {
             do {
                 try text.write(to: url, atomically: true, encoding: .utf8)
             } catch {
-                showAlert("書き出せませんでした", message: error.localizedDescription)
+                showAlert("ファイルを保存できませんでした", message: error.localizedDescription)
             }
         }
     }
 
-    /// YAMLファイルを検証し、確認の上でチャンネルとクエリを置き換える。
-    /// 検証に通るまでは何も保存しない
+    /// YAMLファイルを検証し、確認を経てチャンネルとクエリを置き換える。
+    /// 検証を通過するまでは何も保存しない
     private func importSettings() {
         let url: URL? = controller.runModalKeepingPanel {
             let panel = NSOpenPanel()
@@ -218,14 +218,14 @@ struct GeneralSettingsView: View {
         do {
             imported = try controller.decodeSettingsFile(String(contentsOf: url, encoding: .utf8))
         } catch {
-            showAlert("読み込めません", message: error.localizedDescription)
+            showAlert("設定ファイルを読み込めません", message: error.localizedDescription)
             return
         }
 
-        var message = "チャンネル\(imported.channels.count)件・クエリ\(imported.queries.count)件で、今の設定を置き換えます。この操作は取り消せません。"
+        var message = "現在のチャンネルとクエリを、ファイル内のチャンネル\(imported.channels.count)件とクエリ\(imported.queries.count)件で置き換えます。この操作は取り消せません。"
         if !imported.addedHosts.isEmpty {
             let hostnames = imported.addedHosts.map(\.hostname).joined(separator: "、")
-            message += "\n\n次のホストを追加します: \(hostnames)\nトークンは gh auth login --hostname <ホスト名> で取得してください。"
+            message += "\n\n次のホストが追加されます: \(hostnames)\n追加されたホストを利用するには、gh auth login --hostname <ホスト名> でトークンを取得してください。"
         }
         guard showAlert("設定を置き換えますか?", message: message, buttons: ["置き換える", "キャンセル"]) == .alertFirstButtonReturn else {
             return
@@ -235,8 +235,9 @@ struct GeneralSettingsView: View {
         hosts = hostStore.load()
     }
 
-    /// アラートを出して押されたボタンを返す。1番目のボタンが `.alertFirstButtonReturn`。
-    /// ボタンが複数なら最後のボタン(キャンセル)をESCに割り当てる(NSAlertが自動で割り当てるのはタイトルが「Cancel」のボタン)
+    /// アラートを表示し、押されたボタンを返す(1番目のボタンが `.alertFirstButtonReturn`)。
+    /// NSAlertがESCを自動で割り当てるのはタイトルが「Cancel」のボタンのみのため、
+    /// ボタンが複数ある場合は最後のボタン(キャンセル)にESCを割り当てる
     @discardableResult
     private func showAlert(_ title: String, message: String, buttons: [String] = ["OK"]) -> NSApplication.ModalResponse {
         controller.runModalKeepingPanel {

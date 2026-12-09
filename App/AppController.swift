@@ -233,7 +233,7 @@ final class AppController: NSObject {
         centeredPanel.runModal(body)
     }
 
-    /// 現在のチャンネル・クエリ設定をYAMLテキストにする(設定ファイルの書き出し)
+    /// 現在のチャンネルとクエリの設定を、YAMLテキストに変換する(設定ファイルの書き出し)
     func exportSettingsFile() throws(SettingsFileError) -> String {
         try SettingsFile.export(
             channels: channelStore.load(),
@@ -242,13 +242,13 @@ final class AppController: NSObject {
         )
     }
 
-    /// YAMLテキストを検証して読み込み結果にする。まだ何も保存しない(確認ダイアログの前段)
+    /// YAMLテキストを検証し、読み込み結果に変換する。確認ダイアログの前段階のため、この時点では何も保存しない
     func decodeSettingsFile(_ text: String) throws(SettingsFileError) -> ImportedSettings {
         try SettingsFile.decode(text, hosts: hostStore.load())
     }
 
-    /// 読み込んだチャンネル・クエリで現在の設定を置き換え、ホストは未登録のものを追加する。
-    /// 画面とポーリングへ即時反映する
+    /// 読み込んだチャンネルとクエリで現在の設定を置き換え、未登録のホストを追加する。
+    /// 変更は画面とポーリングに即時反映する
     func applyImportedSettings(_ imported: ImportedSettings) {
         hostStore.save(imported.hosts)
         channelStore.save(imported.channels)

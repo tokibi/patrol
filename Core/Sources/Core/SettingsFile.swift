@@ -1,7 +1,7 @@
 import Foundation
 import Yams
 
-/// 設定ファイルの読み書きの失敗。行に紐づく失敗は `line`(1始まり)を持つ
+/// 設定ファイルの読み書きで発生したエラー。特定の行に起因するエラーは、`line` に行番号(1始まり)を保持する
 public struct SettingsFileError: Error, Equatable, Sendable, LocalizedError {
     public let line: Int?
     public let message: String
@@ -19,19 +19,19 @@ public struct SettingsFileError: Error, Equatable, Sendable, LocalizedError {
 /// 設定ファイルから読み込んだ内容。保存形式(`ChannelConfig`・`QueryConfig`・`GitHubHost`)のまま返す
 public struct ImportedSettings: Equatable, Sendable {
     public let channels: [ChannelConfig]
-    /// チャンネル順に平らにしたクエリ(保存形式)
+    /// チャンネル順に平坦化したクエリ(保存形式)
     public let queries: [QueryConfig]
     /// 保存するホスト一覧(既存 + `addedHosts`)
     public let hosts: [GitHubHost]
-    /// ファイルが参照していた未登録ホスト(確認表示用)
+    /// ファイルで参照されている未登録のホスト(確認ダイアログでの表示用)
     public let addedHosts: [GitHubHost]
 }
 
 /// チャンネルとクエリのYAML設定ファイル(version 1)。
-/// クエリは所属チャンネルの下に入れ子にするため、存在しないチャンネルを参照するクエリは書けない。
-/// ホストはidでなくホスト名で参照し、読み込み先の端末のホスト一覧に対して解決する。
-/// 読み書きはYamsに任せ、テキストとの間には `Yams.Node` だけを置く。
-/// 検証はすべてここ(ファイルという外部入力との境界)で行い、読んだ後の型は信頼できる
+/// クエリを所属チャンネルの下に入れ子にするため、存在しないチャンネルを参照するクエリは記述できない。
+/// ホストはidではなくホスト名で参照し、読み込み先の端末のホスト一覧に照らして解決する。
+/// YAMLの解析と生成はYamsが担い、テキストとドメイン型の間の中間表現は `Yams.Node` のみとする。
+/// 検証はすべてここ(ファイルという外部入力との境界)で行うため、読み込み後の型は信頼できる
 public enum SettingsFile {
     private static let version = 1
     private static let header = "# Patrol チャンネル・クエリ設定\n"
@@ -45,9 +45,9 @@ public enum SettingsFile {
 
     // MARK: - Export
 
-    /// `queries` のうち所属チャンネルが `channels` に無いものは書かない
-    /// (アプリ上でも見えず、UIから直せないため)。ホスト一覧に無いホストを指すクエリは
-    /// 取得先が分からず、github.com として書くと意味が変わるため失敗させる
+    /// `queries` のうち、所属チャンネルが `channels` に存在しないものは書き出さない
+    /// (アプリ上に表示されず、UIから修正できないため)。ホスト一覧に存在しないホストを参照するクエリは、
+    /// 取得先を特定できず、github.com として書き出すと意味が変わってしまうため、エラーにする
     public static func export(
         channels: [ChannelConfig], queries: [QueryConfig], hosts: [GitHubHost]
     ) throws(SettingsFileError) -> String {
@@ -62,7 +62,7 @@ public enum SettingsFile {
                 ]
                 if let hostID = query.hostID {
                     guard let host = hosts.first(where: { $0.id == hostID }) else {
-                        throw SettingsFileError(line: nil, message: "クエリ「\(query.name)」のホストが見つかりません")
+                        throw SettingsFileError(line: nil, message: "クエリ「\(query.name)」の取得先ホストが、ホスト一覧に登録されていません")
                     }
                     if host.hostname != GitHubHost.dotCom.hostname {
                         fields.append((.host, text(host.hostname)))
@@ -91,11 +91,11 @@ public enum SettingsFile {
         do {
             return try header + Yams.serialize(node: root, indent: 2, width: -1, allowUnicode: true)
         } catch {
-            throw SettingsFileError(line: nil, message: "YAMLを書き出せません(\(error))")
+            throw SettingsFileError(line: nil, message: "YAMLの生成に失敗しました(\(error))")
         }
     }
 
-    /// 文字列は `represented()` を通す。`true` や `123` のように別の型として読み戻される文字列は引用符付きで書かれる
+    /// 文字列を `represented()` に通し、`true` や `123` のように別の型として読み戻される文字列を引用符で囲んで書き出す
     private static func text(_ value: String) -> Node { .scalar(value.represented()) }
 
     private static func flag(_ value: Bool) -> Node { .scalar(value.represented()) }
@@ -106,18 +106,18 @@ public enum SettingsFile {
 
     // MARK: - Decode
 
-    /// `hosts` は読み込み先の現在のホスト一覧。ファイルが参照する未登録ホストは
-    /// 初出の順に1つずつ追加して返す。型はYAMLの解決に従う
+    /// `hosts` は読み込み先の現在のホスト一覧で、ファイルで参照されている未登録のホストは
+    /// 初出の順に1つずつ追加して返す。値の型はYAMLの型解決に従う
     /// (`yes` は真偽値、引用符付きの `"true"` は文字列)
     public static func decode(_ text: String, hosts: [GitHubHost]) throws(SettingsFileError) -> ImportedSettings {
-        let top = try Fields<RootKey>(try compose(text), what: "ファイル全体")
+        let top = try Fields<RootKey>(try compose(text), what: "ファイルの最上位")
 
         let versionEntry = try top.required(.version)
         guard let fileVersion = versionEntry.value.int else {
-            throw SettingsFileError(line: versionEntry.line, message: "「version」は整数で書いてください")
+            throw SettingsFileError(line: versionEntry.line, message: "「version」には整数を指定してください")
         }
         guard fileVersion == version else {
-            throw SettingsFileError(line: versionEntry.line, message: "version \(fileVersion) には対応していません(対応: \(version))")
+            throw SettingsFileError(line: versionEntry.line, message: "version \(fileVersion) には対応していません(対応しているバージョン: \(version))")
         }
 
         let channelNodes = try top.sequence(top.required(.channels))
@@ -131,9 +131,9 @@ public enum SettingsFile {
             let (channel, queryNodes) = try decodeChannel(channelNode, usedIDs: &channelIDs)
             channels.append(channel)
             for queryNode in queryNodes {
-                // エイリアスで膨らませたファイルを全部読まないよう、上限は読みながら確認する
+                // エイリアスで肥大化させたファイルをすべて読み込まないよう、上限は読み込みながら確認する
                 guard queries.count < QueryConfig.maxQueries else {
-                    throw SettingsFileError(line: nil, message: "クエリは合計\(QueryConfig.maxQueries)件までです")
+                    throw SettingsFileError(line: nil, message: "クエリは合計\(QueryConfig.maxQueries)件まで登録できます")
                 }
                 queries.append(try decodeQuery(queryNode, channelID: channel.id, usedIDs: &queryIDs, resolver: &resolver))
             }
@@ -159,18 +159,18 @@ public enum SettingsFile {
         return root
     }
 
-    /// 位置を持つYamsのエラーは行番号つきにする(`mark.line` は1始まり)
+    /// 位置情報を持つYamsのエラーは、行番号付きのエラーに変換する(`mark.line` は1始まり)
     private static func readError(_ error: any Error) -> SettingsFileError {
         switch error as? YamlError {
         case let .scanner(_, problem, mark, _), let .parser(_, problem, mark, _), let .composer(_, problem, mark, _):
-            return SettingsFileError(line: mark.line, message: "YAMLとして読めません(\(problem))")
+            return SettingsFileError(line: mark.line, message: "YAMLとして解析できません(\(problem))")
         case let .duplicatedKeysInMapping(duplicates, context):
             let keys = duplicates.map { "「\($0)」" }.joined()
             return SettingsFileError(line: context.mark.line, message: "キー\(keys)が重複しています")
         case let .reader(problem, _, _, _):
-            return SettingsFileError(line: nil, message: "YAMLとして読めません(\(problem))")
+            return SettingsFileError(line: nil, message: "YAMLとして解析できません(\(problem))")
         default:
-            return SettingsFileError(line: nil, message: "YAMLとして読めません(\(error))")
+            return SettingsFileError(line: nil, message: "YAMLとして解析できません(\(error))")
         }
     }
 
@@ -219,7 +219,7 @@ public enum SettingsFile {
 
 // MARK: - Helpers
 
-/// 未登録ホスト名を初出の順に1つずつ登録しながら、ホスト名を `QueryConfig.hostID` に解決する
+/// 未登録のホスト名を初出の順に1つずつ登録しながら、ホスト名を `QueryConfig.hostID` に解決する
 private struct HostResolver {
     let existing: [GitHubHost]
     private(set) var added: [GitHubHost] = []
@@ -233,7 +233,7 @@ private struct HostResolver {
         let hostname = rawHostname.lowercased()
         if hostname == GitHubHost.dotCom.hostname { return nil }
         guard GitHubHost.isValidHostname(hostname) else {
-            throw SettingsFileError(line: line, message: "ホスト名「\(rawHostname)」は使えません(例: ghes.example.com)")
+            throw SettingsFileError(line: line, message: "ホスト名「\(rawHostname)」は無効です(例: ghes.example.com)")
         }
         if let known = (existing + added).first(where: { $0.hostname == hostname }) {
             return known.id
@@ -244,9 +244,9 @@ private struct HostResolver {
     }
 }
 
-/// マッピング1つ分のキー検証と型付き読み出し。未知のキーはタイプミスを拾うためエラーにする。
+/// マッピング1つ分のキーを検証し、型付きで値を読み出す。タイプミスを検出するため、不明なキーはエラーにする。
 /// 値が空(`key:` / `null` / `~`)のキーは、任意キーでは未指定、必須キーでは欠落として扱う。
-/// 行番号はエントリではキーの行、値が別の型だった場合は値の行を指す
+/// エラーの行番号は、エントリについてはキーの行、値の型が異なる場合は値の行を指す
 private struct Fields<Key: RawRepresentable & CaseIterable & Hashable> where Key.RawValue == String {
     struct Entry {
         let key: Key
@@ -260,7 +260,7 @@ private struct Fields<Key: RawRepresentable & CaseIterable & Hashable> where Key
 
     init(_ node: Node, what: String) throws(SettingsFileError) {
         guard let mapping = node.mapping else {
-            throw SettingsFileError(line: node.mark?.line, message: "\(what)は「キー: 値」の組で書いてください")
+            throw SettingsFileError(line: node.mark?.line, message: "\(what)は「キー: 値」の形式で記述してください")
         }
         var entries: [Key: Entry] = [:]
         for (keyNode, value) in mapping {
@@ -268,7 +268,7 @@ private struct Fields<Key: RawRepresentable & CaseIterable & Hashable> where Key
                 let allowed = Key.allCases.map(\.rawValue).joined(separator: " ")
                 throw SettingsFileError(
                     line: keyNode.mark?.line,
-                    message: "\(what)に未知のキー「\(keyNode.scalar?.string ?? "?")」があります(使えるキー: \(allowed))"
+                    message: "\(what)に不明なキー「\(keyNode.scalar?.string ?? "?")」があります(使用できるキー: \(allowed))"
                 )
             }
             entries[key] = Entry(key: key, line: keyNode.mark?.line, value: value)
@@ -284,19 +284,19 @@ private struct Fields<Key: RawRepresentable & CaseIterable & Hashable> where Key
 
     func required(_ key: Key) throws(SettingsFileError) -> Entry {
         if let entry = optional(key) { return entry }
-        throw SettingsFileError(line: entries[key]?.line ?? line, message: "\(what)に「\(key.rawValue)」がありません")
+        throw SettingsFileError(line: entries[key]?.line ?? line, message: "\(what)に必須のキー「\(key.rawValue)」がありません")
     }
 
     func sequence(_ entry: Entry) throws(SettingsFileError) -> [Node] {
         guard let sequence = entry.value.sequence else {
-            throw SettingsFileError(line: entry.line, message: "「\(entry.key.rawValue)」はリストで書いてください")
+            throw SettingsFileError(line: entry.line, message: "「\(entry.key.rawValue)」にはリストを指定してください")
         }
         return Array(sequence)
     }
 
     func string(_ entry: Entry) throws(SettingsFileError) -> String {
         guard let text = entry.value.scalar?.string else {
-            throw SettingsFileError(line: entry.line, message: "「\(entry.key.rawValue)」は文字列で書いてください")
+            throw SettingsFileError(line: entry.line, message: "「\(entry.key.rawValue)」には文字列を指定してください")
         }
         return text
     }
@@ -310,7 +310,7 @@ private struct Fields<Key: RawRepresentable & CaseIterable & Hashable> where Key
         return try nonEmpty(entry)
     }
 
-    /// 空白・改行だけの文字列は空として弾く。値そのものは加工せず返す
+    /// 空白や改行のみの文字列は空とみなして拒否する。値そのものは加工せずに返す
     private func nonEmpty(_ entry: Entry) throws(SettingsFileError) -> String {
         let text = try string(entry)
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -319,24 +319,25 @@ private struct Fields<Key: RawRepresentable & CaseIterable & Hashable> where Key
         return text
     }
 
-    /// YAMLの真偽値(`true` / `yes` / `on` と `false` / `no` / `off`。大文字小文字は問わない)だけを受け付ける。
-    /// 引用符付きは文字列なので弾く
+    /// YAMLの真偽値(`true` / `yes` / `on` と `false` / `no` / `off`。大文字小文字は問わない)のみを受け付ける。
+    /// 引用符付きの値は文字列として解釈されるため拒否する
     func bool(_ key: Key) throws(SettingsFileError) -> Bool? {
         guard let entry = optional(key) else { return nil }
         guard let value = entry.value.bool else {
-            throw SettingsFileError(line: entry.line, message: "「\(key.rawValue)」は true か false で書いてください")
+            throw SettingsFileError(line: entry.line, message: "「\(key.rawValue)」には true または false を指定してください")
         }
         return value
     }
 
-    /// 省略時は新しいUUID。ファイル内で重複するidは、別のチャンネル(クエリ)が履歴を取り合うため弾く
+    /// 省略時は新しいUUIDを割り当てる。ファイル内で重複するidは、別々のチャンネル(クエリ)が
+    /// 同じ履歴に関連付けられてしまうため拒否する
     func uuid(_ key: Key, usedIDs: inout Set<UUID>) throws(SettingsFileError) -> UUID {
         guard let entry = optional(key) else { return UUID() }
         guard let id = UUID(uuidString: try string(entry)) else {
-            throw SettingsFileError(line: entry.line, message: "「\(key.rawValue)」はUUIDの形式で書いてください")
+            throw SettingsFileError(line: entry.line, message: "「\(key.rawValue)」にはUUID形式の値を指定してください")
         }
         guard usedIDs.insert(id).inserted else {
-            throw SettingsFileError(line: entry.line, message: "\(key.rawValue) \(id.uuidString) が重複しています")
+            throw SettingsFileError(line: entry.line, message: "\(key.rawValue)「\(id.uuidString)」が重複しています")
         }
         return id
     }
