@@ -9,6 +9,8 @@ use patrol_core::notifier::NotificationContent;
 use tauri::AppHandle;
 use user_notify::{NotificationBuilder, NotificationManager, NotificationResponseAction};
 
+use crate::ipc::is_openable;
+
 /// 通知のuserInfoでURLを運ぶキー(Swift版と同じ)
 const URL_KEY: &str = "url";
 
@@ -81,7 +83,7 @@ impl From<&NotificationContent> for Notification {
 }
 
 /// 通知のクリックで開くURL。通知本体のクリック(既定のアクション)だけが対象で、
-/// userInfoに `url` がない、またはURLとして解釈できない場合は開かない
+/// userInfoに `url` がない、またはhttp(s)のURLでない場合は開かない(`open_url` と同じ `is_openable` の判定)
 fn url_to_open<'a>(
     action: &NotificationResponseAction,
     user_info: &'a HashMap<String, String>,
@@ -90,8 +92,7 @@ fn url_to_open<'a>(
         return None;
     }
     let url = user_info.get(URL_KEY)?;
-    url::Url::parse(url).ok()?;
-    Some(url)
+    is_openable(url).then_some(url.as_str())
 }
 
 #[cfg(test)]
@@ -159,5 +160,22 @@ mod tests {
             url_to_open(&NotificationResponseAction::Default, &broken),
             None
         );
+    }
+
+    #[test]
+    fn urls_other_than_http_and_https_are_refused() {
+        for url in [
+            "file:///etc/passwd",
+            "x-apple.systempreferences:",
+            "javascript:alert(1)",
+            "ssh://example.test/",
+        ] {
+            let info = HashMap::from([("url".to_owned(), url.to_owned())]);
+            assert_eq!(
+                url_to_open(&NotificationResponseAction::Default, &info),
+                None,
+                "{url}"
+            );
+        }
     }
 }

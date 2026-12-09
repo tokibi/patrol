@@ -14,8 +14,8 @@ pub fn view_state(core: State<'_, CoreState>) -> ViewState {
     core.0.lock().unwrap().view()
 }
 
-/// URLの `open` の許可。UIが開くのはGitHubのPR・issue・checkのURLだけなので、http(s)以外は開かない
-fn is_openable(url: &str) -> bool {
+/// URLの `open` の許可。UIと通知が開くのはGitHubのPR・issue・checkのURLだけなので、http(s)以外は開かない
+pub(crate) fn is_openable(url: &str) -> bool {
     url::Url::parse(url).is_ok_and(|parsed| matches!(parsed.scheme(), "http" | "https"))
 }
 
