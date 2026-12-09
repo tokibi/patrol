@@ -255,7 +255,6 @@ fn key_label(code: &str) -> String {
         "Enter" => "↩",
         "NumpadEnter" => "⌤",
         "Tab" => "⇥",
-        "Space" => "Space",
         "Backspace" => "⌫",
         "Delete" => "⌦",
         "Escape" => "⎋",
@@ -290,7 +289,7 @@ fn key_label(code: &str) -> String {
     if let Some(digit) = code.strip_prefix("Numpad") {
         return format!("Numpad {digit}");
     }
-    // F1〜F20
+    // F1〜F20とSpace(コードがそのまま表記になる)
     code.to_owned()
 }
 
