@@ -128,8 +128,9 @@ fn main() {
             tauri::async_runtime::spawn(async move {
                 resolving.get().await;
             });
-            let transport = http_transport::ReqwestTransport::new()
-                .map_err(|error| format!("HTTPクライアントを作れない: {error:?}"))?;
+            let transport =
+                http_transport::ReqwestTransport::new(&app.package_info().version.to_string())
+                    .map_err(|error| format!("HTTPクライアントを作れない: {error:?}"))?;
             let service = polling_service(
                 Arc::new(transport),
                 Arc::new(command_runner::ProcessCommandRunner::new(login_path)),

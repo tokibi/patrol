@@ -15,7 +15,7 @@ Patrolは、GitHubのPull RequestとIssueを監視するmacOSのメニューバ�
 
 ## 必要環境
 
-- macOS 13 Ventura以上（Apple Silicon、Intelの両方に対応）
+- macOS 14 Sonoma以上（Apple Silicon、Intelの両方に対応）
 - [GitHub CLI](https://cli.github.com/)がインストールされ、監視対象のホストへログイン済みであること
 
 GitHub CLIをHomebrewで導入する場合は、次のコマンドを実行します。

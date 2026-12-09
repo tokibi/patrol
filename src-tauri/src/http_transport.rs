@@ -13,22 +13,21 @@ use reqwest::redirect::Policy;
 /// URLSessionの `timeoutIntervalForRequest` は「次のデータを待つ時間」のため、全体ではなく接続と読み取りに掛ける
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// GitHubのAPIはUser-Agentのないリクエストを拒否する。URLSessionは自動で付けていたため、ここで付ける
-const USER_AGENT: &str = concat!("Patrol/", env!("CARGO_PKG_VERSION"));
-
 pub struct ReqwestTransport {
     client: reqwest::Client,
 }
 
 impl ReqwestTransport {
-    pub fn new() -> Result<Self, TransportError> {
-        Self::with_timeout(REQUEST_TIMEOUT)
+    /// `version` はアプリのバージョン(リリースではタグの値)。User-Agentに入れる。
+    /// GitHubのAPIはUser-Agentのないリクエストを拒否する。URLSessionは自動で付けていたため、ここで付ける
+    pub fn new(version: &str) -> Result<Self, TransportError> {
+        Self::with_timeout(version, REQUEST_TIMEOUT)
     }
 
-    fn with_timeout(timeout: Duration) -> Result<Self, TransportError> {
+    fn with_timeout(version: &str, timeout: Duration) -> Result<Self, TransportError> {
         // cookieとキャッシュは、reqwestでは機能を有効にしない限り無い(URLSessionのephemeralと同じ)
         let client = reqwest::Client::builder()
-            .user_agent(USER_AGENT)
+            .user_agent(format!("Patrol/{version}"))
             .connect_timeout(timeout)
             .read_timeout(timeout)
             // リダイレクトには追従しない。追従するとAuthorizationヘッダーごとリダイレクト先
@@ -186,7 +185,7 @@ mod tests {
             )
         })
         .await;
-        let transport = ReqwestTransport::new().unwrap();
+        let transport = ReqwestTransport::new("1.2.3").unwrap();
 
         let mut request = get(&url);
         request
@@ -208,7 +207,7 @@ mod tests {
                 .to_owned()
         })
         .await;
-        let transport = ReqwestTransport::new().unwrap();
+        let transport = ReqwestTransport::new("1.2.3").unwrap();
 
         let response = transport
             .send(HttpRequest {
@@ -233,7 +232,7 @@ mod tests {
             request.contains("content-type: application/json"),
             "{request}"
         );
-        assert!(request.contains("user-agent: patrol/"), "{request}");
+        assert!(request.contains("user-agent: patrol/1.2.3"), "{request}");
         assert!(
             request.ends_with(r#"{"query":"{ viewer { login } }"}"#),
             "{request}"
@@ -248,7 +247,7 @@ mod tests {
         })
         .await;
 
-        let response = ReqwestTransport::new()
+        let response = ReqwestTransport::new("1.2.3")
             .unwrap()
             .send(get(&url))
             .await
@@ -265,7 +264,7 @@ mod tests {
         let url = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
         drop(listener);
 
-        let error = ReqwestTransport::new()
+        let error = ReqwestTransport::new("1.2.3")
             .unwrap()
             .send(get(&url))
             .await
@@ -286,7 +285,8 @@ mod tests {
             let _held = listener.accept().await;
             tokio::time::sleep(Duration::from_secs(30)).await;
         });
-        let transport = ReqwestTransport::with_timeout(Duration::from_millis(200)).unwrap();
+        let transport =
+            ReqwestTransport::with_timeout("1.2.3", Duration::from_millis(200)).unwrap();
 
         let error = transport.send(get(&url)).await.unwrap_err();
 

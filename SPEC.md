@@ -134,7 +134,7 @@ YAMLの解析と生成には、Coreが依存する [Yams](https://github.com/jps
 
 ## Tech Stack
 
-- Tauri 2(シェル)/ Rust(コア)/ React + TypeScript(UI)/ macOS 13+
+- Tauri 2(シェル)/ Rust(コア)/ React + TypeScript(UI)/ macOS 14+
 - ロジックはすべてRustのコア(`crates/core`)に置く。UIはコアの `ViewState` を描画し、ユーザーの操作を `Action` としてコアへ返すだけにする。シェル(`src-tauri`)は、コアの依存(HTTP、プロセス実行、ファイル保存、通知、ログイン項目、グローバルショートカット)をOSの機能で実装し、Tauriに接続する
 - `LSUIElement` とActivationPolicyの `Accessory` でDockに出さず、メニューバーに常駐する
   - アイコンは `NSStatusItem`(左クリック=トグル、右クリック=メニュー)。ラベルはコアの `MenuBarState` をAppKitで描画する
