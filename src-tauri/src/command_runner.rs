@@ -24,7 +24,7 @@ impl CommandRunner for ProcessCommandRunner {
     async fn run(&self, executable: &str, arguments: &[&str]) -> Result<String, CommandError> {
         // 生成から終了待ちまでをブロッキングのスレッド内に閉じる(Swift版のTask.detachedと同じ)
         // 解決の完了を待つ(上限は `LoginPath` のタイムアウト)ので、最初の `gh auth token` から正しいPATHで動く
-        let path = self.path.get().await.map(str::to_owned);
+        let path = self.path.get().await;
         let executable = executable.to_owned();
         let arguments: Vec<String> = arguments
             .iter()
