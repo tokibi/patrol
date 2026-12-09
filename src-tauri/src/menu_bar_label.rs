@@ -8,6 +8,7 @@
 use std::ops::Range;
 
 use patrol_core::ids::ChannelId;
+use patrol_core::MenuBarState;
 
 #[cfg(target_os = "macos")]
 pub mod appkit;
@@ -25,27 +26,9 @@ pub const CI_WARNING_SYMBOL: &str = "exclamationmark.triangle.fill";
 /// 表示するものがない場合の既定のアイコン
 pub const FALLBACK_SYMBOL: &str = "tray";
 
-/// メニューバーに並べる1チャンネル分(アイコン+件数)。ステップ5cでコアの `BadgeSegment` に置き換える
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LabelSegment {
-    pub channel_id: ChannelId,
-    /// SFシンボルの名前
-    pub symbol: String,
-    pub count: usize,
-}
-
-/// ラベルの内容。ステップ5cでコアの `MenuBarState` に置き換える(同じ構成)
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct LabelState {
-    pub segments: Vec<LabelSegment>,
-    pub has_ci_failure: bool,
-}
-
-impl LabelState {
-    /// 警告アイコンもセグメントもない場合は、空画像だとステータスアイテムが見えなくなるため既定アイコンを出す
-    pub fn is_empty(&self) -> bool {
-        self.segments.is_empty() && !self.has_ci_failure
-    }
+/// 警告アイコンもセグメントもない場合は、空画像だとステータスアイテムが見えなくなるため既定アイコンを出す
+pub fn is_empty(state: &MenuBarState) -> bool {
+    state.segments.is_empty() && !state.has_ci_failure
 }
 
 /// チャンネルセグメントのクリック判定範囲(画像座標系のX、pt単位)
@@ -253,11 +236,11 @@ mod tests {
 
     #[test]
     fn an_empty_state_falls_back_to_the_default_icon() {
-        assert!(LabelState::default().is_empty());
-        assert!(!LabelState {
+        let state = |has_ci_failure| MenuBarState {
             segments: Vec::new(),
-            has_ci_failure: true
-        }
-        .is_empty());
+            has_ci_failure,
+        };
+        assert!(is_empty(&state(false)));
+        assert!(!is_empty(&state(true)));
     }
 }

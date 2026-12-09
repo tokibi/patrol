@@ -9,10 +9,11 @@ use objc2_app_kit::{
     NSFontWeightMedium, NSForegroundColorAttributeName, NSImage,
 };
 use objc2_foundation::{NSAttributedString, NSDictionary, NSPoint, NSRect, NSSize, NSString};
+use patrol_core::MenuBarState;
 
 use super::{
-    layout, LabelState, PartWidth, SegmentHit, CI_WARNING_SYMBOL, FALLBACK_SYMBOL, FONT_SIZE,
-    HEIGHT, SYMBOL_COUNT_SPACING,
+    is_empty, layout, PartWidth, SegmentHit, CI_WARNING_SYMBOL, FALLBACK_SYMBOL, FONT_SIZE, HEIGHT,
+    SYMBOL_COUNT_SPACING,
 };
 use crate::appkit_symbol::symbol_image;
 use crate::symbol_scheme::SymbolWeight;
@@ -44,8 +45,8 @@ struct Part {
     placed: Vec<Placed>,
 }
 
-pub fn render(state: &LabelState) -> Rendered {
-    if state.is_empty() {
+pub fn render(state: &MenuBarState) -> Rendered {
+    if is_empty(state) {
         // 初回ポーリング前(snapshotなし)やバッジ対象チャンネルが無い場合は、
         // 空画像だとステータスアイテムが見えなくなるため、既定アイコンを表示する
         let image = symbol_image(FALLBACK_SYMBOL, FONT_SIZE, SymbolWeight::Medium)
@@ -184,10 +185,11 @@ mod tests {
     use patrol_core::ids::ChannelId;
 
     use super::*;
-    use crate::menu_bar_label::{LabelSegment, PART_SPACING};
+    use crate::menu_bar_label::PART_SPACING;
+    use patrol_core::MenuBarSegment;
 
-    fn segment(id: u128, symbol: &str, count: usize) -> LabelSegment {
-        LabelSegment {
+    fn segment(id: u128, symbol: &str, count: usize) -> MenuBarSegment {
+        MenuBarSegment {
             channel_id: ChannelId::from_u128(id),
             symbol: symbol.to_owned(),
             count,
@@ -247,7 +249,7 @@ mod tests {
 
     #[test]
     fn the_label_is_an_18pt_template_image_with_a_hit_range_per_segment() {
-        let state = LabelState {
+        let state = MenuBarState {
             segments: vec![segment(1, "tray.full", 3), segment(2, "eye", 12)],
             has_ci_failure: true,
         };
@@ -269,7 +271,7 @@ mod tests {
 
     #[test]
     fn the_layout_stays_on_the_half_point_grid_like_swiftui() {
-        let rendered = render(&LabelState {
+        let rendered = render(&MenuBarState {
             segments: vec![segment(1, "tray.full", 3), segment(2, "eye", 12)],
             has_ci_failure: true,
         });
@@ -282,7 +284,7 @@ mod tests {
     #[test]
     fn a_two_digit_count_is_wider_than_a_one_digit_count() {
         let width = |count| {
-            render(&LabelState {
+            render(&MenuBarState {
                 segments: vec![segment(1, "tray.full", count)],
                 has_ci_failure: false,
             })
@@ -293,7 +295,7 @@ mod tests {
 
     #[test]
     fn the_drawing_handler_paints_the_symbols_and_the_counts() {
-        let rendered = render(&LabelState {
+        let rendered = render(&MenuBarState {
             segments: vec![segment(1, "tray.full", 3)],
             has_ci_failure: true,
         });
@@ -308,7 +310,10 @@ mod tests {
 
     #[test]
     fn an_empty_state_draws_the_fallback_symbol_without_hit_ranges() {
-        let rendered = render(&LabelState::default());
+        let rendered = render(&MenuBarState {
+            segments: Vec::new(),
+            has_ci_failure: false,
+        });
 
         assert!(rendered.hits.is_empty());
         assert!(rendered.width > 8.0);
@@ -318,11 +323,11 @@ mod tests {
 
     #[test]
     fn an_unknown_symbol_keeps_the_count_and_takes_no_width() {
-        let known = render(&LabelState {
+        let known = render(&MenuBarState {
             segments: vec![segment(1, "tray.full", 3)],
             has_ci_failure: false,
         });
-        let unknown = render(&LabelState {
+        let unknown = render(&MenuBarState {
             segments: vec![segment(1, "no.such.symbol", 3)],
             has_ci_failure: false,
         });

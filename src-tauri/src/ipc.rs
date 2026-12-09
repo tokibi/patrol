@@ -3,7 +3,8 @@
 use patrol_core::{Action, ViewState};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::CoreState;
+use crate::polling_loop::Refresher;
+use crate::{tray, CoreState};
 
 /// UIが購読するイベントの名前
 pub const STATE_EVENT: &str = "state";
@@ -18,14 +19,25 @@ pub fn dispatch(app: AppHandle, action: Action) -> Result<(), String> {
     apply(&app, action)
 }
 
-/// コアに操作を渡し、更新後の状態をUIへ流す。IPCのコマンドとデバッグ用の処理が共有する。
+/// コアに操作を渡し、更新後の状態をUIとメニューバーへ流す。IPCのコマンドとメニューバーのクリック、デバッグ用の処理が共有する。
+/// `refresh_now` なら、ポーリングのループを起こして次のtickで全ホストを取得し直させる
 pub fn apply(app: &AppHandle, action: Action) -> Result<(), String> {
-    let state = app.state::<CoreState>();
-    let view = {
-        let mut core = state.0.lock().unwrap();
-        core.dispatch(action);
-        core.view()
+    let effects = app.state::<CoreState>().0.lock().unwrap().dispatch(action);
+    if effects.refresh_now {
+        app.state::<Refresher>().request();
+    }
+    publish(app)
+}
+
+/// コアの現在の状態をUI(イベント `state`)とメニューバーのラベルへ流す。
+/// 選択の変更や取得の完了で、パネルの件数とラベルの両方が変わるため、2つは必ず一緒に更新する
+pub fn publish(app: &AppHandle) -> Result<(), String> {
+    let (view, menu_bar) = {
+        let core = app.state::<CoreState>();
+        let core = core.0.lock().unwrap();
+        (core.view(), core.menu_bar())
     };
+    tray::set_label(app, menu_bar);
     app.emit(STATE_EVENT, &view).map_err(|e| e.to_string())?;
     #[cfg(debug_assertions)]
     eprintln!(

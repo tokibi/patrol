@@ -100,7 +100,7 @@ IPC: `view_state` returns the current `ViewState` for the initial load. `dispatc
 
 ## Shell modules
 
-`src-tauri/src/` implements the core's traits against the OS. Each adapter is its own module with tests. Migration step 5b built them; step 5c wires them to the real `Core` (polling loop, stores, notifications). Until then `main.rs` marks the modules that have no caller yet with `#[allow(dead_code)]`; remove it when wiring.
+`src-tauri/src/` implements the core's traits against the OS. Each adapter is its own module with tests. Migration step 5b built them and step 5c wired them to the real `Core` (see "Wiring and the polling loop").
 
 | Module | Implements | Notes |
 | --- | --- | --- |
@@ -108,13 +108,27 @@ IPC: `view_state` returns the current `ViewState` for the initial load. `dispatc
 | `command_runner` | `CommandRunner` (`ProcessCommandRunner`) | `/usr/bin/env <executable> <args>`, so `env` resolves PATH. Exit 127 and a failed spawn mean `ExecutableNotFound`; other non-zero exits are `Failed` with trimmed stderr; stdout and stderr are drained before waiting. A GUI-launched app gets `PATH=/usr/bin:/bin:/usr/sbin:/sbin`, so `gh` in `/opt/homebrew/bin` is **not** found (same as the Swift app). Do not add PATH entries here without deciding it as a product change |
 | `file_store` | `KeyValueStore` (`FileStore`) | One file per key, `<escaped key>.json`, under `app.path().app_data_dir()` (`~/Library/Application Support/<identifier>/`). Temp file in the same directory, then rename. Keys are escaped (`%XX` for everything except `[A-Za-z0-9_-]` and non-leading `.`), so a key can never leave the directory. **Never read or write UserDefaults, and never touch the domain `com.tokibi.Patrol`**: importing the Swift app's values is a separate, explicit step |
 | `notification` | `NotificationContent` delivery (`NotificationPresenter`) | `user-notify` (UNUserNotificationCenter). `start` registers the click handler (opens the `url` of the `userInfo`) and asks for authorization; `present` shows one notification. Works only in a bundled app (no bundle id means a mock). The sound is not set: `user-notify` has no API for it |
-| `menu_bar_label`, `menu_bar_label/appkit` | (Swift `MenuBarLabel`, `statusItemClicked`) | `menu_bar_label.rs` is OS independent: `LabelState` (segments `{channel_id, symbol, count}` and `has_ci_failure`; step 5c replaces it with the core's `MenuBarState`), `layout` (6 pt between parts, hit ranges), `hit_test`, `resolve_click`. `appkit.rs` draws the template `NSImage` with a drawing handler (SF Symbols at 13 pt medium, `NSAttributedString` counts, 18 pt high). Never draw it in the webview |
-| `tray` | status item | `set_label(app, LabelState)` sets the image on the `NSStatusItem` button, then calls `tray.set_title(None)` so tray-icon's click view follows the new width. The core connection is `StatusItemCallbacks` (`selected_channel`, `on_select`, `on_refresh`); `placeholder()` only logs. Left click: select the clicked segment; if the panel is open and the channel differs only select, otherwise toggle the panel. Right click: the native menu 今すぐ同期 / Patrolを終了 |
+| `menu_bar_label`, `menu_bar_label/appkit` | (Swift `MenuBarLabel`, `statusItemClicked`) | `menu_bar_label.rs` is OS independent: it draws the core's `MenuBarState` directly (`is_empty` decides the fallback icon), `layout` (6 pt between parts, hit ranges), `hit_test`, `resolve_click`. `appkit.rs` draws the template `NSImage` with a drawing handler (SF Symbols at 13 pt medium, `NSAttributedString` counts, 18 pt high). Never draw it in the webview |
+| `tray` | status item | `set_label(app, MenuBarState)` sets the image on the `NSStatusItem` button, then calls `tray.set_title(None)` so tray-icon's click view follows the new width. The core connection is `StatusItemCallbacks` (`selected_channel`, `on_select`, `on_refresh`); `for_core(app)` connects them to the core (the selection is the `selected` channel of `Core::view`, the other two go through `ipc::apply`). Left click: select the clicked segment; if the panel is open and the channel differs only select, otherwise toggle the panel. Right click: the native menu 今すぐ同期 / Patrolを終了 |
 | `symbol_scheme`, `appkit_symbol` | custom URI scheme `patrol-symbol` | `patrol-symbol://localhost/<name>?size=13&weight=medium&scale=2` returns the system SF Symbol as a black PNG (404 for unknown names, 400 for a bad query), cached in memory, with `Access-Control-Allow-Origin: *` because `mask-image` fetches in CORS mode. **SF Symbols images are never bundled (licence)**: the UI gets every icon from this scheme. In the UI use `SymbolIcon` (`src/ui/shared/ui/symbol-icon.tsx`), which tints with `mask-image` and `currentColor`. `tauri.conf.json` has `csp: null`; if a CSP is added, allow `patrol-symbol:` in `img-src` |
 
 macOS-only code sits behind `cfg(target_os = "macos")` with a plain fallback elsewhere. objc2 crate versions match what Tauri 2.13 pulls in (objc2 0.6, objc2-app-kit 0.3, objc2-foundation 0.3).
 
-Debug builds read more environment variables (see `debug.rs`): `PATROL_DEMO_LABEL='ci;tray.full:3;eye:12'` draws a demo menu bar label, `PATROL_NOTIFY_ON_LAUNCH=<url>` posts a test notification, `PATROL_PROBE_COMMAND=gh` prints the PATH the app sees and runs `<command> --version` through `ProcessCommandRunner`.
+Debug builds read more environment variables (see `debug.rs`): `PATROL_REFRESH_ON_LAUNCH=<seconds>` dispatches `RefreshNow` that many seconds after launch, `PATROL_NOTIFY_ON_LAUNCH=<url>` posts a test notification, `PATROL_PROBE_COMMAND=gh` prints the PATH the app sees and runs `<command> --version` through `ProcessCommandRunner`.
+
+## Wiring and the polling loop
+
+`main.rs` builds everything in `setup`, where the app handle exists, and manages it: `CoreState(Mutex<Core>)` (store `FileStore::for_app`, clock `chrono::Utc::now`, ids `RandomIdGenerator` in `random_ids.rs`, uuid v4 lives in the shell only), `Refresher`, `NotificationPresenter` and the tray. `tray::build` reads the core, so `CoreState` is managed before it. Then `polling_loop::run` is spawned with `tauri::async_runtime::spawn`, and it owns the `PollingService` (`polling_service(ReqwestTransport, ProcessCommandRunner, clock)`). An empty store makes the core seed Swift's default channels and queries.
+
+One loop iteration (`src-tauri/src/polling_loop.rs`):
+
+1. If `Refresher` has a pending request, call `invalidate_schedule()`.
+2. `tick_once`: lock, `begin_tick`, unlock; `PollingService::tick` with no core lock held; lock, `finish_tick`, unlock. It returns the notifications and the log line (`polled: queries=[a/b/c] events=N` or `tick failed: <error>`, the same text as Swift), which the loop prints to stderr.
+3. `ipc::publish`: emit `state` with `view()` and set the tray label from `menu_bar()`. The two always change together, so every state change goes through it.
+4. `NotificationPresenter::present` for each notification.
+5. Sleep for `next_tick_delay()` seconds with `tokio::select!` against `Refresher`'s `Notify`.
+
+`ipc::apply(app, action)` is the one path for a user operation (IPC `dispatch`, tray clicks, debug hooks): `Core::dispatch`, then `Refresher::request()` if `Effects.refresh_now`, then `publish`. `Refresher::request` sets a flag and calls `Notify::notify_one`; the loop takes the flag after it wakes and calls `invalidate_schedule()` itself, so the `PollingService` needs no lock. A request that arrives during a tick is kept (the flag and the `Notify` permit) and the next iteration starts at once, with all hosts due.
 
 ## Core and UI rule
 

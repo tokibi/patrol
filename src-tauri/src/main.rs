@@ -4,29 +4,24 @@
 
 #[cfg(target_os = "macos")]
 mod appkit_symbol;
-// 次の4つは、ステップ5cでコアの配線(ポーリング、永続化、通知の配信)をつなぐまでの間、呼び出し元がない。
-// 配線時にこの許可を外す(外すと未使用の公開関数が警告になり、つなぎ忘れに気づける)
-#[allow(dead_code)]
 mod command_runner;
 #[cfg(debug_assertions)]
 mod debug;
-#[allow(dead_code)]
 mod file_store;
-#[allow(dead_code)]
 mod http_transport;
 mod ipc;
 mod menu_bar_label;
-#[allow(dead_code)]
 mod notification;
 mod panel;
+mod polling_loop;
+mod random_ids;
 mod symbol_scheme;
 mod tray;
 
 use std::sync::{Arc, Mutex};
 
-use patrol_core::ids::SequentialIdGenerator;
-use patrol_core::kv_store::MemoryStore;
-use patrol_core::Core;
+use patrol_core::polling::Clock;
+use patrol_core::{polling_service, Core};
 use tauri::{Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -34,8 +29,13 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 pub const PANEL: &str = "panel";
 const SHORTCUT: &str = "CommandOrControl+Alt+P";
 
-/// コアは Mutex の中に置き、IPC のコマンドとデバッグ用の処理から同じものを触る。
+/// コアは Mutex の中に置き、IPC のコマンド、メニューバー、ポーリングのループから同じものを触る。
 pub struct CoreState(pub Mutex<Core>);
+
+/// 実行時の時計。コアとポーリングは現在時刻を直接取得せず、これを受け取る
+fn system_clock() -> Clock {
+    Box::new(chrono::Utc::now)
+}
 
 fn main() {
     // WebViewのアイコンはSFシンボルを描いて返す(画像は同梱しない)
@@ -63,24 +63,39 @@ fn main() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
-            // 暫定: OSのアダプタが結線されるまでの仮の構成(メモリ上の保存先、固定の時計、連番のID)
             let core = Core::new(
-                Arc::new(MemoryStore::new()),
-                Box::new(Default::default),
-                Box::new(SequentialIdGenerator::new()),
+                Arc::new(file_store::FileStore::for_app(app.handle())?),
+                system_clock(),
+                Box::new(random_ids::RandomIdGenerator),
             );
             app.manage(CoreState(Mutex::new(core)));
             app.manage(panel::PanelState::default());
+            app.manage(polling_loop::Refresher::default());
 
-            app.manage(notification::NotificationPresenter::start(app.handle()));
+            let presenter = notification::NotificationPresenter::start(app.handle());
+            app.manage(presenter.clone());
 
-            tray::build(app, tray::StatusItemCallbacks::placeholder())?;
+            // tray::build がコアの状態を読むため、CoreState を管理した後に呼ぶ
+            tray::build(app, tray::StatusItemCallbacks::for_core(app.handle()))?;
             #[cfg(target_os = "macos")]
             panel::convert_to_nspanel(app.handle())?;
 
             if let Err(e) = app.global_shortcut().register(SHORTCUT) {
                 eprintln!("[patrol] ショートカット {SHORTCUT} を登録できない: {e}");
             }
+
+            let transport = http_transport::ReqwestTransport::new()
+                .map_err(|error| format!("HTTPクライアントを作れない: {error:?}"))?;
+            let service = polling_service(
+                Arc::new(transport),
+                Arc::new(command_runner::ProcessCommandRunner),
+                system_clock(),
+            );
+            tauri::async_runtime::spawn(polling_loop::run(
+                app.handle().clone(),
+                service,
+                presenter,
+            ));
 
             #[cfg(debug_assertions)]
             debug::run_launch_hooks(app.handle());

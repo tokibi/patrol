@@ -3230,6 +3230,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "block2",
+ "chrono",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
@@ -3245,6 +3246,7 @@ dependencies = [
  "tokio",
  "url",
  "user-notify",
+ "uuid",
 ]
 
 [[package]]

@@ -28,7 +28,16 @@ reqwest = { version = "0.13", default-features = false, features = [
   "gzip",
   "deflate",
 ] }
-tokio = { version = "1", features = ["rt", "process", "time"] }
+tokio = { version = "1", features = [
+  "rt",
+  "process",
+  "time",
+  "sync",
+  "macros",
+] }
+# 実行時の時計(Utc::now)と乱数のUUID(v4)。コアはどちらも持たず、シェルが渡す
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+uuid = { version = "1", features = ["v4"] }
 user-notify = "0.4"
 tauri-plugin-opener = "2"
 

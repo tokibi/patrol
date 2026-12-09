@@ -2,9 +2,10 @@
 //! ラベル画像の設定、左クリックの解釈、右クリックのメニュー(今すぐ同期・終了)を担う。
 //! ラベルの並べ方とクリックの解釈は `menu_bar_label`、描画は `menu_bar_label::appkit`。
 //! コアとの接続は `StatusItemCallbacks` で受け取る(配線は呼び出し側が行う)。
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 use patrol_core::ids::ChannelId;
+use patrol_core::{Action, MenuBarState};
 use tauri::{
     image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
@@ -12,14 +13,14 @@ use tauri::{
     App, AppHandle, Manager, PhysicalPosition, Rect,
 };
 
-use crate::menu_bar_label::{self, LabelState, SegmentHit};
-use crate::panel;
+use crate::menu_bar_label::{self, SegmentHit};
+use crate::{ipc, panel, CoreState};
 
 const TRAY_ID: &str = "main";
 const MENU_REFRESH: &str = "refresh";
 const MENU_QUIT: &str = "quit";
 
-/// ステータスアイテムからコアへの接続。ステップ5cで、コアへの `dispatch` と更新の要求に差し替える
+/// ステータスアイテムからコアへの接続
 pub struct StatusItemCallbacks {
     /// いま選択中のチャンネル(Swift版の `state.effectiveSelectedChannelID`)。
     /// パネルが開いた状態で別チャンネルのセグメントをクリックしたかどうかの判定に使う
@@ -31,18 +32,31 @@ pub struct StatusItemCallbacks {
 }
 
 impl StatusItemCallbacks {
-    /// コアにつなぐまでの仮の実装。選択を覚えてログに出すだけ
-    pub fn placeholder() -> Self {
-        let selected = Arc::new(Mutex::new(None));
-        let read = selected.clone();
+    /// コアにつなぐ。選択と同期はコアの操作(`SelectChannel` / `RefreshNow`)として呼び出す
+    pub fn for_core(app: &AppHandle) -> Self {
+        let reader = app.clone();
+        let selector = app.clone();
+        let refresher = app.clone();
         Self {
-            selected_channel: Box::new(move || *read.lock().unwrap()),
-            on_select: Box::new(move |channel_id| {
-                eprintln!("[patrol] メニューバー: チャンネル選択 {channel_id}");
-                *selected.lock().unwrap() = Some(channel_id);
+            selected_channel: Box::new(move || {
+                let core = reader.state::<CoreState>();
+                let view = core.0.lock().unwrap().view();
+                view.channels
+                    .iter()
+                    .find(|channel| channel.selected)
+                    .map(|channel| channel.id)
             }),
-            on_refresh: Box::new(|| eprintln!("[patrol] メニューバー: 今すぐ同期")),
+            on_select: Box::new(move |channel_id| {
+                dispatch(&selector, Action::SelectChannel { channel_id });
+            }),
+            on_refresh: Box::new(move || dispatch(&refresher, Action::RefreshNow)),
         }
+    }
+}
+
+fn dispatch(app: &AppHandle, action: Action) {
+    if let Err(error) = ipc::apply(app, action) {
+        eprintln!("[patrol] メニューバーからの操作に失敗: {error}");
     }
 }
 
@@ -96,14 +110,15 @@ pub fn build(app: &App, callbacks: StatusItemCallbacks) -> tauri::Result<()> {
             }
         })
         .build(app)?;
-    // 最初は既定のアイコン(初回ポーリング前と同じ)
-    set_label(app.handle(), LabelState::default());
+    // 保存済みのスナップショットがあれば、最初のポーリングを待たずにその件数を出す
+    let menu_bar = app.state::<CoreState>().0.lock().unwrap().menu_bar();
+    set_label(app.handle(), menu_bar);
     Ok(())
 }
 
 /// ラベルを描き直してステータスアイテムに設定する。どのスレッドからでも呼べる。
 /// macOS以外には描画がなく、起動時のアイコンのまま
-pub fn set_label(app: &AppHandle, label: LabelState) {
+pub fn set_label(app: &AppHandle, label: MenuBarState) {
     #[cfg(target_os = "macos")]
     if let Err(error) = apply_label(app, label) {
         eprintln!("[patrol] メニューバーのラベルを設定できない: {error}");
@@ -113,7 +128,7 @@ pub fn set_label(app: &AppHandle, label: LabelState) {
 }
 
 #[cfg(target_os = "macos")]
-fn apply_label(app: &AppHandle, label: LabelState) -> Result<(), String> {
+fn apply_label(app: &AppHandle, label: MenuBarState) -> Result<(), String> {
     use objc2::MainThreadMarker;
 
     let tray = app.tray_by_id(TRAY_ID).ok_or("トレイがない")?;
