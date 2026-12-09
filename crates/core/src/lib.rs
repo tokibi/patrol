@@ -8,6 +8,7 @@ mod action;
 pub mod channels;
 mod core;
 pub mod date;
+pub mod github;
 pub mod hosts;
 pub mod ids;
 pub mod kv_store;

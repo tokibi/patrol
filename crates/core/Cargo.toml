@@ -19,6 +19,8 @@ url = { version = "2", features = ["serde"] }
 # 設定ファイル(YAML)の読み書き。Swift版が使うYamsと同じlibyaml由来のパーサ・エミッタ
 libyaml-safer = "0.3"
 regex = "1"
+# GitHubFetching などの非同期traitをdynで扱うため
+async-trait = "0.1"
 
 [dev-dependencies]
 proptest = "1"
