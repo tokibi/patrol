@@ -7,6 +7,8 @@
     "src-tauri/**",
     "src/ui/shared/core/generated/**"
   ],
+  // e2e が SFシンボルを作るために呼ぶ、システムのSwiftコンパイラ
+  "ignoreBinaries": ["swiftc"],
   "entry": [
     // oxlint と oxfmt の CLI が読むため、import グラフからは辿れない
     "oxlint.config.ts",
@@ -24,14 +26,17 @@
       { "name": "ui-widgets", "autoDiscover": ["src/ui/widgets"] },
       { "name": "ui-shared", "patterns": ["src/ui/shared/**"] },
       // oxlint の JS プラグイン。アプリのコードには依存しない
-      { "name": "lint", "patterns": ["lint/**"] }
+      { "name": "lint", "patterns": ["lint/**"] },
+      // Playwright のe2e。UIの型(コアとの契約)だけを読む
+      { "name": "e2e", "patterns": ["e2e/**", "playwright.config.ts"] }
     ],
     "rules": [
       { "from": "ui-app", "allow": ["ui-pages", "ui-widgets", "ui-shared"] },
       { "from": "ui-pages", "allow": ["ui-widgets", "ui-shared"] },
       { "from": "ui-widgets", "allow": ["ui-shared"] },
       { "from": "ui-shared", "allow": [] },
-      { "from": "lint", "allow": [] }
+      { "from": "lint", "allow": [] },
+      { "from": "e2e", "allow": ["ui-shared"] }
     ],
     "coverage": {
       "requireAllFiles": true,

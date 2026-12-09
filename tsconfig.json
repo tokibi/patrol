@@ -15,8 +15,10 @@
   },
   "include": [
     "src",
+    "e2e",
     "lint",
     "vite.config.ts",
+    "playwright.config.ts",
     "oxlint.config.ts",
     "oxfmt.config.ts",
     "ignore-patterns.ts"

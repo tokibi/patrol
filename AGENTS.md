@@ -12,11 +12,60 @@ Decisions live in the Rust core. The UI only renders the core's `ViewState` and 
 | `src-tauri/` | Package `patrol`. The Tauri shell: the OS adapters for the core's traits and the glue to Tauri. Tray item and menu bar label (`tray.rs`, `menu_bar_label.rs`), the NSPanel and its placement and show/hide rules (`panel.rs`, `panel/nspanel.rs`), the global shortcut (`main.rs`), the IPC between core and UI (`ipc.rs`), and the adapters listed in "Shell modules". Holds the `Core` in managed state behind a `Mutex`. `debug.rs` is compiled only in debug builds |
 | `src/ui/shared/core/` | The only place that may import `@tauri-apps/api`. Provides `useViewState()` and `dispatch(action)`. `generated/` holds the TS types that ts-rs generates from the Rust types (committed, never edited by hand) |
 | `src/main.tsx`, `src/ui/app/` | Entry point and app shell (`app.css` loads Tailwind and the tokens) |
-| `src/ui/pages/` | One folder per screen. A page reads state with `useViewState`, sends actions with `dispatch`, and composes widgets |
-| `src/ui/widgets/` | One folder per screen region. Takes props, does not talk to the core |
+| `src/ui/pages/` | One folder per screen. A page reads state with `useViewState`, sends actions with `dispatch`, and composes widgets. Today only `panel/` (see "UI structure") |
+| `src/ui/widgets/` | One folder per screen region: `sidebar/`, `feed/`, `activity/`, `pane-resize/`. Takes props, does not talk to the core |
 | `src/ui/shared/` | Code used by any page or widget. `ui/theme.css` holds the role tokens (font size, radius, shadow, colors) |
+| `e2e/`, `playwright.config.ts` | Playwright (WebKit) tests of the panel UI, see "E2E tests" |
+| `crates/core/examples/e2e_view_state.rs` | Loads a fixture into a `MemoryStore`, applies actions and prints the `ViewState` as JSON. The e2e tests build every screen state with it |
 | `lint/` | oxlint JS plugin that rejects raw font sizes, radii and shadows |
 | `scripts/bindings.sh`, `scripts/check-bindings.sh` | Generate the TS types, and check that the committed ones are current |
+
+## UI structure
+
+The panel is one page. It renders `ViewState` and sends `Action` through `dispatch`; every interaction goes to the core (selection, jumps, collapsing, checks, activity tab, archive, pane drags, drag and drop with semantic drop targets, refresh). The only UI-side state is transient: the pointer position of a drag in progress and the hover.
+
+```
+app/app.tsx
+  pages/panel/panel-page.tsx      Panel: the layout (pane widths come from layout.panelWidth), the dispatch of every callback.
+  |                               settings-placeholder.tsx and dialog-placeholder.tsx stand in for phase 7.
+  +- widgets/sidebar/             Sidebar: nav rows, the status card (the banner for authError / rateLimited / networkError),
+  |                               channel and query rows. use-reorder.ts reads pointer positions, reorder.ts and drop-target.ts
+  |                               turn them into the semantic drop targets (unit tested)
+  +- widgets/feed/                Feed: header, query groups, pull request and issue rows, check summary and list, reviewers,
+  |                               labels. Scrolls to the core's jump target, then reports it handled
+  +- widgets/activity/            Activity: tabs, archive, day groups and event rows
+  +- widgets/pane-resize/         PaneResizeHandle: pointer capture, screenX delta, one report per frame
+  shared/ui/                      Primitives and the rendering rules of the Swift app (below)
+  shared/core/                    useViewState, dispatch, openUrl (the only importer of @tauri-apps/api), generated/ types
+```
+
+Widgets take props only, so they do not import `dispatch`; the page maps their callbacks to actions. A widget that must be clickable as a whole puts an `absolute inset-0` button behind its content and lifts the real links and buttons above it with `relative` (a button cannot contain a button or a link). `SymbolIcon` is `pointer-events-none` so the icons never swallow that click.
+
+### Rendering rules ported from the spike (`spike/tauri/README.md`, "画面の再現")
+
+| Rule | Where |
+| --- | --- |
+| Colors are NSColor values measured in light and dark, as CSS variables (`--ink`, `--panel`, `--chrome`, ...) | `shared/ui/theme.css` |
+| Line heights 12 to 15, 13 to 16, 14 to 17 | the `text-meta` / `text-body` / `text-title` roles |
+| Native scrollbars hidden; an overlay thumb is drawn | `scroll-area.tsx` |
+| Two-line titles break like Core Text (`pushOut`), by measuring in the DOM | `typography.ts`, `title-link.tsx` |
+| Check names truncate in the middle, measured in the DOM | `typography.ts`, `middle-truncated.tsx` |
+| Text widths snap to device pixels (`data-snap`, applied by `useSnappedText`) | `typography.ts`, `use-typography.ts` |
+| `text-spacing-trim: normal; text-autospace: no-autospace` on the body, `text-autospace: normal` only on two-line titles; no focus ring | `app/app.css`, `title-link.tsx` |
+| Relative times use Apple's formatting, recomputed on a 15 s timer (the core carries no clock for the UI) | `format.ts` (`relativeTime`, fitted to 570 Apple samples in `relative-time.samples.tsv`), `use-now.ts` |
+| SF Symbols come from `patrol-symbol://`; the PNG is the symbol's natural box times the scale, so the span takes that box | `symbol-icon.tsx` |
+
+`TitleLink` and `MiddleTruncated` have no React children: a layout effect writes their text, because the passes above mutate the DOM text and must not fight React's reconciliation. `observeResize` (`shared/ui/resize.ts`) re-runs them when the width changes.
+
+## E2E tests
+
+`pnpm e2e` runs Playwright with WebKit against `vite --mode e2e`. There is no shell: `shared/core/bridge.ts` branches on `import.meta.env.MODE === "e2e"` to `e2e-bridge.ts`, which exposes `window.__patrolE2e` (`setViewState`, the recorded `dispatched` actions and `opened` URLs). Vite removes the branch in the production build; check with `grep -r __patrolE2e dist-web` after `pnpm build`.
+
+- **States come from the real core.** `e2e/core-state.ts` runs the `e2e_view_state` example (a fixture plus a list of `Action`s) and the test injects the JSON. The UI has no state-building code of its own.
+- **Time is fixed** with `page.clock`, the time zone is `Asia/Tokyo`, and the color scheme is set per test with `emulateMedia`.
+- **SF Symbols** are rendered locally by `e2e/scripts/render-symbol.swift` and served by `e2e/symbols.ts` at `/__symbols/`, cached in the git-ignored `e2e/.cache/` (the licence forbids committing them). macOS only.
+- Assertions are on observable behavior: what the panel shows and which actions it sends.
+- Install the browser once with `pnpm exec playwright install webkit`.
 
 ## Core modules
 
@@ -239,7 +288,9 @@ All verification steps are defined in `package.json` scripts. Git hooks and CI o
 | --- | --- | --- |
 | commit | `.githooks/pre-commit` | `pnpm verify` |
 | CI | `.github/workflows/ci.yml` (manual only, because of the Actions billing limit) | `pnpm verify` |
-| before push | run by agent | `pnpm mutate` |
+| before push | run by agent | `pnpm e2e` | Playwright (WebKit) tests of the panel against the real core's `ViewState`. Not part of `verify` (it needs the WebKit browser and macOS for the SF Symbols) | `playwright.config.ts`, `e2e/` |
+| `pnpm mutate` |
+| before push | run by agent | `pnpm e2e` |
 
 Do not bypass the pre-commit hook with `--no-verify`.
 

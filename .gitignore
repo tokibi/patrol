@@ -22,3 +22,8 @@ mutants.out/
 mutants.out.old/
 # サブエージェントの作業用worktree(入れ子の設定ファイルをリンタが拾うため、作業後は削除する)
 .claude/worktrees/
+
+# e2e (Playwright)。SFシンボルの画像(ライセンス)と、実行の出力
+/e2e/.cache/
+/test-results/
+/playwright-report/

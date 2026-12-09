@@ -60,7 +60,11 @@ export const SymbolIcon = ({
   return (
     <span
       aria-hidden="true"
-      className={cx("inline-block shrink-0 bg-current", className)}
+      className={cx(
+        // マスクが重なり順の新しい層を作るため、行全体を覆うボタンの手前に出る。クリックはボタンへ通す
+        "pointer-events-none inline-block shrink-0 bg-current",
+        className
+      )}
       style={{
         maskImage: `url(${url})`,
         maskPosition: "center",

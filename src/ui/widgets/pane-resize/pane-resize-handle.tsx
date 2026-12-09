@@ -7,6 +7,8 @@ interface PaneResizeHandleProps {
   onDrag: (dx: number) => void;
   /** ドラッグが終わった。幅はこの時点で永続化される */
   onEnd: () => void;
+  /** ハンドルの名前。e2eが要素を見つけるための目印 */
+  name: string;
   className?: string;
 }
 
@@ -18,6 +20,7 @@ interface PaneResizeHandleProps {
 export const PaneResizeHandle = ({
   onDrag,
   onEnd,
+  name,
   className,
 }: PaneResizeHandleProps) => {
   const start = useRef<number | null>(null);
@@ -44,6 +47,7 @@ export const PaneResizeHandle = ({
   return (
     <div
       className={cx("cursor-ew-resize touch-none", className)}
+      data-pane-handle={name}
       onPointerCancel={end}
       onPointerDown={(event) => {
         if (event.button !== 0) {

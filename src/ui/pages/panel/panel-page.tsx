@@ -12,6 +12,7 @@ import { SettingsPlaceholder } from "./settings-placeholder";
 
 /** ペインの境界のハンドルが、コアに渡す2つの操作 */
 const paneDrag = (handle: PaneHandle) => ({
+  name: handle,
   onDrag: (dx: number) => dispatch({ type: "dragPane", handle, dx }),
   onEnd: () => dispatch({ type: "endPaneDrag" }),
 });
