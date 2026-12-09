@@ -30,9 +30,14 @@ The Swift `Core/Sources/Core/` files are being ported one by one into `crates/co
 | `hosts` | `Hosts.swift` | `GitHubHost`, `HostStore`, and `GitHubEndpoint` (defined in `GitHubClient.swift` in Swift, here because `GitHubHost::endpoint` returns it) |
 | `query_form` | `QueryForm.swift` | `QueryForm`: form model and its search string |
 | `settings_file` | `SettingsFile.swift` | YAML settings file `export` / `decode`. `settings_file/yaml.rs` ports the Yams composer, resolver and constructor on top of `libyaml-safer` so the output is byte-identical to the Swift app's and errors point to the same line |
-| `ids` | (Swift `UUID`) | `QueryId`, `ChannelId`, `HostId` newtypes, and `IdGenerator` |
+| `ids` | (Swift `UUID`) | `QueryId`, `ChannelId`, `HostId`, `TimelineEventId` newtypes, and `IdGenerator` |
 | `date` | (Swift `Date` coding) | serde adapter for persisted dates |
 | `kv_store` | (Swift `UserDefaults`) | `KeyValueStore` and the in-memory `MemoryStore` |
+| `polling` | `Polling/SnapshotDiff.swift`, `SnapshotStore.swift`, `PollingService.swift` | `polling::snapshot_diff` (`Event`, `events`), `polling::snapshot_store` (`SnapshotStore`, key `snapshot.v1`), `polling::service` (`PollingService`, `TickOutcome`, `TickError`, the `TokenRefresher` trait, `ClientFactory`, `Clock`). `PollingService` is a plain struct with `&mut self` methods (`tick`, `next_tick_delay`, `invalidate_schedule`); the shell serializes access. It depends only on `GitHubFetching`; hosts are fetched concurrently with `futures::future::join_all` (no async runtime in the core) |
+| `timeline` | `Timeline.swift` | `TimelineEvent` (`make` takes the id as an argument), `TimelineEntry`, `TimelineStore` (key `timeline.v1`, newest first, `MAX_EVENTS` = 200) |
+| `notifier` | `Notifier.swift` | `contents(events, channels)` → `NotificationContent` (channel toggles, de-duplication per channel, item and kind) |
+| `app_state` | `AppState.swift` | `AppState` (plain struct, not yet turned into `ViewState`), `AppStatus`, `BadgeSegment`. Persists `selectedChannelID` and `collapsedSections` through `KeyValueStore` |
+| `collections` | (Swift `Dictionary(uniquingKeysWith:)`) | `first_by_key` |
 
 Rules for ported modules:
 
@@ -40,7 +45,8 @@ Rules for ported modules:
 - **Persisted JSON keeps the Swift `Codable` keys and shapes** (`{type, value}` for `WorkItem`, `hostID`, `avatarURL`, ...), including the defaults for missing keys in the custom `init(from:)`. `nil` optionals are omitted, as Swift does.
 - **Dates** use `#[serde(with = "crate::date")]`: written as ISO 8601, read as ISO 8601 or as the Swift reference-date `Double` (seconds since 2001-01-01).
 - **IDs** are newtypes over `Uuid`, parsed in either case (hyphenated form only, like `UUID(uuidString:)`) and written in uppercase.
-- **Time and randomness are injected.** `settings_file::decode` takes an `IdGenerator` where Swift called `UUID()`.
+- **Time and randomness are injected.** `settings_file::decode` takes an `IdGenerator` where Swift called `UUID()`; `TimelineEvent::make` takes the event id; `PollingService` takes a `Clock` (`Box<dyn Fn() -> DateTime<Utc>>`) where Swift injected `now`.
+- **`KeyValueStore` cannot delete a key.** Where Swift removed a `UserDefaults` key (`SnapshotStore::clear`, an unset `selectedChannelID`), the core writes the JSON text `null`, and reading treats `null` like a missing key.
 - Do not use `serde_yaml`-style typed parsing for the settings file. Swift's reading rules (YAML 1.1 booleans, quoting, line numbers in errors) come from Yams/libyaml, so keep them on the libyaml port.
 
 ### Swift test parity

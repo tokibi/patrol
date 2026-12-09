@@ -2,3 +2,5 @@
 # 書式: SwiftFile.swift testName — 理由
 # ModelsTests / ChannelsTests / QueriesTests / HostsTests / QueryFormTests / SettingsFileTests は、
 # UserDefaultsの仕組みに依存するテストも `KeyValueStore`(MemoryStore)に置き換えて移植したため、スキップはない。
+# SnapshotDiffTests / SnapshotStoreTests / PollingServiceTests / TimelineTests / NotifierTests / AppStateTests も、
+# UserDefaultsとObservationに依存する部分を `KeyValueStore` と素の構造体に置き換えて移植したため、スキップはない。

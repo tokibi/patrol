@@ -130,6 +130,10 @@ uuid_id!(
     /// `GitHubHost` のID
     HostId
 );
+uuid_id!(
+    /// `TimelineEvent` のID
+    TimelineEventId
+);
 
 #[cfg(test)]
 mod tests {

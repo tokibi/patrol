@@ -44,6 +44,30 @@ pub fn from_reference_seconds(seconds: f64) -> Option<DateTime<Utc>> {
     DateTime::from_timestamp(REFERENCE_DATE_UNIX_SECONDS + whole as i64, nanos as u32)
 }
 
+/// `Option<DateTime<Utc>>` 用。`#[serde(with = "crate::date::option")]` と、
+/// 書き出しを省く `skip_serializing_if = "Option::is_none"`、読み込みの欠落を許す `default` を併用する
+pub mod option {
+    use chrono::{DateTime, Utc};
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    /// `with = "crate::date"` を通す値の包み
+    #[derive(Serialize, Deserialize)]
+    struct Wrapped(#[serde(with = "super")] DateTime<Utc>);
+
+    pub fn serialize<S: Serializer>(
+        date: &Option<DateTime<Utc>>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        date.map(Wrapped).serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<DateTime<Utc>>, D::Error> {
+        Ok(Option::<Wrapped>::deserialize(deserializer)?.map(|Wrapped(date)| date))
+    }
+}
+
 struct DateVisitor;
 
 impl Visitor<'_> for DateVisitor {

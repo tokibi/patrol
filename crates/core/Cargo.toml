@@ -21,6 +21,13 @@ libyaml-safer = "0.3"
 regex = "1"
 # GitHubFetching などの非同期traitをdynで扱うため
 async-trait = "0.1"
+# ホスト別の取得を並列に待つ(join_all)。非同期ランタイム(tokio)にはコアが依存しない
+futures = { version = "0.3", default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
 proptest = "1"
+# テストの非同期処理を同期的に実行する(block_on)
+futures = { version = "0.3", default-features = false, features = [
+  "alloc",
+  "executor",
+] }
