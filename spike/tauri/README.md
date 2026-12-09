@@ -39,7 +39,7 @@ macOSでは `.app` から起動しないと `user-notify` が無効になり、W
 GitHub Actionsの `Spike (Tauri)` ワークフローは、macOSとWindowsでビルドし、自動の動作確認（`PATROL_SPIKE_SELFTEST=1`）を実行します。
 成果物として、ログ、スクリーンショット、ビルドしたアプリ（macOSは `.app` のzip、Windowsはインストーラー）をアップロードします。
 
-## 結果（2026-12-09、GitHub Actionsのランナーで確認）
+## 結果（2026-12-09、GitHub Actionsのランナーと手元のMacで確認）
 
 | 項目 | macOS | Windows |
 |---|---|---|
@@ -52,8 +52,13 @@ GitHub Actionsの `Spike (Tauri)` ワークフローは、macOSとWindowsでビ�
 | フルスクリーンアプリの上に表示 | 通常ウィンドウ方式は✕、NSPanel方式は○ | 対象外 |
 | アプリをアクティブにせずにキー入力を受け取る | NSPanel方式で○ | 未確認 |
 | `gh` の検出 | ○ | ○ |
-| 通知の表示とクリック | 未確認（ランナーが通知を許可しない） | 未確認（ランナーの通知が無効） |
-| トレイのクリックで開閉 | 未確認（CIではクリックできない） | 未確認 |
+| 通知の表示とクリック | B（user-notify）は○。Aは✕（下記） | 未確認（ランナーの通知が無効） |
+| トレイのクリックで開閉 | ○（開いた状態でのクリックは閉じたままになる） | 未確認 |
+
+macOSの通知とトレイのクリックは、手元のMac（macOS 27.2）で確認しました。
+
+- Aの通知は、macOSが毎回拒否した（`You can't mix modern clients with legacy clients`）。Aは古いAPI（NSUserNotificationCenter）を使い、同じアプリでBが新しいAPI（UNUserNotificationCenter）を使っているため。プラグインは拒否されても送信成功を返す。
+- Bの通知は、集中モード中はバナーが出ず、通知センターに入るだけだった。集中モードをオフにするとバナーが出て、クリックでURLが開いた。
 
 Linux（Xvfb）でも、表示位置、ショートカット、フォーカス喪失で閉じる動作、通知の表示を確認しました。
 Linuxで見つかった次の2点は修正済みです。
