@@ -2,6 +2,7 @@
 #[cfg(target_os = "macos")]
 mod nspanel;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -16,6 +17,8 @@ const BLUR_CLICK_GRACE: Duration = Duration::from_millis(400);
 #[derive(Default)]
 pub struct PanelState {
     blur_hidden_at: Mutex<Option<Instant>>,
+    /// `run_modal` の入れ子の深さ。0より大きい間はフォーカスを失ってもパネルを閉じない
+    modal_depth: AtomicUsize,
 }
 
 #[cfg(target_os = "macos")]
@@ -77,11 +80,39 @@ pub fn toggle(app: &AppHandle, source: &str) {
 }
 
 pub fn on_blur(app: &AppHandle) {
+    if app.state::<PanelState>().modal_depth.load(Ordering::SeqCst) > 0 {
+        eprintln!("[patrol] モーダルの表示中なのでフォーカス喪失でも閉じない");
+        return;
+    }
     if !is_visible(app) {
         return;
     }
     *app.state::<PanelState>().blur_hidden_at.lock().unwrap() = Some(Instant::now());
     hide(app, "focus lost");
+}
+
+/// ファイル選択パネルのように、キーを奪うモーダルを表示している間、パネルを開いたままにする。
+/// モーダルがキーを取ると `on_blur` が呼ばれ、操作の途中でパネルが閉じてしまうため。
+/// アプリは非アクティブのことがあり、モーダルを前面に出すために先に有効化する。
+/// モーダルが閉じたら、パネルが開いていればキーを戻す(Swift版の `runModal`)。メインスレッドで呼ぶ
+pub fn run_modal<T>(app: &AppHandle, body: impl FnOnce() -> T) -> T {
+    struct Depth<'a>(&'a AppHandle);
+    impl Drop for Depth<'_> {
+        fn drop(&mut self) {
+            let depth = self.0.state::<PanelState>();
+            if depth.modal_depth.fetch_sub(1, Ordering::SeqCst) == 1 && is_visible(self.0) {
+                #[cfg(target_os = "macos")]
+                nspanel::make_key(self.0);
+            }
+        }
+    }
+    app.state::<PanelState>()
+        .modal_depth
+        .fetch_add(1, Ordering::SeqCst);
+    let _depth = Depth(app);
+    #[cfg(target_os = "macos")]
+    nspanel::activate_app();
+    body()
 }
 
 /// マウスのあるディスプレイの中央に、上端を表示領域の1/4の高さで置く。座標は仮想デスクトップの物理ピクセル。

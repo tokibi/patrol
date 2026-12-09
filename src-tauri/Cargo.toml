@@ -16,6 +16,8 @@ tauri = { version = "~2.13", features = [
 ] }
 tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
+# デバッグ用の操作ファイル(debug.rs)の読み取り
+serde_json = "1"
 # コアのtraitを実装するアダプタの依存。ステップ5bで追加
 async-trait = "0.1"
 url = "2"
@@ -68,7 +70,25 @@ objc2-app-kit = { version = "0.3.2", features = [
   "NSAttributedString",
   "NSParagraphStyle",
   "NSText",
+  "NSApplication",
+  "NSRunningApplication",
+  "NSPanel",
+  "NSOpenPanel",
+  "NSSavePanel",
   "objc2-core-foundation",
+  "objc2-uniform-type-identifiers",
+] }
+# ログイン項目(SMAppService.mainApp)。設定ファイルのダイアログの種類指定(UTType)。バージョンはobjc2-app-kitに合わせる
+objc2-service-management = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "SMAppService",
+  "objc2",
+  "objc2-foundation",
+] }
+objc2-uniform-type-identifiers = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "UTType",
+  "UTAdditions",
 ] }
 # UserDefaults(CFPreferences)の読み取り。Swift版のデータの取り込みに使う。バージョンはobjc2-app-kitが引くものに合わせる
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
@@ -90,5 +110,7 @@ objc2-foundation = { version = "0.3.2", features = [
   "NSAttributedString",
   "NSArray",
   "NSValue",
+  "NSURL",
+  "NSError",
   "block2",
 ] }

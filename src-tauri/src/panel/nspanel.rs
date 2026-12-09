@@ -63,3 +63,23 @@ pub fn hide(app: &AppHandle) {
         p.hide();
     }
 }
+
+/// モーダルを前面に出すため、アプリを有効化する(パネルは非アクティブ化パネルなので、アプリは非アクティブのことがある)
+pub fn activate_app() {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::NSApplication;
+
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    // macOS 14未満にも有効化の要求がある方を使う
+    #[allow(deprecated)]
+    NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
+}
+
+/// パネルへキーを戻す
+pub fn make_key(app: &AppHandle) {
+    if let Ok(p) = app.get_webview_panel(PANEL) {
+        p.make_key_and_order_front();
+    }
+}

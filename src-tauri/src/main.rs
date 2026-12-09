@@ -10,12 +10,15 @@ mod debug;
 mod file_store;
 mod http_transport;
 mod ipc;
+mod login_item;
 mod login_path;
 mod menu_bar_label;
 mod notification;
 mod panel;
 mod polling_loop;
 mod random_ids;
+mod settings_dialog;
+mod shortcut;
 #[cfg(target_os = "macos")]
 mod swift_preferences;
 mod symbol_scheme;
@@ -26,11 +29,10 @@ use std::sync::{Arc, Mutex};
 use patrol_core::polling::Clock;
 use patrol_core::{polling_service, Core};
 use tauri::{Manager, WindowEvent};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::ShortcutState;
 
 /// パネルのウィンドウのラベル(tauri.conf.json と対応する)
 pub const PANEL: &str = "panel";
-const SHORTCUT: &str = "CommandOrControl+Alt+P";
 
 /// コアは Mutex の中に置き、IPC のコマンド、メニューバー、ポーリングのループから同じものを触る。
 pub struct CoreState(pub Mutex<Core>);
@@ -59,8 +61,9 @@ fn main() {
         })
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _shortcut, event| {
+                .with_handler(|app, shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
+                        eprintln!("[patrol] ショートカットが押された: {shortcut}");
                         panel::toggle(app, "shortcut");
                     }
                 })
@@ -99,12 +102,10 @@ fn main() {
             #[cfg(target_os = "macos")]
             panel::convert_to_nspanel(app.handle())?;
 
-            // 起動時の処理(保存済みショートカットの登録)。いまは未対応のため記録だけ残す
+            // 保存済みの値ではなく、OSのログイン項目の実際の状態を設定に出す
+            ipc::sync_launch_at_login(app.handle());
+            // 起動時の処理(保存済みショートカットの登録)。ショートカットはコアが値を持つときだけ登録する
             ipc::run_effects(app.handle(), startup_effects);
-
-            if let Err(e) = app.global_shortcut().register(SHORTCUT) {
-                eprintln!("[patrol] ショートカット {SHORTCUT} を登録できない: {e}");
-            }
 
             // ログインシェルのPATHを裏で解決する。`gh` を起動するランナーが完了を待つので、最初のtickも正しいPATHで動く
             let login_path = Arc::new(login_path::LoginPath::from_env());
