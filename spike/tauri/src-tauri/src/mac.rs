@@ -1,0 +1,59 @@
+//! Variant B on macOS: turn the panel window into a nonactivating NSPanel, the way Patrol's
+//! CenteredPanelController does it in AppKit (all Spaces, above full-screen apps, key focus
+//! without activating the app).
+use tauri::{AppHandle, Manager};
+use tauri_nspanel::{tauri_panel, CollectionBehavior, ManagerExt, PanelLevel, StyleMask, WebviewWindowExt};
+
+use crate::PANEL;
+
+tauri_panel! {
+    panel!(PatrolPanel {
+        config: {
+            can_become_key_window: true,
+            is_floating_panel: true
+        }
+    })
+
+    panel_event!(PatrolPanelEvents {
+        window_did_resign_key(notification: &NSNotification) -> ()
+    })
+}
+
+pub fn convert(app: &AppHandle) -> tauri::Result<()> {
+    let window = app.get_webview_window(PANEL).expect("panel window");
+    let panel = window.to_panel::<PatrolPanel>()?;
+    panel.set_level(PanelLevel::Floating.value());
+    panel.set_collection_behavior(
+        CollectionBehavior::new()
+            .can_join_all_spaces()
+            .full_screen_auxiliary()
+            .into(),
+    );
+    if let Err(e) = panel.add_style_mask(StyleMask::empty().nonactivating_panel().into()) {
+        crate::log(app, format!("nonactivating style mask rejected: {e:?}"));
+    }
+    let handler = PatrolPanelEvents::new();
+    let h = app.clone();
+    handler.window_did_resign_key(move |_| {
+        let h2 = h.clone();
+        let _ = h.run_on_main_thread(move || crate::on_blur(&h2));
+    });
+    panel.set_event_handler(Some(handler.as_ref()));
+    Ok(())
+}
+
+pub fn is_visible(app: &AppHandle) -> bool {
+    app.get_webview_panel(PANEL).map(|p| p.is_visible()).unwrap_or(false)
+}
+
+pub fn show(app: &AppHandle) {
+    if let Ok(p) = app.get_webview_panel(PANEL) {
+        p.show_and_make_key();
+    }
+}
+
+pub fn hide(app: &AppHandle) {
+    if let Ok(p) = app.get_webview_panel(PANEL) {
+        p.hide();
+    }
+}

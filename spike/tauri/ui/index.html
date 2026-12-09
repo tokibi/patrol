@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <title>Patrol Spike</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="panel">
+    <aside class="sidebar">
+      <div class="bar"><span class="heading">クエリ</span></div>
+      <div class="channel selected">
+        <span class="chev">▾</span><span class="ch-icon">◆</span><span class="ch-name">デフォルト</span>
+      </div>
+      <div class="query"><span>レビュー依頼</span><span class="count">3</span></div>
+      <div class="channel">
+        <span class="chev">▾</span><span class="ch-icon">●</span><span class="ch-name">通知なし</span>
+      </div>
+      <div class="query dim"><span>自分のPR</span><span class="count">5</span></div>
+      <div class="query dim"><span>アサインissue</span><span class="count">7</span></div>
+      <div class="spacer"></div>
+      <div class="nav">設定</div>
+    </aside>
+
+    <main class="feed">
+      <div class="bar">
+        <span class="ch-icon">◆</span><span class="title">デフォルト</span>
+        <span class="annotation">1クエリ · 3件</span>
+      </div>
+      <div class="scroll">
+        <div class="group-heading"><span>レビュー依頼</span><span class="annotation strong">3</span><span class="critical strong">×1</span><span class="rule"></span></div>
+        <a class="row" data-url="https://github.com/tokibi/patrol">
+          <span class="glyph critical">✕</span>
+          <div class="row-text">
+            <div class="row-title">ポーリング間隔をホストごとに設定できるようにする（GHESのレート制限対策）</div>
+            <div class="annotation">tokibi/patrol #128 · 3時間前 · <span class="caution">要修正</span></div>
+          </div>
+        </a>
+        <a class="row" data-url="https://github.com/tokibi/patrol">
+          <span class="glyph">◌</span>
+          <div class="row-text">
+            <div class="row-title">チャンネル削除時に所属クエリの移動先を必須にする</div>
+            <div class="annotation">tokibi/patrol #131 · 昨日 · 承認済み</div>
+          </div>
+        </a>
+        <a class="row" data-url="https://github.com/tokibi/patrol">
+          <span class="glyph">✓</span>
+          <div class="row-text">
+            <div class="row-title">設定をYAMLで書き出し・読み込みできるようにする</div>
+            <div class="annotation">tokibi/patrol #133 · 2日前</div>
+          </div>
+        </a>
+      </div>
+    </main>
+
+    <section class="lab">
+      <div class="bar"><span class="heading">スパイク検証</span><span class="annotation" id="platform"></span></div>
+      <div class="scroll">
+        <fieldset>
+          <legend>グローバルショートカット</legend>
+          <div class="line">
+            <input id="shortcut" value="CommandOrControl+Alt+P" spellcheck="false" />
+            <button id="shortcut-set">登録</button>
+          </div>
+          <div class="annotation" id="shortcut-status"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>通知（クリックでURLを開く）</legend>
+          <div class="line"><input id="notify-url" value="https://github.com/tokibi/patrol" spellcheck="false" /></div>
+          <div class="line">
+            <button data-notify="plugin">A: 公式プラグイン</button>
+            <button data-notify="user-notify">B: user-notify</button>
+          </div>
+          <div class="annotation">A = tauri-plugin-notification（notify-rust）、B = user-notify（macOSはUNUserNotificationCenter）</div>
+        </fieldset>
+
+        <fieldset>
+          <legend>メニューバー・トレイの件数</legend>
+          <div class="line">
+            <label>◆ <input type="number" id="count-a" value="3" min="0" /></label>
+            <label>● <input type="number" id="count-b" value="12" min="0" /></label>
+          </div>
+          <div class="line">
+            <label><input type="radio" name="count-style" value="title" checked /> 文字（タイトル）</label>
+            <label><input type="radio" name="count-style" value="badge" /> アイコンにバッジ</label>
+            <button id="counts-set">反映</button>
+          </div>
+          <div class="annotation" id="counts-status"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>gh auth token</legend>
+          <div class="line">
+            <input id="gh-host" value="github.com" spellcheck="false" />
+            <button id="gh-run">取得</button>
+          </div>
+          <div class="annotation" id="gh-status"></div>
+        </fieldset>
+
+        <fieldset id="mac-only" hidden>
+          <legend>macOS パネル方式（再起動）</legend>
+          <div class="line">
+            <label><input type="radio" name="mac-panel" value="window" /> 通常ウィンドウ</label>
+            <label><input type="radio" name="mac-panel" value="nspanel" /> NSPanel</label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>配置</legend>
+          <div class="annotation mono" id="placement">（まだ開いていません）</div>
+        </fieldset>
+
+        <fieldset>
+          <legend>ログ</legend>
+          <ol class="log mono" id="log"></ol>
+        </fieldset>
+      </div>
+    </section>
+  </div>
+  <script src="main.js"></script>
+</body>
+</html>
