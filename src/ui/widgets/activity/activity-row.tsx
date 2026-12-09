@@ -1,75 +1,81 @@
 import type { ActivityRow as ActivityRowView } from "../../shared/core";
+import { cx } from "../../shared/ui/cx";
 import { firstLine, relativeTime } from "../../shared/ui/format";
-import { HoverRow } from "../../shared/ui/hover-row";
 import { LinkText } from "../../shared/ui/link-text";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
 import { TitleLink } from "../../shared/ui/title-link";
 import { useNow } from "../../shared/ui/use-now";
-import { detailText, EVENT_KIND, lineMetrics } from "./event-kind";
+import { detailText, EVENT_KIND } from "./event-kind";
 
 /**
- * アクティビティ行。イベント1件で、1行目に記号・種別ラベル・補足・相対時刻、その下にタイトル・コメントの抜粋・リポジトリ#番号を並べる。
- * タイトルとリポジトリ#番号のクリックで、該当のPR・issueをブラウザで開く。クエリ名は出さない
+ * アクティビティ行。左の20pxアイコンノードと右の3層構造で、
+ * 「何が起きたか(イベント種別・実行者・時刻)」「どのPRか(タイトル・repo#番号)」「コメント本文」を明確に分ける
  */
 export const ActivityRow = ({ row }: { row: ActivityRowView }) => {
   const now = useNow();
   const style = EVENT_KIND[row.kind];
-  const { textTop, height } = lineMetrics(row.kind);
   const detail = detailText(row.detail);
   const repoLabel =
     row.number === null ? row.repository : `${row.repository}#${row.number}`;
+
   return (
-    <HoverRow>
-      <div className="flex flex-col gap-[3px]">
-        <div className="flex items-start gap-2.5" style={{ height }}>
-          <span
-            className={`flex w-[18px] shrink-0 justify-center pt-px ${style.tone}`}
-          >
-            <SymbolIcon name={style.symbol} size={14} />
-          </span>
-          <span
-            className="flex min-w-0 items-baseline gap-1.5"
-            style={{ marginTop: textTop }}
-          >
+    <div className="group/row rounded-row hover:bg-hover relative -mx-1.5 flex items-start gap-2.5 px-1.5 py-2 transition-colors duration-150">
+      {/* タイムライン上のアイコンノード */}
+      <span
+        className={cx(
+          "relative z-[1] mt-px flex size-5 shrink-0 items-center justify-center rounded-full",
+          style.nodeBg,
+          style.tone
+        )}
+      >
+        <SymbolIcon name={style.symbol} size={10} weight="semibold" />
+      </span>
+
+      {/* 1) イベント種別＋補足＋時刻 / 2) PRタイトル＋repo#番号 / 3) コメント引用枠 */}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <div className="flex min-w-0 items-baseline gap-1.5">
             <span
-              className="text-meta text-ink-secondary font-medium whitespace-nowrap"
+              className={cx(
+                "text-micro shrink-0 font-semibold whitespace-nowrap",
+                style.tone
+              )}
               data-snap
             >
               {style.label}
             </span>
             {detail && (
-              <span className="text-meta text-ink-tertiary min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+              <span className="text-micro text-ink-secondary min-w-0 truncate font-medium tabular-nums">
                 {detail}
               </span>
             )}
-          </span>
-          <span className="min-w-1.5 flex-1" />
+          </div>
           <span
-            className="text-meta text-ink-tertiary shrink-0 whitespace-nowrap"
+            className="text-micro text-ink-tertiary shrink-0 whitespace-nowrap tabular-nums"
             data-snap
-            style={{ marginTop: textTop }}
           >
             {relativeTime(Date.parse(row.occurredAt), now)}
           </span>
         </div>
-        {/* 1行目のテキストと縦に揃えるため、記号の列と間隔のぶん右へ寄せる */}
-        <div className="flex flex-col gap-[3px] pl-7">
+
+        <div className="mt-1">
           <TitleLink text={row.title} url={row.url} />
-          {row.commentExcerpt && (
-            <div className="text-meta text-ink-tertiary overflow-hidden text-ellipsis whitespace-nowrap">
-              {`${row.commentAuthor ? `${row.commentAuthor}: ` : ""}${firstLine(row.commentExcerpt)}`}
-            </div>
-          )}
-          <div className="flex">
-            <LinkText
-              className="text-meta text-ink-secondary whitespace-nowrap"
-              url={row.url}
-            >
-              {repoLabel}
-            </LinkText>
-          </div>
         </div>
+        <div className="mt-0.5 flex">
+          <LinkText
+            className="text-micro text-ink-tertiary hover:text-ink truncate tabular-nums"
+            url={row.url}
+          >
+            {repoLabel}
+          </LinkText>
+        </div>
+
+        {row.commentExcerpt && (
+          <div className="bg-tint border-separator border-l-border text-micro text-ink-secondary rounded-control mt-1.5 line-clamp-2 border border-l-2 px-2.5 py-1.5">
+            {firstLine(row.commentExcerpt)}
+          </div>
+        )}
       </div>
-    </HoverRow>
+    </div>
   );
 };

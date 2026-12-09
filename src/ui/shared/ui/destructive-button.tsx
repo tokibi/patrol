@@ -1,27 +1,9 @@
 import { useEffect, useState } from "react";
 
-import { cx } from "./cx";
+import { SymbolIcon } from "./symbol-icon";
 
 /** 確認の状態を、押されないまま保つ時間(ms) */
 const CONFIRM_TIMEOUT = 4000;
-
-/** 削除系ボタンのラベル。通常は赤い文字だけで、確定の直前(emphasized)は柔らかい赤の面で示す */
-const DestructiveLabel = ({
-  title,
-  emphasized = false,
-}: {
-  title: string;
-  emphasized?: boolean;
-}) => (
-  <span
-    className={cx(
-      "text-body inline-block rounded-full px-2 py-[3px]",
-      emphasized ? "text-critical-strong bg-critical/10" : "text-critical"
-    )}
-  >
-    {title}
-  </span>
-);
 
 interface DestructiveButtonProps {
   title: string;
@@ -31,22 +13,24 @@ interface DestructiveButtonProps {
   onClick: () => void;
 }
 
-/** 削除系の、枠のないボタン。無効のときは薄くなる */
+/** 削除系のボタン。通常は赤い枠線付きのボタン、確定の直前(emphasized)は赤ベタで示す */
 export const DestructiveButton = ({
   title,
-  emphasized,
+  emphasized = false,
   disabled,
   help,
   onClick,
 }: DestructiveButtonProps) => (
   <button
-    className="flex shrink-0 items-center disabled:opacity-40"
+    className="destructive-button text-meta"
+    data-emphasized={emphasized || undefined}
     disabled={disabled}
     onClick={onClick}
     title={help}
     type="button"
   >
-    <DestructiveLabel emphasized={emphasized} title={title} />
+    <SymbolIcon name="trash" size={12} />
+    <span>{title}</span>
   </button>
 );
 

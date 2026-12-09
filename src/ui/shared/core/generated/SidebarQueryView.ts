@@ -6,6 +6,10 @@ export type SidebarQueryView = { id: string, name: string,
  */
 count: number, 
 /**
+ * CI失敗中のPRを含むか
+ */
+hasFailure: boolean, 
+/**
  * 取得元ホストの障害の注記。あれば控えめなアイコンを出す
  */
 hostIssueMessage: string | null, };

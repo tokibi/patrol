@@ -21,9 +21,8 @@ const meta = {
   component: HostRows,
   decorators: [
     onDialog(560),
-    // 行は、カードの中に並ぶ
     (Story) => (
-      <FormBody className="form-settings">
+      <FormBody>
         <FormSection>
           <Story />
         </FormSection>
@@ -32,7 +31,6 @@ const meta = {
   ],
   args: {
     host: defaultHost,
-    index: 0,
     pollIntervalChoices,
     onAction: fn(),
   },
@@ -44,6 +42,6 @@ type Story = StoryObj<typeof meta>;
 /** 既定のホストは、削除できない */
 export const DefaultHost: Story = {};
 
-export const OtherHost: Story = { args: { host: otherHost, index: 1 } };
+export const OtherHost: Story = { args: { host: otherHost } };
 
 export const OddInterval: Story = { args: { host: oddInterval } };

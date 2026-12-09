@@ -5,6 +5,7 @@ use ts_rs::TS;
 
 use crate::hosts::GitHubHost;
 use crate::ids::{ChannelId, QueryId};
+use crate::models::PullRequest;
 use crate::panel_state::Screen;
 use crate::queries::QueryConfig;
 use crate::sidebar_tree::{channel_groups, SidebarGroup};
@@ -37,6 +38,10 @@ pub struct SidebarGroupView {
     pub selected: bool,
     /// 配下のクエリ行を畳んでいるか
     pub collapsed: bool,
+    /// グループ配下のアイテム件数(畳んでいるときに行の右端へ出す。チャンネルはユニーク件数)
+    pub item_count: usize,
+    /// 配下のクエリにCI失敗中のPRが含まれるか
+    pub has_failure: bool,
     pub queries: Vec<SidebarQueryView>,
 }
 
@@ -60,6 +65,8 @@ pub struct SidebarQueryView {
     pub name: String,
     /// 取得済みのアイテム数(行の右端に出す。0なら出さない)
     pub count: usize,
+    /// CI失敗中のPRを含むか
+    pub has_failure: bool,
     /// 取得元ホストの障害の注記。あれば控えめなアイコンを出す
     pub host_issue_message: Option<String>,
 }
@@ -72,25 +79,34 @@ impl SidebarView {
             .into_iter()
             .map(|group| {
                 let key = group.group();
+                let queries: Vec<SidebarQueryView> = group
+                    .configs
+                    .iter()
+                    .map(|config| SidebarQueryView {
+                        id: config.id,
+                        name: config.name.clone(),
+                        count: query_item_count(ctx, config),
+                        has_failure: query_has_failure(ctx, config),
+                        host_issue_message: host_issue_message(ctx, config),
+                    })
+                    .collect();
+                let item_count = group.channel.map_or_else(
+                    || queries.iter().map(|query| query.count).sum(),
+                    |channel| state.channel_item_count(channel.id),
+                );
+                let has_failure = queries.iter().any(|query| query.has_failure);
                 SidebarGroupView {
                     group: key,
                     selected: group.channel.is_some_and(|channel| channel.id == selected),
                     collapsed: ctx.panel.is_group_collapsed(key),
+                    item_count,
+                    has_failure,
                     channel: group.channel.map(|channel| ChannelSummary {
                         id: channel.id,
                         name: channel.name.clone(),
                         symbol: channel.symbol_name.clone(),
                     }),
-                    queries: group
-                        .configs
-                        .iter()
-                        .map(|config| SidebarQueryView {
-                            id: config.id,
-                            name: config.name.clone(),
-                            count: query_item_count(ctx, config),
-                            host_issue_message: host_issue_message(ctx, config),
-                        })
-                        .collect(),
+                    queries,
                 }
             })
             .collect();
@@ -110,6 +126,21 @@ fn query_item_count(ctx: &ViewContext<'_>, config: &QueryConfig) -> usize {
             .iter()
             .find(|query| query.id == config.id)
             .map_or(0, |query| query.items.len())
+    })
+}
+
+fn query_has_failure(ctx: &ViewContext<'_>, config: &QueryConfig) -> bool {
+    ctx.state.snapshot.as_ref().is_some_and(|snapshot| {
+        snapshot
+            .queries
+            .iter()
+            .find(|query| query.id == config.id)
+            .is_some_and(|query| {
+                query
+                    .items
+                    .iter()
+                    .any(|item| item.pull_request().is_some_and(PullRequest::is_ci_failing))
+            })
     })
 }
 

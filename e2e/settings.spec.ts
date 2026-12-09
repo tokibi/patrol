@@ -184,7 +184,7 @@ test.describe("the shortcut recorder", () => {
     await open(page, "settings");
     await expect(
       page.getByRole("button", { name: "パネルの表示/非表示のショートカット" })
-    ).toHaveText("Record Shortcut");
+    ).toHaveText("ショートカットを記録");
     await setView(
       page,
       coreViewState(FIXTURE, stateActions("settings-shortcut"))
@@ -198,7 +198,7 @@ test.describe("the shortcut recorder", () => {
     );
     await expect(
       page.getByRole("button", { name: "パネルの表示/非表示のショートカット" })
-    ).toHaveText("Press Shortcut");
+    ).toHaveText("キーを入力…");
   });
 
   test("a click starts recording and the keys go to the core as code and modifiers", async ({

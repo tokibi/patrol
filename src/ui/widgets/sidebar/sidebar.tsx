@@ -3,23 +3,22 @@ import type {
   SidebarGroup,
   SidebarGroupView,
   SidebarView,
-  StatusView,
 } from "../../shared/core";
 import { cx } from "../../shared/ui/cx";
+import { relativeTime } from "../../shared/ui/format";
 import { IconButton } from "../../shared/ui/icon-button";
 import { ScrollArea } from "../../shared/ui/scroll-area";
-import { SymbolIcon } from "../../shared/ui/symbol-icon";
+import { useNow } from "../../shared/ui/use-now";
 import { ChannelRow } from "./channel-row";
-import { NavRow } from "./nav-row";
 import { QueryRow } from "./query-row";
 import { dropEdge, headerRowId } from "./reorder";
 import type { Reorder } from "./reorder";
-import { StatusCard } from "./status-card";
 import { useReorder } from "./use-reorder";
 
 interface SidebarProps {
   view: SidebarView;
-  status: StatusView;
+  /** 最終更新時刻(ISO 8601)。同期ボタンのツールチップに添える */
+  lastUpdated: string | null;
   /** 幅(px)。ペイン幅はコアが決める */
   width: number;
   onRefresh: () => void;
@@ -43,11 +42,11 @@ interface SidebarProps {
 const groupKey = (group: SidebarGroup) =>
   group.type === "channel" ? group.channelId : "unaffiliated";
 
-/** ドロップ位置の挿入線。対象の上辺か下辺に、システムのアクセントカラーで引く */
+/** ドロップ位置の挿入線。対象の上辺か下辺にアクセントカラーで引く */
 const DropLine = ({ edge }: { edge: "top" | "bottom" }) => (
   <span
     className={cx(
-      "rounded-full bg-accent pointer-events-none absolute inset-x-0 h-0.5",
+      "bg-accent pointer-events-none absolute inset-x-0 h-0.5 rounded-full",
       edge === "top" ? "top-0" : "bottom-0"
     )}
   />
@@ -66,6 +65,7 @@ type RowHandlers = Pick<
 interface GroupProps extends RowHandlers {
   group: SidebarGroupView;
   canAddQuery: boolean;
+  settingsSelected: boolean;
   reorder: Reorder | null;
 }
 
@@ -73,6 +73,7 @@ interface GroupProps extends RowHandlers {
 const GroupHeader = ({
   group,
   canAddQuery,
+  settingsSelected,
   reorder,
   onSelectChannel,
   onToggleGroup,
@@ -87,11 +88,13 @@ const GroupHeader = ({
         canAddQuery={canAddQuery}
         channel={channel}
         collapsed={group.collapsed}
+        hasFailure={group.hasFailure}
+        itemCount={group.itemCount}
         onAddQuery={() => channel && onAddQuery(channel.id)}
         onEdit={() => channel && onEditChannel(channel.id)}
         onSelect={() => channel && onSelectChannel(channel.id)}
         onToggleCollapse={() => onToggleGroup(group.group)}
-        selected={group.selected}
+        selected={group.selected && !settingsSelected}
       />
       {dropEdge(reorder, "query", rowId) && <DropLine edge="bottom" />}
     </div>
@@ -101,28 +104,30 @@ const GroupHeader = ({
 /** 配下のクエリ行と、包含を示すツリーレール */
 const QueryRows = ({
   group,
+  settingsSelected,
   reorder,
   onEditQuery,
   onJumpToQuery,
-}: Pick<GroupProps, "group" | "reorder" | "onEditQuery" | "onJumpToQuery">) => {
+}: Pick<
+  GroupProps,
+  "group" | "settingsSelected" | "reorder" | "onEditQuery" | "onJumpToQuery"
+>) => {
   const key = groupKey(group.group);
   const draggedId = reorder?.kind === "query" ? reorder.draggedId : null;
+  const highlighted = group.selected && !settingsSelected;
   return (
-    <div className="relative flex flex-col gap-px">
+    <div className="border-border relative mt-1 ml-[17px] flex flex-col gap-0.5 border-l pl-3">
       {group.queries.map((query) => {
         const edge = dropEdge(reorder, "query", query.id);
         return (
           <div
-            className={cx(
-              "relative pl-5",
-              draggedId === query.id && "opacity-50"
-            )}
+            className={cx("relative", draggedId === query.id && "opacity-50")}
             data-group={key}
             data-row={query.id}
             key={query.id}
           >
             <QueryRow
-              inSelectedChannel={group.selected}
+              inSelectedChannel={highlighted}
               onEdit={() => onEditQuery(query.id)}
               onJump={() => onJumpToQuery(query.id)}
               query={query}
@@ -131,15 +136,6 @@ const QueryRows = ({
           </div>
         );
       })}
-      {/* ツリーレール。親アイコンの中心から下ろす。選択中は濃く、わずかに太くする(背景色は使わない) */}
-      <span
-        className={cx(
-          "rounded-full pointer-events-none absolute inset-y-[3px]",
-          group.selected
-            ? "bg-ink-secondary left-[13.5px] w-[3px]"
-            : "bg-ink-faint left-3.5 w-0.5"
-        )}
-      />
     </div>
   );
 };
@@ -151,24 +147,21 @@ const ChannelGroup = (props: GroupProps) => {
   const groupEdge = dropEdge(reorder, "channel", key);
   const dragged = reorder?.kind === "channel" && reorder.draggedKey === key;
   return (
-    <div
-      className={cx("relative flex flex-col gap-px", dragged && "opacity-50")}
-    >
+    <div className={cx("relative flex flex-col", dragged && "opacity-50")}>
       <GroupHeader {...props} />
-      {!group.collapsed && <QueryRows {...props} />}
+      {!group.collapsed && group.queries.length > 0 && <QueryRows {...props} />}
       {groupEdge && <DropLine edge={groupEdge} />}
     </div>
   );
 };
 
 /**
- * サイドバー。チャンネルを最上位とするツリーに、配下のクエリ行を束ねる。
- * 見出しの右端に手動同期とチャンネル追加、下部に状況カードと設定への入口を置く。
- * チャンネル行とクエリ行は、ドラッグで並び替える（並び順はコアが決める）
+ * サイドバー。最上部にアプリ名と全体操作（今すぐ同期・チャンネル追加・設定）を並べ、
+ * その下にチャンネルと配下クエリのツリーを配置する。最終更新時刻は同期ボタンのツールチップに示す
  */
 export const Sidebar = ({
   view,
-  status,
+  lastUpdated,
   width,
   onRefresh,
   onAddChannel,
@@ -177,52 +170,63 @@ export const Sidebar = ({
   onMoveChannel,
   ...rows
 }: SidebarProps) => {
+  const now = useNow();
   const { reorder, handlers } = useReorder({ onMoveQuery, onMoveChannel });
+  const refreshTitle = lastUpdated
+    ? `今すぐ同期 · 最終更新 ${relativeTime(Date.parse(lastUpdated), now)}`
+    : "今すぐ同期";
+
   return (
     <aside className="flex min-h-0 shrink-0 flex-col" style={{ width }}>
-      <div className="flex h-[38px] shrink-0 items-center gap-1.5 pr-1.5 pl-3.5">
-        <span className="text-ink-secondary flex w-[18px] justify-center">
-          <SymbolIcon name="line.3.horizontal.decrease" size={12} />
+      <div className="flex h-[54px] shrink-0 items-center justify-between gap-2 pr-3 pl-4">
+        <span
+          className="text-title text-ink font-semibold tracking-[-0.02em] whitespace-nowrap"
+          data-snap
+        >
+          Patrol
         </span>
-        <span className="text-title text-ink whitespace-nowrap" data-snap>
-          クエリ
-        </span>
-        <span className="min-w-0 flex-1" />
-        <IconButton
-          box={24}
-          onClick={onRefresh}
-          symbol="arrow.clockwise"
-          symbolSize={12}
-          title="今すぐ同期"
-        />
-        <IconButton
-          box={24}
-          onClick={onAddChannel}
-          symbol="plus"
-          symbolSize={12}
-          title="チャンネルを追加"
-        />
+        <div className="flex shrink-0 items-center gap-0.5">
+          <IconButton
+            box={28}
+            onClick={onRefresh}
+            symbol="arrow.clockwise"
+            symbolSize={13}
+            title={refreshTitle}
+            tone="raised"
+          />
+          <IconButton
+            box={28}
+            onClick={onAddChannel}
+            symbol="plus"
+            symbolSize={13}
+            title="チャンネルを追加"
+            tone="raised"
+          />
+          <IconButton
+            active={view.settingsSelected}
+            box={28}
+            onClick={onToggleSettings}
+            symbol="gearshape"
+            symbolSize={13}
+            title="設定"
+            tone="raised"
+          />
+        </div>
       </div>
       <ScrollArea>
-        <div className="flex flex-col gap-2 p-1.5" {...handlers}>
+        <div className="flex flex-col gap-2 px-3 pt-1 pb-3" {...handlers}>
           {view.groups.map((group) => (
             <ChannelGroup
               canAddQuery={view.canAddQuery}
               group={group}
               key={groupKey(group.group)}
               reorder={reorder}
+              settingsSelected={view.settingsSelected}
               {...rows}
             />
           ))}
         </div>
       </ScrollArea>
-      <StatusCard status={status} />
-      <NavRow
-        onClick={onToggleSettings}
-        selected={view.settingsSelected}
-        symbol="gearshape"
-        title="設定"
-      />
     </aside>
   );
 };

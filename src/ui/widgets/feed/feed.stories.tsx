@@ -18,7 +18,7 @@ const meta = {
   parameters: { layout: "fullscreen" },
   args: {
     ...stateArgs("panel"),
-    onToggleActivity: fn(),
+    onEditQuery: fn(),
     onToggleQueryCollapsed: fn(),
     onJumpToFirstFailure: fn(),
     onToggleChecks: fn(),

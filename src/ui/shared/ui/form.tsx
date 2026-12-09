@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { cx } from "./cx";
 
-/** SwiftUIのgrouped Formの外枠。カードを縦に並べる(寸法は native-form.css) */
+/** フォームの外枠。セクションカードを縦に並べる */
 export const FormBody = ({
   className,
   children,
@@ -14,7 +14,7 @@ export const FormBody = ({
 interface FormSectionProps {
   /** 見出し。文字だけなら `FormHeader` の中身にする */
   header?: ReactNode;
-  /** 脚注。空のときも余白を取る場合は `emptyFooter` */
+  /** 脚注 */
   footer?: ReactNode;
   emptyFooter?: boolean;
   children: ReactNode;
@@ -32,12 +32,12 @@ export const FormSection = ({
     data-empty-footer={emptyFooter || undefined}
   >
     {header}
-    <div className="form-card rounded-dialog">{children}</div>
+    <div className="form-card rounded-surface">{children}</div>
     {footer}
   </section>
 );
 
-/** カードの見出し。右端にリンクなどを置ける(`children` を右に寄せる) */
+/** カードの見出し。右端に操作を置ける */
 export const FormHeader = ({
   title,
   children,
@@ -45,32 +45,34 @@ export const FormHeader = ({
   title: string;
   children?: ReactNode;
 }) => (
-  <div className="form-head">
+  <div className="form-head text-meta">
     <span>{title}</span>
     <span className="min-w-0 flex-1" />
     {children}
   </div>
 );
 
-/** カードの脚注。10ptで、説明文を置く */
+/** カードの脚注。説明文を置く */
 export const FormFooter = ({ children }: { children: ReactNode }) => (
-  <div className="form-foot text-caption">{children}</div>
+  <div className="form-foot text-micro leading-[17px]">{children}</div>
 );
 
 interface FormRowProps {
   label?: string;
-  /** 内容が上端に揃う行(アイコンのパレット) */
+  /** ラベル直下に添える短い補足 */
+  description?: string;
+  /** 内容が上端に揃う行 */
   top?: boolean;
-  /** 行の最小の高さ(px)。ポップアップを含む行が、格子の上で38と37に交互になるのを、呼び出し側が決める */
   minHeight?: number;
-  /** 親のラベルの下の設定行。字下げして、控えめな色にする */
+  /** 字下げした補助行 */
   indent?: boolean;
   children: ReactNode;
 }
 
-/** カードの1行。左にラベル、右にコントロール */
+/** カードの1行。左にラベル(と任意の補足)、右にコントロール */
 export const FormRow = ({
   label,
+  description,
   top,
   minHeight,
   indent,
@@ -82,7 +84,19 @@ export const FormRow = ({
     data-top={top || undefined}
     style={minHeight === undefined ? undefined : { minHeight }}
   >
-    {label !== undefined && <span className="form-label">{label}</span>}
+    {label !== undefined &&
+      (description ? (
+        <div className="min-w-0 flex-1">
+          <div className="text-body text-ink font-medium">{label}</div>
+          <div className="text-micro text-ink-tertiary mt-0.5">
+            {description}
+          </div>
+        </div>
+      ) : (
+        <span className="form-label text-body text-ink font-medium">
+          {label}
+        </span>
+      ))}
     {children}
   </div>
 );

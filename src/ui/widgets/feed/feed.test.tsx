@@ -13,9 +13,9 @@ const renderFeed = (change: (feed: ReturnType<typeof mainFeed>) => void) => {
   return renderHtml(
     <Feed
       feed={feed}
+      onEditQuery={noop}
       onJumpHandled={noop}
       onJumpToFirstFailure={noop}
-      onToggleActivity={noop}
       onToggleChecks={noop}
       onToggleQueryCollapsed={noop}
       width={390}
@@ -32,12 +32,6 @@ const mainFeed = () => {
 };
 
 describe("Feed", () => {
-  it("shows the channel name and the count of items in the header", () => {
-    const text = textOf(renderFeed(keep));
-    expect(text).toContain("要確認");
-    expect(text).toContain("3");
-  });
-
   it("lists the pull requests and issues of an expanded query", () => {
     const text = textOf(renderFeed(keep));
     expect(text).toContain("レビュー依頼");
@@ -46,8 +40,17 @@ describe("Feed", () => {
     expect(text).toContain("#7");
   });
 
-  it("shows a failing query's error instead of its items", () => {
-    expect(textOf(renderFeed(keep))).toContain("検索式を解釈できません");
+  it("shows a failing query's syntax error strip with a fix button", () => {
+    const text = textOf(renderFeed(keep));
+    expect(text).toContain("検索式エラー");
+    expect(text).toContain("検索式を解釈できません");
+    expect(text).toContain("修正");
+  });
+
+  it("shows a non-default host tag and collapsed item count on query cards", () => {
+    const text = textOf(renderFeed(keep));
+    expect(text).toContain("ghes.example.test");
+    expect(text).toContain("1件");
   });
 
   it("explains how to add a query when the channel has none", () => {

@@ -61,6 +61,7 @@ struct SymbolRequest {
     scale: u32,
 }
 
+#[cfg(any(target_os = "macos", test))]
 impl SymbolRequest {
     fn size(&self) -> f64 {
         f64::from_bits(self.size_bits)

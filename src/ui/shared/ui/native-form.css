@@ -1,71 +1,42 @@
 /*
- * SwiftUIのgrouped Formと、それがmacOSで描くAppKitのコントロール(ポップアップボタン、スイッチ、
- * ボーダー付きのボタン、枠なしのテキストフィールド、NSMenu)の寸法と色。
- * 値は、アプリ自身のSwiftUIビューを画面外で描画した画像を、ライトとダークで測ったもの。
- * 構造のセレクタ(隣の行との区切り、ポップアップを含む行の高さ)はTailwindのクラスでは書けないため、ここに置く。
- * 文字サイズと角丸は、役割(text-body、rounded-dialog など)をTSX側のクラスで指定する
+ * フォームおよびコントロールの共通スタイル。
+ * 隣接行の区切り線・スイッチの擬似要素・ダイアログのアニメーションなど、
+ * Tailwindのユーティリティでは書きにくい構造セレクタをここに置く。
+ * 文字サイズ・角丸・影は役割トークン（theme.css）を参照する
  */
 
-/* ---- grouped Form */
+/* ---- フォームカード ---- */
 .form-body {
-  padding: 20px 20px 12px;
-  color: var(--label);
+  padding: 20px 24px 24px;
+  color: var(--ink);
 }
 .form-section + .form-section {
-  margin-top: 20px;
-}
-/* Section { } footer: { if !useForm { ... } } は、フッタが空でも余白を取る */
-.form-section[data-empty-footer] {
-  padding-bottom: 8px;
+  margin-top: 22px;
 }
 .form-card {
-  background: var(--form-card);
-  padding: 0 10px;
+  background: var(--tint);
+  border: 1px solid var(--separator);
+  overflow: hidden;
 }
 .form-row {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 36px;
-}
-.form-row + .form-row {
-  margin-top: 1px;
+  gap: 12px;
+  padding: 10px 14px;
 }
 .form-row + .form-row::before {
   content: "";
   position: absolute;
-  inset: -1px 0 auto;
+  inset: 0 0 auto;
   height: 1px;
-  background: var(--form-separator);
-}
-/* ポップアップを含む行は37.5ptで、画素の格子には38と37が交互に並ぶ。隣り合う行は37にする */
-.form-row:has(> [data-popup]:not([data-bordered])) {
-  min-height: 38px;
-}
-.form-row:has(> [data-popup]:not([data-bordered]))
-  + .form-row:has(> [data-popup]:not([data-bordered])) {
-  min-height: 37px;
-}
-.form-row:has(> [data-popup]:not([data-bordered])) > .form-row[data-indent] {
-  padding-left: 16px;
-  color: var(--ink-secondary);
-}
-.form-label {
-  position: relative;
-  top: -1px;
-}
-.form-row:has(> .push-button),
-.form-row:has(> [data-recorder]) {
-  min-height: 40px;
+  background: var(--separator);
 }
 .form-row[data-top] {
   align-items: flex-start;
-  padding: 10px 0;
-  gap: 20px;
 }
 .form-row[data-indent] {
-  padding-left: 16px;
+  padding-left: 24px;
   color: var(--ink-secondary);
 }
 .form-label {
@@ -75,193 +46,286 @@
 .form-head {
   display: flex;
   align-items: center;
-  padding: 0 10px;
-  min-height: 36px;
+  padding: 0 4px 6px;
   font-weight: 600;
-}
-.form-foot {
-  padding: 10px 10px 0;
   color: var(--ink-secondary);
 }
-
-/* 設定画面のカードは、ダイアログのものより薄い */
-.form-settings {
-  --form-card: rgb(var(--ink-rgb) / 0.031);
-  --form-separator: rgb(var(--ink-rgb) / 0.05);
+.form-foot {
+  padding: 6px 4px 0;
+  color: var(--ink-tertiary);
 }
 
-/* 枠なしのテキストフィールド */
+/* ---- 入力欄 ---- */
 .text-field {
-  flex: 1 1 0;
+  width: 100%;
   min-width: 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  padding: 0;
-  margin: 0;
-  text-align: right;
-  font: inherit;
-  color: inherit;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  outline: none;
   -webkit-user-select: text;
   user-select: text;
   cursor: text;
-  caret-color: AccentColor;
+  caret-color: var(--accent);
   text-autospace: normal;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+.text-field:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .text-field::placeholder {
-  color: rgb(var(--ink-rgb) / 0.5);
+  color: var(--ink-tertiary);
   text-autospace: normal;
 }
-/* 検索式の欄。Tailwindのクラスは層の中にあり、この層の外の規則が勝つため、ここで指定する */
 .text-field[data-monospace] {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: var(--text-meta);
-  line-height: var(--text-meta--line-height);
+  line-height: 18px;
 }
-.text-field[data-align="left"] {
-  text-align: left;
+textarea.text-field {
+  height: auto;
+  min-height: 84px;
+  padding: 9px 11px;
+  resize: none;
 }
 
-/* ポップアップボタン(Picker) */
+/* ---- ポップアップボタン ---- */
 .popup {
   white-space: nowrap;
-  margin-left: auto;
-  margin-right: 3px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  font: inherit;
-  color: inherit;
+  justify-content: space-between;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--text-meta);
+  line-height: var(--text-meta--line-height);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+.popup:hover {
+  background: var(--hover);
+}
+.popup[data-open] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.popup[data-full] {
+  width: 100%;
+}
+.popup[data-bordered] {
+  height: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  box-shadow: var(--shadow-button-val);
+  font-weight: 500;
+}
+.popup[data-bordered]:hover {
+  background: var(--hover);
+}
+.popup-value {
+  display: grid;
+  min-width: 0;
+  text-align: left;
+}
+.popup-value > * {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.popup-value > [data-sizer] {
+  visibility: hidden;
 }
 .popup-badge {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--control-fill);
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
-}
-.popup[data-open] .popup-badge {
-  background: var(--control-fill-pressed);
-}
-/* Formの外のポップアップは、値の左にボーダー付きの面を持つ */
-.popup[data-bordered] {
-  margin: 0;
-  height: 24px;
-  padding: 0 9px 0 12px;
-  border-radius: var(--radius-button);
-  background: var(--control-fill);
-  gap: 21px;
-}
-/* 最も広い項目の幅になる(NSPopUpButton)。全項目が1つの格子に重なり、いまの値だけ見える */
-.popup[data-bordered] .popup-value {
-  display: grid;
-  text-align: left;
-}
-.popup[data-bordered] .popup-value > * {
-  grid-area: 1 / 1;
-}
-.popup[data-bordered] .popup-value > [data-sizer] {
-  visibility: hidden;
-}
-.popup[data-bordered] .popup-badge {
-  background: none;
-  width: 8px;
-  border-radius: 0;
+  color: var(--ink-tertiary);
 }
 
-/* スイッチ(Toggle) */
+/* ---- スイッチ ---- */
 .switch {
   margin-left: auto;
-  width: 36px;
-  height: 16px;
-  border-radius: 8px;
-  background: rgb(var(--ink-rgb) / 0.16);
+  width: 34px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--ink-faint);
   position: relative;
   flex: none;
+  transition: background-color 150ms ease-out;
 }
 .switch::after {
   content: "";
   position: absolute;
-  left: 1px;
-  top: 1px;
-  width: 22px;
+  left: 2px;
+  top: 2px;
+  width: 14px;
   height: 14px;
-  border-radius: 7px;
+  border-radius: 9999px;
   background: #fff;
-  box-shadow: 0 0.5px 1px rgb(0 0 0 / 0.25);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.22);
+  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .switch[aria-checked="true"] {
-  background: AccentColor;
+  background: var(--accent);
 }
 .switch[aria-checked="true"]::after {
-  left: 13px;
+  transform: translateX(16px);
 }
 
-/* ボーダー付きのボタン。既定のボタンはアクセントカラー */
+/* ---- ボーダー付きボタン ---- */
 .push-button {
-  height: 24px;
-  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
   border-radius: var(--radius-button);
-  background: var(--control-fill);
-  color: var(--label);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-button-val);
+  font-weight: 500;
   white-space: nowrap;
   flex: none;
+  transition:
+    background-color 140ms ease,
+    opacity 140ms ease,
+    filter 140ms ease;
 }
-.push-button:active {
-  background: var(--control-fill-pressed);
+.push-button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.push-button:active:not(:disabled) {
+  background: var(--hover-strong);
 }
 .push-button[data-default] {
-  background: AccentColor;
+  background: var(--accent);
   color: #fff;
+  box-shadow: none;
+  padding: 0 16px;
+}
+.push-button[data-default]:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.06);
+}
+.push-button[data-destructive] {
+  background: var(--destructive-solid);
+  color: #fff;
+  box-shadow: none;
+  padding: 0 14px;
+}
+.push-button[data-destructive]:hover:not(:disabled) {
+  background: var(--destructive-solid);
+  filter: brightness(1.06);
 }
 .push-button:disabled {
   opacity: 0.4;
 }
 
-/* アイコンのパレット */
+/* ---- 削除ボタン ---- */
+.destructive-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--destructive-border);
+  background: var(--panel);
+  color: var(--critical);
+  box-shadow: var(--shadow-surface-val);
+  font-weight: 500;
+  white-space: nowrap;
+  flex: none;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+}
+.destructive-button:hover:not(:disabled) {
+  background: var(--destructive-hover);
+  border-color: var(--destructive-border-hover);
+}
+.destructive-button[data-emphasized] {
+  background: var(--destructive-solid);
+  border-color: transparent;
+  color: #fff;
+}
+.destructive-button[data-emphasized]:hover:not(:disabled) {
+  background: var(--destructive-solid);
+  filter: brightness(1.06);
+}
+.destructive-button:disabled {
+  opacity: 0.4;
+}
+
+/* ---- アイコンのパレット ---- */
 .palette {
   display: grid;
-  grid-template-columns: repeat(8, 30px);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 4px;
-  justify-items: center;
+  padding: 8px;
+  border-radius: var(--radius-surface);
+  background: var(--tint);
+  border: 1px solid var(--separator);
 }
 .palette-cell {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
+  height: 32px;
+  border-radius: var(--radius-control);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgb(var(--ink-rgb) / 0.5);
+  color: var(--ink-secondary);
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 }
-.palette-cell > span {
-  position: relative;
-  top: -1px;
+.palette-cell:hover:not([aria-pressed="true"]) {
+  background: var(--hover-strong);
+  color: var(--ink);
 }
 .palette-cell[aria-pressed="true"] {
   background: var(--palette-selected);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--palette-selected-ring);
 }
 
-/* ポップアップが開くNSMenu */
+/* ---- ポップアップメニュー ---- */
 .menu {
   position: fixed;
   z-index: 40;
-  min-width: 120px;
-  padding: 5px;
+  min-width: 140px;
+  padding: 4px;
   background: var(--menu);
   backdrop-filter: blur(24px) saturate(1.8);
   box-shadow: var(--shadow-menu);
   color: var(--menu-ink);
 }
 .menu-item {
-  height: 24px;
+  height: 26px;
   padding: 0 12px 0 8px;
   display: flex;
   align-items: center;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   white-space: nowrap;
 }
 .menu-item > .menu-check {
@@ -269,16 +333,16 @@
   flex: none;
 }
 .menu-item[data-highlighted] {
-  background: AccentColor;
+  background: var(--accent);
   color: #fff;
 }
 
-/* ダイアログの出入り(150ms ease-out、不透明度と0.97倍) */
+/* ---- ダイアログの出入り ---- */
 .dialog-layer {
-  animation: dialog-in 150ms ease-out;
+  animation: dialog-in 150ms cubic-bezier(0.2, 0, 0, 1);
 }
 .dialog-layer[data-closing] {
-  animation: dialog-out 150ms ease-out forwards;
+  animation: dialog-out 150ms cubic-bezier(0.2, 0, 0, 1) forwards;
   pointer-events: none;
 }
 @keyframes dialog-in {
@@ -298,43 +362,71 @@
   }
 }
 
-/* KeyboardShortcuts.Recorder。空のときは「Record Shortcut」、記録中は「Press Shortcut」 */
+/* ---- ショートカットレコーダー ---- */
 .recorder {
-  position: relative;
-  margin-left: auto;
-  margin-top: -4px;
-  width: 132px;
-  height: 26px;
-  border-radius: 9999px;
-  border: 1px solid rgb(var(--ink-rgb) / 0.07);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.recorder-field {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  min-width: 112px;
+  padding: 0 10px;
+  border-radius: var(--radius-button);
   background: var(--panel);
+  box-shadow: var(--shadow-button-val);
+  color: var(--ink-secondary);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+.recorder-field:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.recorder[data-has-shortcut] .recorder-field {
+  color: var(--ink);
+}
+.recorder[data-recording] .recorder-field {
+  color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.recorder-clear {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgb(var(--ink-rgb) / 0.5);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  color: var(--ink-tertiary);
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 }
-.recorder-field {
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  color: inherit;
-  font: inherit;
-  padding: 0 8px;
+.recorder-clear:hover {
+  background: var(--hover-strong);
+  color: var(--ink);
 }
-/* 解除ボタンの分を除いた中央に、文字を置く */
-.recorder[data-has-shortcut] .recorder-field {
-  padding: 0 24px;
+
+/* ---- 実行中チェックの穏やかな脈動 ---- */
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.4;
+  }
 }
-.recorder-clear {
-  position: absolute;
-  right: 8px;
-  display: flex;
-}
-.recorder[data-has-shortcut] {
-  color: var(--label);
-}
-.recorder[data-recording] {
-  border-color: AccentColor;
-  box-shadow: 0 0 0 3px color-mix(in srgb, AccentColor 40%, transparent);
-  color: rgb(var(--ink-rgb) / 0.5);
+.pulse-soft {
+  animation: pulse-soft 1.8s ease-in-out infinite;
 }

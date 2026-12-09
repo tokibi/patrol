@@ -9,6 +9,8 @@ interface ChannelRowProps {
   channel: ChannelSummary | null;
   selected: boolean;
   collapsed: boolean;
+  itemCount: number;
+  hasFailure: boolean;
   canAddQuery: boolean;
   onSelect: () => void;
   onToggleCollapse: () => void;
@@ -30,7 +32,10 @@ const InlineButton = ({
 }) => (
   <button
     aria-label={title}
-    className={cx("relative items-center justify-center", className)}
+    className={cx(
+      "rounded-nested hover:text-ink relative items-center justify-center p-0.5 transition-colors duration-150",
+      className
+    )}
     onClick={onClick}
     title={title}
     type="button"
@@ -39,7 +44,7 @@ const InlineButton = ({
   </button>
 );
 
-/** ホバーで右端に出る操作。設定（⚙）、クエリ追加（+）、開閉のシェブロン。折りたたみ中は、シェブロンだけがホバーなしでも薄く残る */
+/** ホバーで右端に出る操作。クエリ追加（+）、設定（⚙）、開閉のシェブロン */
 const ChannelActions = ({
   collapsed,
   canEdit,
@@ -56,30 +61,26 @@ const ChannelActions = ({
   onEdit: () => void;
 }) => (
   <>
-    {canEdit && (
-      <InlineButton
-        className="text-ink-secondary hidden group-hover/row:flex"
-        onClick={onEdit}
-        title="チャンネル設定"
-      >
-        <SymbolIcon name="gearshape" size={12} />
-      </InlineButton>
-    )}
     {canEdit && canAddQuery && (
       <InlineButton
-        className="text-ink-secondary hidden group-hover/row:flex"
+        className="text-ink-tertiary hidden group-hover/row:flex"
         onClick={onAddQuery}
         title="このチャンネルにクエリを追加"
       >
         <SymbolIcon name="plus" size={12} weight="medium" />
       </InlineButton>
     )}
-    {/* 折りたたみ中は、左向きのまま。展開中は、行の内側を向く下向き */}
+    {canEdit && (
+      <InlineButton
+        className="text-ink-tertiary hidden group-hover/row:flex"
+        onClick={onEdit}
+        title="チャンネル設定"
+      >
+        <SymbolIcon name="gearshape" size={12} />
+      </InlineButton>
+    )}
     <InlineButton
-      className={cx(
-        "text-ink-tertiary w-3.5 group-hover/row:text-ink-secondary",
-        collapsed ? "flex" : "hidden group-hover/row:flex"
-      )}
+      className="text-ink-tertiary hidden w-4 group-hover/row:flex"
       onClick={onToggleCollapse}
       title={collapsed ? "クエリを表示" : "クエリを隠す"}
     >
@@ -90,59 +91,100 @@ const ChannelActions = ({
   </>
 );
 
+/** 折り畳み時に右端へ表示する失敗赤丸＋件数 */
+const CollapsedBadge = ({
+  itemCount,
+  hasFailure,
+}: {
+  itemCount: number;
+  hasFailure: boolean;
+}) => {
+  if (itemCount === 0 && !hasFailure) {
+    return null;
+  }
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 group-hover/row:hidden">
+      {hasFailure && (
+        <span
+          className="bg-critical size-[5.5px] shrink-0 rounded-full"
+          title="チェック失敗あり"
+        />
+      )}
+      {itemCount > 0 && (
+        <span className="text-micro text-ink-tertiary tabular-nums" data-snap>
+          {itemCount}
+        </span>
+      )}
+    </span>
+  );
+};
+
 /**
- * チャンネル行。サイドバー最上位の行で、クリックで選択する。選択は背景ではなく、ウェイトと明度で示す
- * （レールの濃さと合わせて「今ここ」を作る）。ホバーで右端に操作が出る。
- * 未所属グループ（channelがnull）は、選択も操作もできない
+ * チャンネル行。選択中は浮き上がる白いピルで示し、折り畳み時のみ右端に
+ * クエリ行と同じ「赤丸（失敗あり）＋控えめな件数」を揃えて表示する
  */
 export const ChannelRow = ({
   channel,
   selected,
   collapsed,
+  itemCount,
+  hasFailure,
   canAddQuery,
   onSelect,
   onToggleCollapse,
   onAddQuery,
   onEdit,
-}: ChannelRowProps) => (
-  <div
-    className={cx(
-      "group/row rounded-row hover:bg-hover relative flex items-center gap-1.5 px-2 py-1.5",
-      selected ? "text-ink" : "text-ink-secondary"
-    )}
-  >
-    {/* 行全体を覆う選択のボタン。入れ子のボタンは作れないので、小さな操作はこの手前に重ねる */}
-    {channel && (
-      <button
-        aria-label={`${channel.name}を選択`}
-        className="rounded-row absolute inset-0"
-        onClick={onSelect}
-        type="button"
-      />
-    )}
-    <span className="flex w-3.5 shrink-0 justify-center">
-      <SymbolIcon
-        name={channel?.symbol ?? "questionmark.circle.dashed"}
-        size={12}
-      />
-    </span>
-    <span
+}: ChannelRowProps) => {
+  const name = channel?.name ?? "不明なチャンネル";
+  const symbol = channel?.symbol ?? "questionmark.circle.dashed";
+
+  return (
+    <div
       className={cx(
-        "text-body whitespace-nowrap",
-        selected ? "font-semibold" : "font-medium"
+        "group/row rounded-row relative flex items-center gap-2 px-2.5 py-[7px] transition-colors duration-150",
+        selected
+          ? "bg-selected text-ink shadow-pill"
+          : "text-ink-secondary hover:bg-hover"
       )}
-      data-snap
     >
-      {channel?.name ?? "不明なチャンネル"}
-    </span>
-    <span className="min-w-1 flex-1" />
-    <ChannelActions
-      canAddQuery={canAddQuery}
-      canEdit={channel !== null}
-      collapsed={collapsed}
-      onAddQuery={onAddQuery}
-      onEdit={onEdit}
-      onToggleCollapse={onToggleCollapse}
-    />
-  </div>
-);
+      {/* 行全体を覆う選択のボタン。入れ子のボタンは作れないので、小さな操作はこの手前に重ねる */}
+      {channel && (
+        <button
+          aria-label={`${channel.name}を選択`}
+          className="rounded-row absolute inset-0"
+          onClick={onSelect}
+          type="button"
+        />
+      )}
+      <span
+        className={cx(
+          "flex w-3.5 shrink-0 justify-center",
+          selected ? "text-ink" : "text-ink-tertiary"
+        )}
+      >
+        <SymbolIcon name={symbol} size={13} />
+      </span>
+      <span
+        className={cx(
+          "text-body min-w-0 flex-1 truncate tracking-[-0.005em]",
+          selected ? "font-semibold" : "font-medium"
+        )}
+        data-snap
+        title={name}
+      >
+        {name}
+      </span>
+      {collapsed && (
+        <CollapsedBadge hasFailure={hasFailure} itemCount={itemCount} />
+      )}
+      <ChannelActions
+        canAddQuery={canAddQuery}
+        canEdit={channel !== null}
+        collapsed={collapsed}
+        onAddQuery={onAddQuery}
+        onEdit={onEdit}
+        onToggleCollapse={onToggleCollapse}
+      />
+    </div>
+  );
+};

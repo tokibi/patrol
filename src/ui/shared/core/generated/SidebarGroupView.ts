@@ -15,4 +15,12 @@ selected: boolean,
 /**
  * 配下のクエリ行を畳んでいるか
  */
-collapsed: boolean, queries: Array<SidebarQueryView>, };
+collapsed: boolean, 
+/**
+ * グループ配下のアイテム件数(畳んでいるときに行の右端へ出す。チャンネルはユニーク件数)
+ */
+itemCount: number, 
+/**
+ * 配下のクエリにCI失敗中のPRが含まれるか
+ */
+hasFailure: boolean, queries: Array<SidebarQueryView>, };

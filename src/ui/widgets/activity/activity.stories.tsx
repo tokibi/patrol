@@ -20,14 +20,13 @@ const meta = {
     ...stateArgs("panel"),
     onSetTab: fn(),
     onArchive: fn(),
-    onToggleActivity: fn(),
   },
 } satisfies Meta<typeof Activity>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 未読を、日ごとの見出しの下に並べる。一括アーカイブのボタンは、ホバーで出る */
+/** 未読を、日ごとの見出しの下にタイムラインで並べる */
 export const Unread: Story = {};
 
 export const Archived: Story = { args: stateArgs("panel-activity-archived") };
@@ -39,7 +38,6 @@ export const AllArchived: Story = {
 
 export const Empty: Story = { args: stateArgs("panel-no-activity") };
 
-/** 幅が290px未満のときは、タイトルを出さない */
 export const Narrow: Story = { args: { width: 260 } };
 
-export const Wide: Story = { args: { width: 700 } };
+export const Wide: Story = { args: { width: 420 } };

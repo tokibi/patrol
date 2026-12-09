@@ -5,6 +5,8 @@
 //! 「どのチャンネルのセグメントをクリックしたか」はこの範囲へのヒットテストで解決する。
 //!
 //! このファイルは並べ方とクリックの解釈だけを持つ(OSに依存しない)。AppKitでの描画は `appkit`。
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+
 use std::ops::Range;
 
 use patrol_core::ids::ChannelId;

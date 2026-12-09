@@ -7,6 +7,14 @@ import type { QueryErrorView } from "./QueryErrorView";
  */
 export type QueryGroupView = { id: string, name: string, 
 /**
+ * 既定(github.com)以外の取得元ホスト名。ツールチップや見出しのタグに使う
+ */
+hostLabel: string | null, 
+/**
+ * GitHubの検索式。見出しのツールチップで参照する
+ */
+searchQuery: string, 
+/**
  * 取得したアイテム数(畳んでいても出す)
  */
 itemCount: number, 

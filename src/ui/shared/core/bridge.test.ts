@@ -43,6 +43,8 @@ const view = (name: string): ViewState => ({
         channel: { id: name, name, symbol: "tray.full" },
         collapsed: false,
         group: { channelId: name, type: "channel" },
+        hasFailure: false,
+        itemCount: 0,
         queries: [],
         selected: true,
       },

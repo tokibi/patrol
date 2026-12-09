@@ -1,5 +1,6 @@
 //! フィード(`FeedView`)。選択中チャンネルの見出しと、クエリグループの列
 
+use chrono::{DateTime, Utc};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -85,6 +86,10 @@ pub struct QueryGroupView {
     #[ts(type = "string")]
     pub id: QueryId,
     pub name: String,
+    /// 既定(github.com)以外の取得元ホスト名。ツールチップや見出しのタグに使う
+    pub host_label: Option<String>,
+    /// GitHubの検索式。見出しのツールチップで参照する
+    pub search_query: String,
     /// 取得したアイテム数(畳んでいても出す)
     pub item_count: usize,
     /// CI失敗中のPRの数
@@ -141,6 +146,8 @@ pub struct PullRequestRow {
     /// "owner/name"
     pub repository: String,
     pub number: i64,
+    #[ts(type = "string")]
+    pub updated_at: DateTime<Utc>,
     pub is_draft: bool,
     pub ci_glyph: CiGlyph,
     pub labels: LabelsView,
@@ -159,6 +166,8 @@ pub struct IssueRow {
     pub url: String,
     pub repository: String,
     pub number: i64,
+    #[ts(type = "string")]
+    pub updated_at: DateTime<Utc>,
     pub labels: LabelsView,
 }
 
@@ -318,6 +327,15 @@ fn query_group(ctx: &ViewContext<'_>, config: &QueryConfig) -> QueryGroupView {
         snapshot.and_then(|snapshot| snapshot.queries.iter().find(|query| query.id == config.id));
     let items: &[WorkItem] = query_snapshot.map_or(&[], |query| &query.items);
     let host_id = config.host_id.unwrap_or(GitHubHost::DOT_COM_ID);
+    let host_label = (host_id != GitHubHost::DOT_COM_ID)
+        .then(|| {
+            ctx.state
+                .hosts
+                .iter()
+                .find(|host| host.id == host_id)
+                .map(|host| host.hostname.clone())
+        })
+        .flatten();
     let is_host_issue = snapshot.is_some_and(|snapshot| {
         snapshot
             .host_issues
@@ -328,6 +346,8 @@ fn query_group(ctx: &ViewContext<'_>, config: &QueryConfig) -> QueryGroupView {
     QueryGroupView {
         id: config.id,
         name: config.name.clone(),
+        host_label,
+        search_query: config.search_query.clone(),
         item_count: items.len(),
         failure_count: items
             .iter()
@@ -366,6 +386,7 @@ fn pull_request_row(ctx: &ViewContext<'_>, pr: &PullRequest) -> PullRequestRow {
         url: pr.url.to_string(),
         repository: pr.repository.clone(),
         number: pr.number,
+        updated_at: pr.updated_at,
         is_draft: pr.is_draft,
         ci_glyph: match pr.ci_state {
             CiState::Failure | CiState::Error => CiGlyph::Failure,
@@ -387,6 +408,7 @@ fn issue_row(issue: &Issue) -> IssueRow {
         url: issue.url.to_string(),
         repository: issue.repository.clone(),
         number: issue.number,
+        updated_at: issue.updated_at,
         labels: labels_view(&issue.labels),
     }
 }

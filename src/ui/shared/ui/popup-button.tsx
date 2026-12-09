@@ -14,15 +14,17 @@ interface PopupButtonProps<V> {
   value: V;
   /** `value` が選択肢にないときに、ボタンに出す文字 */
   fallbackLabel?: string;
-  /** Formの外のポップアップ。値の左に面があり、幅は最も広い項目に合わせる */
+  /** 影付きのコンパクトなポップアップ(設定画面のホスト行・削除フッタなど) */
   bordered?: boolean;
+  /** 親のグリッド列いっぱいへ広げる(クエリ設定の2カラムフォーム用) */
+  fullWidth?: boolean;
   label: string;
   onChange: (value: V) => void;
 }
 
 /** メニューの1項目の高さと、上下の余白。ポップアップが開く位置の計算に使う */
-const ITEM_HEIGHT = 24;
-const MENU_PADDING = 5;
+const ITEM_HEIGHT = 26;
+const MENU_PADDING = 4;
 /** 画面の端から空ける距離 */
 const EDGE = 8;
 
@@ -40,14 +42,15 @@ const CHEVRONS = (
 );
 
 /**
- * ポップアップボタン(SwiftUIのPicker)。開いた状態はこの部品が持ち、選ぶとその値を `onChange` で渡す。
- * メニューはNSMenuをHTMLで近似したもので、選択中の項目がボタンの値の上に重なるように開く
+ * ポップアップボタン。開いた状態はこの部品が持ち、選ぶとその値を `onChange` で渡す。
+ * メニューは選択中の項目がボタンの値の上に重なるように開く
  */
 export const PopupButton = <V,>({
   options,
   value,
   fallbackLabel = "",
   bordered = false,
+  fullWidth = false,
   label,
   onChange,
 }: PopupButtonProps<V>) => {
@@ -64,6 +67,7 @@ export const PopupButton = <V,>({
         aria-label={`${label}: ${current?.label ?? fallbackLabel}`}
         className="popup"
         data-bordered={bordered || undefined}
+        data-full={fullWidth || undefined}
         data-open={open || undefined}
         data-popup=""
         onClick={() => setOpen(true)}
@@ -83,7 +87,9 @@ export const PopupButton = <V,>({
             {current === undefined && <span>{fallbackLabel}</span>}
           </span>
         ) : (
-          <span>{current?.label ?? fallbackLabel}</span>
+          <span className="min-w-0 truncate">
+            {current?.label ?? fallbackLabel}
+          </span>
         )}
         <span className="popup-badge">{CHEVRONS}</span>
       </button>
