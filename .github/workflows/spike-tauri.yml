@@ -75,7 +75,7 @@ jobs:
             open -a TextEdit; sleep 3
             screencapture -x out/$mode-4-after-blur.png
             note "CI: make TextEdit full screen, then press the shortcut (expect panel above it)"
-            osascript -e 'tell application "TextEdit" to activate' -e 'delay 1' -e 'tell application "System Events" to keystroke "f" using {control down, command down}' 2>> "$PATROL_SPIKE_LOG" || note "full screen keystroke failed"
+            osascript -e 'tell application "TextEdit" to activate' -e 'delay 1' -e 'tell application "System Events" to tell process "TextEdit" to set value of attribute "AXFullScreen" of window 1 to true' 2>> "$PATROL_SPIKE_LOG" || note "AXFullScreen failed"
             sleep 4; shortcut; sleep 2
             screencapture -x out/$mode-5-over-fullscreen.png
             wait $APP; note "CI: app exit=$?"
