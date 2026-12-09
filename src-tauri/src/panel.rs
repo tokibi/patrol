@@ -2,7 +2,7 @@
 #[cfg(target_os = "macos")]
 mod nspanel;
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -20,6 +20,10 @@ const BLUR_CLICK_GRACE: Duration = Duration::from_millis(400);
 
 #[derive(Default)]
 pub struct PanelState {
+    /// パネルが表示中か。AppKitのウィンドウの状態はメインスレッドからしか読めないため、
+    /// 表示と非表示を行うこのモジュールの関数(`show` / `hide`)が更新し、どのスレッドからでも読む。
+    /// ほかの経路で隠れないよう、`nspanel::convert` でフォーカスを失っても自動では隠れない設定にしている
+    visible: AtomicBool,
     blur_hidden_at: Mutex<Option<Instant>>,
     /// `run_modal` の入れ子の深さ。0より大きい間はフォーカスを失ってもパネルを閉じない
     modal_depth: AtomicUsize,
@@ -34,14 +38,9 @@ pub fn convert_to_nspanel(app: &AppHandle) -> tauri::Result<()> {
     nspanel::convert(app)
 }
 
+/// パネルが表示中か。どのスレッドからでも呼べる(`PanelState::visible`)
 pub fn is_visible(app: &AppHandle) -> bool {
-    #[cfg(target_os = "macos")]
-    return nspanel::is_visible(app);
-    #[cfg(not(target_os = "macos"))]
-    return app
-        .get_webview_window(PANEL)
-        .and_then(|w| w.is_visible().ok())
-        .unwrap_or(false);
+    app.state::<PanelState>().visible.load(Ordering::SeqCst)
 }
 
 pub fn hide(app: &AppHandle, why: &str) {
@@ -51,6 +50,9 @@ pub fn hide(app: &AppHandle, why: &str) {
     if let Some(w) = app.get_webview_window(PANEL) {
         let _ = w.hide();
     }
+    app.state::<PanelState>()
+        .visible
+        .store(false, Ordering::SeqCst);
     eprintln!("[patrol] hide ({why})");
 }
 
@@ -59,12 +61,16 @@ pub fn show(app: &AppHandle, why: &str) {
         eprintln!("[patrol] 位置を決められない: {e}");
     }
     #[cfg(target_os = "macos")]
-    nspanel::show(app);
+    let shown = nspanel::show(app);
     #[cfg(not(target_os = "macos"))]
-    if let Some(w) = app.get_webview_window(PANEL) {
-        let _ = w.show();
+    let shown = app.get_webview_window(PANEL).is_some_and(|w| {
+        let shown = w.show().is_ok();
         let _ = w.set_focus();
-    }
+        shown
+    });
+    app.state::<PanelState>()
+        .visible
+        .store(shown, Ordering::SeqCst);
     // 一度も表示していないウィンドウは、表示後でないと実際の大きさが分からない場合があるため、置き直す
     if let Err(e) = place(app) {
         eprintln!("[patrol] 位置を決められない: {e}");
@@ -72,19 +78,36 @@ pub fn show(app: &AppHandle, why: &str) {
     eprintln!("[patrol] show ({why})");
 }
 
-pub fn toggle(app: &AppHandle, source: &str) {
-    if is_visible(app) {
-        hide(app, &format!("{source} toggle"));
-        return;
+/// `toggle` がすること
+#[derive(Debug, PartialEq, Eq)]
+enum Toggle {
+    Hide,
+    Show,
+    /// フォーカス喪失の直後のトレイクリックなので、閉じたままにする
+    StayClosed,
+}
+
+/// 表示中なら隠す。隠れていれば開く。ただしトレイの押下でフォーカスを失って隠れた直後は、同じ操作の続きとして開かない
+fn decide_toggle(visible: bool, source: &str, blur_hidden_for: Option<Duration>) -> Toggle {
+    if visible {
+        return Toggle::Hide;
     }
-    if source == "tray" {
-        let hidden_at = *app.state::<PanelState>().blur_hidden_at.lock().unwrap();
-        if hidden_at.is_some_and(|t| t.elapsed() < BLUR_CLICK_GRACE) {
+    if source == "tray" && blur_hidden_for.is_some_and(|elapsed| elapsed < BLUR_CLICK_GRACE) {
+        return Toggle::StayClosed;
+    }
+    Toggle::Show
+}
+
+pub fn toggle(app: &AppHandle, source: &str) {
+    let state = app.state::<PanelState>();
+    let blur_hidden_for = state.blur_hidden_at.lock().unwrap().map(|t| t.elapsed());
+    match decide_toggle(is_visible(app), source, blur_hidden_for) {
+        Toggle::Hide => hide(app, &format!("{source} toggle")),
+        Toggle::Show => show(app, source),
+        Toggle::StayClosed => {
             eprintln!("[patrol] フォーカス喪失の直後のトレイクリックなので閉じたままにする");
-            return;
         }
     }
-    show(app, source);
 }
 
 pub fn on_blur(app: &AppHandle) {
@@ -244,8 +267,9 @@ fn place(app: &AppHandle) -> Result<(), String> {
 mod tests {
     use std::cell::Cell;
     use std::sync::Mutex;
+    use std::time::Duration;
 
-    use super::{centered_x, resize_if_changed};
+    use super::{centered_x, decide_toggle, resize_if_changed, Toggle, BLUR_CLICK_GRACE};
 
     #[test]
     fn centered_x_puts_the_panel_in_the_middle_of_the_work_area() {
@@ -260,6 +284,32 @@ mod tests {
     #[test]
     fn centered_x_may_be_left_of_the_work_area_when_the_panel_is_wider() {
         assert_eq!(centered_x(0, 800, 1000), -100);
+    }
+
+    #[test]
+    fn toggling_a_visible_panel_hides_it_whatever_the_source() {
+        assert_eq!(decide_toggle(true, "tray", None), Toggle::Hide);
+        assert_eq!(decide_toggle(true, "shortcut", None), Toggle::Hide);
+    }
+
+    #[test]
+    fn toggling_a_hidden_panel_shows_it() {
+        assert_eq!(decide_toggle(false, "tray", None), Toggle::Show);
+        assert_eq!(decide_toggle(false, "shortcut", None), Toggle::Show);
+    }
+
+    #[test]
+    fn a_tray_click_right_after_a_blur_hide_keeps_the_panel_closed() {
+        let just_now = Some(BLUR_CLICK_GRACE / 2);
+        assert_eq!(decide_toggle(false, "tray", just_now), Toggle::StayClosed);
+        // ショートカットは同じ操作の続きではない
+        assert_eq!(decide_toggle(false, "shortcut", just_now), Toggle::Show);
+    }
+
+    #[test]
+    fn a_tray_click_after_the_grace_period_opens_the_panel() {
+        let later = Some(BLUR_CLICK_GRACE + Duration::from_millis(1));
+        assert_eq!(decide_toggle(false, "tray", later), Toggle::Show);
     }
 
     #[test]
