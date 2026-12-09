@@ -7,6 +7,12 @@ on:
     branches: ["claude/**"]
     paths: ["spike/tauri/**", ".github/workflows/spike-tauri.yml"]
   workflow_dispatch:
+    inputs:
+      os:
+        description: Runner to use
+        type: choice
+        options: [both, macos-latest, windows-latest]
+        default: both
 
 permissions:
   contents: read
@@ -20,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: ${{ fromJSON(inputs.os && inputs.os != 'both' && format('["{0}"]', inputs.os) || '["macos-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -49,22 +55,33 @@ jobs:
           app=$(ls -d src-tauri/target/release/bundle/macos/*.app)
           ditto -c -k --keepParent "$app" out/PatrolSpike-macos.zip
           exe=$(ls "$app"/Contents/MacOS/* | head -1)
-          "$exe" > out/stdout.txt 2>&1 &
-          APP=$!
+          settings="$HOME/Library/Application Support/com.tokibi.patrol.spike/spike-settings.json"
+          mkdir -p "$(dirname "$settings")"
           wait_for() { for _ in $(seq 1 120); do grep -q "$1" out/spike.log 2>/dev/null && return 0; sleep 0.5; done; echo "timeout: $1"; }
           note() { echo "--- $1" >> out/spike.log; }
-          wait_for "holding"; sleep 1
-          screencapture -x out/1-open.png
-          note "CI: press Cmd+Option+P (expect hide)"
-          osascript -e 'tell application "System Events" to keystroke "p" using {command down, option down}' 2>> out/spike.log || note "osascript keystroke failed"
-          sleep 2; screencapture -x out/2-after-shortcut.png
-          note "CI: press Cmd+Option+P (expect show)"
-          osascript -e 'tell application "System Events" to keystroke "p" using {command down, option down}' 2>> out/spike.log || note "osascript keystroke failed"
-          sleep 2; screencapture -x out/3-after-shortcut-again.png
-          note "CI: activate TextEdit (expect hide on blur)"
-          open -a TextEdit; sleep 3
-          screencapture -x out/4-after-blur.png
-          wait $APP; note "CI: app exit=$?"
+          shortcut() { osascript -e 'tell application "System Events" to keystroke "p" using {command down, option down}' 2>> out/spike.log || note "osascript keystroke failed"; }
+          # One pass per panel variant: a plain window, then the window converted to an NSPanel.
+          for mode in window nspanel; do
+            echo "{\"mac_panel\": \"$mode\"}" > "$settings"
+            note "CI: ===== variant $mode"
+            "$exe" >> out/stdout.txt 2>&1 &
+            APP=$!
+            wait_for "holding"; sleep 1
+            screencapture -x out/$mode-1-open.png
+            note "CI: press Cmd+Option+P (expect hide)"; shortcut
+            sleep 2; screencapture -x out/$mode-2-after-shortcut.png
+            note "CI: press Cmd+Option+P (expect show)"; shortcut
+            sleep 2; screencapture -x out/$mode-3-after-shortcut-again.png
+            note "CI: activate TextEdit (expect hide on blur)"
+            open -a TextEdit; sleep 3
+            screencapture -x out/$mode-4-after-blur.png
+            note "CI: make TextEdit full screen, then press the shortcut (expect panel above it)"
+            osascript -e 'tell application "System Events" to keystroke "f" using {control down, command down}' 2>> out/spike.log || note "full screen keystroke failed"
+            sleep 4; shortcut; sleep 2
+            screencapture -x out/$mode-5-over-fullscreen.png
+            wait $APP; note "CI: app exit=$?"
+            killall TextEdit 2>/dev/null; sleep 2
+          done
           cat out/spike.log
 
       - name: Self-test (Windows)
