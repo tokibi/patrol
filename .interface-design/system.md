@@ -2,7 +2,7 @@
 
 macOSメニューバー常駐のGitHub監視ツール。開発の合間に一瞥して「自分が行動すべきものがあるか」を判断するためのトリアージ盤面。
 
-具体値の正は `App/DesignTokens.swift` であり、本書ではトークン名で参照する。
+具体値の正は `src/ui/shared/ui/theme.css` であり、本書ではトークン名で参照する。
 
 ## Direction & Feel
 

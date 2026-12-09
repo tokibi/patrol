@@ -3,7 +3,7 @@
 @import "../shared/ui/native-form.css";
 
 /*
- * WebViewの既定のままでは、SwiftUIのパネルと一致しない点を直す（理由は spike/tauri/README.md「画面の再現」の表）。
+ * WebViewの既定のままでは、SwiftUIのパネルと一致しない点を直す（理由は AGENTS.md の「Rendering rules ported from the spike」の表）。
  * パネルのウィンドウは透明で枠がないため、背景は面(ページ側)が描く
  */
 @layer base {

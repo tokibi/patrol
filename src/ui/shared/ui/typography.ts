@@ -1,6 +1,6 @@
 /**
  * SwiftUIのTextの文字組みをWebViewで再現する処理。どれもDOMを測って決めるため、描画の後に呼ぶ。
- * 再現しないと、行の折り返し位置と、隣り合う要素の位置が数pxずれる（spike/tauri/README.md「画面の再現」）
+ * 再現しないと、行の折り返し位置と、隣り合う要素の位置が数pxずれる（AGENTS.md の「Rendering rules ported from the spike」）
  */
 
 /**

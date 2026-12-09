@@ -1,6 +1,6 @@
 /*
- * パネルの見た目のトークン。値はSwift版の App/DesignTokens.swift が正で、実機のNSColorを測った値を
- * spike/tauri/ui/panel.css から移した。デザインの意見ではないので、違和感があればSwift版と照らし合わせてから直す。
+ * パネルの見た目のトークン。値は、Swift版の見た目を実機のNSColorで測った値である。
+ * デザインの意見ではないので、変える場合は実機の見た目と照らし合わせてから直す。
  * 文字サイズ・角丸・影は値ではなく役割の名前で指定し、pnpm check が値の直接指定を拒否する（lint/design-token-plugin.ts）
  */
 :root {

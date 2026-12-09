@@ -8,7 +8,7 @@ import type { DateParts } from "./format";
 /**
  * Apple の `Date.RelativeFormatStyle(presentation: .named, unitsStyle: .wide)`（ja_JP）の実際の出力。
  * 列は「タイムゾーンのオフセット(秒) / 現在(UNIX秒) / 現在からの遅れ(秒) / 出力」。
- * spike の約4万件から、時間幅と時差が偏らないよう等間隔に抜き出した
+ * Tauri移行時の調査で集めた約4万件から、時間幅と時差が偏らないよう等間隔に抜き出した
  */
 const samples = readFileSync(
   new URL("relative-time.samples.tsv", import.meta.url),

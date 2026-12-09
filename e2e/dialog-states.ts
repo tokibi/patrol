@@ -4,7 +4,7 @@
  */
 import type { Action } from "../src/ui/shared/core/generated/Action.ts";
 
-export const FIXTURE = "spike/tauri/ui/demo-fixture.json";
+export const FIXTURE = "e2e/fixtures/demo-fixture.json";
 /** フィクスチャの `demoNow`(Swiftの参照日からの秒数818478000)に当たるUNIX時刻(ms) */
 export const NOW_MS = (818_478_000 + 978_307_200) * 1000;
 
