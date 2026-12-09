@@ -112,12 +112,19 @@
   color: rgb(var(--ink-rgb) / 0.5);
   text-autospace: normal;
 }
+/* 検索式の欄。Tailwindのクラスは層の中にあり、この層の外の規則が勝つため、ここで指定する */
+.text-field[data-monospace] {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: var(--text-meta);
+  line-height: var(--text-meta--line-height);
+}
 .text-field[data-align="left"] {
   text-align: left;
 }
 
 /* ポップアップボタン(Picker) */
 .popup {
+  white-space: nowrap;
   margin-left: auto;
   margin-right: 3px;
   display: flex;

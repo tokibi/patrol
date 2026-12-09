@@ -47,7 +47,8 @@ export const TextField = ({
     <input
       aria-label={label}
       autoComplete="off"
-      className={`text-field ${monospace ? "text-meta font-mono" : ""}`}
+      className="text-field"
+      data-monospace={monospace || undefined}
       data-align={align}
       defaultValue={value}
       onChange={(event) => onChange(event.currentTarget.value)}
