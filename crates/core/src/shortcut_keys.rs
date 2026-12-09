@@ -153,7 +153,8 @@ impl ModifierKeys {
         ]
         .into_iter()
         .filter(|(on, _)| *on)
-        .fold(0, |bits, (_, bit)| bits | bit)
+        .map(|(_, bit)| bit)
+        .sum()
     }
 
     fn is_empty(self) -> bool {
@@ -378,6 +379,28 @@ mod tests {
     }
 
     #[test]
+    fn each_of_command_option_and_control_alone_is_enough() {
+        let only = |meta, alt, ctrl| ModifierKeys {
+            meta,
+            alt,
+            ctrl,
+            shift: false,
+        };
+        assert_eq!(
+            record("KeyP", only(true, false, false)),
+            Recorded::Shortcut(shortcut(35, CARBON_COMMAND))
+        );
+        assert_eq!(
+            record("KeyP", only(false, true, false)),
+            Recorded::Shortcut(shortcut(35, CARBON_OPTION))
+        );
+        assert_eq!(
+            record("KeyP", only(false, false, true)),
+            Recorded::Shortcut(shortcut(35, CARBON_CONTROL))
+        );
+    }
+
+    #[test]
     fn a_modifier_is_required_except_for_function_keys() {
         let shift = ModifierKeys {
             shift: true,
@@ -432,6 +455,53 @@ mod tests {
         assert_eq!(record("", COMMAND), Recorded::Rejected);
         assert_eq!(code_for_carbon(200), None);
         assert_eq!(code_for_carbon(55), None);
+    }
+
+    #[test]
+    fn every_symbol_and_special_key_has_its_own_label() {
+        for (code, expected) in [
+            ("Equal", "="),
+            ("Minus", "-"),
+            ("BracketRight", "]"),
+            ("BracketLeft", "["),
+            ("Quote", "'"),
+            ("Semicolon", ";"),
+            ("Backslash", "\\"),
+            ("Comma", ","),
+            ("Slash", "/"),
+            ("Period", "."),
+            ("Backquote", "`"),
+            ("Enter", "↩"),
+            ("NumpadEnter", "⌤"),
+            ("Tab", "⇥"),
+            ("Space", "Space"),
+            ("Backspace", "⌫"),
+            ("Delete", "⌦"),
+            ("Escape", "⎋"),
+            ("Home", "↖"),
+            ("End", "↘"),
+            ("PageUp", "⇞"),
+            ("PageDown", "⇟"),
+            ("ArrowLeft", "←"),
+            ("ArrowRight", "→"),
+            ("ArrowUp", "↑"),
+            ("ArrowDown", "↓"),
+            ("NumpadDecimal", "Numpad ."),
+            ("NumpadMultiply", "Numpad *"),
+            ("NumpadAdd", "Numpad +"),
+            ("NumpadDivide", "Numpad /"),
+            ("NumpadSubtract", "Numpad -"),
+            ("NumpadEqual", "Numpad ="),
+            ("AudioVolumeUp", "Volume Up"),
+            ("AudioVolumeDown", "Volume Down"),
+            ("AudioVolumeMute", "Mute"),
+            ("KeyP", "P"),
+            ("Digit7", "7"),
+            ("Numpad3", "Numpad 3"),
+            ("F12", "F12"),
+        ] {
+            assert_eq!(key_label(code), expected, "{code}");
+        }
     }
 
     #[test]
