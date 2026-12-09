@@ -6,6 +6,7 @@ use crate::ids::{ChannelId, HostId, QueryId};
 use crate::layout::PaneHandle;
 use crate::panel_state::ActivityTab;
 use crate::shell_settings::Shortcut;
+use crate::shortcut_keys::ModifierKeys;
 use crate::sidebar_tree::{QueryDropTarget, SidebarGroup};
 
 /// ユーザーの操作すべて。UIはこれをコアに渡すだけで、結果の判断はコアが行う。
@@ -149,6 +150,16 @@ pub enum Action {
         shortcut: Option<Shortcut>,
     },
     /// 「ホストを追加」。入力欄を開く
+    /// ショートカット欄のクリック。キー入力の記録を始める
+    StartRecordingShortcut,
+    /// 記録をやめる(欄がフォーカスを失った)。いまの設定は変えない
+    StopRecordingShortcut,
+    /// 記録中に押されたキー。`code` は `KeyboardEvent.code`。コアが、登録するショートカット・取り消し(Esc)・
+    /// 解除(Delete)・無視(修飾キーなしなど)のどれかを決める
+    RecordShortcutKey {
+        code: String,
+        modifiers: ModifierKeys,
+    },
     StartAddingHost,
     /// 入力欄のテキストの変更
     EditNewHostname {

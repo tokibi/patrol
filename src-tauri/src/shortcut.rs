@@ -1,125 +1,20 @@
 //! グローバルショートカットの登録(`Effect::RegisterShortcut`)。
-//! コアはKeyboardShortcutsライブラリの保存形式(Carbonのキーコードと修飾キー)で持つため、
-//! プラグインの `Code` / `Modifiers` への変換表をここ1か所に置く。
+//! コアはKeyboardShortcutsライブラリの保存形式(Carbonのキーコードと修飾キー)で持つ。
+//! キーの表はコアの `shortcut_keys` が唯一の正で、ここはプラグインの `Code` / `Modifiers` に当てはめるだけ。
 
 use patrol_core::shell_settings::Shortcut;
+use patrol_core::shortcut_keys::{
+    code_for_carbon, CARBON_COMMAND, CARBON_CONTROL, CARBON_OPTION, CARBON_SHIFT,
+};
 use tauri::AppHandle;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers};
 
-/// Carbonの修飾キーのビット(`cmdKey` など)と、プラグインの `Modifiers` の対応
+/// Carbonの修飾キーのビットと、プラグインの `Modifiers` の対応
 const MODIFIERS: [(u32, Modifiers); 4] = [
-    (1 << 8, Modifiers::SUPER),
-    (1 << 9, Modifiers::SHIFT),
-    (1 << 11, Modifiers::ALT),
-    (1 << 12, Modifiers::CONTROL),
-];
-
-/// Carbonの仮想キーコード(`kVK_*`)と `Code` の対応。
-/// プラグイン(global-hotkey)がmacOSで登録できるキーのうち、修飾キーとロック系を除いた全部。
-/// 表にないキーコードは登録しない
-const KEYS: [(u32, Code); 102] = [
-    (0, Code::KeyA),
-    (1, Code::KeyS),
-    (2, Code::KeyD),
-    (3, Code::KeyF),
-    (4, Code::KeyH),
-    (5, Code::KeyG),
-    (6, Code::KeyZ),
-    (7, Code::KeyX),
-    (8, Code::KeyC),
-    (9, Code::KeyV),
-    (11, Code::KeyB),
-    (12, Code::KeyQ),
-    (13, Code::KeyW),
-    (14, Code::KeyE),
-    (15, Code::KeyR),
-    (16, Code::KeyY),
-    (17, Code::KeyT),
-    (18, Code::Digit1),
-    (19, Code::Digit2),
-    (20, Code::Digit3),
-    (21, Code::Digit4),
-    (22, Code::Digit6),
-    (23, Code::Digit5),
-    (24, Code::Equal),
-    (25, Code::Digit9),
-    (26, Code::Digit7),
-    (27, Code::Minus),
-    (28, Code::Digit8),
-    (29, Code::Digit0),
-    (30, Code::BracketRight),
-    (31, Code::KeyO),
-    (32, Code::KeyU),
-    (33, Code::BracketLeft),
-    (34, Code::KeyI),
-    (35, Code::KeyP),
-    (36, Code::Enter),
-    (37, Code::KeyL),
-    (38, Code::KeyJ),
-    (39, Code::Quote),
-    (40, Code::KeyK),
-    (41, Code::Semicolon),
-    (42, Code::Backslash),
-    (43, Code::Comma),
-    (44, Code::Slash),
-    (45, Code::KeyN),
-    (46, Code::KeyM),
-    (47, Code::Period),
-    (48, Code::Tab),
-    (49, Code::Space),
-    (50, Code::Backquote),
-    (51, Code::Backspace),
-    (53, Code::Escape),
-    (64, Code::F17),
-    (65, Code::NumpadDecimal),
-    (67, Code::NumpadMultiply),
-    (69, Code::NumpadAdd),
-    (72, Code::AudioVolumeUp),
-    (73, Code::AudioVolumeDown),
-    (74, Code::AudioVolumeMute),
-    (75, Code::NumpadDivide),
-    (76, Code::NumpadEnter),
-    (78, Code::NumpadSubtract),
-    (79, Code::F18),
-    (80, Code::F19),
-    (81, Code::NumpadEqual),
-    (82, Code::Numpad0),
-    (83, Code::Numpad1),
-    (84, Code::Numpad2),
-    (85, Code::Numpad3),
-    (86, Code::Numpad4),
-    (87, Code::Numpad5),
-    (88, Code::Numpad6),
-    (89, Code::Numpad7),
-    (90, Code::F20),
-    (91, Code::Numpad8),
-    (92, Code::Numpad9),
-    (96, Code::F5),
-    (97, Code::F6),
-    (98, Code::F7),
-    (99, Code::F3),
-    (100, Code::F8),
-    (101, Code::F9),
-    (103, Code::F11),
-    (105, Code::F13),
-    (106, Code::F16),
-    (107, Code::F14),
-    (109, Code::F10),
-    (111, Code::F12),
-    (113, Code::F15),
-    (114, Code::Insert),
-    (115, Code::Home),
-    (116, Code::PageUp),
-    (117, Code::Delete),
-    (118, Code::F4),
-    (119, Code::End),
-    (120, Code::F2),
-    (121, Code::PageDown),
-    (122, Code::F1),
-    (123, Code::ArrowLeft),
-    (124, Code::ArrowRight),
-    (125, Code::ArrowDown),
-    (126, Code::ArrowUp),
+    (CARBON_COMMAND, Modifiers::SUPER),
+    (CARBON_SHIFT, Modifiers::SHIFT),
+    (CARBON_OPTION, Modifiers::ALT),
+    (CARBON_CONTROL, Modifiers::CONTROL),
 ];
 
 /// 登録できないショートカット。保存済みの値が壊れているか、このアプリが扱わないキーのときに出る
@@ -131,10 +26,8 @@ pub enum Unsupported {
 
 /// Carbonの形式のショートカットを、プラグインが登録する `(修飾キー, キー)` にする
 pub fn convert(shortcut: Shortcut) -> Result<(Modifiers, Code), Unsupported> {
-    let code = KEYS
-        .iter()
-        .find(|(carbon, _)| *carbon == shortcut.carbon_key_code)
-        .map(|(_, code)| *code)
+    let code = code_for_carbon(shortcut.carbon_key_code)
+        .and_then(|code| code.parse::<Code>().ok())
         .ok_or(Unsupported::KeyCode(shortcut.carbon_key_code))?;
     let mut modifiers = Modifiers::empty();
     let mut known = 0;
@@ -181,8 +74,6 @@ pub fn register(app: &AppHandle, shortcut: Option<Shortcut>) {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashSet;
-
     use super::*;
 
     fn carbon(key: u32, modifiers: u32) -> Shortcut {
@@ -193,12 +84,15 @@ mod tests {
     }
 
     #[test]
-    fn the_table_has_no_duplicates() {
-        let carbon_codes: HashSet<_> = KEYS.iter().map(|(carbon, _)| *carbon).collect();
-        let codes: HashSet<_> = KEYS.iter().map(|(_, code)| *code).collect();
+    fn every_key_in_the_core_table_is_a_plugin_code() {
+        let codes: Vec<_> = (0..=u8::MAX)
+            .filter_map(|carbon| code_for_carbon(u32::from(carbon)))
+            .collect();
 
-        assert_eq!(carbon_codes.len(), KEYS.len());
-        assert_eq!(codes.len(), KEYS.len());
+        assert_eq!(codes.len(), 102);
+        for code in codes {
+            assert!(code.parse::<Code>().is_ok(), "{code}");
+        }
     }
 
     #[test]

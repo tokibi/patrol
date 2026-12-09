@@ -26,6 +26,8 @@ pub enum Screen {
     Settings {
         /// ホスト追加の入力欄。`None` は閉じている(常設せず、「ホストを追加」で開く)
         add_host: Option<String>,
+        /// グローバルショートカットを記録している(レコーダーがキー入力を待っている)
+        recording_shortcut: bool,
     },
 }
 
@@ -183,9 +185,22 @@ impl PanelState {
     /// 設定画面を開く。すでに開いているときは入力中の状態を保つ
     pub fn open_settings(&mut self) {
         if matches!(self.screen, Screen::Main) {
-            self.screen = Screen::Settings { add_host: None };
+            self.screen = Screen::Settings {
+                add_host: None,
+                recording_shortcut: false,
+            };
             self.leave_main_screen();
         }
+    }
+
+    pub fn is_recording_shortcut(&self) -> bool {
+        matches!(
+            self.screen,
+            Screen::Settings {
+                recording_shortcut: true,
+                ..
+            }
+        )
     }
 
     pub fn close_settings(&mut self) {

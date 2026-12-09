@@ -203,7 +203,13 @@ fn opening_the_settings_screen_resets_the_session_state_of_the_main_screen() {
 
     panel.open_settings();
 
-    assert_eq!(panel.screen, Screen::Settings { add_host: None });
+    assert_eq!(
+        panel.screen,
+        Screen::Settings {
+            add_host: None,
+            recording_shortcut: false
+        }
+    );
     assert!(!panel.is_checks_expanded("PR_1"));
     assert_eq!(panel.activity_tab, ActivityTab::Unread);
 }
@@ -214,6 +220,7 @@ fn opening_the_settings_screen_twice_keeps_what_is_being_typed() {
     panel.open_settings();
     panel.screen = Screen::Settings {
         add_host: Some("ghes".to_owned()),
+        recording_shortcut: false,
     };
 
     panel.open_settings();
@@ -221,7 +228,8 @@ fn opening_the_settings_screen_twice_keeps_what_is_being_typed() {
     assert_eq!(
         panel.screen,
         Screen::Settings {
-            add_host: Some("ghes".to_owned())
+            add_host: Some("ghes".to_owned()),
+            recording_shortcut: false
         }
     );
     panel.close_settings();

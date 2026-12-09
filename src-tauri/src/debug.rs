@@ -87,11 +87,10 @@ fn after(app: &AppHandle, millis: u64, f: impl FnOnce(&AppHandle) + Send + 'stat
 pub fn describe(view: &ViewState) -> String {
     let settings = match &view.screen {
         ScreenView::Settings { settings } => format!(
-            "settings(launchAtLogin={}, shortcut={:?})",
+            "settings(launchAtLogin={}, shortcut={:?}, recording={})",
             settings.launch_at_login,
-            settings
-                .shortcut
-                .map(|s| (s.carbon_key_code, s.carbon_modifiers))
+            settings.shortcut.as_ref().map(|s| &s.label),
+            settings.recording_shortcut
         ),
         ScreenView::Main { .. } => "main".to_owned(),
     };

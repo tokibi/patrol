@@ -7,6 +7,7 @@ use crate::dialog::{EditorMode, QueryEdit};
 use crate::layout::PaneHandle;
 use crate::panel_state::ActivityTab;
 use crate::shell_settings::Shortcut;
+use crate::shortcut_keys::ModifierKeys;
 use crate::sidebar_tree::{QueryDropTarget, SidebarGroup};
 
 fn parse(value: serde_json::Value) -> Action {
@@ -80,6 +81,22 @@ fn actions_deserialize_from_the_camel_case_tagged_json() {
                 carbon_key_code: 117,
                 carbon_modifiers: 4096
             })
+        }
+    );
+    assert_eq!(
+        parse(json!({
+            "type": "recordShortcutKey",
+            "code": "KeyP",
+            "modifiers": {"meta": true, "shift": false, "alt": true, "ctrl": false},
+        })),
+        Action::RecordShortcutKey {
+            code: "KeyP".to_owned(),
+            modifiers: ModifierKeys {
+                meta: true,
+                shift: false,
+                alt: true,
+                ctrl: false
+            }
         }
     );
     assert_eq!(

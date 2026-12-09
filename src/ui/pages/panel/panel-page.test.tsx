@@ -39,6 +39,7 @@ describe("Panel", () => {
       settings: {
         launchAtLogin: false,
         shortcut: null,
+        recordingShortcut: false,
         hosts: [],
         pollIntervalChoices: [60],
         addHost: { type: "closed" },

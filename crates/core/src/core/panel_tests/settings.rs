@@ -2,6 +2,7 @@ use super::*;
 use crate::action::FileFailure;
 use crate::dialog::NoticeKind;
 use crate::shell_settings::Shortcut;
+use crate::shortcut_keys::ModifierKeys;
 use crate::test_data;
 use crate::view_state::{AddHostView, DialogView};
 
@@ -356,7 +357,10 @@ fn the_shortcut_is_saved_shown_and_registered_by_the_shell() {
     );
 
     assert_eq!(effects, [Effect::RegisterShortcut(Some(shortcut()))]);
-    assert_eq!(settings(&fixture).shortcut, Some(shortcut()));
+    assert_eq!(
+        settings(&fixture).shortcut.map(|shortcut| shortcut.label),
+        Some("⌃⌦".to_owned())
+    );
     assert!(act(
         &mut fixture,
         Action::SetShortcut {
@@ -369,6 +373,149 @@ fn the_shortcut_is_saved_shown_and_registered_by_the_shell() {
         [Effect::RegisterShortcut(None)]
     );
     assert_eq!(settings(&fixture).shortcut, None);
+}
+
+fn key(code: &str, modifiers: ModifierKeys) -> Action {
+    Action::RecordShortcutKey {
+        code: code.to_owned(),
+        modifiers,
+    }
+}
+
+const OPTION_COMMAND: ModifierKeys = ModifierKeys {
+    meta: true,
+    shift: false,
+    alt: true,
+    ctrl: false,
+};
+const NO_MODIFIERS: ModifierKeys = ModifierKeys {
+    meta: false,
+    shift: false,
+    alt: false,
+    ctrl: false,
+};
+
+fn label(fixture: &Fixture) -> Option<String> {
+    settings(fixture).shortcut.map(|shortcut| shortcut.label)
+}
+
+#[test]
+fn recording_pauses_the_registered_shortcut_and_a_recorded_key_replaces_it() {
+    let mut fixture = settings_fixture();
+    act(
+        &mut fixture,
+        Action::SetShortcut {
+            shortcut: Some(shortcut()),
+        },
+    );
+
+    let started = act(&mut fixture, Action::StartRecordingShortcut);
+
+    assert_eq!(started, [Effect::RegisterShortcut(None)]);
+    assert!(settings(&fixture).recording_shortcut);
+
+    let recorded = act(&mut fixture, key("KeyP", OPTION_COMMAND));
+
+    // 記録中に押したキーがパネルを開閉しないよう外していた登録を、新しい値で戻す
+    let expected = Shortcut {
+        carbon_key_code: 35,
+        carbon_modifiers: 2304,
+    };
+    assert_eq!(recorded, [Effect::RegisterShortcut(Some(expected))]);
+    assert!(!settings(&fixture).recording_shortcut);
+    assert_eq!(label(&fixture), Some("⌥⌘P".to_owned()));
+    // 保存もされる(再起動しても同じ)
+    assert_eq!(
+        new_core(&fixture.store).core.startup_effects(),
+        [Effect::RegisterShortcut(Some(expected))]
+    );
+}
+
+#[test]
+fn escape_cancels_the_recording_and_keeps_the_saved_shortcut() {
+    let mut fixture = settings_fixture();
+    act(
+        &mut fixture,
+        Action::SetShortcut {
+            shortcut: Some(shortcut()),
+        },
+    );
+    act(&mut fixture, Action::StartRecordingShortcut);
+
+    let effects = act(&mut fixture, key("Escape", NO_MODIFIERS));
+
+    assert_eq!(effects, [Effect::RegisterShortcut(Some(shortcut()))]);
+    assert!(!settings(&fixture).recording_shortcut);
+    assert_eq!(label(&fixture), Some("⌃⌦".to_owned()));
+}
+
+#[test]
+fn delete_clears_the_shortcut() {
+    let mut fixture = settings_fixture();
+    act(
+        &mut fixture,
+        Action::SetShortcut {
+            shortcut: Some(shortcut()),
+        },
+    );
+    act(&mut fixture, Action::StartRecordingShortcut);
+
+    let effects = act(&mut fixture, key("Backspace", NO_MODIFIERS));
+
+    assert_eq!(effects, [Effect::RegisterShortcut(None)]);
+    assert_eq!(label(&fixture), None);
+    assert!(!settings(&fixture).recording_shortcut);
+}
+
+#[test]
+fn a_key_that_cannot_be_a_shortcut_is_ignored_and_recording_goes_on() {
+    let mut fixture = settings_fixture();
+    act(&mut fixture, Action::StartRecordingShortcut);
+
+    // 修飾キーがない、表にないキー
+    assert!(act(&mut fixture, key("KeyP", NO_MODIFIERS)).is_empty());
+    assert!(act(&mut fixture, key("IntlBackslash", OPTION_COMMAND)).is_empty());
+
+    assert!(settings(&fixture).recording_shortcut);
+    assert_eq!(label(&fixture), None);
+}
+
+#[test]
+fn a_key_outside_a_recording_is_ignored() {
+    let mut fixture = settings_fixture();
+
+    assert!(act(&mut fixture, key("KeyP", OPTION_COMMAND)).is_empty());
+
+    assert_eq!(label(&fixture), None);
+}
+
+#[test]
+fn stopping_a_recording_by_blur_restores_the_shortcut_without_changing_it() {
+    let mut fixture = settings_fixture();
+    act(&mut fixture, Action::StartRecordingShortcut);
+
+    let effects = act(&mut fixture, Action::StopRecordingShortcut);
+
+    assert_eq!(effects, [Effect::RegisterShortcut(None)]);
+    assert!(act(&mut fixture, Action::StopRecordingShortcut).is_empty());
+}
+
+#[test]
+fn leaving_the_settings_screen_ends_the_recording_and_registers_the_shortcut_again() {
+    let mut fixture = settings_fixture();
+    act(
+        &mut fixture,
+        Action::SetShortcut {
+            shortcut: Some(shortcut()),
+        },
+    );
+    act(&mut fixture, Action::StartRecordingShortcut);
+
+    let effects = act(&mut fixture, Action::CloseSettings);
+
+    assert_eq!(effects, [Effect::RegisterShortcut(Some(shortcut()))]);
+    act(&mut fixture, Action::OpenSettings);
+    assert!(!settings(&fixture).recording_shortcut);
 }
 
 #[test]

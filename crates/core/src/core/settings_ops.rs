@@ -6,6 +6,7 @@ use crate::hosts::GitHubHost;
 use crate::ids::HostId;
 use crate::panel_state::Screen;
 use crate::shell_settings::Shortcut;
+use crate::shortcut_keys::{self, ModifierKeys, Recorded};
 use crate::view_state::{normalized_hostname, POLL_INTERVAL_CHOICES};
 use crate::Effect;
 
@@ -28,11 +29,47 @@ impl Core {
         vec![Effect::RegisterShortcut(shortcut)]
     }
 
+    // MARK: - ショートカットの記録
+
+    /// レコーダーのクリック。記録中は、押したキーがパネルを開閉しないよう、登録を外す
+    /// (`Core::dispatch` が、記録の開始と終了に合わせてシェルに登録を指示する)
+    pub(super) fn start_recording_shortcut(&mut self) {
+        if let Screen::Settings {
+            recording_shortcut, ..
+        } = &mut self.panel.screen
+        {
+            *recording_shortcut = true;
+        }
+    }
+
+    pub(super) fn stop_recording_shortcut(&mut self) {
+        if let Screen::Settings {
+            recording_shortcut, ..
+        } = &mut self.panel.screen
+        {
+            *recording_shortcut = false;
+        }
+    }
+
+    /// 記録中に押されたキー。決まらないキー(修飾キーなし、表にないキー)は無視して、記録を続ける
+    pub(super) fn record_shortcut_key(&mut self, code: &str, modifiers: ModifierKeys) {
+        if !self.panel.is_recording_shortcut() {
+            return;
+        }
+        match shortcut_keys::record(code, modifiers) {
+            Recorded::Rejected => return,
+            Recorded::Cancel => {}
+            Recorded::Clear => self.shell_settings.set_shortcut(None),
+            Recorded::Shortcut(shortcut) => self.shell_settings.set_shortcut(Some(shortcut)),
+        }
+        self.stop_recording_shortcut();
+    }
+
     // MARK: - ホスト
 
     /// 入力欄を常設すると追加ボタンとの関係に気づきにくいため、「ホストを追加」で入力欄を開く
     pub(super) fn start_adding_host(&mut self) {
-        if let Screen::Settings { add_host } = &mut self.panel.screen {
+        if let Screen::Settings { add_host, .. } = &mut self.panel.screen {
             add_host.get_or_insert_with(String::new);
         }
     }
@@ -40,6 +77,7 @@ impl Core {
     pub(super) fn edit_new_hostname(&mut self, text: String) {
         if let Screen::Settings {
             add_host: Some(current),
+            ..
         } = &mut self.panel.screen
         {
             *current = text;
@@ -47,7 +85,7 @@ impl Core {
     }
 
     pub(super) fn cancel_adding_host(&mut self) {
-        if let Screen::Settings { add_host } = &mut self.panel.screen {
+        if let Screen::Settings { add_host, .. } = &mut self.panel.screen {
             *add_host = None;
         }
     }
@@ -56,6 +94,7 @@ impl Core {
     pub(super) fn add_host(&mut self) -> Vec<Effect> {
         let Screen::Settings {
             add_host: Some(text),
+            ..
         } = &self.panel.screen
         else {
             return Vec::new();
@@ -65,7 +104,9 @@ impl Core {
         };
         let mut hosts = self.host_store.load();
         hosts.push(GitHubHost::new(HostId::from(self.ids.new_uuid()), hostname));
-        self.panel.screen = Screen::Settings { add_host: None };
+        if let Screen::Settings { add_host, .. } = &mut self.panel.screen {
+            *add_host = None;
+        }
         self.save_hosts(&hosts)
     }
 

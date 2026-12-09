@@ -26,6 +26,7 @@ pub mod queries;
 pub mod query_form;
 pub mod settings_file;
 pub mod shell_settings;
+pub mod shortcut_keys;
 pub mod sidebar_tree;
 pub mod swift_import;
 #[cfg(test)]

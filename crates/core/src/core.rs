@@ -129,8 +129,24 @@ impl Core {
             .collect()
     }
 
-    /// 操作を処理し、シェルが実行する処理を返す
+    /// 操作を処理し、シェルが実行する処理を返す。
+    /// ショートカットの記録中は、押したキーがパネルの開閉に使われないよう登録を外し、記録が終わったら戻す。
+    /// 記録は設定画面を離れても終わるため、操作の前後のフラグの差で一括して指示する
     pub fn dispatch(&mut self, action: Action) -> Vec<Effect> {
+        let was_recording = self.panel.is_recording_shortcut();
+        let mut effects = self.apply(action);
+        let is_recording = self.panel.is_recording_shortcut();
+        if is_recording != was_recording {
+            effects.push(Effect::RegisterShortcut(
+                (!is_recording)
+                    .then_some(self.shell_settings.shortcut)
+                    .flatten(),
+            ));
+        }
+        effects
+    }
+
+    fn apply(&mut self, action: Action) -> Vec<Effect> {
         match action {
             Action::SelectChannel { channel_id } => self.select_channel(channel_id),
             Action::ToggleSidebarGroup { group } => self.panel.toggle_group_collapsed(group),
@@ -175,6 +191,11 @@ impl Core {
                 self.shell_settings.set_launch_at_login(enabled);
             }
             Action::SetShortcut { shortcut } => return self.set_shortcut(shortcut),
+            Action::StartRecordingShortcut => self.start_recording_shortcut(),
+            Action::StopRecordingShortcut => self.stop_recording_shortcut(),
+            Action::RecordShortcutKey { code, modifiers } => {
+                self.record_shortcut_key(&code, modifiers);
+            }
             Action::StartAddingHost => self.start_adding_host(),
             Action::EditNewHostname { text } => self.edit_new_hostname(text),
             Action::CancelAddingHost => self.cancel_adding_host(),

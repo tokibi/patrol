@@ -5,7 +5,7 @@ use ts_rs::TS;
 
 use crate::hosts::GitHubHost;
 use crate::ids::HostId;
-use crate::shell_settings::Shortcut;
+use crate::shortcut_keys;
 
 use super::ViewContext;
 
@@ -18,11 +18,21 @@ pub const POLL_INTERVAL_CHOICES: [f64; 3] = [30.0, 60.0, 300.0];
 pub struct SettingsView {
     pub launch_at_login: bool,
     /// グローバルショートカット。未設定ならnull
-    pub shortcut: Option<Shortcut>,
+    pub shortcut: Option<ShortcutView>,
+    /// ショートカット欄がキー入力を待っている
+    pub recording_shortcut: bool,
     pub hosts: Vec<HostView>,
     /// ポーリング間隔の選択肢(秒)。文言はUIが決める
     pub poll_interval_choices: Vec<f64>,
     pub add_host: AddHostView,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct ShortcutView {
+    /// 画面に出す表記。例: ⌥⌘P
+    pub label: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -62,11 +72,18 @@ pub enum AddHostView {
 }
 
 impl SettingsView {
-    pub(super) fn build(ctx: &ViewContext<'_>, add_host: Option<&str>) -> Self {
+    pub(super) fn build(
+        ctx: &ViewContext<'_>,
+        add_host: Option<&str>,
+        recording_shortcut: bool,
+    ) -> Self {
         let hosts = &ctx.state.hosts;
         Self {
             launch_at_login: ctx.shell_settings.launch_at_login,
-            shortcut: ctx.shell_settings.shortcut,
+            shortcut: ctx.shell_settings.shortcut.map(|shortcut| ShortcutView {
+                label: shortcut_keys::label(shortcut),
+            }),
+            recording_shortcut,
             hosts: hosts
                 .iter()
                 .map(|host| HostView {

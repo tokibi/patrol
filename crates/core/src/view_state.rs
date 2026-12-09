@@ -28,7 +28,7 @@ pub use feed::{
     QueryErrorCause, QueryErrorView, QueryGroupView, ReviewerView, ReviewersView,
 };
 pub use settings::{
-    normalized_hostname, AddHostView, HostView, SettingsView, POLL_INTERVAL_CHOICES,
+    normalized_hostname, AddHostView, HostView, SettingsView, ShortcutView, POLL_INTERVAL_CHOICES,
 };
 pub use sidebar::{ChannelSummary, SidebarGroupView, SidebarQueryView, SidebarView};
 
@@ -137,8 +137,11 @@ impl ViewState {
                 feed: FeedView::build(ctx),
                 activity: panel.activity_visible.then(|| ActivityView::build(ctx)),
             },
-            Screen::Settings { add_host } => ScreenView::Settings {
-                settings: SettingsView::build(ctx, add_host.as_deref()),
+            Screen::Settings {
+                add_host,
+                recording_shortcut,
+            } => ScreenView::Settings {
+                settings: SettingsView::build(ctx, add_host.as_deref(), *recording_shortcut),
             },
         };
         Self {
