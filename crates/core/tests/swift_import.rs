@@ -87,17 +87,23 @@ fn the_core_reads_back_what_was_imported() {
 
     // チャンネル(3つ。補完で増えない)と選択
     let view = core.view();
-    let names: Vec<&str> = view.channels.iter().map(|c| c.name.as_str()).collect();
-    assert_eq!(names, ["デフォルト", "通知なし", "仕事"]);
-    let selected: Vec<&str> = view
-        .channels
+    let channels: Vec<_> = view
+        .sidebar
+        .groups
         .iter()
-        .filter(|channel| channel.selected)
-        .map(|channel| channel.name.as_str())
+        .filter_map(|group| group.channel.as_ref().map(|channel| (group, channel)))
+        .collect();
+    let names: Vec<&str> = channels.iter().map(|(_, c)| c.name.as_str()).collect();
+    assert_eq!(names, ["デフォルト", "通知なし", "仕事"]);
+    let selected: Vec<&str> = channels
+        .iter()
+        .filter(|(group, _)| group.selected)
+        .map(|(_, channel)| channel.name.as_str())
         .collect();
     assert_eq!(selected, ["仕事"]);
     // 前回のスナップショット(デフォルトチャンネルのクエリに2件)
-    assert_eq!(view.channels[0].count, 2);
+    let default_count: usize = channels[0].0.queries.iter().map(|q| q.count).sum();
+    assert_eq!(default_count, 2);
     // クエリ(4つ)とホスト(3つ)
     let input = core.begin_tick();
     assert_eq!(input.configs.len(), 4);
@@ -123,7 +129,7 @@ fn the_selected_channel_and_collapsed_sections_survive_the_import() {
     );
     let core = core_on(&store);
     assert_eq!(
-        core.view().channels.iter().position(|c| c.selected),
+        core.view().sidebar.groups.iter().position(|g| g.selected),
         Some(2)
     );
     // 起動してもう一度取り込んでも、何も変わらない

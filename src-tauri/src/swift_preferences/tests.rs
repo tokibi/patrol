@@ -158,9 +158,23 @@ fn imports_into_a_file_store_that_the_core_reads_and_is_a_no_op_the_second_time(
         Box::new(SequentialIdGenerator::new()),
     );
     let view = core.view();
-    assert_eq!(view.channels.len(), 1);
-    assert_eq!(view.channels[0].name, "仕事");
-    assert!(view.channels[0].selected);
+    // チャンネルに属さないクエリは末尾の未所属グループになるため、チャンネルのグループだけを見る
+    let channels: Vec<_> = view
+        .sidebar
+        .groups
+        .iter()
+        .filter(|group| group.channel.is_some())
+        .collect();
+    assert_eq!(channels.len(), 1);
+    assert_eq!(
+        channels[0].channel.as_ref().map(|c| c.name.as_str()),
+        Some("仕事")
+    );
+    assert!(channels[0].selected);
+    // Swiftが小数(200.0)や整数(390)で保存した幅とペインの開閉を、コアがそのまま読む
+    assert_eq!(view.layout.sidebar_width, 200.0);
+    assert_eq!(view.layout.activity_width, 390.0);
+    assert!(!view.layout.activity_visible);
 
     assert_eq!(
         import_on_first_launch(&source, store.as_ref()),

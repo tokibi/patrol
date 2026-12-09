@@ -5,6 +5,7 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 use url::Url;
 
 use crate::ids::{HostId, QueryId};
@@ -62,8 +63,9 @@ pub enum ReviewDecision {
 
 /// CheckRun(status+conclusion)とStatusContext(state)の両方をこの5値に正規化する。
 /// 彩色方針(色=要行動)に合わせ、対応が必要な結末はすべてfailureに分類する
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
 pub enum CheckState {
     Success,
     Failure,
@@ -122,8 +124,9 @@ pub struct Check {
     pub url: Option<Url>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
 pub enum ReviewerState {
     /// レビュー依頼中(再依頼を含む)
     Requested,

@@ -192,7 +192,7 @@ mod tests {
         assert_eq!(report.notifications.len(), 1, "{:?}", report.notifications);
         assert!(report.notifications[0].body.contains("owner/repo"));
         let view = core.lock().unwrap().view();
-        assert_eq!(view.channels[0].count, 1);
+        assert_eq!(view.sidebar.groups[0].queries[0].count, 1);
     }
 
     #[tokio::test]

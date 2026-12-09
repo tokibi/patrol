@@ -1,4 +1,4 @@
 # cargo-mutants の設定。`pnpm mutate` が読む。
 # 移植したモジュール(models, channels, queries, hosts, query_form, settings_file, ids, date, kv_store, github, auth, polling, timeline, notifier, app_state, collections)と、
-# それらを結線するコア(core, action, view_state)が対象。
+# それらを結線するコア(core, action, view_state)と、パネルのモジュール(layout, sidebar_tree, dialog, panel_state, shell_settings)が対象。
 exclude_globs = []

@@ -13,6 +13,8 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use chrono::{DateTime, FixedOffset, Offset, Utc};
+
 use crate::app_state::{AppState, AppStatus};
 use crate::auth::{CommandRunner, HostTokenSource, TokenProvider};
 use crate::channels::ChannelConfigStore;
@@ -22,25 +24,28 @@ use crate::hosts::{GitHubHost, HostStore};
 use crate::ids::{ChannelId, IdGenerator, TimelineEventId};
 use crate::kv_store::KeyValueStore;
 use crate::notifier::{self, NotificationContent};
+use crate::panel_state::PanelState;
 use crate::polling::{Clock, PollingService, SnapshotStore, TickError, TickOutcome};
 use crate::queries::{QueryConfig, QueryConfigStore};
 use crate::settings_file::{self, ImportedSettings, SettingsFileError};
+use crate::shell_settings::ShellSettings;
 use crate::timeline::{TimelineEvent, TimelineStore};
-use crate::{Action, ChannelView, ViewState};
+use crate::view_state::ViewContext;
+use crate::{Action, Effect, ViewState};
+
+mod dialog_ops;
+mod settings_ops;
+mod sidebar_ops;
+
+/// 時刻のローカルのUTCオフセット(アクティビティの日付のまとまりを暦日で決めるのに使う)。
+/// コアはタイムゾーンを直接読まないため、シェルが渡す
+pub type LocalOffset = Box<dyn Fn(DateTime<Utc>) -> FixedOffset + Send + Sync>;
 
 /// 次のtickで取得する内容。毎tick、ストアから読み直した値を返す
 #[derive(Debug, Clone, PartialEq)]
 pub struct TickInput {
     pub configs: Vec<QueryConfig>,
     pub hosts: Vec<GitHubHost>,
-}
-
-/// 操作の結果としてシェルが実行する処理
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Effects {
-    /// `PollingService::invalidate_schedule` を呼んでから、待機中のsleepを中断して次のtickを即座に実行する。
-    /// ホスト別スケジュールを無効化するのは、期限前のホストも取得し直すため
-    pub refresh_now: bool,
 }
 
 /// メニューバーに描くもの。描画(画像化・クリック範囲)はシェルが行う。
@@ -71,7 +76,10 @@ pub struct Core {
     host_store: HostStore,
     timeline_store: TimelineStore,
     snapshot_store: SnapshotStore,
+    panel: PanelState,
+    shell_settings: ShellSettings,
     clock: Clock,
+    local_offset: LocalOffset,
     ids: Box<dyn IdGenerator + Send + Sync>,
 }
 
@@ -90,8 +98,11 @@ impl Core {
             channel_store: ChannelConfigStore::new(Arc::clone(&store)),
             host_store: HostStore::new(Arc::clone(&store)),
             timeline_store: TimelineStore::new(Arc::clone(&store)),
-            snapshot_store: SnapshotStore::new(store),
+            snapshot_store: SnapshotStore::new(Arc::clone(&store)),
+            panel: PanelState::new(Arc::clone(&store)),
+            shell_settings: ShellSettings::new(store),
             clock,
+            local_offset: Box::new(|_| Utc.fix()),
             ids,
         };
         // Swift版は初回tickまでクエリ定義を読まないが、件数を出すには定義が要るため、ここでも読む
@@ -101,38 +112,97 @@ impl Core {
         core
     }
 
-    pub fn dispatch(&mut self, action: Action) -> Effects {
+    /// ローカルのUTCオフセットの取得元を差し替える(既定はUTC)
+    #[must_use]
+    pub fn with_local_offset(mut self, local_offset: LocalOffset) -> Self {
+        self.local_offset = local_offset;
+        self
+    }
+
+    /// 起動時にシェルが実行する処理。保存済みのグローバルショートカットを登録させる。
+    /// ログイン項目はOSが状態を持つため、シェルが `Action::SyncLaunchAtLogin` で報告する
+    pub fn startup_effects(&self) -> Vec<Effect> {
+        self.shell_settings
+            .shortcut
+            .map(|shortcut| Effect::RegisterShortcut(Some(shortcut)))
+            .into_iter()
+            .collect()
+    }
+
+    /// 操作を処理し、シェルが実行する処理を返す
+    pub fn dispatch(&mut self, action: Action) -> Vec<Effect> {
         match action {
-            Action::SelectChannel { channel_id } => {
-                self.state.set_selected_channel(Some(channel_id));
-                Effects::default()
+            Action::SelectChannel { channel_id } => self.select_channel(channel_id),
+            Action::ToggleSidebarGroup { group } => self.panel.toggle_group_collapsed(group),
+            Action::JumpToQuery { query_id } => self.jump_to_query(query_id),
+            Action::JumpToFirstFailure { query_id } => self.jump_to_first_failure(query_id),
+            Action::ClearJumpTarget => self.panel.jump_target = None,
+            Action::MoveQuery { query_id, target } => self.move_query(query_id, target),
+            Action::MoveChannel {
+                channel_id,
+                target,
+                after,
+            } => self.move_channel(channel_id, target, after),
+            Action::AddChannel => self.add_channel(),
+            Action::AddQuery { channel_id } => self.add_query(channel_id),
+            Action::RefreshNow => return vec![Effect::RefreshNow],
+            Action::ToggleQueryCollapsed { query_id } => {
+                self.state.toggle_query_collapsed(query_id);
             }
-            Action::RefreshNow => Effects { refresh_now: true },
-            Action::ArchiveTimeline { channel_id } => {
-                self.archive_timeline(Some(channel_id));
-                Effects::default()
+            Action::ToggleChecks { pr_id } => self.panel.toggle_checks(&pr_id),
+            Action::SetActivityTab { tab } => self.panel.activity_tab = tab,
+            Action::ArchiveTimeline { channel_id } => self.archive_timeline(Some(channel_id)),
+            Action::ToggleActivity => self.panel.toggle_activity(),
+            Action::DragPane { handle, dx } => self.panel.drag_pane(handle, dx),
+            Action::EndPaneDrag => self.panel.end_drag(),
+            Action::OpenQueryEditor { query_id } => self.open_query_editor(query_id),
+            Action::OpenChannelEditor { channel_id } => self.open_channel_editor(channel_id),
+            Action::CloseDialog => return self.close_dialog(),
+            Action::EditQuery { edit } => self.edit_query(edit),
+            Action::DeleteQuery => return self.delete_query(),
+            Action::EditChannel { edit } => self.edit_channel(&edit),
+            Action::BeginChannelDelete => self.begin_channel_delete(),
+            Action::ChooseDeleteDestination { channel_id } => {
+                self.choose_delete_destination(channel_id);
             }
+            Action::CancelChannelDelete => self.cancel_channel_delete(),
+            Action::DeleteChannel => self.delete_channel(),
+            Action::OpenSettings => self.panel.open_settings(),
+            Action::CloseSettings => self.panel.close_settings(),
+            Action::ToggleSettings => self.panel.toggle_settings(),
+            Action::SetLaunchAtLogin { enabled } => return self.set_launch_at_login(enabled),
+            Action::SyncLaunchAtLogin { enabled } => {
+                self.shell_settings.set_launch_at_login(enabled);
+            }
+            Action::SetShortcut { shortcut } => return self.set_shortcut(shortcut),
+            Action::StartAddingHost => self.start_adding_host(),
+            Action::EditNewHostname { text } => self.edit_new_hostname(text),
+            Action::CancelAddingHost => self.cancel_adding_host(),
+            Action::AddHost => return self.add_host(),
+            Action::RemoveHost { host_id } => return self.remove_host(host_id),
+            Action::SetHostPollInterval { host_id, seconds } => {
+                return self.set_host_poll_interval(host_id, seconds);
+            }
+            Action::ExportSettings => return self.export_settings(),
+            Action::ImportSettings => return vec![Effect::ImportSettingsRequested],
+            Action::SettingsFileRead { text } => self.settings_file_read(&text),
+            Action::SettingsFileFailed { failure, message } => {
+                self.settings_file_failed(failure, message);
+            }
+            Action::ConfirmImport => return self.confirm_import(),
         }
+        Vec::new()
     }
 
     pub fn view(&self) -> ViewState {
-        let selected = self.state.effective_selected_channel_id();
-        ViewState {
-            channels: self
-                .state
-                .channels
-                .iter()
-                .map(|channel| ChannelView {
-                    id: channel.id,
-                    name: channel.name.clone(),
-                    symbol: channel.symbol_name.clone(),
-                    count: self.state.channel_item_count(channel.id),
-                    selected: channel.id == selected,
-                })
-                .collect(),
-            status: (&self.state.status).into(),
-            last_updated: self.state.last_updated,
-        }
+        let now = (self.clock)();
+        ViewState::build(&ViewContext {
+            state: &self.state,
+            panel: &self.panel,
+            shell_settings: &self.shell_settings,
+            now,
+            offset: (self.local_offset)(now),
+        })
     }
 
     pub fn menu_bar(&self) -> MenuBarState {
@@ -237,12 +307,14 @@ impl Core {
 
     /// 読み込んだチャンネルとクエリで現在の設定を置き換え、未登録のホストを追加する。
     /// 変更は画面とポーリングに即時反映する(戻り値でシェルに次のtickを即時実行させる)
-    pub fn apply_imported_settings(&mut self, imported: &ImportedSettings) -> Effects {
+    pub fn apply_imported_settings(&mut self, imported: &ImportedSettings) -> Vec<Effect> {
         self.host_store.save(&imported.hosts);
         self.channel_store.save(&imported.channels);
         self.query_store.save(&imported.queries);
         self.reload_definitions();
-        Effects { refresh_now: true }
+        // 開いているエディタの対象は置き換わり得るため、ダイアログは閉じる
+        self.panel.dialog = None;
+        vec![Effect::RefreshNow]
     }
 
     // MARK: - Private
@@ -282,5 +354,9 @@ pub fn polling_service(
     )
 }
 
+#[cfg(test)]
+mod fixture;
+#[cfg(test)]
+mod panel_tests;
 #[cfg(test)]
 mod tests;
