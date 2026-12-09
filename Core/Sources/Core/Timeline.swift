@@ -1,9 +1,9 @@
 import Foundation
 
-/// タイムラインに記録する1件のイベント。発生元クエリのIDに紐づき、チャンネル帰属は
+/// タイムラインに記録する1件のイベント。発生元クエリのIDに関連付けられ、チャンネルへの帰属は
 /// 表示時にクエリの「現在の」所属で解決する(クエリがチャンネルを移動すると過去の
-/// イベントも一緒に移る)。タイトル等の表示値は記録時点で切り出して持つ
-/// (アイテムの後続変化の影響を受けない)。
+/// イベントも一緒に移る)。タイトル等の表示値は記録時点で切り出して保持するため、
+/// アイテムの後続変化の影響を受けない。
 public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
     public enum Kind: String, Sendable, Codable {
         case newMatch
@@ -13,8 +13,8 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         case changesRequested
         /// 既知のPR/issueに他人のコメントが付いた(会話・レビュー提出)
         case newComment
-        /// 旧・未読になった通知(通知系統は2026-07廃止)。kindを消すと保存済み配列の
-        /// デコードが丸ごと失敗するため、デコード互換のためだけに残す(行はloadが破棄する)
+        /// 旧・未読になった通知(通知系統は2026-07廃止)。kindを削除すると保存済み配列の
+        /// デコードが丸ごと失敗するため、デコード互換のためにのみ残す(行はloadが破棄する)
         case notification
     }
 
@@ -22,7 +22,7 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
     /// 検知時刻(記録側が付与する。同一tickで検知されたイベントは同時刻になる)
     public let occurredAt: Date
     public let kind: Kind
-    /// 発生元クエリ。クエリ紐付け導入(2026-07)前の保存データはnilでデコードされ、
+    /// 発生元クエリ。クエリへの関連付けの導入(2026-07)前の保存データはnilでデコードされ、
     /// loadが破棄する
     public let queryID: UUID?
     public let title: String
@@ -36,7 +36,7 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
     /// newComment・通知由来のイベントのコメント投稿者・本文抜粋(未取得はnil)
     public let commentAuthor: String?
     public let commentExcerpt: String?
-    /// reviewApproved / changesRequested の際に該当ステートのレビュワーがいれば先頭のlogin。
+    /// reviewApproved / changesRequested の際に該当ステートのレビュワーがいる場合は、その先頭のlogin。
     /// 過去データ(この列追加以前)はnil
     public let approvedBy: String?
     /// ciFailed の際の失敗check件数(検知時点)。過去データや取得不能時はnil
@@ -97,7 +97,7 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
         )
     }
 
-    /// 差分イベントからの変換。発生元クエリのIDに紐付ける
+    /// 差分イベントからの変換。発生元クエリのIDに関連付ける
     public static func make(from event: Event, at date: Date, id: UUID = UUID()) -> TimelineEvent {
         switch event {
         case let .newMatch(query, item):
@@ -174,11 +174,11 @@ public struct TimelineEvent: Equatable, Identifiable, Sendable, Codable {
 }
 
 /// アクティビティの表示1行。同じ検知(同時刻・同種・同一アイテム)を複数クエリが
-/// 拾った場合は1行に畳み、拾ったクエリの現在名を併記する。
+/// 検出した場合は1行に畳み、検出したクエリの現在名を併記する。
 public struct TimelineEntry: Equatable, Identifiable, Sendable {
     /// 代表イベント(畳んだ中で保存順の先頭)
     public let event: TimelineEvent
-    /// このイベントを拾ったクエリの現在名(保存順。同名は1つにまとめる)
+    /// このイベントを検出したクエリの現在名(保存順。同名は1つにまとめる)
     public let queryNames: [String]
 
     public var id: UUID { event.id }
@@ -207,8 +207,8 @@ public final class TimelineStore {
             return []
         }
         // 旧形式の残骸は読み込み時に破棄する:
-        // - 廃止済み通知系統(2026-07)の行(どのクエリにも属さず表示だけ残るため)
-        // - クエリ紐付け導入(2026-07)前の行(queryIDがなくチャンネル解決不能)
+        // - 廃止済み通知系統(2026-07)の行(どのクエリにも属さず表示のみ残るため)
+        // - クエリへの関連付けの導入(2026-07)前の行(queryIDがなく、チャンネルを解決できないため)
         return events.filter { $0.kind != .notification && $0.queryID != nil }
     }
 

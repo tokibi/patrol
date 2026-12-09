@@ -19,7 +19,7 @@ public enum GitHubClientError: Error, Equatable {
     case unauthorized
     case rateLimited(resetAt: Date?)
     case http(status: Int)
-    /// dataがnullでerrorsのみ返ったとき(メッセージ一覧)
+    /// dataがnullで、errorsのみが返された場合(メッセージ一覧)
     case graphQL([String])
 }
 
@@ -134,7 +134,7 @@ public struct GitHubClient: Sendable {
         }
     }
 
-    // MARK: - Shared plumbing(Notifications.swiftからも使う)
+    // MARK: - Shared plumbing
 
     static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -311,7 +311,7 @@ private struct SearchResult: Decodable {
                 case "CheckRun":
                     guard let name else { return nil }
                     // GitHubのChecks UIと同じ「ワークフロー名 / ジョブ名」。外部checkアプリは
-                    // ジョブ名のみ、ワークフロー名とジョブ名が同じときも1つに畳む
+                    // ジョブ名のみとし、ワークフロー名とジョブ名が同じ場合も1つに畳む
                     let workflow = checkSuite?.workflowRun?.workflow?.name
                     return PullRequest.Check(
                         name: workflow.map { $0 == name ? name : "\($0) / \(name)" } ?? name,
@@ -419,8 +419,8 @@ private struct SearchResult: Decodable {
             )
         }
 
-        /// 最新レビュー提出のうちstate=COMMENTEDのもの。本文が空(インライン返信の
-        /// 暗黙レビュー)は内包コメントから抜粋・URLを取る
+        /// 最新レビュー提出のうちstate=COMMENTEDのもの。本文が空の場合(インライン返信の
+        /// 暗黙レビュー)は、内包コメントから抜粋・URLを取得する
         var latestCommentedReview: LatestComment? {
             guard let node = reviews?.nodes?.first, node.state == "COMMENTED",
                   let id = node.id, let createdAt = node.createdAt else { return nil }
@@ -436,7 +436,7 @@ private struct SearchResult: Decodable {
             )
         }
 
-        /// 抜粋の切り詰め(前後空白を落として200字まで)
+        /// 抜粋の切り詰め(前後の空白を除去して200字まで)
         private static func excerpt(_ text: String?) -> String {
             let trimmed = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return String(trimmed.prefix(200))
@@ -450,8 +450,8 @@ private struct SearchResult: Decodable {
             let decodedChecks = contextNodes.enumerated().compactMap { offset, node in
                 node.check.map { (check: $0, occurredAt: node.occurredAt, offset: offset) }
             }
-            // contextsには同じworkflow/jobの過去runも残る。表示名はworkflow名を含むため、
-            // 同じ表示名ごとに実行時刻が最新のrunだけを現在のcheckとして扱う。
+            // contextsには同じworkflow/jobの過去runも残るが、表示名はworkflow名を含むため、
+            // 同じ表示名ごとに実行時刻が最新のrunのみを現在のcheckとして扱う。
             var latestByName: [String: (check: PullRequest.Check, occurredAt: Date?, offset: Int)] = [:]
             for candidate in decodedChecks {
                 guard let current = latestByName[candidate.check.name] else {
@@ -470,7 +470,7 @@ private struct SearchResult: Decodable {
                 }
             }
             // 要行動順(失敗→実行中→キャンセル→成功→スキップ)。同順位は表示名順にし、
-            // 同名の場合だけAPIの返却順で固定する
+            // 同名の場合のみAPIの返却順で固定する
             let checks = latestByName.values
                 .sorted { lhs, rhs in
                     if lhs.check.state.triageRank != rhs.check.state.triageRank {
@@ -486,8 +486,8 @@ private struct SearchResult: Decodable {
             let hasAllChecks = rollup?.contexts?.totalCount == contextNodes.count
                 && decodedChecks.count == contextNodes.count
             let ciState: PullRequest.CIState
-            // 再実行前のCANCELLEDが残ると、明示的な失敗がなくてもrollupだけが失敗に
-            // なることがある。全内訳を解釈できた場合に限り、内訳の進行状態へ補正する
+            // 再実行前のCANCELLEDが残ると、明示的な失敗がなくてもrollupのみが失敗に
+            // なることがあるため、全内訳を解釈できた場合に限り、内訳の進行状態へ補正する
             if (reportedCIState == .failure || reportedCIState == .error),
                hasAllChecks,
                !checks.contains(where: { $0.state == .failure }) {

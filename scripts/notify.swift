@@ -1,5 +1,5 @@
 #!/usr/bin/env swift
-// 開発用: 分散通知(NSDistributedNotificationCenter)を1本送る小道具。
+// 開発用: 分散通知(NSDistributedNotificationCenter)を1件送信するスクリプト。
 // アプリのDEBUGビルドがこの通知を購読している(AppController・FeedView等):
 //   com.tokibi.Patrol.debug.togglePopover        — パネル開閉
 //   com.tokibi.Patrol.debug.snapshotPanel [PATH] — パネル内容をPNG保存(objectで保存先)

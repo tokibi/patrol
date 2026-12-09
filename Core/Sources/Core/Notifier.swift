@@ -15,8 +15,8 @@ public struct NotificationContent: Equatable, Sendable {
 public enum Notifier {
     /// イベントを発生元クエリの所属チャンネルへルーティングし、
     /// チャンネルのトグルで選別してmacOS通知向けの内容に変換する。
-    /// 一覧に無いチャンネルid(削除済み参照)のイベントは通知しない。
-    /// 同一チャンネル×同一アイテム×同種イベントは最初の1件だけ残す(複数クエリの重複マッチ対策)。
+    /// 一覧に存在しないチャンネルid(削除済み参照)のイベントは通知しない。
+    /// 複数クエリの重複マッチに対処するため、同一チャンネル×同一アイテム×同種イベントは最初の1件のみ残す。
     public static func contents(
         for events: [Event],
         channels: [ChannelConfig]

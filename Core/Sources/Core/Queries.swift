@@ -12,8 +12,8 @@ public struct QueryConfig: Equatable, Identifiable, Sendable, Codable {
     /// 所属チャンネル(`ChannelConfig.id`)。必須(Phase 17で未所属を廃止)
     public var channelID: UUID
 
-    // 保存キーは旧名(セクション→フィルタ→クエリと改名してきた)のまま。
-    // 既存の保存データと互換を保つため、コード上の名前だけを変えている
+    // 既存の保存データとの互換性を維持するため、保存キーは旧名(セクション→フィルタ→クエリと
+    // 改名してきた)のままとし、コード上の名前のみを変えている
     private enum CodingKeys: String, CodingKey {
         case id, name, hostID, channelID
         case searchQuery = "query"
@@ -39,10 +39,10 @@ public struct QueryConfig: Equatable, Identifiable, Sendable, Codable {
             id: try container.decode(UUID.self, forKey: .id),
             name: try container.decode(String.self, forKey: .name),
             searchQuery: try container.decode(String.self, forKey: .searchQuery),
-            // hostID(Phase 9)導入以前の保存データはキーがない → github.com(nil)
+            // hostID(Phase 9)導入以前の保存データにはキーがないため、github.com(nil)とする
             hostID: try container.decodeIfPresent(UUID.self, forKey: .hostID),
             // 旧・未所属(Phase 16はキーなし=導入以前 / null=未所属)は「通知なし」チャンネルへ移行。
-            // 撤廃済みの旧キー(通知・バッジトグル、symbolName)は読まずに捨てる
+            // 撤廃済みの旧キー(通知・バッジトグル、symbolName)は読み込まずに破棄する
             channelID: try container.decodeIfPresent(UUID.self, forKey: .channelID)
                 ?? ChannelConfig.mutedChannel.id
         )
@@ -55,7 +55,7 @@ public struct QueryConfig: Equatable, Identifiable, Sendable, Codable {
 extension Array where Element == QueryConfig {
     /// `source` チャンネル所属のクエリを `destination` チャンネルへ付け替える(チャンネル削除時の移動)。
     /// チャンネル内の表示順は保存順に従うため、移したクエリは元の相対順のまま
-    /// 移動先チャンネルの末尾に並べる(移動先にクエリが無ければ全体の末尾)
+    /// 移動先チャンネルの末尾に並べる(移動先にクエリが存在しない場合は全体の末尾)
     public func reassigningChannel(from source: UUID, to destination: UUID) -> [QueryConfig] {
         let moved = filter { $0.channelID == source }.map { query in
             var query = query
@@ -73,7 +73,7 @@ extension Array where Element == QueryConfig {
 /// クエリ定義のUserDefaults永続化。
 @MainActor
 public final class QueryConfigStore {
-    // キーは旧名Section時代の保存データと互換のため据え置き
+    // 旧名Section時代の保存データとの互換性を維持するため、キーは据え置く
     private static let key = "sections.v1"
     private let defaults: UserDefaults
 

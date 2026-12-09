@@ -15,8 +15,8 @@ public struct CommandFailure: Error, Equatable {
 }
 
 public protocol CommandRunning: Sendable {
-    /// 成功時はstdoutを返す。実行ファイルが見つからなければ `CommandError.executableNotFound`、
-    /// 非0終了なら `CommandFailure` を投げる。
+    /// 成功時はstdoutを返す。実行ファイルが見つからない場合は `CommandError.executableNotFound`、
+    /// 非0で終了した場合は `CommandFailure` を投げる。
     func run(_ executable: String, _ arguments: [String]) async throws -> String
 }
 
@@ -27,7 +27,7 @@ public struct ProcessCommandRunner: CommandRunning {
         // Process/PipeはSendableでないため、生成から終了待ちまでを1つのdetached task内に閉じる。
         try await Task.detached {
             let process = Process()
-            // PATH解決をenvに任せる。実行ファイルが無い場合はenvが127で終了する。
+            // PATHの解決をenvに任せるため、実行ファイルが存在しない場合はenvが127で終了する。
             process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
             process.arguments = [executable] + arguments
 
@@ -42,7 +42,7 @@ public struct ProcessCommandRunner: CommandRunning {
                 throw CommandError.executableNotFound
             }
 
-            // waitUntilExitの前にパイプを読み切る(出力がパイプバッファを超えるとデッドロックするため)。
+            // 出力がパイプバッファを超えるとデッドロックするため、waitUntilExitの前にパイプを読み切る。
             let stdoutData = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
             let stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()

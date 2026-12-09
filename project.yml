@@ -20,7 +20,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        LSUIElement: true          # Dockに出さない
+        LSUIElement: true          # Dockに表示しない
         CFBundleDisplayName: Patrol
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"

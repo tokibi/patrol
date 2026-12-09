@@ -22,9 +22,9 @@ public struct LatestComment: Equatable, Sendable, Codable {
     public let excerpt: String
     /// コメント位置(アンカー付き)のURL
     public let url: URL?
-    /// 自分が書いたか(GraphQLのviewerDidAuthor)。真なら差分検出は発火しない
+    /// 自分が投稿したか(GraphQLのviewerDidAuthor)。真の場合、差分検出は発火しない
     public let isMine: Bool
-    /// 両ストリームが同時に変化したとき、新しい方を選ぶのに使う
+    /// 両ストリームが同時に変化した場合に、新しい方を選ぶために使う
     public let createdAt: Date
 
     public init(id: String, author: String, excerpt: String, url: URL?, isMine: Bool, createdAt: Date) {
@@ -57,10 +57,10 @@ public struct PullRequest: Equatable, Identifiable, Sendable, Codable {
     }
 
     /// PRの1つのcheck(GitHub ActionsのCheckRun、または外部CIのcommit status)。
-    /// ciStateはrollupの集約値を基本とし、全内訳と矛盾する場合だけ補正する。こちらはその内訳
+    /// ciStateはrollupの集約値を基本とし、全内訳と矛盾する場合のみ補正する。こちらはその内訳
     public struct Check: Equatable, Sendable, Codable {
         /// CheckRun(status+conclusion)とStatusContext(state)の両方をこの5値に正規化する。
-        /// 彩色方針(色=要行動)に合わせ、対応が必要な結末はすべてfailureに寄せる
+        /// 彩色方針(色=要行動)に合わせ、対応が必要な結末はすべてfailureに分類する
         public enum State: String, Equatable, Sendable, Codable {
             case success
             case failure
@@ -68,7 +68,7 @@ public struct PullRequest: Equatable, Identifiable, Sendable, Codable {
             case skipped
             case cancelled
 
-            /// CheckRunから。未完了(status != COMPLETED)はconclusionがまだ無いのでpending
+            /// CheckRunから。未完了(status != COMPLETED)の場合はconclusionがまだ存在しないため、pendingとする
             public init(checkRunStatus: String?, conclusion: String?) {
                 guard checkRunStatus == "COMPLETED" else {
                     self = .pending
@@ -91,7 +91,7 @@ public struct PullRequest: Equatable, Identifiable, Sendable, Codable {
                 }
             }
 
-            /// 一覧の並び順。展開する動機は「どれが失敗したか」なので、要行動が先頭に来る
+            /// 一覧の並び順。展開する動機は「どれが失敗したか」であるため、要行動が先頭に来る
             var triageRank: Int {
                 switch self {
                 case .failure: 0
@@ -148,7 +148,7 @@ public struct PullRequest: Equatable, Identifiable, Sendable, Codable {
     public let ciState: CIState
     /// ciStateの内訳(取得は1PRあたり100件まで)。同じ表示名の過去runを除いた現在のcheck
     public let checks: [Check]
-    /// 表示できるcheckと未取得・解釈不能なcheckの合計。checks.countより大きければ内訳が欠けている
+    /// 表示できるcheckと未取得・解釈不能なcheckの合計。checks.countより大きい場合は内訳が欠けている
     public let checksTotalCount: Int
     public let reviewDecision: ReviewDecision
     /// レビュー済み(再依頼中を除く)が先、依頼中が後
@@ -249,7 +249,7 @@ public enum WorkItem: Equatable, Identifiable, Sendable, Codable {
     }
 
     // Codable: 判別子付きJSON({"type": "pullRequest", "value": {...}})。
-    // 保存後にケースを追加/リネームすると旧データが復号できないので、キー名は固定する
+    // 保存後にケースを追加/リネームすると旧データを復号できなくなるため、キー名は固定する
     private enum CodingKeys: String, CodingKey { case type, value }
     private enum ItemType: String, Codable { case pullRequest, issue }
 
@@ -280,7 +280,7 @@ public enum WorkItem: Equatable, Identifiable, Sendable, Codable {
 public struct QuerySnapshot: Equatable, Identifiable, Sendable, Codable {
     public let id: UUID
     public var items: [WorkItem]
-    /// 検索式不正等、このクエリだけの取得エラー(他クエリは動作継続)
+    /// 検索式不正等、このクエリのみの取得エラー(他クエリは動作継続)
     public var errorMessage: String?
 
     public init(id: UUID, items: [WorkItem], errorMessage: String? = nil) {
@@ -294,7 +294,7 @@ public struct QuerySnapshot: Equatable, Identifiable, Sendable, Codable {
 public struct HostIssue: Equatable, Identifiable, Sendable, Codable {
     public let hostID: UUID
     public let hostname: String
-    /// 例: "接続エラー(ghes.example.com)"
+    /// 例: "接続エラー"
     public let message: String
 
     public var id: UUID { hostID }

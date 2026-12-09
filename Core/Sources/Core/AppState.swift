@@ -27,16 +27,16 @@ public final class AppState {
     /// (メニューバーのセグメントと通知のルーティングに使う)
     public var channels: [ChannelConfig] = []
     /// 現在のAPIホスト一覧。AppControllerが起動時・毎tick・設定変更時に更新する
-    /// (サイドバーのホスト別グループ表示に使う。storeを直接読むと変更が観測されない)
+    /// (サイドバーのホスト別グループ表示に使う。storeから直接読み込むと変更が観測されない)
     public var hosts: [GitHubHost] = []
     /// タイムラインのイベント履歴(新しい順)。AppControllerが起動時・毎tickに更新する
     public var timelineEvents: [TimelineEvent] = []
     /// サイドバーで選択中のチャンネルid(表示スコープ)。起動間で保持される。
-    /// 生の保存値なので削除済みチャンネルを指し得る。表示側は `effectiveSelectedChannelID` を使う
+    /// 生の保存値であり削除済みチャンネルを指し得るため、表示側は `effectiveSelectedChannelID` を使う
     public private(set) var selectedChannelID: UUID?
 
-    /// チャンネル選択を更新して永続化する。存在しないid・nilは先頭のチャンネルへ寄せる
-    /// (チャンネルが1つも無ければ未選択に戻す)
+    /// チャンネル選択を更新して永続化する。存在しないid・nilは先頭のチャンネルに置き換える
+    /// (チャンネルが1つも存在しない場合は未選択に戻す)
     public func setSelectedChannel(_ id: UUID?) {
         let resolved: UUID? = if let id, channels.contains(where: { $0.id == id }) {
             id
@@ -48,8 +48,8 @@ public final class AppState {
     }
 
     /// 表示スコープの実効チャンネルid。未選択・削除済み参照は先頭のチャンネルに読み替える。
-    /// チャンネルが1つも無いときはどのチャンネルとも一致しない番兵(デフォルトチャンネルのid)を
-    /// 返し、参照側の照合・絞り込みは自然に空へ落ちる(サイドバー無選択・フィード空・件数0)
+    /// チャンネルが1つも存在しない場合は、どのチャンネルとも一致しない番兵(デフォルトチャンネルのid)を
+    /// 返すため、参照側の照合・絞り込みの結果は自然に空になる(サイドバー無選択・フィード空・件数0)
     public var effectiveSelectedChannelID: UUID {
         if let id = selectedChannelID, channels.contains(where: { $0.id == id }) {
             return id
@@ -62,7 +62,7 @@ public final class AppState {
         configs.filter { $0.channelID == channelID }
     }
 
-    /// クエリグループの開閉状態。クエリidはチャンネルをまたいで一意なので、選択中の
+    /// クエリグループの開閉状態。クエリidはチャンネルをまたいで一意であるため、選択中の
     /// チャンネルが変わっても同じクエリの状態を復元できる
     public func isQueryCollapsed(_ id: UUID) -> Bool {
         collapsedQueryIDs.contains(id)
@@ -82,9 +82,9 @@ public final class AppState {
         persistCollapsedQueryIDs()
     }
 
-    /// 指定チャンネルにスコープしたアクティビティ(畳み前)。イベントはクエリに紐づき、
-    /// チャンネル帰属はクエリの「現在の」所属で解決する(クエリのチャンネル移動に過去の
-    /// イベントも追従する)。削除済みクエリのイベントは出さない。nil指定はデフォルト扱い
+    /// 指定チャンネルにスコープしたアクティビティ(畳み前)。イベントはクエリに関連付けられ、
+    /// チャンネルへの帰属はクエリの「現在の」所属で解決する(クエリのチャンネル移動に過去の
+    /// イベントも追従する)。削除済みクエリのイベントは含めない。nil指定はデフォルト扱い
     public func timelineEvents(
         inChannel channelID: UUID?, archived: Bool? = nil
     ) -> [TimelineEvent] {
@@ -100,8 +100,8 @@ public final class AppState {
     }
 
     /// 指定チャンネルのアクティビティを表示1行単位に畳む。同じ検知(同時刻・同種・
-    /// 同一アイテム)を複数クエリが拾った場合は1行にまとめ、クエリの現在名を併記する。
-    /// 時刻が違えば別の出来事として畳まない
+    /// 同一アイテム)を複数クエリが検出した場合は1行にまとめ、クエリの現在名を併記する。
+    /// 時刻が異なる場合は別の出来事とみなし、畳まない
     public func timelineEntries(
         inChannel channelID: UUID?, archived: Bool? = nil
     ) -> [TimelineEntry] {

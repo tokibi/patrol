@@ -1,10 +1,10 @@
 import Foundation
 
-/// 前回tickで取得したSnapshotをUserDefaultsに永続化する。起動直後の空表示を潰すための
-/// キャッシュで、差分検出の基準ではない(PollingServiceのメモリ内previousSnapshotとは独立)。
-/// 目的が「即時表示」だけなので、ダウンタイム中の変化を再起動時のイベントとして焚かないよう
-/// PollingServiceには渡さない(空きから開始→初回tickでstate.snapshotが正規値に置き換わる)。
-/// エンコード失敗は握り潰す(次tickで再保存される)
+/// 前回tickで取得したSnapshotをUserDefaultsに永続化する。起動直後の空表示を防ぐための
+/// キャッシュであり、差分検出の基準ではない(PollingServiceのメモリ内previousSnapshotとは独立)。
+/// 目的は「即時表示」のみのため、ダウンタイム中の変化を再起動時のイベントとして発火させないよう
+/// PollingServiceには渡さない(空の状態から開始し、初回tickでstate.snapshotが正規値に置き換わる)。
+/// エンコードの失敗は無視する(次のtickで再保存される)
 @MainActor
 public final class SnapshotStore {
     private static let key = "snapshot.v1"

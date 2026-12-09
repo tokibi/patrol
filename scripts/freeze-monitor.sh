@@ -1,7 +1,7 @@
 #!/bin/bash
-# PatrolのCPU使用率を監視し、閾値を超え続けたらsample(1)でスタックを採取する。
+# PatrolのCPU使用率を監視し、閾値を超え続けた場合はsample(1)でスタックを採取する。
 # アプリ内のHangWatchdogはメインスレッドのハングしか検知できないため、
-# UIが固まらないままCPUだけ張り付くケースはこちらで拾う(docs/freeze-diagnostics.md)。
+# UIが固まらないままCPUだけ張り付くケースはこちらで検出する(docs/freeze-diagnostics.md)。
 #
 # 使い方: ./scripts/freeze-monitor.sh
 # 設定は環境変数で上書きできる: THRESHOLD=90 INTERVAL=1 ./scripts/freeze-monitor.sh

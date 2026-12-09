@@ -2,7 +2,7 @@ import Foundation
 
 /// クエリ編集のフォームモードの背後のモデル。
 /// 保存形式はあくまで検索式で、フォームはそれを生成/解析するUIの道具。
-/// フォームで表現できない検索式は `init(parsing:)` がnilを返し、UIは詳細モードで開く。
+/// フォームで表現できない検索式の場合は `init(parsing:)` がnilを返すため、UIは詳細モードで開く。
 public struct QueryForm: Equatable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
         case pullRequest

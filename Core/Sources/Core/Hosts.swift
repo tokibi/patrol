@@ -25,16 +25,16 @@ public struct GitHubHost: Equatable, Identifiable, Sendable, Codable {
         self.init(
             id: try container.decode(UUID.self, forKey: .id),
             hostname: try container.decode(String.self, forKey: .hostname),
-            // ホスト別設定(Phase 12)導入以前の保存データはキーがないためデフォルト補完。
-            // 撤廃済みの旧キー(notifyOnNewNotification)は読まずに捨てる
+            // ホスト別設定(Phase 12)導入以前の保存データにはキーがないため、デフォルト値で補完する。
+            // 撤廃済みの旧キー(notifyOnNewNotification)は読み込まずに破棄する
             pollInterval: try container.decodeIfPresent(TimeInterval.self, forKey: .pollInterval)
                 ?? GitHubHost.defaultPollInterval
         )
     }
 
-    /// URLに安全に埋め込めるホスト名だけを許す(小文字英数字・ドット・ハイフン、任意で :ポート)。
+    /// URLに安全に埋め込めるホスト名のみを許可する(小文字英数字・ドット・ハイフン、任意で :ポート)。
     /// userinfo(@)やパス区切り等が紛れ込むと、URLパーサの解釈次第で意図しないホストへ
-    /// リクエストが向かい得るため、UI層だけでなくモデル層でも弾く
+    /// リクエストが向かい得るため、UI層だけでなくモデル層でも拒否する
     public static func isValidHostname(_ hostname: String) -> Bool {
         let parts = hostname.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count <= 2, let host = parts.first else { return false }
@@ -49,8 +49,8 @@ public struct GitHubHost: Equatable, Identifiable, Sendable, Codable {
     }
 
     /// エンドポイントURLはホスト名から規約で導出する(個別入力はさせない)。
-    /// 不正なホスト名は必ず失敗する予約ドメイン(RFC 2606)に落とす
-    /// (文字列補間+強制アンラップでクラッシュさせない。通常は保存前の検証で弾かれている)
+    /// 文字列補間+強制アンラップでクラッシュさせないよう、不正なホスト名は必ず失敗する
+    /// 予約ドメイン(RFC 2606)に置き換える(通常は保存前の検証で拒否されている)
     public var endpoint: GitHubEndpoint {
         if hostname == "github.com" {
             return .dotCom
@@ -95,10 +95,10 @@ public final class HostStore {
         self.defaults = defaults
     }
 
-    /// 常にdotComを先頭に含める(未保存なら[dotCom]のみ)。
-    /// 不正なホスト名と重複ホスト名(dotComとの重複含む)は読み込み時に落とす
-    /// (破損・旧データへの防御。同一ホストの二重ポーリングと通知の重複を防ぐ)。
-    /// 保存済みdotComエントリからはホスト別設定だけを引き継ぎ、id・hostnameは固定する
+    /// 常にdotComを先頭に含める(未保存の場合は[dotCom]のみ)。
+    /// 破損・旧データへの防御として、また同一ホストの二重ポーリングと通知の重複を防ぐため、
+    /// 不正なホスト名と重複ホスト名(dotComとの重複を含む)は読み込み時に除外する。
+    /// 保存済みdotComエントリからはホスト別設定のみを引き継ぎ、id・hostnameは固定する
     public func load() -> [GitHubHost] {
         guard let data = defaults.data(forKey: Self.key),
               let hosts = try? JSONDecoder().decode([GitHubHost].self, from: data) else {

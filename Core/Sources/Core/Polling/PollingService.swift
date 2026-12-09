@@ -21,7 +21,7 @@ public enum TickOutcome: Equatable, Sendable {
 }
 
 /// 1tick分のオーケストレーション: ホスト別に取得 → 前回値補完 → 差分検出 → スナップショット更新。
-/// ホスト単位の失敗(認証・障害・レート制限)はそのホストのクエリだけに閉じ込め、
+/// ホスト単位の失敗(認証・障害・レート制限)はそのホストのクエリのみに閉じ込め、
 /// 他ホストはポーリングを続ける。全ホスト失敗時のみtick全体の失敗にする(スナップショットは保持)。
 public actor PollingService {
     /// 1ホスト分の取得結果。
@@ -33,15 +33,15 @@ public actor PollingService {
     private let refreshToken: @Sendable (_ hostname: String) async throws -> Void
     private let now: @Sendable () -> Date
 
-    /// ホスト別クライアントのキャッシュ(hostnameが変わったら作り直す)
+    /// ホスト別クライアントのキャッシュ(hostnameが変わった場合は作り直す)
     private var clients: [String: any GitHubFetching] = [:]
     private var previousSnapshot: Snapshot?
     /// クエリごとの「最後に取得へ成功したホスト+検索式」(`baselineKey`)。
     /// 検索式変更・ホスト変更・取得失敗の判定に使う。
     private var lastFetchedQueries: [UUID: String] = [:]
     /// `previousSnapshot` の各クエリのitemsがどのベースラインの取得結果か。
-    /// 差分イベントは「同じベースライン同士」の比較に限定する(取得失敗中に空へ落ちた
-    /// スナップショットを基準に、元のホストへ戻した際の全アイテム再通知を防ぐ)
+    /// 取得失敗中に空になったスナップショットを基準に、元のホストへ戻した際に全アイテムを
+    /// 再通知しないよう、差分イベントは「同じベースライン同士」の比較に限定する
     private var snapshotBaselines: [UUID: String] = [:]
     /// レート制限による取得延期(ホスト単位。他ホストはスキップしない)
     private var deferUntil: [UUID: Date] = [:]
@@ -82,8 +82,8 @@ public actor PollingService {
     public func tick(configs: [QueryConfig], hosts: [GitHubHost] = [.dotCom]) async -> TickOutcome {
         let hostByID = Dictionary(hosts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
-        // 一覧から消えたホストの持ち越し状態は破棄する(レート制限延期・
-        // スケジュール・クライアントを残さない。期限計算も削除済みホストに引きずられなくなる)
+        // 一覧から削除されたホストの持ち越し状態は破棄する(レート制限延期・スケジュール・
+        // クライアントを残さないため、期限計算も削除済みホストに引きずられなくなる)
         deferUntil = deferUntil.filter { hostByID[$0.key] != nil }
         lastFetchedAt = lastFetchedAt.filter { hostByID[$0.key] != nil }
         lastError = lastError.filter { hostByID[$0.key] != nil }
@@ -91,7 +91,7 @@ public actor PollingService {
         let currentClientKeys = Set(hostByID.values.map(Self.clientKey))
         clients = clients.filter { currentClientKeys.contains($0.key) }
 
-        // ホスト別にグループ化(定義順を保つ)。一覧にないホストのクエリはapplyでエラー表示
+        // ホスト別にグループ化する(定義順は維持する)。一覧にないホストのクエリは、applyでエラーを表示する
         var configsByHost: [UUID: [QueryConfig]] = [:]
         for config in configs {
             let hostID = config.hostID ?? GitHubHost.dotCom.id
@@ -100,9 +100,9 @@ public actor PollingService {
         }
 
         // 取得対象の選定。レート制限延期中のホストはAPIを呼ばない。
-        // それ以外は「計画対象(nextTickDelayが立てた予定)・期限到来・未取得」のホストだけ取得し、
+        // それ以外は「計画対象(nextTickDelayが立てた予定)・期限到来・未取得」のホストのみ取得し、
         // 期限前のホストはスキップして前回値を保持する。
-        // 計画なし(初回・invalidateSchedule後・直接呼び出し)は従来通り全ホストを取得する
+        // 計画がない場合(初回・invalidateSchedule後・直接呼び出し)は、従来通り全ホストを取得する
         let plan = plannedFetch
         plannedFetch = nil
         var fetchTargets: [GitHubHost] = []
@@ -156,8 +156,8 @@ public actor PollingService {
             }
         }
 
-        // 全ホストが失敗状態(今回失敗、または失敗のまま期限・レート制限を待機中)のときだけ
-        // tick全体の失敗にする(前回スナップショットを保持)。健全なホストがスキップ中なら
+        // 全ホストが失敗状態(今回失敗、または失敗のまま期限・レート制限を待機中)の場合のみ
+        // tick全体の失敗にする(前回スナップショットを保持)。健全なホストがスキップ中の場合は、
         // 部分障害としてhostIssuesで可視化しつつ .updated を返す
         if fetches.isEmpty, !hostByID.isEmpty,
            hostByID.keys.allSatisfy({ lastError[$0] != nil }) {
@@ -221,7 +221,7 @@ public actor PollingService {
         return client
     }
 
-    /// 1ホスト分の取得。401は該当ホストのトークンをリフレッシュして1回だけリトライする。
+    /// 1ホスト分の取得。401の場合は、該当ホストのトークンをリフレッシュして1回だけリトライする。
     private static func fetchHost(
         client: any GitHubFetching,
         hostname: String,
@@ -249,7 +249,7 @@ public actor PollingService {
         switch error {
         case GitHubClientError.unauthorized:
             .auth
-        // トークン取得失敗(gh未ログイン等)も認証エラー扱い(クライアントのtokenクロージャから飛ぶ)
+        // トークン取得失敗(gh未ログイン等)も認証エラーとして扱う(クライアントのtokenクロージャからスローされる)
         case is TokenError:
             .auth
         case let GitHubClientError.rateLimited(resetAt):
@@ -259,10 +259,10 @@ public actor PollingService {
         }
     }
 
-    /// 全ホスト失敗の代表エラーを選ぶ。authは全ホストがauthのときだけ返す
-    /// (呼び出し側がauthでポーリングを恒久停止するため。一部ホストのauth失敗は恒常的でも、
-    ///  残りのホストの失敗は一時的なことが多く、次のtickで回復し得る)。
-    /// rateLimitedは最も早いresetを返す(その時点でどれかのホストが再開できる)。
+    /// 全ホスト失敗の代表エラーを選ぶ。呼び出し側はauthを受けるとポーリングを恒久停止するため、
+    /// authは全ホストがauthの場合のみ返す(一部ホストのauth失敗は恒常的でも、
+    /// 残りのホストの失敗は一時的なことが多く、次のtickで回復し得る)。
+    /// 最も早いresetの時点でいずれかのホストが再開できるため、rateLimitedはそのresetを返す。
     private static func worstError(_ errors: some Collection<TickError>) -> TickError {
         if !errors.isEmpty, errors.allSatisfy({ $0 == .auth }) {
             return .auth
@@ -308,11 +308,11 @@ public actor PollingService {
         fetches: [UUID: HostFetch],
         hostErrors: [UUID: TickError]
     ) -> (Snapshot, [Event]) {
-        // クエリ単位の取得結果(取得成功したホストの分だけ)をconfigに対応付ける
+        // クエリ単位の取得結果(取得に成功したホストの分のみ)をconfigに対応付ける
         var resultByConfigID: [UUID: QueryFetchResult] = [:]
         for (hostID, hostConfigs) in configsByHost {
             guard let fetch = fetches[hostID] else { continue }
-            // 件数不一致(GitHubFetching実装の契約違反)は誤帰属を避けて前回値補完に落とす
+            // 件数不一致(GitHubFetching実装の契約違反)の場合は、誤帰属を避けるため前回値での補完に回す
             guard fetch.queries.count == hostConfigs.count else { continue }
             for (config, result) in zip(hostConfigs, fetch.queries) {
                 resultByConfigID[config.id] = result
@@ -323,7 +323,7 @@ public actor PollingService {
             (previousSnapshot?.queries ?? []).map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        // 「既知」判定と差分の基準はこのtick開始時点の値で行う(ループ内の更新に影響されないようコピー)
+        // ループ内の更新に影響されないよう、「既知」判定と差分の基準にはこのtick開始時点の値のコピーを使う
         let knownQueries = lastFetchedQueries
         let baselinesAtStart = snapshotBaselines
 
@@ -335,7 +335,7 @@ public actor PollingService {
                 snapshotBaselines.removeValue(forKey: config.id)
                 continue
             }
-            // 前tickまでに同じホスト+検索式で取得成功しているクエリだけが「既知」
+            // 前tickまでに同じホスト+検索式で取得に成功しているクエリのみが「既知」
             let isKnown = knownQueries[config.id] == Self.baselineKey(config)
             let previousItems = previousQueries[config.id]?.items ?? []
 
@@ -368,13 +368,13 @@ public actor PollingService {
             }
         }
 
-        // 定義から消えたクエリの基準は捨てる
+        // 定義から削除されたクエリの基準は破棄する
         let configIDs = Set(configs.map(\.id))
         snapshotBaselines = snapshotBaselines.filter { configIDs.contains($0.key) }
 
         // 失敗中のホストをUI向けに可視化する(該当ホストの表示が前回値であることを示す)。
-        // 期限待ちでスキップ中のホストも直近エラーが未解消なら含める。
-        // messageはホスト名を含まない短形(表示側がhostnameと自由に合成できるように)
+        // 期限待ちでスキップ中のホストも、直近エラーが未解消の場合は含める。
+        // 表示側がhostnameと自由に合成できるよう、messageはホスト名を含まない短形にする
         let hostIssues = hostErrors
             .compactMap { hostID, error -> HostIssue? in
                 guard let host = hostByID[hostID] else { return nil }
@@ -389,8 +389,8 @@ public actor PollingService {
         let snapshot = Snapshot(queries: queries, hostIssues: hostIssues)
 
         // 前回スナップショットのitemsが現在のホスト+検索式の取得結果でないクエリは
-        // 差分の対象から外す → 「新しくマッチした」の基準は変更後に初めて成功した取得結果になる。
-        // ホスト・検索式の変更だけでなく、取得失敗中に空へ落ちた状態からの復帰もここで除外される
+        // 差分の対象から外すため、「新しくマッチした」の基準は変更後に初めて成功した取得結果になる。
+        // ホスト・検索式の変更だけでなく、取得失敗中に空になった状態からの復帰もここで除外される
         var effectiveOld = previousSnapshot
         if effectiveOld != nil {
             let configByID = Dictionary(configs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })

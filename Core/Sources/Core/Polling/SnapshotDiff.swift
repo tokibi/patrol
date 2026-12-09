@@ -12,7 +12,7 @@ public enum Event: Equatable, Sendable {
 
 public enum SnapshotDiff {
     /// 新旧スナップショットを比較してイベントを検出する。
-    /// - クエリはidで対応付ける。oldに存在しないクエリ(新規/定義変更直後)はイベントを出さない
+    /// - クエリはidで対応付ける。oldに存在しないクエリ(新規/定義変更直後)はイベントを生成しない
     /// - 初回(old == nil)は空
     /// - 発火順: クエリ順(newMatch → アイテムごとにCI → レビュー → コメントの順)
     public static func events(old: Snapshot?, new: Snapshot, configs: [QueryConfig]) -> [Event] {
@@ -42,7 +42,7 @@ public enum SnapshotDiff {
                 uniquingKeysWith: { first, _ in first }
             )
             for item in query.items {
-                // 新規アイテムはnewMatchのみ(CI/レビュー/コメントイベントは既知アイテムの変化だけ)
+                // 新規アイテムはnewMatchのみ(CI/レビュー/コメントイベントは既知アイテムの変化に限る)
                 guard let prevItem = previousItems[item.id] else { continue }
 
                 if let pr = item.pullRequest, let prev = prevItem.pullRequest {
@@ -74,7 +74,7 @@ public enum SnapshotDiff {
     }
 
     /// 既知アイテムの新規コメント判定。会話コメントとレビュー提出(COMMENTED)の
-    /// 2ストリームそれぞれで最新idの変化を見て、両方変化していれば新しい方を返す。
+    /// 2ストリームそれぞれで最新idの変化を確認し、両方が変化している場合は新しい方を返す。
     /// 自分のコメント(isMine)と消滅(X→nil)は変化とみなさない。
     private static func newComment(previous: WorkItem, current: WorkItem) -> LatestComment? {
         func changed(_ prev: LatestComment?, _ new: LatestComment?) -> LatestComment? {
