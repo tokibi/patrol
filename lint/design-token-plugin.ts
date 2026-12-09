@@ -50,7 +50,7 @@ export default {
     "no-raw-radius": ruleFor(
       RAW_RADIUS,
       (raw) =>
-        `角丸 ${raw} を値で指定しない。役割の名前（rounded-nested・rounded-control・rounded-surface）か、rounded-full・rounded-none で指定する。${ROLES}`
+        `角丸 ${raw} を値で指定しない。役割の名前（rounded-nested・rounded-control・rounded-row・rounded-surface・rounded-panel）か、rounded-full・rounded-none で指定する。${ROLES}`
     ),
     "no-raw-shadow": ruleFor(
       RAW_SHADOW,
@@ -60,7 +60,7 @@ export default {
     "no-raw-text-size": ruleFor(
       RAW_TEXT_SIZE,
       (raw) =>
-        `文字サイズ ${raw} を値で指定しない。役割の名前（text-display・text-title・text-body・text-label・text-meta）で指定する。${ROLES}`
+        `文字サイズ ${raw} を値で指定しない。役割の名前（text-title・text-body・text-meta）で指定する。${ROLES}`
     ),
   },
 };

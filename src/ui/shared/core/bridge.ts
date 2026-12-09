@@ -8,8 +8,48 @@ import type { ViewState } from "./generated/ViewState";
 const STATE_EVENT = "state";
 
 /** UIの操作をコアに渡す。結果はイベント経由で `subscribeViewState` に届く */
-export const dispatch = (action: Action): Promise<void> =>
-  invoke("dispatch", { action });
+export const dispatch = async (action: Action): Promise<void> => {
+  if (import.meta.env.MODE === "e2e") {
+    const bridge = await import("./e2e-bridge");
+    bridge.recordDispatch(action);
+    return;
+  }
+  await invoke("dispatch", { action });
+};
+
+/** リンクをブラウザで開く。http(s)以外はシェルが拒否する */
+export const openUrl = async (url: string): Promise<void> => {
+  if (import.meta.env.MODE === "e2e") {
+    const bridge = await import("./e2e-bridge");
+    bridge.recordOpenUrl(url);
+    return;
+  }
+  await invoke("open_url", { url });
+};
+
+/**
+ * e2eのビルドだけで使う。シェルがないため、状態はテストがページへ流し込む(e2e-bridge.ts)。
+ * 本番のビルドでは `import.meta.env.MODE` が定数になり、この分岐ごと取り除かれる
+ */
+const subscribeToE2e = (onState: (state: ViewState) => void): (() => void) => {
+  let stop: (() => void) | undefined;
+  let active = true;
+  const start = async () => {
+    try {
+      const bridge = await import("./e2e-bridge");
+      if (active) {
+        stop = bridge.attach(onState);
+      }
+    } catch (error) {
+      reportError(error);
+    }
+  };
+  start();
+  return () => {
+    active = false;
+    stop?.();
+  };
+};
 
 /**
  * 初期状態（`view_state`）を読み、以降はコアの `state` イベントで更新を受け取る。
@@ -19,6 +59,9 @@ export const dispatch = (action: Action): Promise<void> =>
 export const subscribeViewState = (
   onState: (state: ViewState) => void
 ): (() => void) => {
+  if (import.meta.env.MODE === "e2e") {
+    return subscribeToE2e(onState);
+  }
   let active = true;
   let receivedEvent = false;
   let unlisten: (() => void) | undefined;

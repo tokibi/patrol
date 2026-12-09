@@ -1,3 +1,3 @@
-import { ChannelsPage } from "../pages/channels/channels-page";
+import { PanelPage } from "../pages/panel/panel-page";
 
-export const App = () => <ChannelsPage />;
+export const App = () => <PanelPage />;

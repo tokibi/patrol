@@ -73,7 +73,11 @@ fn main() {
     let builder = builder.plugin(tauri_nspanel::init());
 
     builder
-        .invoke_handler(tauri::generate_handler![ipc::view_state, ipc::dispatch])
+        .invoke_handler(tauri::generate_handler![
+            ipc::view_state,
+            ipc::dispatch,
+            ipc::open_url
+        ])
         .setup(|app| {
             // Dock にアイコンを出さない(メニューバー常駐)
             #[cfg(target_os = "macos")]
@@ -101,6 +105,16 @@ fn main() {
             tray::build(app, tray::StatusItemCallbacks::for_core(app.handle()))?;
             #[cfg(target_os = "macos")]
             panel::convert_to_nspanel(app.handle())?;
+            // 最初の表示から保存済みのペイン幅で開くため、公開より前にウィンドウの幅を合わせる
+            let panel_width = app
+                .state::<CoreState>()
+                .0
+                .lock()
+                .unwrap()
+                .view()
+                .layout
+                .panel_width;
+            panel::fit_to_width(app.handle(), panel_width);
 
             // 保存済みの値ではなく、OSのログイン項目の実際の状態を設定に出す
             ipc::sync_launch_at_login(app.handle());

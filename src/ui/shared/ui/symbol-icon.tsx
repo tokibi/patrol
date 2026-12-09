@@ -1,3 +1,5 @@
+import { cx } from "./cx";
+
 const WEIGHTS = [
   "ultralight",
   "thin",
@@ -13,43 +15,69 @@ const WEIGHTS = [
 type SymbolWeight = (typeof WEIGHTS)[number];
 
 /**
- * SFシンボルの画像のURL。Tauriのシェルがカスタムスキーム `patrol-symbol` で、システムのシンボルをPNGにして返す
+ * SFシンボルを返す場所。Tauriのシェルがカスタムスキーム `patrol-symbol` で、システムのシンボルをPNGにして返す
  * (画像はライセンス上アプリに同梱しない)。macOSのWebViewの形式で、Windowsでは `http://patrol-symbol.localhost/` になる。
- * `size` はフォントサイズ(pt)、`scale` は画素密度
+ * e2eでは、シェルがないため、Viteの開発サーバーがキャッシュから返す(e2e/symbols.ts)
+ */
+const SYMBOL_BASE =
+  import.meta.env.MODE === "e2e" ? "/__symbols/" : "patrol-symbol://localhost/";
+
+/** 画素密度。PNGの大きさをこの値で割ると、CSSピクセルの大きさになる */
+const SCALE = 2;
+
+/**
+ * SFシンボルの画像のURL。`size` はフォントサイズ(pt)、`scale` は画素密度
  */
 export const symbolUrl = (
   name: string,
   {
     size = 13,
     weight = "regular",
-    scale = 2,
+    scale = SCALE,
   }: { size?: number; weight?: SymbolWeight; scale?: number } = {}
-) =>
-  `patrol-symbol://localhost/${name}?size=${size}&weight=${weight}&scale=${scale}`;
+) => `${SYMBOL_BASE}${name}?size=${size}&weight=${weight}&scale=${scale}`;
 
 interface SymbolIconProps {
   name: string;
-  /** フォントサイズ(pt)。アイコンの大きさもこの値(px) */
+  /** フォントサイズ(pt) */
   size?: number;
   weight?: SymbolWeight;
+  className?: string;
 }
 
-/** SFシンボル。画像のアルファを `mask-image` にして `currentColor` で染めるため、文字と同じ色になる */
+/**
+ * SFシンボル。画像のアルファを `mask-image` にして `currentColor` で染めるため、文字と同じ色になる。
+ * 大きさは、SwiftUIの `Image(systemName:)` と同じシンボル固有の枠で、PNGの画素数から決まる(正方形ではない)。
+ * その枠を要素に与えるため、見えない `img` を中に置いている(`srcset` の 2x で、画素数の半分のCSSピクセルになる)
+ */
 export const SymbolIcon = ({
   name,
   size = 13,
   weight = "regular",
-}: SymbolIconProps) => (
-  <span
-    aria-hidden="true"
-    className="inline-block shrink-0 bg-current align-middle"
-    style={{
-      width: size,
-      height: size,
-      maskImage: `url(${symbolUrl(name, { size, weight })})`,
-      maskPosition: "center",
-      maskRepeat: "no-repeat",
-      maskSize: "contain",
-    }}
-  />
-);
+  className,
+}: SymbolIconProps) => {
+  const url = symbolUrl(name, { size, weight });
+  return (
+    <span
+      aria-hidden="true"
+      className={cx(
+        // マスクが重なり順の新しい層を作るため、行全体を覆うボタンの手前に出る。クリックはボタンへ通す
+        "pointer-events-none inline-block shrink-0 bg-current",
+        className
+      )}
+      style={{
+        maskImage: `url(${url})`,
+        maskPosition: "center",
+        maskRepeat: "no-repeat",
+        maskSize: "100% 100%",
+      }}
+    >
+      <img
+        alt=""
+        className="invisible block"
+        draggable={false}
+        srcSet={`${url} ${SCALE}x`}
+      />
+    </span>
+  );
+};
