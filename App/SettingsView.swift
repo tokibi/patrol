@@ -5,7 +5,7 @@ import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// 一般設定。ポップオーバーの右ペインに埋め込む(クエリ・チャンネルの管理はサイドバーから)。
+/// 一般設定。パネルの右ペインに埋め込む(クエリ・チャンネルの管理はサイドバーから)。
 struct GeneralSettingsView: View {
     let controller: AppController
 
@@ -14,7 +14,7 @@ struct GeneralSettingsView: View {
     private let hostStore = HostStore()
     @State private var hosts: [GitHubHost] = []
     @State private var newHostname = ""
-    /// 「ホストを追加」クリックで入力欄を出す(常設すると追加ボタンとの関係に気づきにくい)
+    /// 入力欄を常設すると追加ボタンとの関係に気づきにくいため、「ホストを追加」のクリックで入力欄を表示する
     @State private var addingHost = false
     @FocusState private var hostFieldFocused: Bool
 
@@ -37,7 +37,7 @@ struct GeneralSettingsView: View {
             } header: {
                 Text("APIホスト")
             } footer: {
-                Text("追加したホストはクエリの編集画面で選べます。トークンは gh auth login --hostname <ホスト名> で取得してください")
+                Text("追加したホストはクエリの編集画面で選択できます。ホストを利用するには、gh auth login --hostname <ホスト名> でトークンを取得してください")
                     .font(.caption)
                     .foregroundStyle(Color.textSecondary)
             }
@@ -110,7 +110,7 @@ struct GeneralSettingsView: View {
         .padding(.leading, 16)
     }
 
-    /// 追加行: 通常は「+ ホストを追加」だけを見せ、クリックで入力欄に切り替える。
+    /// 追加行: 通常は「+ ホストを追加」のみを表示し、クリックで入力欄に切り替える。
     @ViewBuilder
     private var addHostRow: some View {
         if addingHost {

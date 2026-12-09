@@ -3,19 +3,19 @@ import SwiftUI
 
 /// ドラッグで幅をリサイズする不可視ハンドル。ドラッグ開始からの累積移動量(右が正)を
 /// `onDrag` で通知する。基準値の捕捉とクランプは呼び出し側が行う(境界ドラッグは
-/// 隣接2ペインの同時更新=転送なので、単一値の更新APIでは表現できない)。
+/// 隣接2ペインの同時更新=転送のため、単一値の更新APIでは表現できない)。
 ///
-/// マウスイベントは**ローカルイベントモニタ**で捕まえて消費する: SwiftUIのNSHostingViewは
-/// ルートにジェスチャ認識器(.draggable / onTapGesture / dropDestination等)を張っており、
-/// hitTestがこのビューを返してもmouseDownが届かないことがある(Task 30の実測:
-/// hitTest到達・mouseDown不達)。モニタはウィンドウ分配前にイベントを受けるため
-/// 認識器と競合しない(右クリックメニューと同じ手法)。
+/// SwiftUIのNSHostingViewはルートにジェスチャ認識器(.draggable / onTapGesture /
+/// dropDestination等)を張っており、hitTestがこのビューを返してもmouseDownが届かない
+/// ことがあるため(Task 30の実測: hitTest到達・mouseDown不達)、マウスイベントは
+/// **ローカルイベントモニタ**で捕捉して消費する。モニタはウィンドウ分配前にイベントを
+/// 受けるため、認識器と競合しない(右クリックメニューと同じ手法)。
 ///
-/// カーソルは `NSTrackingArea` で管理する: SwiftUIのonHover + NSCursor.push/popは
-/// 再描画のたびに矢印へ戻され、AppKitのcursor rect(`resetCursorRects`)はSwiftUI
-/// ホスティング下では機能しないため、ハンドル上のマウス移動のたびに設定し直して
+/// SwiftUIのonHover + NSCursor.push/popは再描画のたびに矢印へ戻され、AppKitの
+/// cursor rect(`resetCursorRects`)はSwiftUIホスティング下では機能しないため、
+/// カーソルは `NSTrackingArea` で管理し、ハンドル上のマウス移動のたびに設定し直して
 /// SwiftUI側の上書きに勝ち続ける。
-/// 移動量はスクリーン座標で取る(全体幅の変更中はウィンドウ座標系自体がずれるため)。
+/// 全体幅の変更中はウィンドウ座標系自体がずれるため、移動量はスクリーン座標で取得する。
 struct WidthDragHandle: NSViewRepresentable {
     let onDrag: (CGFloat) -> Void
     let onCommit: () -> Void

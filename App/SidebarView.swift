@@ -64,10 +64,10 @@ struct SidebarView: View {
             .padding(.trailing, Metrics.listInset)
             .frame(height: Metrics.barHeight)
             ScrollView {
-                // 通常のVStack。LazyVStackは macOS 26.5 でスクロールバーのknobドラッグ中に
-                // livelockを起こす(docs/freeze-diagnostics.md)。項目数は最大でも数十のためVStackで十分
+                // LazyVStackは macOS 26.5 でスクロールバーのknobドラッグ中にlivelockを起こすため
+                // (docs/freeze-diagnostics.md)、通常のVStackを使う。項目数は最大でも数十のため、VStackで十分
                 // グループはツリーとして示す: クエリ列の左に垂直レール(親アイコンの真下)。
-                // 包含が線で明示されるので、カード(色面)や大きな余白には頼らない
+                // 包含が線で明示されるため、カード(色面)や大きな余白には頼らない
                 VStack(alignment: .leading, spacing: 8) {
                     let groups = channelGroups(state.configs)
                     ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
@@ -82,8 +82,8 @@ struct SidebarView: View {
                 SidebarReorderHandle(
                     rowFrames: rowFrames,
                     onBegin: { id in
-                        // チャンネル見出しを掴んだらグループごとの並び替え、
-                        // クエリ行なら従来の行並び替え。未所属グループ(削除済み受け皿)は動かせない
+                        // チャンネル見出しを掴んだ場合はグループごとの並び替え、
+                        // クエリ行の場合は従来の行並び替え。未所属グループ(削除済み受け皿)は移動できない
                         if id.hasPrefix("header:") {
                             let key = String(id.dropFirst("header:".count))
                             guard key != Self.unaffiliatedGroupKey else { return }
@@ -105,9 +105,9 @@ struct SidebarView: View {
                         }
                     },
                     onEnd: { y in
-                        // 薄表示の解除を先に単独の描画パスでコミットしてから移動する。
-                        // 元はLazyVStackの「移動と属性更新の同一パス落ち」対策だが、
-                        // VStack化後もSwiftUIの構造変更と属性変更の合流を分けておく方が安全
+                        // 元はLazyVStackの「移動と属性更新の同一パス落ち」対策だが、VStack化後も
+                        // SwiftUIの構造変更と属性変更の合流を分けておく方が安全なため、
+                        // 薄表示の解除を先に単独の描画パスでコミットしてから移動する
                         if let dragged = draggingChannelID {
                             draggingChannelID = nil
                             channelDropTargetKey = nil
@@ -142,8 +142,8 @@ struct SidebarView: View {
             .padding(Metrics.listInset)
         }
         #if DEBUG
-        // UI検証用: 指定名のチャンネルを先頭グループの位置へドラッグしたのと同じ経路で移動する
-        // (マウス合成ができない環境でドロップ判定と保存・反映を検証するため)。objectにチャンネル名を渡す
+        // UI検証用: マウス合成ができない環境でドロップ判定と保存・反映を検証するため、指定名の
+        // チャンネルを先頭グループの位置へドラッグした場合と同じ経路で移動する。objectにチャンネル名を渡す
         .onReceive(
             DistributedNotificationCenter.default()
                 .publisher(for: .init("com.tokibi.Patrol.debug.moveChannelToTop"))
@@ -158,7 +158,7 @@ struct SidebarView: View {
     }
 
     /// 異常時のカード。認証は赤(要行動)、レート制限は橙(待機)、ネットワーク断は
-    /// グレー(自動復帰)。ok / settingUpは何も出さない
+    /// グレー(自動復帰)。ok / settingUpでは何も表示しない
     private static func statusCard(for status: AppStatus) -> StatusCard? {
         switch status {
         case let .authError(message):
@@ -177,7 +177,7 @@ struct SidebarView: View {
         case .networkError:
             return StatusCard(
                 symbol: "wifi.slash",
-                message: "オフライン — 前回の取得結果を表示しています",
+                message: "オフラインのため、前回の取得結果を表示しています",
                 tint: Color.textSecondary
             )
         case .ok, .settingUp:
@@ -218,7 +218,7 @@ struct SidebarView: View {
                 )
             })
             .overlay(alignment: .bottom) {
-                // 見出しへのドロップ = グループ先頭への挿入なので、線は下辺に出す
+                // 見出しへのドロップ = グループ先頭への挿入のため、線は下辺に表示する
                 if draggingQueryID != nil, dropTargetID == "header:\(key)" {
                     RoundedRectangle(cornerRadius: Radius.indicator)
                         .fill(Color.accentColor)
@@ -238,7 +238,7 @@ struct SidebarView: View {
                             onEdit: { onEditQuery(config.id) }
                         )
                         // 子は親名の左端に揃える(テキスト左端=20+行pad8=28
-                        // =親のアイコン列14+間隔6の右)。包含はレールが語る
+                        // =親のアイコン列14+間隔6の右)。包含関係はレールで示す
                         .padding(.leading, 20)
                         .opacity(draggingQueryID == config.id.uuidString ? 0.5 : 1)
                         .background(GeometryReader { geometry in
@@ -263,7 +263,7 @@ struct SidebarView: View {
                 // ツリーレールは親アイコンの中心(行pad8+アイコン列14の中央=15)
                 // から下ろす。子テキスト(28)との間隔は12。
                 // 選択中チャンネルのレールは濃く・わずかに太くする(選択の表現。背景色は使わない)。
-                // 太らせても中心x=15を保つようleadingで補正し、overlayなので文字位置は動かない
+                // 太くしても中心x=15を維持するようleadingで補正し、overlayのため文字位置は変わらない
                 .overlay(alignment: .leading) {
                     let isSelectedGroup =
                         group.channel?.id == state.effectiveSelectedChannelID
@@ -277,7 +277,7 @@ struct SidebarView: View {
                 }
             }
         }
-        // チャンネルドラッグ中はグループごと薄くし、挿入線はグループの上辺/下辺に出す
+        // チャンネルドラッグ中はグループごと薄くし、挿入線はグループの上辺/下辺に表示する
         // (クエリドラッグの行単位の表現と同じ文法をグループ単位に広げたもの)
         .opacity(draggingChannelID == key ? 0.5 : 1)
         .overlay {
@@ -326,8 +326,8 @@ struct SidebarView: View {
         channel?.id.uuidString ?? unaffiliatedGroupKey
     }
 
-    /// チャンネルごとの表示グループ。クエリの相対順は保存順を保つ。
-    /// 空のチャンネルも出す(ドロップで所属させる先になる)。
+    /// チャンネルごとの表示グループ。クエリの相対順は保存順を維持する。
+    /// 空のチャンネルも、ドロップでクエリを所属させる先になるため表示する。
     /// 削除済みチャンネルを参照するクエリは末尾のグループにまとめる
     private func channelGroups(_ configs: [QueryConfig]) -> [(channel: ChannelConfig?, configs: [QueryConfig])] {
         var groups: [(channel: ChannelConfig?, configs: [QueryConfig])] = state.channels.map { channel in
@@ -344,7 +344,7 @@ struct SidebarView: View {
     // MARK: - ドラッグ並び替え
 
     /// ドラッグ中のY座標(sidebarDrop空間)からドロップ先の行を返す。
-    /// 行間の余白や上下のはみ出しは最寄りの行に丸める(端までドラッグしても反応が途切れない)
+    /// 端までドラッグしても反応が途切れないよう、行間の余白や上下のはみ出しは最寄りの行に丸める
     private func dropTarget(atY y: CGFloat) -> String? {
         let ordered = rowFrames.sorted { $0.value.minY < $1.value.minY }
         guard let first = ordered.first, let last = ordered.last else { return nil }
@@ -354,8 +354,8 @@ struct SidebarView: View {
             ?? ordered.min { abs($0.value.midY - y) < abs($1.value.midY - y) }?.key
     }
 
-    /// 挿入線を出す辺。moveQueryの挿入位置(対象行の上半分=前、下半分=後ろ)と
-    /// 一致させる。ドラッグ中の行自身の上では出さない(ドロップしても動かないため)
+    /// 挿入線を表示する辺。moveQueryの挿入位置(対象行の上半分=前、下半分=後ろ)と
+    /// 一致させる。ドロップしても移動しないため、ドラッグ中の行自身の上では表示しない
     private func dropIndicatorEdge(for config: QueryConfig) -> Edge? {
         guard dropTargetID == config.id.uuidString,
               let dragging = draggingQueryID,
@@ -365,9 +365,9 @@ struct SidebarView: View {
 
     /// ドロップ先へ移動する。行へのドロップは前後に挿入し(対象行の上半分=前、下半分=後ろ)、
     /// グループをまたぐ場合は所属チャンネルも付け替える。グループ見出しへのドロップは
-    /// そのグループの先頭に入れる(挿入線が見出しの下辺に出るのと一致させる)。
-    /// 保存順は表示(チャンネルグループ)の平坦化順に揃え、フィードも同じ順になる。
-    /// 保存先は設定画面と同じstoreなので双方向に同期する。
+    /// そのグループの先頭に挿入する(挿入線が見出しの下辺に表示されるのと一致させる)。
+    /// 保存順は表示(チャンネルグループ)の平坦化順に揃えるため、フィードも同じ順になる。
+    /// 保存先は設定画面と同じstoreのため、双方向に同期する。
     private func moveQuery(draggedID: String, target: String) {
         guard target != draggedID else { return }
         var queries = QueryConfigStore().load()
@@ -379,7 +379,7 @@ struct SidebarView: View {
         let insertionIndex: Int
         if target.hasPrefix("header:") {
             let key = String(target.dropFirst("header:".count))
-            // 見出しにチャンネルが見つからない(削除済みグループ)場合は所属を変えない
+            // 見出しにチャンネルが見つからない(削除済みグループ)場合は所属を変更しない
             moved.channelID = state.channels.first { $0.id.uuidString == key }?.id ?? moved.channelID
             insertionIndex = startIndex(ofGroup: key, in: queries)
         } else if let targetConfig = rest.first(where: { $0.id.uuidString == target }) {
@@ -417,7 +417,7 @@ struct SidebarView: View {
     // MARK: - チャンネルのドラッグ並び替え(グループ単位。並び順=メニューバーのセグメント順)
 
     /// チャンネルグループ(見出し+展開中の配下クエリ行)のビューポート座標フレーム。表示順に返す。
-    /// 折りたたみ中のグループは見出し行のフレームだけになる
+    /// 折りたたみ中のグループは見出し行のフレームのみになる
     private func channelGroupFrames() -> [(key: String, frame: CGRect)] {
         channelGroups(state.configs).compactMap { group in
             let key = Self.groupKey(group.channel)
@@ -444,7 +444,7 @@ struct SidebarView: View {
         return (hit.key, y >= hit.frame.midY)
     }
 
-    /// 挿入線を出す辺(グループの上辺=前、下辺=後ろ)。ドラッグ中のグループ自身には出さない
+    /// 挿入線を表示する辺(グループの上辺=前、下辺=後ろ)。ドラッグ中のグループ自身には表示しない
     private func channelDropIndicatorEdge(forKey key: String) -> Edge? {
         guard channelDropTargetKey == key,
               let dragging = draggingChannelID,
@@ -453,8 +453,8 @@ struct SidebarView: View {
     }
 
     /// ドロップ先グループの前後へチャンネルを挿入する。未所属グループ(常に末尾表示)への
-    /// ドロップは実チャンネルの末尾に入れる。保存先は設定ダイアログと同じstoreなので双方向に
-    /// 同期し、メニューバーのセグメント順にも即反映される
+    /// ドロップは実チャンネルの末尾に挿入する。保存先は設定ダイアログと同じstoreのため、
+    /// 双方向に同期し、メニューバーのセグメント順にも即反映される
     private func moveChannel(draggedID: String, atY y: CGFloat) {
         guard let target = channelDropTarget(atY: y), target.key != draggedID else { return }
         var channels = ChannelConfigStore().load()
@@ -468,7 +468,7 @@ struct SidebarView: View {
         }
         channels.insert(moved, at: insertionIndex)
         ChannelConfigStore().save(channels)
-        // store側の正規化(デフォルトチャンネルの補完など)込みで読み直して反映する
+        // store側の正規化(デフォルトチャンネルの補完など)を含めて読み込み直し、反映する
         state.channels = ChannelConfigStore().load()
     }
 }
@@ -483,8 +483,8 @@ private struct SidebarRowFramePreference: PreferenceKey {
 
 /// チャンネル行: サイドバー最上位の行。クリックで選択し、フィード・アクティビティの
 /// 表示スコープをそのチャンネルに切り替える。ホバーで右端に「⚙」(チャンネル設定)、
-/// 「+」(クエリ追加)、シェブロン(配下クエリの開閉)。折りたたみ中はシェブロンを
-/// 非ホバーでも薄く残す(クエリ0件のチャンネルと見分けるため)。
+/// 「+」(クエリ追加)、シェブロン(配下クエリの開閉)を表示する。クエリ0件のチャンネルと
+/// 区別するため、折りたたみ中はシェブロンを非ホバーでも薄く残す。
 /// nilチャンネルは削除済みチャンネルを参照するクエリの受け皿(選択・追加・設定は不可)。
 struct SidebarChannelRow: View {
     let channel: ChannelConfig?
@@ -505,7 +505,7 @@ struct SidebarChannelRow: View {
                 .foregroundStyle(isSelected ? AnyShapeStyle(Color.textPrimary) : AnyShapeStyle(Color.textSecondary))
                 .frame(width: 14)
             // 選択は背景ではなくウェイトと明度で示す(レールの濃さと合わせて「今ここ」を作る)。
-            // 明暗の主役はグループ全体(配下クエリも一緒に沈む)なので、見出し単体はsecondaryで足りる
+            // 明暗の主役はグループ全体(配下クエリも一緒に沈む)のため、見出し単体はsecondaryで足りる
             Text(channel?.name ?? "不明なチャンネル")
                 .font(.system(size: TypeScale.support, weight: isSelected ? .semibold : .medium))
                 .foregroundStyle(isSelected ? AnyShapeStyle(Color.textPrimary) : AnyShapeStyle(Color.textSecondary))
@@ -523,8 +523,8 @@ struct SidebarChannelRow: View {
                 .help("チャンネル設定")
             }
             if isHovering, canAddQuery, channel != nil {
-                // 行のテキスト(13pt、行高約16pt)より背の高い要素を出すと、ホバーの
-                // たびに行が縦に伸びて下の行がガタつく。クエリ行の⚙/👁と同じく
+                // 行のテキスト(13pt、行高約16pt)より背の高い要素を表示すると、ホバーの
+                // たびに行が縦に伸びて下の行がガタつくため、クエリ行の⚙/👁と同じく
                 // グリフのみ(フレームなし)で行高に収める
                 Button(action: onAddQuery) {
                     Image(systemName: "plus")
@@ -537,9 +537,9 @@ struct SidebarChannelRow: View {
             }
             if isHovering || isCollapsed {
                 // 開閉トグル(行クリック=選択と役割を分ける。内側Buttonが行タップより優先される)。
-                // 折りたたみ中の非ホバー表示は状態表示なのでtertiaryまで落とす
+                // 折りたたみ中の非ホバー表示は状態表示のため、tertiaryまで落とす
                 Button(action: onToggleCollapse) {
-                    // 折りたたみ中は左向き(右端に置くコントロールなので「中身が仕舞われている」
+                    // 折りたたみ中は左向き(右端に置くコントロールのため「中身が仕舞われている」
                     // 側=行の内側を向ける)。展開中は下向き
                     Image(systemName: "chevron.left")
                         .font(.channelChevron)
@@ -567,7 +567,7 @@ struct SidebarChannelRow: View {
 }
 
 /// クエリ行: チャンネル配下の行。クリックでフィードの該当クエリグループへジャンプ、
-/// ホバーで編集(⚙)を出す。
+/// ホバーで編集(⚙)を表示する。
 /// 並び替えドラッグは行自身では扱わない(SidebarReorderHandleが担う)。
 struct SidebarQueryRow: View {
     let config: QueryConfig
@@ -575,7 +575,7 @@ struct SidebarQueryRow: View {
     /// 選択中チャンネルの配下か。グループ全体の明暗で「今ここ」を示す
     /// (非選択グループはクエリごと一段沈む)
     let isInSelectedChannel: Bool
-    /// 取得元ホストの障害注記(例: 「接続エラー(host)」)。非nilで控えめなアイコンを出す
+    /// 取得元ホストの障害注記(例: 「接続エラー(host)」)。非nilの場合は控えめなアイコンを表示する
     var hostIssueMessage: String?
     let onSelect: () -> Void
     let onEdit: () -> Void
@@ -591,7 +591,7 @@ struct SidebarQueryRow: View {
                 // サイドバー幅で切れる長い名前はツールチップで全文を示す
                 .help(config.name)
             if let hostIssueMessage {
-                // 障害は行動できない継続状態なので灯さない(色=要行動)。詳細はホバーで示す
+                // 障害は行動できない継続状態のため灯さない(色=要行動)。詳細はホバーで示す
                 Image(systemName: "exclamationmark.triangle")
                     .font(.system(size: 10))
                     .foregroundStyle(Color.textTertiary)
@@ -629,7 +629,7 @@ struct SidebarQueryRow: View {
 /// 状況カード。サイドバー下部・「設定」の真上・ScrollViewの外側に置く。
 /// クエリ一覧が長くてもスクロールで隠れず、次に起きること(またはユーザーが取る行動)を
 /// 短く掲げる。面は`tint`の薄い塗り(0.10)で、行頭CIグリフの柔らかい面と同じ言語。
-/// 内部にリンクや操作は持たない — 実行や復帰はターミナル/時間経過に任せ、ここは通知に徹する
+/// 実行や復帰はターミナル/時間経過に任せ、ここは通知に徹するため、内部にリンクや操作は持たない
 struct StatusCard: View {
     let symbol: String
     let message: String
@@ -640,8 +640,8 @@ struct StatusCard: View {
             Image(systemName: symbol)
                 .font(.inlineIcon)
                 .foregroundStyle(tint)
-                // タイトル行(annotation 12pt)の光学中心に合わせる。円グリフではないので
-                // 上端揃えのままだと文字より半歩下がって見える
+                // 円グリフではなく、上端揃えのままだと文字より半歩下がって見えるため、
+                // タイトル行(annotation 12pt)の光学中心に合わせる
                 .padding(.top, 1)
             Text(message)
                 .font(.annotation)

@@ -6,11 +6,11 @@ import SwiftUI
 /// 掴んだ行の解釈(クエリの行移動かチャンネルのグループ移動か)は呼び出し側が行う。
 ///
 /// システムのドラッグ&ドロップ(draggable/dropDestination/NSDraggingDestination)は
-/// 使わずローカルイベントモニタ方式で実装する。当初これは旧MenuBarExtraモードで
+/// 使わず、ローカルイベントモニタ方式で実装する。当初は旧MenuBarExtraモードで
 /// ドラッグ配送が届かなかったため(セッションは開始されるがdraggingEnteredがどの
-/// ビューにも呼ばれない、と実測)だった。現在の浮遊パネル単独構成でも実装を
-/// 変える動機はないので踏襲している。イベントは一切消費しない(観察のみ):
-/// 消費するとSwiftUI側のジェスチャ状態が崩れて次のクリックを取りこぼす。
+/// ビューにも呼ばれない、と実測)この方式を採用したが、現在の浮遊パネル単独構成でも
+/// 実装を変更する動機はないため踏襲している。消費するとSwiftUI側のジェスチャ状態が
+/// 崩れて次のクリックを取りこぼすため、イベントは一切消費しない(観察のみ)。
 /// 行のクリック(ジャンプ)は移動を伴うとタップ判定が自然に失敗するため、
 /// 素通ししても並び替えと二重発火しない(実測)。
 struct SidebarReorderHandle: NSViewRepresentable {
@@ -50,9 +50,9 @@ struct SidebarReorderHandle: NSViewRepresentable {
 
         override var mouseDownCanMoveWindow: Bool { false }
 
-        /// hitTest対象から外す: このビューがイベントを受けると、上に描かれている
-        /// SwiftUIコンテンツ(行クリック・ボタン)にmouseDownが届かなくなる。
-        /// イベントはローカルモニタで見るため、ビュー自身が受け取る必要はない
+        /// このビューがイベントを受けると、上に描かれているSwiftUIコンテンツ
+        /// (行クリック・ボタン)にmouseDownが届かなくなるため、hitTest対象から外す。
+        /// イベントはローカルモニタで監視するため、ビュー自身が受け取る必要はない
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
         override func viewDidMoveToWindow() {

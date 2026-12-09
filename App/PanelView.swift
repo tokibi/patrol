@@ -34,7 +34,7 @@ struct PanelView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: 0) {
                     // サイドバーはchrome色の外周にそのまま乗る(独自の面や枠は持たない)。
-                    // 選択チャンネルの中身(フィード+アクティビティ)だけがカードとして浮く
+                    // 選択チャンネルの中身(フィード+アクティビティ)のみがカードとして浮く
                     SidebarView(
                         state: state,
                         isSettingsSelected: screen == .settings,
@@ -48,7 +48,7 @@ struct PanelView: View {
                     )
                     .frame(width: sidebarWidth)
                     // サイドバー|カード境界: chromeの帯そのものがリサイズハンドル面。
-                    // 見えるDividerは置かない(chromeの色差が既にサイドバーの終わりを示す)
+                    // chromeの色差が既にサイドバーの終わりを示すため、見えるDividerは置かない
                     Color.clear
                         .frame(width: Metrics.cardInset)
                         .overlay {
@@ -60,7 +60,7 @@ struct PanelView: View {
                     rightColumn
                 }
                 // 上端も chrome の帯で囲む(右・下と対称。カードもサイドバーも
-                // ここで一緒に押し下がるので、両ヘッダ("クエリ" と ChannelNameHeader)は
+                // ここで一緒に押し下がるため、両ヘッダ("クエリ" と ChannelNameHeader)は
                 // 同じ y 位置から始まる)
                 .padding(.top, Metrics.cardInset)
                 // ScrollViewの理想高さは0になるため固定高さが必要
@@ -95,11 +95,11 @@ struct PanelView: View {
         }
         // 外周(サイドバー・chrome帯)のbg。中央のカードはpanelBackgroundを自前で敷く
         .background(Color.chromeBackground)
-        // UI文言は日本語ハードコードなので、相対時刻などのロケール依存文字列も日本語に固定する
+        // UI文言は日本語ハードコードのため、相対時刻などのロケール依存文字列も日本語に固定する
         .environment(\.locale, Locale(identifier: "ja_JP"))
         #if DEBUG
-        // UI検証用: 指定名のチャンネルの設定ダイアログを開く(ホバー⚙のクリック合成が
-        // できない環境でダイアログの描画をスナップショット確認するため)。objectにチャンネル名を渡す
+        // UI検証用: ホバー⚙のクリック合成ができない環境でダイアログの描画をスナップショット
+        // 確認するため、指定名のチャンネルの設定ダイアログを開く。objectにチャンネル名を渡す
         .onReceive(
             DistributedNotificationCenter.default()
                 .publisher(for: .init("com.tokibi.Patrol.debug.editChannel"))
@@ -124,7 +124,7 @@ struct PanelView: View {
         #endif
     }
 
-    /// 右カラム: カードだけを内包する。以前は上部chrome帯(ChannelBar)を持っていたが、
+    /// 右カラム: カードのみを内包する。以前は上部chrome帯(ChannelBar)を持っていたが、
     /// チャンネル名とアクティビティのラベルはカード内の各列固定ヘッダへ移した。
     /// カードは上端まで伸び、Feed列は`ChannelNameHeader`、Activity列は`ActivityView.header`が
     /// それぞれ`Metrics.barHeight`の固定ヘッダを持つ
@@ -160,7 +160,7 @@ struct PanelView: View {
                             onCommit: endPaneDrag
                         )
                         // Activity列 = タブと操作を内包する固定ヘッダ + スクロール本体。
-                        // 開閉トグルもヘッダに持つため、ここではハンドラだけ渡す
+                        // 開閉トグルもヘッダに持つため、ここではハンドラのみ渡す
                         ActivityView(controller: controller, onToggleActivity: toggleActivity)
                             .frame(width: activityWidth)
                     }
@@ -189,7 +189,7 @@ struct PanelView: View {
         return (queries.count, itemIDs.count)
     }
 
-    // MARK: - Editor dialogs(同一ウィンドウ内のモーダル。シートはポップオーバーを閉じてしまう)
+    // MARK: - Editor dialogs(同一ウィンドウ内のモーダル。シートはパネルごと閉じてしまう)
 
     /// パネル内モーダルの共通枠(薄暗い背景+タイトル行+閉じる)。背景クリックでも閉じる
     private func dialog<Content: View>(
@@ -358,15 +358,15 @@ struct PanelView: View {
         return CGSize(width: width, height: Metrics.contentHeight)
     }
 
-    /// 保存値は丸めて読む。過去のバージョンが端数のまま永続化した幅を無害化する
+    /// 保存値は丸めて読み込み、過去のバージョンが端数のまま永続化した幅を無害化する
     /// (小数ピクセルのペイン境界はレイアウトループの誘発条件。docs/freeze-diagnostics.md)
     private static func storedWidth(forKey key: String, default defaultValue: CGFloat) -> CGFloat {
         let value = UserDefaults.standard.double(forKey: key)
         return value > 0 ? value.rounded() : defaultValue
     }
 
-    /// 未保存なら旧2ペイン(タイムライン・通知)の開閉状態から移行する。
-    /// どちらかが開いていれば右ペイン(アクティビティ)も開いた状態を引き継ぐ(旧通知のデフォルトはtrue)
+    /// 未保存の場合は、旧2ペイン(タイムライン・通知)の開閉状態から移行する。
+    /// どちらかが開いている場合は、右ペイン(アクティビティ)も開いた状態を引き継ぐ(旧通知のデフォルトはtrue)
     private static func initialActivityVisible() -> Bool {
         let defaults = UserDefaults.standard
         if let stored = defaults.object(forKey: AppController.DefaultsKey.activityVisible) as? Bool {
@@ -377,7 +377,7 @@ struct PanelView: View {
         return notifications || defaults.bool(forKey: AppController.DefaultsKey.timelinePaneVisible)
     }
 
-    /// 未保存なら旧通知列(旧デフォルトの表示ペイン)の幅を引き継ぐ
+    /// 未保存の場合は、旧通知列(旧デフォルトの表示ペイン)の幅を引き継ぐ
     private static func initialActivityWidth() -> CGFloat {
         let stored = UserDefaults.standard.double(forKey: AppController.DefaultsKey.activityWidth)
         if stored > 0 { return CGFloat(stored).rounded() }
@@ -387,7 +387,7 @@ struct PanelView: View {
     }
 
     /// 旧モデル(全体幅 `popoverWidth` を保存し一覧が残り幅を取る)からの移行:
-    /// フィード幅が未保存なら、旧全体幅から他ペインを差し引いて逆算する
+    /// フィード幅が未保存の場合は、旧全体幅から他ペインを差し引いて逆算する
     private static func initialFeedWidth() -> CGFloat {
         let defaults = UserDefaults.standard
         let stored = defaults.double(forKey: AppController.DefaultsKey.feedWidth)
@@ -407,7 +407,7 @@ struct PanelView: View {
         return Swift.max(Metrics.feedMinWidth, feed.rounded())
     }
 
-    /// ドラッグ確定時にまとめて保存する(ドラッグ中の毎フレーム書き込みを避ける)
+    /// ドラッグ中の毎フレーム書き込みを避けるため、ドラッグ確定時にまとめて保存する
     private func commitPaneWidths() {
         let defaults = UserDefaults.standard
         defaults.set(Double(sidebarWidth), forKey: AppController.DefaultsKey.sidebarWidth)
@@ -450,7 +450,7 @@ struct PanelView: View {
         activityWidth = base.1 - delta
     }
 
-    /// ウィンドウ左右端: フィードの幅だけを増減する(ウィンドウ幅が変わる)
+    /// ウィンドウ左右端: フィードの幅のみを増減する(ウィンドウ幅が変わる)
     private func resizeFeed(by dx: CGFloat) {
         let base = dragBaseWidths ?? (feedWidth, 0)
         dragBaseWidths = base
@@ -499,10 +499,10 @@ struct InlineQueryEditor: View {
 
 /// storeを直接編集するインライン版チャンネルエディタ(サイドバーのチャンネル行⚙・
 /// 見出し「+」から開く。チャンネル設定の唯一の入口)。どのチャンネルも削除でき、
-/// 0件も許容する(メニューバーはフォールバックアイコンになる)。所属クエリが無ければ
-/// クエリエディタと同じ2段階確認で削除し、あれば移動先チャンネルを選ばせてから削除する。
-/// 移動先にできる他チャンネルが無いときは削除できない(所属先の無いクエリは
-/// どのチャンネルにも表示されなくなるため、宙に浮かせない)。
+/// 0件も許容する(メニューバーはフォールバックアイコンになる)。所属クエリが無い場合は
+/// クエリエディタと同じ2段階確認で削除し、ある場合は移動先チャンネルを選択させてから削除する。
+/// 所属先の無いクエリはどのチャンネルにも表示されなくなるため、移動先にできる他チャンネルが
+/// 無い場合は削除できない(クエリを宙に浮かせない)。
 struct InlineChannelEditor: View {
     let channelID: UUID
     /// 保存のたびに呼ばれる(親がメニューバーのセグメント・サイドバーへ即反映する)
@@ -543,8 +543,8 @@ struct InlineChannelEditor: View {
             onChanged()
         }
         #if DEBUG
-        // UI検証用: 削除の移動先選択を開く(クリック合成ができない環境でフッタの描画を
-        // スナップショット確認するため)。objectに移動先チャンネル名を渡すと選択済みにする
+        // UI検証用: クリック合成ができない環境でフッタの描画をスナップショット確認するため、
+        // 削除の移動先選択を開く。objectに移動先チャンネル名を渡すと選択済みにする
         .onReceive(
             DistributedNotificationCenter.default()
                 .publisher(for: .init("com.tokibi.Patrol.debug.armChannelDelete"))
@@ -618,7 +618,7 @@ struct InlineChannelEditor: View {
                 .buttonStyle(.plain)
                 .disabled(destinationID == nil)
                 .help(destinationID == nil
-                      ? "移動先を選ぶと削除できます"
+                      ? "移動先を選択すると削除できます"
                       : "所属クエリを移動してから、このチャンネルを削除")
             } else {
                 if memberCount == 0 {
@@ -633,7 +633,7 @@ struct InlineChannelEditor: View {
                     .disabled(destinations.isEmpty)
                     .help(destinations.isEmpty
                           ? "所属クエリの移動先にできるチャンネルがないため削除できません"
-                          : "このチャンネルを削除(所属クエリは移動先を選んで移します)")
+                          : "このチャンネルを削除(所属クエリは移動先を選択して移動します)")
                 }
                 Spacer()
                 Button("完了") { onDone() }
@@ -642,8 +642,8 @@ struct InlineChannelEditor: View {
         }
     }
 
-    /// 削除は閉じる前に保存・反映まで済ませる(onChangeはビュー破棄と重なるため待たない)。
-    /// 所属クエリはチャンネルより先に移動先へ付け替え、所属先の無いクエリを作らない
+    /// onChangeはビュー破棄と重なるため、削除ではonChangeを待たず、閉じる前に保存・反映まで済ませる。
+    /// 所属先の無いクエリを作らないよう、所属クエリはチャンネルより先に移動先へ付け替える
     private func deleteChannel() {
         let queries = queryStore.load()
         if queries.contains(where: { $0.channelID == channelID }) {

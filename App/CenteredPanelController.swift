@@ -4,8 +4,8 @@ import SwiftUI
 /// アプリ唯一のウィンドウである浮遊パネル(SPEC「表示」)。Spotlight風に、
 /// 呼び出し時点でマウスのある画面の横中央・上辺=可視領域の上から1/4へ表示する。
 /// 閉じる経路はキー喪失(パネル外クリック・他アプリへの切り替え)とESC。
-/// パネルと中のPanelViewは初回表示時に作って使い回す(スクロール位置等の
-/// UI状態を保つ)。
+/// スクロール位置等のUI状態を維持するため、パネルと中のPanelViewは
+/// 初回表示時に作成して再利用する。
 @MainActor
 final class CenteredPanelController: NSObject, NSWindowDelegate {
     private let controller: AppController
@@ -49,8 +49,8 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
     }
 
     #if DEBUG
-    /// 開発用: パネル内容を自己描画でPNG保存する(画面収録権限なしで見た目を検証するため)。
-    /// 未表示なら何もしない
+    /// 開発用: 画面収録権限なしで見た目を検証するため、パネル内容を自己描画でPNG保存する。
+    /// 未表示の場合は何もしない
     func snapshotPanel(to path: String) {
         guard let view = panel?.contentView,
               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
@@ -64,7 +64,7 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
         let panel = self.panel ?? makePanel()
         self.panel = panel
         position(panel, size: panel.frame.size)
-        // アプリはアクティブにしない(nonactivatingPanelがパネル単体でキーを取る)。
+        // アプリはアクティブにしない(nonactivatingPanelがパネル単体でキーを取得する)。
         // NSApp.activate()はcooperative activation(macOS 14+)で前面アプリが譲らないと
         // 拒否され、「キー扱いだが非アクティブ」の宙吊り状態になる。その状態で
         // パネル内をクリックするとAppKitが活性状態を整合し直す過程でdeactivateが
@@ -86,22 +86,22 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
         let hosting = NSHostingView(rootView: PanelRoot(controller: controller) { [weak self] size in
             self?.contentSizeChanged(size)
         })
-        // AppKitへのintrinsicContentSize供給(常時のideal size計測)を止める。
-        // サイズはコンテンツがstateから自己決定し、onGeometryChange→setFrameで追従する。
         // 常時計測はLazyコンテンツと相性が悪く、フリーズの誘発条件の疑いが残るため
-        // (docs/freeze-diagnostics.md の2026-07-23の事例)
+        // (docs/freeze-diagnostics.md の2026-07-23の事例)、AppKitへのintrinsicContentSize供給
+        // (常時のideal size計測)を停止する。サイズはコンテンツがstateから自己決定し、
+        // onGeometryChange→setFrameで追従する
         hosting.sizingOptions = []
-        // 枠なしパネルなので角丸は自前で付ける(影はパネルが描く)
+        // 枠なしパネルのため、角丸は自前で付ける(影はパネルが描く)
         hosting.wantsLayer = true
         hosting.layer?.cornerRadius = 12
         hosting.layer?.masksToBounds = true
 
         let panel = CenteredPanel(
-            // sizingOptionsを空にするとfittingSizeが使えないため、初期サイズは
+            // sizingOptionsを空にするとfittingSizeを利用できないため、初期サイズは
             // 保存済みペイン幅から導出する(表示後はonGeometryChangeが追従させる)
             contentRect: NSRect(origin: .zero, size: PanelView.initialPreferredSize()),
             // nonactivatingPanel: アプリをアクティブにせずパネル自身がキーフォーカスを
-            // 取る(Spotlightと同じ)。キー入力はキーウィンドウに配送されるため
+            // 取得する(Spotlightと同じ)。キー入力はキーウィンドウに配送されるため、
             // アプリが非アクティブでもテキスト入力・ESCは機能する
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
@@ -110,7 +110,7 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
         panel.contentView = hosting
         panel.isFloatingPanel = true
         panel.level = .floating
-        // どのSpace・フルスクリーンアプリの上にも出す
+        // どのSpace・フルスクリーンアプリの上にも表示する
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         // 角丸の外側を透過させる(不透明背景はPanelView自身が持つ)
         panel.isOpaque = false
@@ -125,10 +125,10 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
         return panel
     }
 
-    /// ペイン開閉・幅ドラッグでコンテンツ幅が変わったら、表示中の画面の横中央を
-    /// 保ち直す。上辺は動かさない(SPEC)。
-    /// 実測サイズはpositionと同じ丸めを先にかけてから比較する(丸め前の値で
-    /// 比較すると設定済みフレームと一致せず、毎回setFrameし直してしまう)
+    /// ペイン開閉・幅ドラッグでコンテンツ幅が変わった場合は、表示中の画面の横中央に
+    /// 配置し直す。上辺の位置は変更しない(SPEC)。
+    /// 丸め前の値で比較すると設定済みフレームと一致せず、毎回setFrameし直してしまうため、
+    /// 実測サイズはpositionと同じ丸めを先にかけてから比較する
     private func contentSizeChanged(_ size: CGSize) {
         let size = Self.integral(size)
         guard let panel, panel.isVisible, size != .zero, panel.frame.size != size else { return }
@@ -137,12 +137,11 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
 
     /// 配置: 横=画面可視領域の中央、縦=上辺が可視領域の上から1/4(Spotlight等の
     /// ランチャー標準の「やや上寄り」)。keepTopEdgeは幅変更時の再配置用で、
-    /// 表示中の画面と上辺を保ったまま横中央だけ取り直す
+    /// 表示中の画面と上辺を維持したまま横中央のみ取り直す
     private func position(_ panel: NSPanel, size: CGSize, keepTopEdge: Bool = false) {
-        // フレームは整数ポイントに揃える。小数ピクセルのフレームはAppKitの
-        // バッキング整列とSwiftUIレイアウトの丸め不一致を生み、LazyVStackの
-        // 実体化が収束しないレイアウトループ(=フリーズ)の誘発条件になる
-        // (docs/freeze-diagnostics.md)
+        // 小数ピクセルのフレームはAppKitのバッキング整列とSwiftUIレイアウトの
+        // 丸め不一致を生み、LazyVStackの実体化が収束しないレイアウトループ(=フリーズ)の
+        // 誘発条件になるため(docs/freeze-diagnostics.md)、フレームは整数ポイントに揃える
         let size = Self.integral(size)
         let screen: NSScreen?
         if keepTopEdge {
@@ -155,7 +154,7 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
         let topY = keepTopEdge ? panel.frame.maxY : visible.maxY - visible.height / 4
         let origin = NSPoint(
             x: (visible.midX - size.width / 2).rounded(),
-            // 低い画面でパネル下端がはみ出すときは下端で止める
+            // 低い画面でパネル下端がはみ出す場合は、下端で止める
             y: Swift.max(visible.minY, (topY - size.height).rounded())
         )
         panel.setFrame(NSRect(origin: origin, size: size), display: true)
@@ -170,10 +169,10 @@ final class CenteredPanelController: NSObject, NSWindowDelegate {
 /// パネルにホストするルート。PanelViewのコンテンツサイズ変化を親へ通知する
 /// (パネルはウィンドウ自身がサイズ追従しないため、自前でフレームを合わせる)。
 ///
-/// 計測はGeometryReader+PreferenceKeyではなくonGeometryChangeで行う。
 /// ツリー全体を覆うPreferenceはLazyな子のフェーズ変化のたびに集約し直しになり、
-/// 中央パネルでのみ起きるSwiftUI内部のレイアウトループ(=フリーズ)の誘発条件
-/// と疑われるため(docs/freeze-diagnostics.md の2026-07-23の事例)
+/// 中央パネルでのみ起きるSwiftUI内部のレイアウトループ(=フリーズ)の誘発条件と
+/// 疑われるため(docs/freeze-diagnostics.md の2026-07-23の事例)、計測は
+/// GeometryReader+PreferenceKeyではなくonGeometryChangeで行う
 private struct PanelRoot: View {
     let controller: AppController
     var onSizeChange: @MainActor (CGSize) -> Void
