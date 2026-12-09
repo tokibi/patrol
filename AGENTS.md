@@ -340,7 +340,7 @@ Do not bypass the pre-commit hook with `--no-verify`.
 | `pnpm storybook` | `storybook dev` on port 6006, no browser opened | `.storybook/` |
 | `pnpm storybook:build` | `storybook build` (output to `storybook-static/`) | `.storybook/` |
 | `pnpm bindings` | Regenerates the TS types from the Rust types | `.cargo/config.toml` (`TS_RS_EXPORT_DIR`) |
-| `pnpm mutate` | `cargo mutants --package patrol-core`: mutation testing of the core (about 5 minutes). Kill every surviving mutant with a test. Exclude one only when it is truly equivalent, with a comment giving the reason. Not part of `verify`. Pass `--in-diff <file>` to limit it to a diff | `.cargo/mutants.toml` |
+| `pnpm mutate` | `cargo mutants --package patrol-core`: mutation testing of the core, about 1,060 mutants. It takes about 4 hours with one job and about 35 minutes with `pnpm mutate -j4`. Kill every surviving mutant with a test. Exclude one only when it is truly equivalent, with a comment giving the reason. Not part of `verify`. Pass `--in-diff <file>` to limit it to a diff | `.cargo/mutants.toml` |
 
 Vite's output goes to `dist-web/`. `dist/` holds the release zips of `make package`.
 
