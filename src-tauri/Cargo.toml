@@ -70,6 +70,18 @@ objc2-app-kit = { version = "0.3.2", features = [
   "NSText",
   "objc2-core-foundation",
 ] }
+# UserDefaults(CFPreferences)の読み取り。Swift版のデータの取り込みに使う。バージョンはobjc2-app-kitが引くものに合わせる
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "CFArray",
+  "CFBase",
+  "CFData",
+  "CFDate",
+  "CFDictionary",
+  "CFNumber",
+  "CFPreferences",
+  "CFString",
+] }
 objc2-foundation = { version = "0.3.2", features = [
   "NSData",
   "NSGeometry",

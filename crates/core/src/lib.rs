@@ -21,6 +21,7 @@ pub mod polling;
 pub mod queries;
 pub mod query_form;
 pub mod settings_file;
+pub mod swift_import;
 #[cfg(test)]
 mod test_data;
 #[cfg(test)]

@@ -16,6 +16,8 @@ mod notification;
 mod panel;
 mod polling_loop;
 mod random_ids;
+#[cfg(target_os = "macos")]
+mod swift_preferences;
 mod symbol_scheme;
 mod tray;
 
@@ -64,8 +66,12 @@ fn main() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
+            let store = Arc::new(file_store::FileStore::for_app(app.handle())?);
+            // Swift版のデータは、コアがストアを読む前の初回起動で一度だけ取り込む
+            #[cfg(target_os = "macos")]
+            swift_preferences::import_swift_data(store.as_ref());
             let core = Core::new(
-                Arc::new(file_store::FileStore::for_app(app.handle())?),
+                store,
                 system_clock(),
                 Box::new(random_ids::RandomIdGenerator),
             );

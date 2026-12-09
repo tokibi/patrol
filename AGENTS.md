@@ -44,6 +44,7 @@ The Swift `Core/Sources/Core/` files are being ported one by one into `crates/co
 | `app_state` | `AppState.swift` | `AppState` (plain struct, turned into `ViewState` by `Core::view`), `AppStatus` (kind only: `AuthError` carries no message, the copy belongs to the UI), `BadgeSegment`. Persists `selectedChannelID` and `collapsedSections` through `KeyValueStore`. `channel_item_count` is the per-channel count that `badge_segments` also uses |
 | `core` | `App/AppController.swift` | `Core`, `TickInput`, `Effects`, `MenuBarState` / `MenuBarSegment` and `polling_service`: the decisions around each poll tick and the user operations. `Action` (`action.rs`) and `ViewState` / `ChannelView` / `StatusView` (`view_state.rs`) are the wire types the UI uses |
 | `collections` | (Swift `Dictionary(uniquingKeysWith:)`) | `first_by_key` |
+| `swift_import` | (Swift `UserDefaults`) | `PlistValue`, `convert(key, value)`, the `PreferencesSource` trait and `import_on_first_launch`: the first-launch import of the Swift app's data (see "Importing the Swift app's data") |
 
 Rules for ported modules:
 
@@ -106,11 +107,12 @@ IPC: `view_state` returns the current `ViewState` for the initial load. `dispatc
 | --- | --- | --- |
 | `http_transport` | `HttpTransport` (`ReqwestTransport`) | Ephemeral: no cookie store, no cache. 15 s connect and read timeouts (Swift's `timeoutIntervalForRequest` is an idle timeout, not a total one). **Redirects are never followed** (`Policy::none()`): a followed redirect carries the `Authorization` header to the redirect target, so a host could leak the token. A 3xx comes back as an `HttpResponse` and the core turns it into an error. Sets `User-Agent: Patrol/<version>` because the GitHub API rejects requests without one (URLSession added one itself). TLS is the system's (`native-tls`), so keychain CAs of GHES hosts are trusted |
 | `command_runner`, `login_path` | `CommandRunner` (`ProcessCommandRunner`) | `/usr/bin/env <executable> <args>`, so `env` resolves PATH. Exit 127 and a failed spawn mean `ExecutableNotFound`; other non-zero exits are `Failed` with trimmed stderr; stdout and stderr are drained before waiting. **The child's PATH is the user's login-shell PATH, which differs from the Swift app on purpose.** A GUI-launched app (Finder, login item) only gets `PATH=/usr/bin:/bin:/usr/sbin:/sbin`, so `gh` from Homebrew or a mise shim is not found. `LoginPath` (`login_path.rs`) runs `$SHELL -i -l -c` (`/bin/zsh` if `SHELL` is unset; stdin is null) once at startup in the background and takes the text between two unique markers, because rc files may print other output. `-i` is needed because mise is activated in the interactive rc. It is killed after 5 s. On failure, timeout or empty output it logs the reason to stderr and the runner keeps the inherited PATH. The runner waits for the resolution (bounded by that timeout) before its first child, so the first `gh auth token` already gets the right PATH, and passes it with `Command::env("PATH", ...)`: the app's own environment is never changed (`set_var` is unsafe) |
-| `file_store` | `KeyValueStore` (`FileStore`) | One file per key, `<escaped key>.json`, under `app.path().app_data_dir()` (`~/Library/Application Support/<identifier>/`). Temp file in the same directory, then rename. Keys are escaped (`%XX` for everything except `[A-Za-z0-9_-]` and non-leading `.`), so a key can never leave the directory. **Never read or write UserDefaults, and never touch the domain `com.tokibi.Patrol`**: importing the Swift app's values is a separate, explicit step |
+| `file_store` | `KeyValueStore` (`FileStore`) | One file per key, `<escaped key>.json`, under `app.path().app_data_dir()` (`~/Library/Application Support/<identifier>/`). Temp file in the same directory, then rename. Keys are escaped (`%XX` for everything except `[A-Za-z0-9_-]` and non-leading `.`), so a key can never leave the directory. **The store never reads or writes UserDefaults**: importing the Swift app's values is a separate, read-only step (`swift_preferences`, see "Importing the Swift app's data") |
 | `notification` | `NotificationContent` delivery (`NotificationPresenter`) | `user-notify` (UNUserNotificationCenter). `start` registers the click handler (opens the `url` of the `userInfo`) and asks for authorization; `present` shows one notification. Works only in a bundled app (no bundle id means a mock). The sound is not set: `user-notify` has no API for it |
 | `menu_bar_label`, `menu_bar_label/appkit` | (Swift `MenuBarLabel`, `statusItemClicked`) | `menu_bar_label.rs` is OS independent: it draws the core's `MenuBarState` directly (`is_empty` decides the fallback icon), `layout` (6 pt between parts, hit ranges), `hit_test`, `resolve_click`. `appkit.rs` draws the template `NSImage` with a drawing handler (SF Symbols at 13 pt medium, `NSAttributedString` counts, 18 pt high). Never draw it in the webview |
 | `tray` | status item | `set_label(app, MenuBarState)` sets the image on the `NSStatusItem` button, then calls `tray.set_title(None)` so tray-icon's click view follows the new width. The core connection is `StatusItemCallbacks` (`selected_channel`, `on_select`, `on_refresh`); `for_core(app)` connects them to the core (the selection is the `selected` channel of `Core::view`, the other two go through `ipc::apply`). Left click: select the clicked segment; if the panel is open and the channel differs only select, otherwise toggle the panel. Right click: the native menu 今すぐ同期 / Patrolを終了 |
 | `symbol_scheme`, `appkit_symbol` | custom URI scheme `patrol-symbol` | `patrol-symbol://localhost/<name>?size=13&weight=medium&scale=2` returns the system SF Symbol as a black PNG (404 for unknown names, 400 for a bad query), cached in memory, with `Access-Control-Allow-Origin: *` because `mask-image` fetches in CORS mode. **SF Symbols images are never bundled (licence)**: the UI gets every icon from this scheme. In the UI use `SymbolIcon` (`src/ui/shared/ui/symbol-icon.tsx`), which tints with `mask-image` and `currentColor`. `tauri.conf.json` has `csp: null`; if a CSP is added, allow `patrol-symbol:` in `img-src` |
+| `swift_preferences` | `PreferencesSource` (`CfPreferences`) | Reads the Swift app's UserDefaults domain through CFPreferences (`CFPreferencesCopyKeyList` / `CFPreferencesCopyValue`, current user and any host, so no fall-back to the global domain) and turns each CF value into a `PlistValue`. **Read-only: it never calls a setter or `CFPreferencesSynchronize`.** `import_swift_data(store)` runs the import, see below |
 
 macOS-only code sits behind `cfg(target_os = "macos")` with a plain fallback elsewhere. objc2 crate versions match what Tauri 2.13 pulls in (objc2 0.6, objc2-app-kit 0.3, objc2-foundation 0.3).
 
@@ -130,6 +132,44 @@ One loop iteration (`src-tauri/src/polling_loop.rs`):
 
 `ipc::apply(app, action)` is the one path for a user operation (IPC `dispatch`, tray clicks, debug hooks): `Core::dispatch`, then `Refresher::request()` if `Effects.refresh_now`, then `publish`. `Refresher::request` sets a flag and calls `Notify::notify_one`; the loop takes the flag after it wakes and calls `invalidate_schedule()` itself, so the `PollingService` needs no lock. A request that arrives during a tick is kept (the flag and the `Notify` permit) and the next iteration starts at once, with all hosts due.
 
+## Importing the Swift app's data
+
+On the first launch the Tauri app copies the Swift app's UserDefaults (domain `com.tokibi.Patrol`) into its own `KeyValueStore`, so users keep their channels, queries, hosts, activity history and panel preferences. The decisions are in the core (`swift_import.rs`: the allowlist, the conversion and the run conditions); the shell (`swift_preferences.rs`) only reads CFPreferences and turns CF values into `PlistValue`.
+
+**When it runs.** `main.rs` calls `swift_preferences::import_swift_data` before `Core::new`. `import_on_first_launch` does nothing when the marker key `importedFromSwift.v1` exists, and does nothing when any allowlisted key already exists in the store (so Tauri data is never overwritten and the marker is not written). Otherwise it writes each converted key, then the marker (`true`). A second run is a no-op. A crash between the keys and the marker leaves data in the store, so the next launch does not import again. The summary goes to stderr as counts only (`imported`, `absent`: not in the Swift domain, `invalid`: wrong type or broken JSON, `ignored`: in the domain but not on the allowlist), never values.
+
+**Read-only, in every build.** Dev builds (`com.tokibi.Patrol.dev`, their own data dir) read the real `com.tokibi.Patrol` domain too, so the dev app can be tried on real data. Nothing writes to that domain. In debug builds only, `PATROL_SWIFT_DOMAIN=<domain>` replaces the source domain for manual tests (a domain you filled with `defaults write`). Tests read a plist file through its absolute path as the domain and never touch the real one.
+
+**Conversion.** `convert(key, PlistValue)` returns the JSON text the core's stores read, or `None` (not on the allowlist, wrong plist type, broken JSON, an array with a non-string element, a non-finite real):
+
+| Kind | Plist type | Stored value |
+| --- | --- | --- |
+| JSON data | `Data` (Swift `JSONEncoder` output) | the UTF-8 text as is, after a JSON validity check |
+| JSON text | `String` | the text as is, after a JSON validity check |
+| Text | `String` | a JSON string |
+| String array | `Array` of `String` | a JSON array of strings |
+| Number | integer or real | a JSON number (`200.0` stays `200.0`, `390` stays `390`) |
+| Flag | `Bool` | `true` / `false` |
+
+Allowlist (18 keys):
+
+| Key | Kind | Read by |
+| --- | --- | --- |
+| `channels.v1`, `sections.v1`, `hosts.v1`, `timeline.v1`, `snapshot.v1` | JSON data | the core's stores |
+| `channels.v1.mutedSeeded` | Flag | `ChannelConfigStore` (the seed flag) |
+| `selectedChannelID` | Text | `AppState` |
+| `collapsedSections` | String array | `AppState` (query ids) |
+| `sidebarWidth`, `workColumnWidth`, `rightPaneWidth` | Number | panel layout (`AppController.DefaultsKey`) |
+| `rightPaneVisible` | Flag | panel layout |
+| `collapsedSidebarChannels` | String array | sidebar groups |
+| `popoverWidth`, `notificationColumnWidth` | Number | the Swift app's first-run fallbacks for the widths |
+| `notificationsPaneVisible`, `timelinePaneVisible` | Flag | the Swift app's first-run fallback for `rightPaneVisible` |
+| `KeyboardShortcuts_togglePopover` | JSON text | the global shortcut (the KeyboardShortcuts library stores a JSON string such as `{"carbonKeyCode":..,"carbonModifiers":..}`; interpreting it is the shell's job) |
+
+Not imported: legacy keys the Swift app only deletes (`pollInterval`, `graphQLURL`, `restBaseURL`, `notifyNewNotification`; the core does not port those migrations), keys nothing reads any more (`collapsedNotificationHosts`, `notificationGroupHeights`, `timelineColumnWidth`, `rightPaneTab`), and OS or library keys (`AppleShowScrollBars`, `NSWindow Frame ...`, `NSStatusItem ...`, `com_apple_SwiftUI_...`) and `displayMode`, which no code reads.
+
+To add a key, add it to `IMPORT_KEYS` with the kind that matches the Swift type and the code that reads it, and add a row above.
+
 ## Core and UI rule
 
 - Put decisions in the core: what to show, ordering, counts, what to persist. The UI renders `ViewState` and sends `Action`; it holds no business logic.
@@ -139,7 +179,7 @@ One loop iteration (`src-tauri/src/polling_loop.rs`):
 - In the UI, import only downward: `app` → `pages` → `widgets` → `shared`. Pages do not import other pages, and widgets do not import other widgets; the layer above composes them. `pnpm fallow` enforces this.
 - `@tauri-apps/*` may be imported only under `src/ui/shared/core/`. `pnpm check` (oxlint `no-restricted-imports`) rejects it elsewhere.
 - Specify font size, corner radius and shadow by role, never by value: `text-display` … `text-meta`, `rounded-nested` / `rounded-control` / `rounded-surface` / `rounded-full` / `rounded-none`, and `shadow-surface` / `shadow-overlay`. The roles are defined in `src/ui/shared/ui/theme.css`; `pnpm check` rejects raw values (`lint/design-token-plugin.ts`).
-- Use `pnpm tauri` only through the scripts below. Never write to the UserDefaults domain `com.tokibi.Patrol`: it belongs to the installed Swift app.
+- Use `pnpm tauri` only through the scripts below. Never write to the UserDefaults domain `com.tokibi.Patrol`: it belongs to the installed Swift app. Only the import reads it, read-only.
 
 ## Adding state or an action
 
