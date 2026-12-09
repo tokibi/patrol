@@ -41,6 +41,19 @@ const first = async <T>(page: Page, read: () => Promise<T[]>) => {
 };
 
 test.describe("operations", () => {
+  test("command-Q asks the core to quit, other command keys do not", async ({
+    page,
+  }) => {
+    await showPanel(page, coreViewState(FIXTURE), NOW_MS);
+    await page.keyboard.press("Meta+KeyW");
+    await page.keyboard.press("Meta+Shift+KeyQ");
+    await page.keyboard.press("KeyQ");
+    expect(await dispatched(page)).toEqual([]);
+
+    await page.keyboard.press("Meta+KeyQ");
+    expect(await dispatched(page)).toEqual([{ type: "quit" }]);
+  });
+
   test("clicking a channel selects it", async ({ page }) => {
     await showPanel(page, coreViewState(FIXTURE), NOW_MS);
     await page.getByRole("button", { name: "メンテナンスを選択" }).click();

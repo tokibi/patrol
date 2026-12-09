@@ -57,12 +57,16 @@ impl Core {
             return;
         }
         match shortcut_keys::record(code, modifiers) {
-            Recorded::Rejected => return,
-            Recorded::Cancel => {}
+            Recorded::Rejected => {}
+            // KeyboardShortcutsは、Deleteで値を消した後も欄にフォーカスを戻し、記録を続ける
+            // (`controlTextDidChange` の `focus()`)。取り消すのはEscだけ
             Recorded::Clear => self.shell_settings.set_shortcut(None),
-            Recorded::Shortcut(shortcut) => self.shell_settings.set_shortcut(Some(shortcut)),
+            Recorded::Cancel => self.stop_recording_shortcut(),
+            Recorded::Shortcut(shortcut) => {
+                self.shell_settings.set_shortcut(Some(shortcut));
+                self.stop_recording_shortcut();
+            }
         }
-        self.stop_recording_shortcut();
     }
 
     // MARK: - ホスト

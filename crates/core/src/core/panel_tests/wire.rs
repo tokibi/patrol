@@ -18,6 +18,7 @@ fn parse(value: serde_json::Value) -> Action {
 fn actions_deserialize_from_the_camel_case_tagged_json() {
     let id = work().id.to_string();
     assert_eq!(parse(json!({"type": "refreshNow"})), Action::RefreshNow);
+    assert_eq!(parse(json!({"type": "quit"})), Action::Quit);
     assert_eq!(
         parse(json!({"type": "selectChannel", "channelId": id})),
         Action::SelectChannel {

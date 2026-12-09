@@ -475,6 +475,32 @@ fn date_groups_have_distinct_keys() {
 }
 
 #[test]
+fn rows_out_of_date_order_still_fold_into_one_group_per_day() {
+    // 追記の順と発生日の順がずれた履歴(時計の巻き戻りなど)でも、同じ日は1グループにまとまり、keyは重複しない
+    let mut fixture = two_channel_fixture();
+    set_events(
+        &mut fixture,
+        vec![
+            event(1, &work_query(), START - 10, TimelineEventKind::NewMatch),
+            event(2, &work_query(), START - DAY, TimelineEventKind::NewMatch),
+            event(3, &work_query(), START - 20, TimelineEventKind::NewMatch),
+            event(
+                4,
+                &work_query(),
+                START - DAY - 20,
+                TimelineEventKind::NewMatch,
+            ),
+        ],
+    );
+
+    let groups = rows(&fixture);
+
+    assert_eq!(ids(&groups), [vec![1, 3], vec![2, 4]]);
+    assert_eq!(groups[0].key, "today");
+    assert_eq!(groups[1].key, "yesterday");
+}
+
+#[test]
 fn the_activity_follows_the_clock() {
     let mut fixture = two_channel_fixture();
     set_events(

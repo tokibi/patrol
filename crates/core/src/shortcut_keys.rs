@@ -153,7 +153,8 @@ impl ModifierKeys {
         ]
         .into_iter()
         .filter(|(on, _)| *on)
-        .fold(0, |bits, (_, bit)| bits | bit)
+        .map(|(_, bit)| bit)
+        .sum()
     }
 
     fn is_empty(self) -> bool {
@@ -173,7 +174,7 @@ pub enum Recorded {
     Shortcut(Shortcut),
     /// 修飾キーなしのEsc。記録をやめる(いまの設定は変えない)
     Cancel,
-    /// 修飾キーなしのDeleteキー。ショートカットを解除する
+    /// 修飾キーなしのDeleteキー。ショートカットを解除する(記録は続く)
     Clear,
     /// 登録できない(修飾キーがない、表にないキー)。記録を続ける
     Rejected,
@@ -181,7 +182,9 @@ pub enum Recorded {
 
 /// 押されたキーを、記録の結果にする(KeyboardShortcutsのレコーダーと同じ規則)。
 /// 修飾キーなしのEscで取り消し、Delete・Backspaceで解除し、そのほかはcommand・option・controlのどれかが必要。
-/// ファンクションキーだけは、修飾キーなしで登録できる
+/// ファンクションキーだけは、修飾キーなしで登録できる。shiftだけの組み合わせは、Esc・Delete・Tabも含めて登録できない
+/// (KeyboardShortcutsの `RecorderCocoa.swift` の `keyDown` の判定と同じ。
+/// システムやアプリのメニューとの衝突の確認、macOS 15.0/15.1のサンドボックスの制限は、AppKit固有のため対象外)
 pub fn record(code: &str, modifiers: ModifierKeys) -> Recorded {
     if modifiers.is_empty() {
         match code {
@@ -252,7 +255,6 @@ fn key_label(code: &str) -> String {
         "Enter" => "↩",
         "NumpadEnter" => "⌤",
         "Tab" => "⇥",
-        "Space" => "Space",
         "Backspace" => "⌫",
         "Delete" => "⌦",
         "Escape" => "⎋",
@@ -287,7 +289,7 @@ fn key_label(code: &str) -> String {
     if let Some(digit) = code.strip_prefix("Numpad") {
         return format!("Numpad {digit}");
     }
-    // F1〜F20
+    // F1〜F20とSpace(コードがそのまま表記になる)
     code.to_owned()
 }
 
@@ -376,6 +378,28 @@ mod tests {
     }
 
     #[test]
+    fn each_of_command_option_and_control_alone_is_enough() {
+        let only = |meta, alt, ctrl| ModifierKeys {
+            meta,
+            alt,
+            ctrl,
+            shift: false,
+        };
+        assert_eq!(
+            record("KeyP", only(true, false, false)),
+            Recorded::Shortcut(shortcut(35, CARBON_COMMAND))
+        );
+        assert_eq!(
+            record("KeyP", only(false, true, false)),
+            Recorded::Shortcut(shortcut(35, CARBON_OPTION))
+        );
+        assert_eq!(
+            record("KeyP", only(false, false, true)),
+            Recorded::Shortcut(shortcut(35, CARBON_CONTROL))
+        );
+    }
+
+    #[test]
     fn a_modifier_is_required_except_for_function_keys() {
         let shift = ModifierKeys {
             shift: true,
@@ -409,6 +433,20 @@ mod tests {
     }
 
     #[test]
+    fn shift_alone_does_not_make_escape_delete_or_tab_special_or_valid() {
+        let shift = ModifierKeys {
+            shift: true,
+            ..NONE
+        };
+        assert_eq!(record("Escape", shift), Recorded::Rejected);
+        assert_eq!(record("Backspace", shift), Recorded::Rejected);
+        assert_eq!(record("Delete", shift), Recorded::Rejected);
+        assert_eq!(record("Tab", shift), Recorded::Rejected);
+        // ファンクションキーはshiftだけでも登録できる
+        assert_eq!(record("F5", shift), Recorded::Shortcut(shortcut(96, 512)));
+    }
+
+    #[test]
     fn keys_the_table_lacks_are_rejected() {
         assert_eq!(record("IntlBackslash", COMMAND), Recorded::Rejected);
         assert_eq!(record("ShiftLeft", COMMAND), Recorded::Rejected);
@@ -416,6 +454,53 @@ mod tests {
         assert_eq!(record("", COMMAND), Recorded::Rejected);
         assert_eq!(code_for_carbon(200), None);
         assert_eq!(code_for_carbon(55), None);
+    }
+
+    #[test]
+    fn every_symbol_and_special_key_has_its_own_label() {
+        for (code, expected) in [
+            ("Equal", "="),
+            ("Minus", "-"),
+            ("BracketRight", "]"),
+            ("BracketLeft", "["),
+            ("Quote", "'"),
+            ("Semicolon", ";"),
+            ("Backslash", "\\"),
+            ("Comma", ","),
+            ("Slash", "/"),
+            ("Period", "."),
+            ("Backquote", "`"),
+            ("Enter", "↩"),
+            ("NumpadEnter", "⌤"),
+            ("Tab", "⇥"),
+            ("Space", "Space"),
+            ("Backspace", "⌫"),
+            ("Delete", "⌦"),
+            ("Escape", "⎋"),
+            ("Home", "↖"),
+            ("End", "↘"),
+            ("PageUp", "⇞"),
+            ("PageDown", "⇟"),
+            ("ArrowLeft", "←"),
+            ("ArrowRight", "→"),
+            ("ArrowUp", "↑"),
+            ("ArrowDown", "↓"),
+            ("NumpadDecimal", "Numpad ."),
+            ("NumpadMultiply", "Numpad *"),
+            ("NumpadAdd", "Numpad +"),
+            ("NumpadDivide", "Numpad /"),
+            ("NumpadSubtract", "Numpad -"),
+            ("NumpadEqual", "Numpad ="),
+            ("AudioVolumeUp", "Volume Up"),
+            ("AudioVolumeDown", "Volume Down"),
+            ("AudioVolumeMute", "Mute"),
+            ("KeyP", "P"),
+            ("Digit7", "7"),
+            ("Numpad3", "Numpad 3"),
+            ("F12", "F12"),
+        ] {
+            assert_eq!(key_label(code), expected, "{code}");
+        }
     }
 
     #[test]

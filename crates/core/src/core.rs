@@ -162,6 +162,7 @@ impl Core {
             Action::AddChannel => self.add_channel(),
             Action::AddQuery { channel_id } => self.add_query(channel_id),
             Action::RefreshNow => return vec![Effect::RefreshNow],
+            Action::Quit => return vec![Effect::Quit],
             Action::ToggleQueryCollapsed { query_id } => {
                 self.state.toggle_query_collapsed(query_id);
             }
