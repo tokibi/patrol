@@ -51,19 +51,18 @@ jobs:
         shell: bash
         run: |
           mkdir -p out
-          export PATROL_SPIKE_LOG="$PWD/out/spike.log"
           app=$(ls -d src-tauri/target/release/bundle/macos/*.app)
           ditto -c -k --keepParent "$app" out/PatrolSpike-macos.zip
           exe=$(ls "$app"/Contents/MacOS/* | head -1)
           settings="$HOME/Library/Application Support/com.tokibi.patrol.spike/spike-settings.json"
           mkdir -p "$(dirname "$settings")"
-          wait_for() { for _ in $(seq 1 120); do grep -q "$1" out/spike.log 2>/dev/null && return 0; sleep 0.5; done; echo "timeout: $1"; }
-          note() { echo "--- $1" >> out/spike.log; }
-          shortcut() { osascript -e 'tell application "System Events" to keystroke "p" using {command down, option down}' 2>> out/spike.log || note "osascript keystroke failed"; }
+          wait_for() { for _ in $(seq 1 120); do grep -q "$1" "$PATROL_SPIKE_LOG" 2>/dev/null && return 0; sleep 0.5; done; echo "timeout: $1"; }
+          note() { echo "--- $1" >> "$PATROL_SPIKE_LOG"; }
+          shortcut() { osascript -e 'tell application "System Events" to keystroke "p" using {command down, option down}' 2>> "$PATROL_SPIKE_LOG" || note "osascript keystroke failed"; }
           # One pass per panel variant: a plain window, then the window converted to an NSPanel.
           for mode in window nspanel; do
             echo "{\"mac_panel\": \"$mode\"}" > "$settings"
-            note "CI: ===== variant $mode"
+            export PATROL_SPIKE_LOG="$PWD/out/$mode.log"
             "$exe" >> out/stdout.txt 2>&1 &
             APP=$!
             wait_for "holding"; sleep 1
@@ -76,13 +75,13 @@ jobs:
             open -a TextEdit; sleep 3
             screencapture -x out/$mode-4-after-blur.png
             note "CI: make TextEdit full screen, then press the shortcut (expect panel above it)"
-            osascript -e 'tell application "System Events" to keystroke "f" using {control down, command down}' 2>> out/spike.log || note "full screen keystroke failed"
+            osascript -e 'tell application "TextEdit" to activate' -e 'delay 1' -e 'tell application "System Events" to keystroke "f" using {control down, command down}' 2>> "$PATROL_SPIKE_LOG" || note "full screen keystroke failed"
             sleep 4; shortcut; sleep 2
             screencapture -x out/$mode-5-over-fullscreen.png
             wait $APP; note "CI: app exit=$?"
             killall TextEdit 2>/dev/null; sleep 2
           done
-          cat out/spike.log
+          tail -n +1 out/*.log
 
       - name: Self-test (Windows)
         if: runner.os == 'Windows'
