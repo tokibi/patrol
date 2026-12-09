@@ -346,6 +346,71 @@ fn checks_are_ordered_by_triage_rank_then_name() {
     );
 }
 
+/// Swiftの `String <` はNFCに正規化したスカラー値順。期待値はSwift 6で `sorted()` した結果と同じ
+#[test]
+fn checks_of_the_same_rank_are_ordered_like_swift_strings() {
+    let names = [
+        "f",
+        "e\u{301}", // 分解形のé。NFCではU+00E9になり、fより後ろに並ぶ
+        "e",
+        "a",
+        "B", // 大文字は小文字より前(ロケールの照合順ではない)
+        "\u{FF21}",
+        "\u{10000}",
+        "Z",
+    ];
+    let nodes = names
+        .iter()
+        .map(|name| run(name, "SUCCESS", None, "https://x/1"))
+        .collect();
+    let pr = pr(rollup("SUCCESS", Some(8), nodes));
+
+    assert_eq!(
+        check_names(&pr),
+        vec!["B", "Z", "a", "e", "f", "e\u{301}", "\u{FF21}", "\u{10000}"]
+    );
+}
+
+#[test]
+fn composed_and_decomposed_names_are_ordered_the_same() {
+    let order = |name: &str| {
+        let nodes = vec![
+            run("f", "SUCCESS", None, "https://x/1"),
+            run(name, "SUCCESS", None, "https://x/2"),
+        ];
+        let pr = pr(rollup("SUCCESS", Some(2), nodes));
+        pr.checks[0].name == "f"
+    };
+
+    assert!(order("\u{e9}"));
+    assert!(order("e\u{301}"));
+}
+
+#[test]
+fn names_that_are_canonically_equivalent_are_one_check() {
+    let pr = pr(rollup(
+        "SUCCESS",
+        Some(2),
+        vec![
+            run(
+                "caf\u{e9}",
+                "FAILURE",
+                Some("2026-07-01T11:00:00Z"),
+                "https://x/old",
+            ),
+            run(
+                "cafe\u{301}",
+                "SUCCESS",
+                Some("2026-07-01T12:00:00Z"),
+                "https://x/new",
+            ),
+        ],
+    ));
+
+    assert_eq!(check_names(&pr), vec!["cafe\u{301}"]);
+    assert_eq!(pr.checks[0].state, CheckState::Success);
+}
+
 #[test]
 fn check_name_combines_workflow_and_job() {
     let node = |workflow: Value| {

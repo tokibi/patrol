@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 use chrono::{DateTime, Utc};
 use serde::de::{value::Error as ValueError, DeserializeOwned, IntoDeserializer};
 use serde::{Deserialize, Deserializer};
+use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 use url::Url;
 
@@ -494,9 +495,10 @@ impl Node {
         // 同じ表示名ごとに実行時刻が最新のrunのみを現在のcheckとして扱う。
         // 候補はAPIの返却順に走査するため、後から来た候補は常にoffsetが大きい
         // (実行時刻が同じ、または両方とも不明なら後の方を新しいとする)
-        let mut latest_by_name: HashMap<&str, (&Check, Option<DateTime<Utc>>)> = HashMap::new();
+        // 表示名の同一性と順序はSwiftのStringと同じく、正準等価(NFC)で扱う
+        let mut latest_by_name: HashMap<String, (&Check, Option<DateTime<Utc>>)> = HashMap::new();
         for (check, occurred_at) in &decoded_checks {
-            let is_newer = match latest_by_name.get(check.name.as_str()) {
+            let is_newer = match latest_by_name.get(&canonical_name(&check.name)) {
                 None => true,
                 Some((_, current)) => match (occurred_at, current) {
                     (Some(candidate), Some(current)) => candidate >= current,
@@ -506,21 +508,16 @@ impl Node {
                 },
             };
             if is_newer {
-                latest_by_name.insert(check.name.as_str(), (check, *occurred_at));
+                latest_by_name.insert(canonical_name(&check.name), (check, *occurred_at));
             }
         }
         // 要行動順(失敗→実行中→キャンセル→成功→スキップ)。同順位は表示名順にする。
-        // 表示名は重複しないため、これで順序が一意に決まる
+        // 表示名はNFCで重複しないため、これで順序が一意に決まる
         let mut checks: Vec<Check> = latest_by_name
             .values()
             .map(|(check, _)| (*check).clone())
             .collect();
-        checks.sort_by(|lhs, rhs| {
-            lhs.state
-                .triage_rank()
-                .cmp(&rhs.state.triage_rank())
-                .then_with(|| lhs.name.cmp(&rhs.name))
-        });
+        checks.sort_by_cached_key(|check| (check.state.triage_rank(), canonical_name(&check.name)));
 
         let reported_ci_state = rollup
             .and_then(|rollup| rollup.state.as_deref())
@@ -585,6 +582,13 @@ impl Node {
             latest_comment: self.latest_conversation_comment(),
         })
     }
+}
+
+/// Swiftの `String` の比較と同一性は、NFCに正規化したUnicodeスカラー値の並びで決まる(ロケールの照合順ではない)。
+/// 正規化した文字列のRustの `str` の順序はスカラー値順に一致する。
+/// 正規化しないと、分解形の「é」(`e` + U+0301)が `f` より前、合成形(U+00E9)が後ろになり、Swiftの順序とずれる
+fn canonical_name(name: &str) -> String {
+    name.nfc().collect()
 }
 
 #[cfg(test)]
