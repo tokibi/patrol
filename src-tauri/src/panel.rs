@@ -125,21 +125,22 @@ pub fn run_modal<T>(app: &AppHandle, body: impl FnOnce() -> T) -> T {
 /// 表示中は、上端の位置を保ったまま、いるディスプレイの横中央に置き直す
 pub fn fit_to_width(app: &AppHandle, panel_width: f64) {
     let width = panel_width.ceil();
-    {
-        let state = app.state::<PanelState>();
-        let mut fitted = state.fitted_width.lock().unwrap();
-        if *fitted == Some(width) {
+    let resized = resize_if_changed(&app.state::<PanelState>().fitted_width, width, || {
+        let win = app.get_webview_window(PANEL).ok_or("no panel")?;
+        win.set_size(tauri::LogicalSize::new(width, PANEL_HEIGHT))
+            .map_err(|e| e.to_string())
+    });
+    match resized {
+        Ok(false) => return,
+        Ok(true) => {}
+        Err(e) => {
+            eprintln!("[patrol] パネルの大きさを変えられない: {e}");
             return;
         }
-        *fitted = Some(width);
     }
     let Some(win) = app.get_webview_window(PANEL) else {
         return;
     };
-    if let Err(e) = win.set_size(tauri::LogicalSize::new(width, PANEL_HEIGHT)) {
-        eprintln!("[patrol] パネルの大きさを変えられない: {e}");
-        return;
-    }
     // 非表示のパネルは、次に表示するときの `place` が置く
     if !is_visible(app) {
         return;
@@ -147,6 +148,23 @@ pub fn fit_to_width(app: &AppHandle, panel_width: f64) {
     if let Err(e) = recenter_keeping_top(&win) {
         eprintln!("[patrol] パネルを置き直せない: {e}");
     }
+}
+
+/// `width` が最後に反映した幅と違うときだけ `resize` を呼び、成功したときにだけ幅を覚える。
+/// 失敗した幅を覚えると、同じ幅での次の呼び出しが何もせず、ウィンドウが違う幅のまま残るため。
+/// `resize` はメインスレッドの完了を待つことがあるので、ロックは持ったまま呼ばない。
+/// 戻り値は、ウィンドウの大きさを変えたかどうか
+fn resize_if_changed(
+    fitted: &Mutex<Option<f64>>,
+    width: f64,
+    resize: impl FnOnce() -> Result<(), String>,
+) -> Result<bool, String> {
+    if *fitted.lock().unwrap() == Some(width) {
+        return Ok(false);
+    }
+    resize()?;
+    *fitted.lock().unwrap() = Some(width);
+    Ok(true)
 }
 
 /// 上端のy座標を保ち、いるディスプレイの表示領域の横中央に置き直す
@@ -206,7 +224,10 @@ fn place(app: &AppHandle) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::centered_x;
+    use std::cell::Cell;
+    use std::sync::Mutex;
+
+    use super::{centered_x, resize_if_changed};
 
     #[test]
     fn centered_x_puts_the_panel_in_the_middle_of_the_work_area() {
@@ -221,5 +242,39 @@ mod tests {
     #[test]
     fn centered_x_may_be_left_of_the_work_area_when_the_panel_is_wider() {
         assert_eq!(centered_x(0, 800, 1000), -100);
+    }
+
+    #[test]
+    fn a_failed_resize_is_retried_at_the_same_width() {
+        let fitted = Mutex::new(None);
+        let calls = Cell::new(0);
+
+        let first = resize_if_changed(&fitted, 900.0, || {
+            calls.set(calls.get() + 1);
+            Err("set_size に失敗".to_owned())
+        });
+        let second = resize_if_changed(&fitted, 900.0, || {
+            calls.set(calls.get() + 1);
+            Ok(())
+        });
+
+        assert!(first.is_err());
+        assert_eq!(second, Ok(true));
+        assert_eq!(calls.get(), 2);
+    }
+
+    #[test]
+    fn a_resized_width_is_not_applied_again() {
+        let fitted = Mutex::new(None);
+        let calls = Cell::new(0);
+        let resize = || {
+            calls.set(calls.get() + 1);
+            Ok(())
+        };
+
+        assert_eq!(resize_if_changed(&fitted, 900.0, resize), Ok(true));
+        assert_eq!(resize_if_changed(&fitted, 900.0, resize), Ok(false));
+        assert_eq!(resize_if_changed(&fitted, 960.0, resize), Ok(true));
+        assert_eq!(calls.get(), 2);
     }
 }
