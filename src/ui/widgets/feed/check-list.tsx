@@ -67,8 +67,12 @@ export const CheckList = ({
   <div className="pl-[22px]">
     <div className="relative flex flex-col gap-1.5 pl-3.5">
       <span className="bg-separator pointer-events-none absolute inset-y-[3px] left-1.5 w-0.5 rounded-full" />
-      {checks.groups.map((group) => (
-        <div className="flex flex-col gap-0.5" key={group.state}>
+      {/* 同じ状態の塊は、間に別の状態を挟んで2度出ることがある */}
+      {checks.groups.map((group, groupIndex) => (
+        <div
+          className="flex flex-col gap-0.5"
+          key={`${group.state}:${groupIndex}`}
+        >
           <div className="text-meta text-ink-secondary px-1.5 font-semibold">
             {CHECK_STATE[group.state].label}
           </div>
