@@ -256,7 +256,8 @@ fn activity_row(entry: &TimelineEntry) -> Option<ActivityRow> {
     })
 }
 
-/// 発生日で連続する範囲をまとめる(行は発生が新しい順の前提)
+/// 同じ日のバケットの行を1つのグループにまとめる(グループは最初に現れた順)。
+/// 行が発生日の降順に並ばない場合(時計の巻き戻りなど)でも、keyがグループ間で重複しない
 fn group_by_day(
     entries: Vec<ActivityRow>,
     now: DateTime<Utc>,
@@ -265,13 +266,14 @@ fn group_by_day(
     let mut groups: Vec<ActivityDayGroup> = Vec::new();
     for entry in entries {
         let day = DayBucket::of(entry.occurred_at, now, offset);
-        match groups.last_mut() {
-            Some(group) if group.day == day => group.entries.push(entry),
-            _ => groups.push(ActivityDayGroup {
+        if let Some(group) = groups.iter_mut().find(|group| group.day == day) {
+            group.entries.push(entry);
+        } else {
+            groups.push(ActivityDayGroup {
                 key: day.key(),
                 day,
                 entries: vec![entry],
-            }),
+            });
         }
     }
     groups
