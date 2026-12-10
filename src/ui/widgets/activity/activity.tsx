@@ -25,7 +25,7 @@ const TabButton = ({ title, count, selected, onClick }: TabButtonProps) => (
   <button
     aria-pressed={selected}
     className={cx(
-      "rounded-control text-meta flex items-center justify-center gap-1 px-2.5 py-1 font-medium whitespace-nowrap transition-all duration-150",
+      "rounded-control text-meta flex min-w-0 items-center justify-center gap-1 px-2.5 py-1 font-medium whitespace-nowrap transition-all duration-150",
       selected
         ? "bg-selected text-ink shadow-pill"
         : "text-ink-secondary hover:text-ink"
@@ -33,8 +33,13 @@ const TabButton = ({ title, count, selected, onClick }: TabButtonProps) => (
     onClick={onClick}
     type="button"
   >
-    <span data-snap>{title}</span>
-    <span className="text-micro text-ink-tertiary tabular-nums" data-snap>
+    <span className="min-w-0 truncate" data-snap>
+      {title}
+    </span>
+    <span
+      className="text-micro text-ink-tertiary shrink-0 tabular-nums"
+      data-snap
+    >
       {count}
     </span>
   </button>
@@ -43,7 +48,9 @@ const TabButton = ({ title, count, selected, onClick }: TabButtonProps) => (
 /**
  * アクティビティ（右ペイン）。共通のチャンネル見出しの下に収まる従属カラムとして、
  * 未読/アーカイブのセグメント切替と一括アーカイブを1行に、その下に日ごとのタイムラインを並べる。
- * ペインの名前はチャンネル見出しの「アクティビティ」ボタンが示すので、小見出しは置かない
+ * ペインの名前はチャンネル見出しの「アクティビティ」ボタンが示すので、小見出しは置かない。
+ * 1行に収まるよう、タブは残りの幅を分け合い、一括アーカイブはペインが380px未満ならアイコンだけにする
+ * (最小の260pxでは文字付きのボタンとタブが並ばない)
  */
 export const Activity = ({
   activity,
@@ -53,11 +60,11 @@ export const Activity = ({
 }: ActivityProps) => (
   <section
     aria-label="アクティビティ"
-    className="flex min-h-0 shrink-0 flex-col"
+    className="@container flex min-h-0 shrink-0 flex-col"
     style={{ width }}
   >
-    <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-2">
-      <div className="bg-chip rounded-row grid grid-cols-2 p-[2.5px]">
+    <div className="flex shrink-0 items-center gap-2 px-4 pt-3 pb-2">
+      <div className="bg-chip rounded-row grid min-w-0 flex-1 grid-cols-2 p-[2.5px]">
         <TabButton
           count={activity.unreadCount}
           onClick={() => onSetTab("unread")}
@@ -73,13 +80,14 @@ export const Activity = ({
       </div>
       {activity.canArchive && (
         <button
-          className="rounded-control text-meta text-ink-tertiary hover:bg-hover hover:text-ink inline-flex items-center gap-1 px-1.5 py-0.5 transition-colors duration-150"
+          aria-label="すべてアーカイブ"
+          className="rounded-control text-meta text-ink-tertiary hover:bg-hover hover:text-ink inline-flex shrink-0 items-center gap-1 px-1.5 py-1 transition-colors duration-150"
           onClick={onArchive}
           title="このチャンネルの未読をすべてアーカイブ"
           type="button"
         >
           <SymbolIcon name="archivebox" size={11} />
-          <span>すべてアーカイブ</span>
+          <span className="hidden @min-[380px]:inline">すべてアーカイブ</span>
         </button>
       )}
     </div>
