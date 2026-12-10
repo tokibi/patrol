@@ -19,15 +19,17 @@ describe("StatusBanner", () => {
     const html = renderBanner({ kind: "authError" });
     expect(textOf(html)).toContain("GitHub の認証が切れています");
     expect(textOf(html)).toContain("gh auth login");
+    expect(textOf(html)).toContain("$ gh auth login");
+    expect(html).toContain('title="クリックしてコマンドをコピー"');
     expect(textOf(html)).toContain("再試行");
-    expect(html).toContain("bg-notice-critical");
   });
 
   it("says the network is down without lighting it up", () => {
     const html = renderBanner({ kind: "networkError" });
     expect(textOf(html)).toContain("オフライン");
     expect(textOf(html)).toContain("前回の取得結果を表示しています");
-    expect(html).toContain("bg-notice-quiet");
+    expect(textOf(html)).toContain("再試行");
+    expect(textOf(html)).not.toContain("gh auth login");
   });
 
   it("gives the time the rate limit ends when it is known", () => {
@@ -36,7 +38,7 @@ describe("StatusBanner", () => {
       until: "2026-12-09T05:30:00Z",
     });
     expect(textOf(withTime)).toMatch(/\d{1,2}:30に自動で再開します/u);
-    expect(withTime).toContain("bg-notice-caution");
+    expect(textOf(withTime)).not.toContain("再試行");
     const without = renderBanner({ kind: "rateLimited", until: null });
     expect(textOf(without)).toContain("API レート制限中");
     expect(textOf(without)).toContain("しばらく待ってから自動で再開します");

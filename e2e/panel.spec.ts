@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 
 import { coreViewState } from "./core-state.ts";
 import { dispatched, openedUrls, showPanel } from "./panel.ts";
+import { STORY_STATES } from "./story-states.ts";
 
 /** 6b0 のフィクスチャが入るまでは、スパイクの合成データを使う */
 const FIXTURE = "e2e/fixtures/demo-fixture.json";
@@ -39,6 +40,35 @@ const first = async <T>(page: Page, read: () => Promise<T[]>) => {
   const [action] = await read();
   return action;
 };
+
+/** `story-states.ts` の状態を、コアに作らせて表示する */
+const showStatus = (page: Page, name: string) => {
+  const state = STORY_STATES.find((candidate) => candidate.name === name);
+  if (!state) {
+    throw new Error(`no state ${name}`);
+  }
+  return showPanel(
+    page,
+    coreViewState(FIXTURE, state.actions, state.patch),
+    NOW_MS
+  );
+};
+
+test.describe("the status banner", () => {
+  for (const name of ["panel-auth-error", "panel-network-error"]) {
+    test(`retry asks the core to refresh (${name})`, async ({ page }) => {
+      await showStatus(page, name);
+      await page.getByRole("button", { name: "再試行" }).click();
+      expect(await dispatched(page)).toEqual([{ type: "refreshNow" }]);
+    });
+  }
+
+  test("there is no retry while the rate limit lasts", async ({ page }) => {
+    await showStatus(page, "panel-rate-limited");
+    await expect(page.getByRole("status")).toContainText("API レート制限中");
+    await expect(page.getByRole("button", { name: "再試行" })).toHaveCount(0);
+  });
+});
 
 test.describe("operations", () => {
   test("command-Q asks the core to quit, other command keys do not", async ({

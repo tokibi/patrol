@@ -150,6 +150,7 @@ export const ChannelRow = ({
       {/* 行全体を覆う選択のボタン。入れ子のボタンは作れないので、小さな操作はこの手前に重ねる */}
       {channel && (
         <button
+          aria-current={selected || undefined}
           aria-label={`${channel.name}を選択`}
           className="rounded-row absolute inset-0"
           onClick={onSelect}

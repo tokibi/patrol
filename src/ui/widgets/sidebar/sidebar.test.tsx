@@ -59,10 +59,10 @@ describe("Sidebar", () => {
     expect(renderView(sampleViewState())).toContain('title="接続エラー"');
   });
 
-  it("shows the selected channel in semibold and the others in medium", () => {
+  it("marks only the selected channel as the current one", () => {
     const html = renderView(sampleViewState());
-    expect(html).toMatch(/font-semibold[^>]*>要確認/u);
-    expect(html).toMatch(/font-medium[^>]*>メンテナンス/u);
+    expect(html).toMatch(/<button[^>]*aria-current="true"[^>]*要確認を選択/u);
+    expect(html.match(/aria-current/gu)).toHaveLength(1);
   });
 
   it("offers + on the channel row only while queries can be added", () => {
