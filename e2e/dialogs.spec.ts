@@ -288,6 +288,18 @@ test.describe("the query editor", () => {
     expect(await dispatched(page)).toEqual([{ type: "deleteQuery" }]);
   });
 
+  test("Return in the search string field presses done and adds no line break", async ({
+    page,
+  }) => {
+    await open(page, only("query-raw"));
+    await page.getByRole("textbox", { name: "検索式" }).focus();
+    await page.keyboard.press("Enter");
+
+    const actions = await dispatched(page);
+    expect(actions).toEqual([{ type: "closeDialog" }]);
+    expect(JSON.stringify(actions)).not.toContain("\\n");
+  });
+
   test("the done button, Return, Esc, the close button and the backdrop all close it", async ({
     page,
   }) => {

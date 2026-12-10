@@ -41,9 +41,10 @@ export const DialogFrame = ({
       if (event.key !== "Enter" || event.isComposing) {
         return;
       }
-      // 複数行入力欄や、既定でないボタンにフォーカスがあるときは、既定ボタンを発火しない
+      // 既定でないボタンにフォーカスがあるときは、既定ボタンを発火しない。
+      // 検索式の入力欄(textarea)の値は1行の文字列なので、そこでもReturnは既定ボタンを押す
       const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest("textarea, button:not([data-default])")) {
+      if (target?.closest("button:not([data-default])")) {
         return;
       }
       const button =
