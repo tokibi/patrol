@@ -24,6 +24,36 @@ const open = async (page: Page, actions: Action[]) => {
 
 const dialog = (page: Page) => page.getByRole("dialog");
 
+/**
+ * ダイアログが画面に収まる。枠が画面の外へはみ出さず、既定のボタン(完了、削除など)が枠の外へ出ない。
+ * 内容が高いときは、本文がスクロールし、フッターは見えたままになる
+ */
+const expectDialogFits = async (page: Page) => {
+  const frame = dialog(page);
+  if ((await frame.count()) === 0) {
+    return;
+  }
+  const viewport = page.viewportSize();
+  const box = await frame.boundingBox();
+  if (!(viewport && box)) {
+    throw new Error("the dialog and the viewport have a box");
+  }
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+  const defaults = frame.locator("[data-default]");
+  if ((await defaults.count()) === 0) {
+    return;
+  }
+  const button = await defaults.first().boundingBox();
+  if (!button) {
+    throw new Error("the default button has a box");
+  }
+  expect(button.y).toBeGreaterThanOrEqual(box.y);
+  expect(button.y + button.height).toBeLessThanOrEqual(box.y + box.height);
+};
+
 test.describe("every dialog and settings state, from the real core", () => {
   for (const scheme of ["light", "dark"] as const) {
     for (const state of DIALOG_STATES) {
@@ -36,6 +66,7 @@ test.describe("every dialog and settings state, from the real core", () => {
         );
         await expect(page.getByText(state.text).first()).toBeVisible();
         await page.waitForTimeout(250);
+        await expectDialogFits(page);
         await testInfo.attach(`${state.name}-${scheme}`, {
           body: await page.screenshot(),
           contentType: "image/png",
@@ -43,6 +74,21 @@ test.describe("every dialog and settings state, from the real core", () => {
       });
     }
   }
+});
+
+test("a dialog taller than the panel scrolls its body and keeps the footer in view", async ({
+  page,
+}) => {
+  const state = DIALOG_STATES.find((candidate) => candidate.name === "channel");
+  if (!state) {
+    throw new Error("no state channel");
+  }
+  await showPanel(page, coreViewState(FIXTURE, state.actions), NOW_MS);
+  const width = page.viewportSize()?.width ?? 0;
+  await page.setViewportSize({ width, height: 360 });
+  await page.waitForTimeout(250);
+  await expectDialogFits(page);
+  await expect(page.getByRole("button", { name: "完了" })).toBeInViewport();
 });
 
 const only = (name: DialogState["name"]) => {

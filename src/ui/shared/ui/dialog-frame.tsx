@@ -11,8 +11,6 @@ interface DialogFrameProps {
   title?: string;
   /** 見出し左のアイコンバッジ(SF Symbol) */
   symbol?: string;
-  /** 内容の高さ(px)。なければ内容の高さになる */
-  height?: number;
   width: number;
   /** 背景のクリック、閉じるボタン、Esc */
   onClose: () => void;
@@ -28,7 +26,6 @@ interface DialogFrameProps {
 export const DialogFrame = ({
   title,
   symbol,
-  height,
   width,
   onClose,
   closing = false,
@@ -62,7 +59,7 @@ export const DialogFrame = ({
 
   return (
     <div
-      className="dialog-layer absolute inset-0 z-20 flex items-center justify-center p-4"
+      className="dialog-layer absolute inset-0 z-20 flex items-center justify-center p-3"
       data-closing={closing || undefined}
     >
       {/* 背景。クリックで閉じる(キーはEscが受ける) */}
@@ -74,14 +71,14 @@ export const DialogFrame = ({
       {/* ブラウザの既定の見た目(位置、枠、余白、色)は、すべて打ち消す */}
       <dialog
         aria-label={title}
-        className="bg-panel rounded-dialog shadow-dialog relative m-0 max-h-full max-w-full border-0 p-0 text-inherit"
+        className="bg-panel rounded-dialog shadow-dialog relative m-0 flex max-h-full max-w-full flex-col border-0 p-0 text-inherit"
         open
         ref={frame}
         style={{ width }}
       >
         {title !== undefined && (
           <>
-            <div className="flex h-12 items-center gap-2 pr-3 pl-4">
+            <div className="flex h-12 shrink-0 items-center gap-2 pr-3 pl-4">
               {symbol && (
                 <span className="bg-chip text-ink rounded-control flex size-6 shrink-0 items-center justify-center">
                   <SymbolIcon name={symbol} size={13} />
@@ -97,15 +94,15 @@ export const DialogFrame = ({
                 title="閉じる"
               />
             </div>
-            <div className="bg-separator h-px" />
+            <div className="bg-separator h-px shrink-0" />
           </>
         )}
+        {/* 内容は、見出しの行を除いた残りの高さを使う。高さが足りなければ、内容の中の本文がスクロールする */}
         <div
           className={cx(
-            "relative overflow-hidden",
+            "relative flex min-h-0 flex-1 flex-col overflow-hidden",
             title === undefined ? "rounded-dialog" : "rounded-b-dialog"
           )}
-          style={height === undefined ? undefined : { height }}
         >
           {children}
         </div>

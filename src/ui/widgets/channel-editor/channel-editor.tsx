@@ -55,9 +55,9 @@ export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
     onAction({ type: "editChannel", edit: change });
 
   return (
-    <div className="flex max-h-[540px] flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <ScrollArea>
-        <div className="space-y-4 p-4">
+        <div className="space-y-3 px-4 py-3">
           {/* 基本情報: チャンネル名 + メニューバー表示 */}
           <div className="grid grid-cols-[1fr_auto] items-end gap-3">
             <div className="space-y-1">
@@ -86,7 +86,7 @@ export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
           </div>
 
           {/* 全幅アイコンパレット */}
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <span className="text-micro text-ink-secondary block px-0.5 font-medium">
               アイコン
             </span>
@@ -98,14 +98,14 @@ export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
           </div>
 
           {/* 通知設定 */}
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <span className="text-micro text-ink-secondary block px-0.5 font-medium">
               通知
             </span>
             <div className="bg-tint border-separator divide-separator rounded-surface divide-y border px-3.5">
               {NOTIFY_ITEMS.map(({ key, label, description }) => (
                 <div
-                  className="flex items-center justify-between gap-3 py-2"
+                  className="flex items-center justify-between gap-3 py-1.5"
                   key={key}
                 >
                   <div className="min-w-0">
@@ -129,7 +129,7 @@ export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
       </ScrollArea>
 
       {/* フッタ */}
-      <div className="bg-tint border-separator text-meta flex shrink-0 items-center gap-2 border-t px-4 py-3">
+      <div className="bg-tint border-separator text-meta flex shrink-0 items-center gap-2 border-t px-4 py-2.5">
         <Footer onAction={onAction} view={view} />
       </div>
     </div>

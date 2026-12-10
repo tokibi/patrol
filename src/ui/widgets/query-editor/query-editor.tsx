@@ -57,7 +57,7 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
   };
 
   return (
-    <div className="flex max-h-[540px] flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <ScrollArea>
         <div className="space-y-4 p-4">
           {/* 基本情報: 名前＋(ホスト・チャンネル) */}
@@ -262,7 +262,7 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
       </ScrollArea>
 
       {/* フッタ */}
-      <div className="bg-tint border-separator flex shrink-0 items-center justify-between gap-2 border-t px-4 py-3">
+      <div className="bg-tint border-separator flex shrink-0 items-center justify-between gap-2 border-t px-4 py-2.5">
         <DeleteConfirmButton
           help="このクエリを削除"
           onConfirm={() => onAction({ type: "deleteQuery" })}
