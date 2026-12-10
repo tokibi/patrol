@@ -42,9 +42,7 @@ const pullRequest = (
 const feed = (): FeedView => ({
   header: {
     channel: { id: CHANNEL_A, name: "要確認", symbol: "tray.full" },
-    queryCount: 2,
-    itemCount: 3,
-    showsActivityToggle: false,
+    unreadActivityCount: 0,
   },
   body: {
     type: "groups",

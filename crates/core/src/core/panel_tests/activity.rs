@@ -53,6 +53,39 @@ fn ids(groups: &[ActivityDayGroup]) -> Vec<Vec<u128>> {
         .collect()
 }
 
+#[test]
+fn the_header_counts_the_unread_rows_while_the_activity_is_hidden() {
+    let mut fixture = two_channel_fixture();
+    let archived = TimelineEvent {
+        archived_at: Some(at(START)),
+        ..event(2, &work_query(), START - 20, TimelineEventKind::CiFailed)
+    };
+    set_events(
+        &mut fixture,
+        vec![
+            event(1, &work_query(), START - 10, TimelineEventKind::NewMatch),
+            event(4, &work_query(), START - 15, TimelineEventKind::NewComment),
+            // 廃止済みの通知由来のイベントは、未読タブにも出ない
+            event(
+                5,
+                &work_query(),
+                START - 16,
+                TimelineEventKind::Notification,
+            ),
+            archived,
+            event(3, &quiet_query(), START - 30, TimelineEventKind::NewMatch),
+        ],
+    );
+    let shown = activity(&fixture).unwrap().unread_count;
+    assert_eq!(shown, 2);
+    assert_eq!(feed(&fixture).header.unread_activity_count, shown);
+
+    act(&mut fixture, Action::ToggleActivity);
+
+    assert_eq!(activity(&fixture), None);
+    assert_eq!(feed(&fixture).header.unread_activity_count, shown);
+}
+
 const DAY: i64 = 86_400;
 // START は 2027-01-15T08:00:00Z。日本時間では同日の17:00
 

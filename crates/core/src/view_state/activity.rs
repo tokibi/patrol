@@ -194,18 +194,21 @@ impl ActivityKind {
     }
 }
 
+/// 選択中チャンネルのアクティビティ行(未読か、アーカイブ済みのどちらか)。
+/// アクティビティの表示有無に関わらず、見出しの未読数も同じ行から数える
+pub(super) fn rows(ctx: &ViewContext<'_>, archived: bool) -> Vec<ActivityRow> {
+    let channel = Some(ctx.state.effective_selected_channel_id());
+    ctx.state
+        .timeline_entries(channel, Some(archived))
+        .iter()
+        .filter_map(activity_row)
+        .collect()
+}
+
 impl ActivityView {
     pub(super) fn build(ctx: &ViewContext<'_>) -> Self {
-        let channel = Some(ctx.state.effective_selected_channel_id());
-        let rows = |archived: bool| -> Vec<ActivityRow> {
-            ctx.state
-                .timeline_entries(channel, Some(archived))
-                .iter()
-                .filter_map(activity_row)
-                .collect()
-        };
-        let unread = rows(false);
-        let archived = rows(true);
+        let unread = rows(ctx, false);
+        let archived = rows(ctx, true);
         let (unread_count, archived_count) = (unread.len(), archived.len());
         let tab = ctx.panel.activity_tab;
         let shown = match tab {

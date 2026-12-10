@@ -65,40 +65,15 @@ fn one_query_fixture() -> Fixture {
 }
 
 #[test]
-fn the_header_names_the_selected_channel_with_query_and_unique_item_counts() {
-    let mut fixture = one_query_fixture();
-    // 2つのクエリが同じPR_2にマッチする
-    tick(
-        &mut fixture,
-        vec![
-            td::query_snapshot(
-                work_query().id,
-                vec![td::pr_item("PR_1"), td::pr_item("PR_2")],
-            ),
-            td::query_snapshot(QueryId::from_u128(0x13), vec![td::pr_item("PR_2")]),
-        ],
-    );
+fn the_header_names_the_selected_channel() {
+    let fixture = one_query_fixture();
 
-    let header = feed(&fixture).header;
+    let channel = feed(&fixture).header.channel.unwrap();
 
-    let channel = header.channel.unwrap();
     assert_eq!(
         (channel.name.as_str(), channel.symbol.as_str()),
         ("仕事", "briefcase")
     );
-    assert_eq!(header.query_count, 2);
-    assert_eq!(header.item_count, 2, "重複は1件に畳む");
-    assert!(!header.shows_activity_toggle);
-}
-
-#[test]
-fn the_header_shows_the_activity_toggle_only_while_the_activity_is_hidden() {
-    let mut fixture = one_query_fixture();
-
-    act(&mut fixture, Action::ToggleActivity);
-
-    assert!(feed(&fixture).header.shows_activity_toggle);
-    assert_eq!(activity(&fixture), None);
 }
 
 #[test]

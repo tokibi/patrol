@@ -28,9 +28,7 @@ const view = (name: string): ViewState => ({
       body: { reason: "noQueries", type: "empty" },
       header: {
         channel: null,
-        itemCount: 0,
-        queryCount: 0,
-        showsActivityToggle: false,
+        unreadActivityCount: 0,
       },
       jumpTarget: null,
     },

@@ -13,6 +13,7 @@ use crate::models::{
 use crate::panel_state::JumpTarget;
 use crate::queries::QueryConfig;
 
+use super::activity;
 use super::sidebar::ChannelSummary;
 use super::ViewContext;
 
@@ -38,12 +39,9 @@ pub struct FeedView {
 pub struct FeedHeader {
     /// チャンネルが1つもなければnull
     pub channel: Option<ChannelSummary>,
-    /// このチャンネル配下のクエリ数
-    pub query_count: usize,
-    /// 配下のクエリを横断したユニークなアイテム数(メニューバーの件数と同じ数え方)
-    pub item_count: usize,
-    /// アクティビティの開閉ボタンをここに出すか(アクティビティが非表示のときだけ)
-    pub shows_activity_toggle: bool,
+    /// アクティビティの未読タブに出る件数。アクティビティが閉じているときも数える
+    /// (閉じているときの見出しのバッジ用で、`ScreenView::Main.activity` はnullになる)
+    pub unread_activity_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -293,9 +291,7 @@ impl FeedView {
                     name: channel.name.clone(),
                     symbol: channel.symbol_name.clone(),
                 }),
-            query_count: configs.len(),
-            item_count: state.channel_item_count(selected),
-            shows_activity_toggle: !ctx.panel.activity_visible,
+            unread_activity_count: activity::rows(ctx, false).len(),
         };
         let body = if configs.is_empty() {
             FeedBody::Empty {

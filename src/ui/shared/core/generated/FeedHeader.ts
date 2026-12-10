@@ -10,14 +10,7 @@ export type FeedHeader = {
  */
 channel: ChannelSummary | null, 
 /**
- * このチャンネル配下のクエリ数
+ * アクティビティの未読タブに出る件数。アクティビティが閉じているときも数える
+ * (閉じているときの見出しのバッジ用で、`ScreenView::Main.activity` はnullになる)
  */
-queryCount: number, 
-/**
- * 配下のクエリを横断したユニークなアイテム数(メニューバーの件数と同じ数え方)
- */
-itemCount: number, 
-/**
- * アクティビティの開閉ボタンをここに出すか(アクティビティが非表示のときだけ)
- */
-showsActivityToggle: boolean, };
+unreadActivityCount: number, };

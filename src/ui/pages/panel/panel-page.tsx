@@ -96,7 +96,7 @@ export const Panel = ({ view }: { view: ViewState }) => {
                     : undefined
                 }
                 onToggleActivity={() => dispatch({ type: "toggleActivity" })}
-                unreadCount={screen.activity?.unreadCount ?? 0}
+                unreadCount={screen.feed.header.unreadActivityCount}
               />
               <div className="flex min-h-0 flex-1">
                 <Feed
