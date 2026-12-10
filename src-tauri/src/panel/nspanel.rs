@@ -27,6 +27,9 @@ pub fn convert(app: &AppHandle) -> tauri::Result<()> {
     let window = app.get_webview_window(PANEL).expect("panel window");
     let panel = window.to_panel::<PatrolPanel>()?;
     panel.set_level(PanelLevel::Floating.value());
+    // NSPanelは既定でアプリが非アクティブになると自動で隠れ、`panel::hide` を通らない。
+    // 表示中かどうかは `PanelState::visible` が持つため、隠れる経路を `panel::hide` だけにする
+    panel.set_hides_on_deactivate(false);
     panel.set_collection_behavior(
         CollectionBehavior::new()
             .can_join_all_spaces()
@@ -46,16 +49,13 @@ pub fn convert(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-pub fn is_visible(app: &AppHandle) -> bool {
-    app.get_webview_panel(PANEL)
-        .map(|p| p.is_visible())
-        .unwrap_or(false)
-}
-
-pub fn show(app: &AppHandle) {
-    if let Ok(p) = app.get_webview_panel(PANEL) {
-        p.show_and_make_key();
-    }
+/// パネルを表示してキーにする。パネルがなければ何もせず偽を返す
+pub fn show(app: &AppHandle) -> bool {
+    let Ok(p) = app.get_webview_panel(PANEL) else {
+        return false;
+    };
+    p.show_and_make_key();
+    true
 }
 
 pub fn hide(app: &AppHandle) {
