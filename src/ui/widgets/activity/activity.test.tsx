@@ -20,6 +20,7 @@ const renderActivity = (activity: ActivityView) =>
     <Activity
       activity={activity}
       onArchive={noop}
+      onArchiveRow={noop}
       onSetTab={noop}
       width={304}
     />

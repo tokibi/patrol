@@ -8,7 +8,8 @@ export type ActivityView = { tab: ActivityTab,
  */
 unreadCount: number, archivedCount: number, 
 /**
- * 一括アーカイブできるか(未読タブで、未読があるとき)。ボタンの表示(ホバー)はUI
+ * アーカイブできるか(未読タブで、未読があるとき)。一括のボタンと、行ごとのボタンの両方に使う。
+ * ボタンの表示(ホバー)はUI
  */
 canArchive: boolean, 
 /**

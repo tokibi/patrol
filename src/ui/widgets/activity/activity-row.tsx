@@ -7,12 +7,19 @@ import { TitleLink } from "../../shared/ui/title-link";
 import { useNow } from "../../shared/ui/use-now";
 import { detailText, EVENT_KIND } from "./event-kind";
 
+interface ActivityRowProps {
+  row: ActivityRowView;
+  /** この行をアーカイブする。アーカイブできない行(アーカイブ済みのタブ)では渡さない */
+  onArchive?: () => void;
+}
+
 /**
  * アクティビティ行。左の20pxアイコンノードと右の3層構造で、
  * 「何が起きたか(イベント種別・実行者・時刻)」「どのPRか(タイトル・repo#番号)」「コメント本文」を明確に分ける。
- * ホバーは背景ではなく、タイムラインの縦線をこの行の分だけ太くして示す
+ * ホバーは背景ではなく、タイムラインの縦線をこの行の分だけ太くして示す。
+ * アーカイブのボタンは、ホバー中とフォーカスが行の中にある間だけ、時刻の位置に出す
  */
-export const ActivityRow = ({ row }: { row: ActivityRowView }) => {
+export const ActivityRow = ({ row, onArchive }: ActivityRowProps) => {
   const now = useNow();
   const style = EVENT_KIND[row.kind];
   const detail = detailText(row.detail);
@@ -60,11 +67,26 @@ export const ActivityRow = ({ row }: { row: ActivityRowView }) => {
             )}
           </div>
           <span
-            className="text-meta text-ink-tertiary shrink-0 whitespace-nowrap tabular-nums"
+            className={cx(
+              "text-meta text-ink-tertiary shrink-0 whitespace-nowrap tabular-nums",
+              onArchive &&
+                "group-focus-within/row:hidden group-hover/row:hidden"
+            )}
             data-snap
           >
             {relativeTime(Date.parse(row.occurredAt), now)}
           </span>
+          {onArchive && (
+            <button
+              aria-label="アーカイブ"
+              className="text-ink-tertiary hover:text-ink hidden h-4 shrink-0 items-center self-center px-0.5 transition-colors duration-150 group-focus-within/row:flex group-hover/row:flex"
+              onClick={onArchive}
+              title="アーカイブ"
+              type="button"
+            >
+              <SymbolIcon name="archivebox" size={12} />
+            </button>
+          )}
         </div>
 
         <div className="mt-0.5">

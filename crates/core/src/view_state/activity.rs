@@ -18,7 +18,8 @@ pub struct ActivityView {
     /// 未読の行数(同時検知を畳んだ後)
     pub unread_count: usize,
     pub archived_count: usize,
-    /// 一括アーカイブできるか(未読タブで、未読があるとき)。ボタンの表示(ホバー)はUI
+    /// アーカイブできるか(未読タブで、未読があるとき)。一括のボタンと、行ごとのボタンの両方に使う。
+    /// ボタンの表示(ホバー)はUI
     pub can_archive: bool,
     /// 選択中のタブの行を、発生日ごとにまとめたもの(新しい順)。空なら「なし」
     pub groups: Vec<ActivityDayGroup>,

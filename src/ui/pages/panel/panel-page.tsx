@@ -149,6 +149,9 @@ export const Panel = ({ view }: { view: ViewState }) => {
                         });
                       }
                     }}
+                    onArchiveRow={(id) =>
+                      dispatch({ type: "archiveTimelineEntry", id })
+                    }
                     onSetTab={(tab) =>
                       dispatch({ type: "setActivityTab", tab })
                     }

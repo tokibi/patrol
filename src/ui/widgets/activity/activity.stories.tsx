@@ -20,6 +20,7 @@ const meta = {
     ...stateArgs("panel"),
     onSetTab: fn(),
     onArchive: fn(),
+    onArchiveRow: fn(),
   },
 } satisfies Meta<typeof Activity>;
 

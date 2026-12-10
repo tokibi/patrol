@@ -2,7 +2,7 @@ use serde::Deserialize;
 use ts_rs::TS;
 
 use crate::dialog::QueryEdit;
-use crate::ids::{ChannelId, HostId, QueryId};
+use crate::ids::{ChannelId, HostId, QueryId, TimelineEventId};
 use crate::layout::PaneHandle;
 use crate::panel_state::ActivityTab;
 use crate::shell_settings::Shortcut;
@@ -91,6 +91,11 @@ pub enum Action {
     ArchiveTimeline {
         #[ts(type = "string")]
         channel_id: ChannelId,
+    },
+    /// 選択中チャンネルのアクティビティの1行をアーカイブする。`id` は行のID(`ActivityRow::id`)
+    ArchiveTimelineEntry {
+        #[ts(type = "string")]
+        id: TimelineEventId,
     },
     /// アクティビティの開閉ボタン(保存する)
     ToggleActivity,

@@ -134,6 +134,24 @@ test.describe("operations", () => {
     expect(await dispatched(page)).toHaveLength(1);
   });
 
+  test("an activity row shows its archive button on hover and archives only itself", async ({
+    page,
+  }) => {
+    await showPanel(page, coreViewState(FIXTURE), NOW_MS);
+    const row = page
+      .getByRole("region", { name: "アクティビティ" })
+      .locator(".group\\/row")
+      .first();
+    const archive = row.getByRole("button", { name: "アーカイブ" });
+    await expect(archive).toBeHidden();
+
+    await row.hover();
+    await archive.click();
+    expect(await dispatched(page)).toEqual([
+      { type: "archiveTimelineEntry", id: expect.any(String) },
+    ]);
+  });
+
   test("tabs and the hide button reach the core", async ({ page }) => {
     await showPanel(page, coreViewState(FIXTURE), NOW_MS);
     await page.getByRole("button", { name: /^アーカイブ/u }).click();

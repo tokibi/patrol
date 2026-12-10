@@ -11,6 +11,8 @@ interface ActivityProps {
   width: number;
   onSetTab: (tab: ActivityTab) => void;
   onArchive: () => void;
+  /** 1行をアーカイブする。`id` は行のID */
+  onArchiveRow: (id: string) => void;
 }
 
 interface TabButtonProps {
@@ -57,6 +59,7 @@ export const Activity = ({
   width,
   onSetTab,
   onArchive,
+  onArchiveRow,
 }: ActivityProps) => (
   <section
     aria-label="アクティビティ"
@@ -117,7 +120,15 @@ export const Activity = ({
               <div className="relative flex flex-col gap-1">
                 <span className="bg-separator pointer-events-none absolute top-3.5 bottom-3.5 left-[9.5px] w-px" />
                 {group.entries.map((row) => (
-                  <ActivityRow key={row.id} row={row} />
+                  <ActivityRow
+                    key={row.id}
+                    onArchive={
+                      activity.canArchive
+                        ? () => onArchiveRow(row.id)
+                        : undefined
+                    }
+                    row={row}
+                  />
                 ))}
               </div>
             </div>

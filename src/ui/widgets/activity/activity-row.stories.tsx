@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { fn } from "storybook/test";
 
 import { activityRow } from "../../shared/storybook/core-states";
 import { onCard } from "../../shared/storybook/surfaces";
@@ -16,7 +17,7 @@ const meta = {
     ),
   ],
   parameters: { layout: "fullscreen" },
-  args: { row: activityRow("panel", "ciFailed") },
+  args: { row: activityRow("panel", "ciFailed"), onArchive: fn() },
 } satisfies Meta<typeof ActivityRow>;
 
 export default meta;
@@ -43,4 +44,9 @@ export const ChangesRequested: Story = {
 
 export const NewMatch: Story = {
   args: { row: activityRow("panel", "newMatch") },
+};
+
+/** アーカイブ済みのタブの行。アーカイブのボタンは出ない */
+export const InArchive: Story = {
+  args: { onArchive: undefined },
 };

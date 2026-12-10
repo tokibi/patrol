@@ -11,7 +11,7 @@ use chrono::{DateTime, Utc};
 use crate::channels::ChannelConfig;
 use crate::collections::first_by_key;
 use crate::hosts::GitHubHost;
-use crate::ids::{ChannelId, QueryId};
+use crate::ids::{ChannelId, QueryId, TimelineEventId};
 use crate::kv_store::KeyValueStore;
 use crate::models::{Snapshot, WorkItem};
 use crate::queries::QueryConfig;
@@ -178,6 +178,28 @@ impl AppState {
                     && archived.is_none_or(|archived| event.is_archived() == archived)
             })
             .cloned()
+            .collect()
+    }
+
+    /// 表示の1行(`timeline_entries` が畳んだもの)にまとめられるイベントのID。行は先頭のイベントのIDで指す。
+    /// 指定チャンネルの中で、同じ検知(同時刻・同種・同一アイテム)のイベントを集める
+    pub fn timeline_entry_event_ids(
+        &self,
+        channel_id: Option<ChannelId>,
+        id: TimelineEventId,
+    ) -> HashSet<TimelineEventId> {
+        let events = self.timeline_events_in_channel(channel_id, None);
+        let Some(key) = events
+            .iter()
+            .find(|event| event.id == id)
+            .map(TimelineDedupKey::new)
+        else {
+            return HashSet::new();
+        };
+        events
+            .iter()
+            .filter(|event| TimelineDedupKey::new(event) == key)
+            .map(|event| event.id)
             .collect()
     }
 
