@@ -181,9 +181,7 @@ export const QueryGroup = ({
         </div>
       )}
       {showEmpty && (
-        <div className="text-micro text-ink-tertiary px-3.5 py-3">
-          一致する項目はありません
-        </div>
+        <div className="text-body text-ink-tertiary px-3.5 py-3">該当なし</div>
       )}
     </div>
   );
