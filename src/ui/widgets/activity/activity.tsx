@@ -50,7 +50,11 @@ export const Activity = ({
   onSetTab,
   onArchive,
 }: ActivityProps) => (
-  <section className="flex min-h-0 shrink-0 flex-col" style={{ width }}>
+  <section
+    aria-label="アクティビティ"
+    className="flex min-h-0 shrink-0 flex-col"
+    style={{ width }}
+  >
     <div className="shrink-0 space-y-2.5 px-4 pt-3.5 pb-2.5">
       <div className="flex items-center justify-between gap-2">
         <span

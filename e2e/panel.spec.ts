@@ -18,7 +18,9 @@ test.describe("render", () => {
       await showPanel(page, view, NOW_MS);
 
       await expect(page.getByText("レビュー依頼").first()).toBeVisible();
-      await expect(page.getByText("アクティビティ")).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "アクティビティ" })
+      ).toBeVisible();
       await testInfo.attach(`panel-${scheme}`, {
         body: await page.screenshot(),
         contentType: "image/png",
