@@ -1,7 +1,10 @@
 //! UIのe2eテスト用。フィクスチャをメモリ上のストアへ読み込み、操作を順に適用して、`ViewState` をJSONで標準出力へ出す。
 //! UIのテストは、画面の状態をここで作る(UI側に状態の作り方を持たない)。
 //!
-//! 使い方: `cargo run -p patrol-core --example e2e_view_state -- <fixture.json> [<actions.json>]`
+//! 使い方: `cargo run -p patrol-core --example e2e_view_state -- [--menu-bar] <fixture.json> [<actions.json>]`
+//!
+//! `--menu-bar` を付けると、`ViewState` の代わりに、シェルがメニューバーに描くセグメント(`Core::menu_bar`)を出す。
+//! READMEのスクリーンショットで、メニューバーを描くのに使う
 //!
 //! フィクスチャは、最上位のキーをストアのキーとして、値のJSONをそのまま入れる(`sections.v1` など)。
 //! 特別なキーは次の5つ。
@@ -20,16 +23,17 @@ use patrol_core::kv_store::{KeyValueStore, MemoryStore};
 use patrol_core::locale::{InitialNames, Locale};
 use patrol_core::polling::{TickError, TickOutcome};
 use patrol_core::{Action, Core};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 /// Swiftの参照日(2001-01-01T00:00:00Z)のUNIX時刻
 const SWIFT_REFERENCE_UNIX: i64 = 978_307_200;
 
 fn main() {
-    let mut args = std::env::args().skip(1);
+    let mut args = std::env::args().skip(1).peekable();
+    let menu_bar = args.next_if(|arg| arg == "--menu-bar").is_some();
     let fixture_path = args
         .next()
-        .expect("使い方: e2e_view_state <fixture.json> [<actions.json>]");
+        .expect("使い方: e2e_view_state [--menu-bar] <fixture.json> [<actions.json>]");
     let actions_path = args.next();
 
     let fixture: Value = read_json(&fixture_path);
@@ -76,10 +80,23 @@ fn main() {
             core.dispatch(action);
         }
     }
-    println!(
-        "{}",
+    let output = if menu_bar {
+        menu_bar_json(&core).to_string()
+    } else {
         serde_json::to_string(&core.view()).expect("ViewStateをJSONにできる")
-    );
+    };
+    println!("{output}");
+}
+
+/// メニューバーのセグメントを、描く順に `{"segments": [{"symbol", "count"}]}` で表す
+fn menu_bar_json(core: &Core) -> Value {
+    let segments: Vec<Value> = core
+        .menu_bar()
+        .segments
+        .iter()
+        .map(|segment| json!({ "symbol": segment.symbol, "count": segment.count }))
+        .collect();
+    json!({ "segments": segments })
 }
 
 /// `tickFailure` の値を `TickError` にする

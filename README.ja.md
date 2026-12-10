@@ -5,7 +5,11 @@
 Patrolは、GitHubのPull RequestとIssueを監視するmacOSのメニューバーアプリです。
 ユーザーが定義した検索条件ごとに項目をまとめ、CI、レビュー、コメントの変化をmacOS通知とアプリ内のアクティビティへ表示します。
 
-![Patrolのパネル。左のサイドバーにチャンネルとクエリ、中央に検索式にマッチしたPull Request、右にアクティビティが並ぶ](docs/images/panel-ja.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-ja-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/panel-ja-light.png" />
+  <img alt="メニューバーと、Patrolのパネル。左のサイドバーにチャンネルとクエリ、中央に検索式にマッチしたPull Request、右にアクティビティが並ぶ" src="docs/images/panel-ja-light.png" />
+</picture>
 
 ## 主な特徴
 

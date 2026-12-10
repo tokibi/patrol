@@ -146,3 +146,19 @@ export const coreViewState = (
   }).toString();
   return JSON.parse(output) as ViewState;
 };
+
+/** シェルがメニューバーに描く1セグメント(SFシンボルと件数) */
+export interface MenuBarSegment {
+  symbol: string;
+  count: number;
+}
+
+/** `fixture` を読み込んだコアの、メニューバーのセグメント。描く順に並ぶ */
+export const coreMenuBar = (fixture: string): MenuBarSegment[] => {
+  const output = execFileSync(
+    exampleBinary(),
+    ["--menu-bar", path.join(REPO, fixture)],
+    { maxBuffer: MAX_BUFFER }
+  ).toString();
+  return (JSON.parse(output) as { segments: MenuBarSegment[] }).segments;
+};
