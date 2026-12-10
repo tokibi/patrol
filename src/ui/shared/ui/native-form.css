@@ -82,7 +82,7 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .text-field::placeholder {
-  color: var(--ink-tertiary);
+  color: var(--ink-placeholder);
   text-autospace: normal;
 }
 .text-field[data-monospace] {

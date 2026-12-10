@@ -19,7 +19,7 @@ export const ActivityRow = ({ row }: { row: ActivityRowView }) => {
     row.number === null ? row.repository : `${row.repository}#${row.number}`;
 
   return (
-    <div className="group/row rounded-row hover:bg-hover relative -mx-1.5 flex items-start gap-2.5 px-1.5 py-2 transition-colors duration-150">
+    <div className="group/row rounded-row hover:bg-hover relative -mx-1.5 flex items-start gap-2.5 px-1.5 py-1.5 transition-colors duration-150">
       {/* タイムライン上のアイコンノード */}
       <span
         className={cx(
@@ -37,7 +37,7 @@ export const ActivityRow = ({ row }: { row: ActivityRowView }) => {
           <div className="flex min-w-0 items-baseline gap-1.5">
             <span
               className={cx(
-                "text-micro shrink-0 font-semibold whitespace-nowrap",
+                "text-meta shrink-0 font-semibold whitespace-nowrap",
                 style.tone
               )}
               data-snap
@@ -45,25 +45,25 @@ export const ActivityRow = ({ row }: { row: ActivityRowView }) => {
               {style.label}
             </span>
             {detail && (
-              <span className="text-micro text-ink-secondary min-w-0 truncate font-medium tabular-nums">
+              <span className="text-meta text-ink-secondary min-w-0 truncate font-medium tabular-nums">
                 {detail}
               </span>
             )}
           </div>
           <span
-            className="text-micro text-ink-tertiary shrink-0 whitespace-nowrap tabular-nums"
+            className="text-meta text-ink-tertiary shrink-0 whitespace-nowrap tabular-nums"
             data-snap
           >
             {relativeTime(Date.parse(row.occurredAt), now)}
           </span>
         </div>
 
-        <div className="mt-1">
+        <div className="mt-0.5">
           <TitleLink text={row.title} url={row.url} />
         </div>
         <div className="mt-0.5 flex">
           <LinkText
-            className="text-micro text-ink-tertiary hover:text-ink truncate tabular-nums"
+            className="text-meta text-ink-secondary hover:text-ink truncate tabular-nums"
             url={row.url}
           >
             {repoLabel}
@@ -71,7 +71,7 @@ export const ActivityRow = ({ row }: { row: ActivityRowView }) => {
         </div>
 
         {row.commentExcerpt && (
-          <div className="bg-tint border-separator border-l-border text-micro text-ink-secondary rounded-control mt-1.5 line-clamp-2 border border-l-2 px-2.5 py-1.5">
+          <div className="bg-tint border-separator border-l-border text-meta text-ink-secondary rounded-control mt-1 line-clamp-2 border border-l-2 px-2.5 py-1">
             {firstLine(row.commentExcerpt)}
           </div>
         )}

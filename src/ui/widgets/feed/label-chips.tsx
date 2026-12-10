@@ -13,7 +13,7 @@ export const LabelChips = ({ labels }: { labels: LabelsView }) => {
     <>
       {labels.visible.map((label) => (
         <span
-          className="border-border text-caption text-ink-secondary rounded-nested inline-flex min-w-0 items-center gap-1 border px-1.5 py-px font-medium"
+          className="border-border text-micro text-ink-secondary rounded-nested inline-flex min-w-0 items-center gap-1 border px-1.5 py-px font-medium"
           key={label.name}
         >
           <span
@@ -30,7 +30,7 @@ export const LabelChips = ({ labels }: { labels: LabelsView }) => {
       ))}
       {labels.overflow > 0 && (
         <span
-          className="text-caption text-ink-tertiary font-medium tabular-nums"
+          className="text-micro text-ink-tertiary font-medium tabular-nums"
           data-snap
         >
           +{labels.overflow}

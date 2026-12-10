@@ -25,7 +25,6 @@
     -webkit-user-select: none;
     user-select: none;
     -webkit-text-size-adjust: none;
-    -webkit-font-smoothing: antialiased;
     text-spacing-trim: normal;
     text-autospace: no-autospace;
   }

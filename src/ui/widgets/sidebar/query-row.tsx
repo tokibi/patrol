@@ -31,7 +31,7 @@ export const QueryRow = ({
     />
     <span
       className={cx(
-        "text-meta min-w-0 flex-1 truncate",
+        "text-body min-w-0 flex-1 truncate",
         inSelectedChannel ? "text-ink" : "text-ink-secondary"
       )}
       title={query.name}

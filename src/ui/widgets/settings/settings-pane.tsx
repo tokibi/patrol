@@ -52,7 +52,7 @@ export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
           </span>
         </div>
         <span className="text-micro text-ink-tertiary inline-flex items-center gap-1">
-          <kbd className="bg-chip text-ink-secondary text-caption rounded-nested px-1.5 py-px font-medium">
+          <kbd className="bg-chip text-ink-secondary text-micro rounded-nested px-1.5 py-px font-medium">
             Esc
           </kbd>
           <span>で閉じる</span>

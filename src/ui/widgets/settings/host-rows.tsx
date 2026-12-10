@@ -32,7 +32,7 @@ export const HostRows = ({
           {host.hostname}
         </span>
         {host.isDefault && (
-          <span className="bg-chip text-ink-tertiary text-caption rounded-nested shrink-0 px-1.5 py-px font-medium">
+          <span className="bg-chip text-ink-tertiary text-micro rounded-nested shrink-0 px-1.5 py-px font-medium">
             デフォルト
           </span>
         )}

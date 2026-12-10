@@ -62,7 +62,7 @@ export const ChannelHeader = ({
         <SymbolIcon name="sidebar.right" size={13} />
         <span>アクティビティ</span>
         {!activityOpen && unreadCount > 0 && (
-          <span className="bg-chip text-ink-secondary text-caption rounded-full px-1.5 tabular-nums">
+          <span className="bg-chip text-ink-secondary text-micro rounded-full px-1.5 tabular-nums">
             {unreadCount}
           </span>
         )}

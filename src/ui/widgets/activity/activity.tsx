@@ -25,7 +25,7 @@ const TabButton = ({ title, count, selected, onClick }: TabButtonProps) => (
   <button
     aria-pressed={selected}
     className={cx(
-      "rounded-control text-meta flex items-center justify-center gap-1 py-1 font-medium whitespace-nowrap transition-all duration-150",
+      "rounded-control text-meta flex items-center justify-center gap-1 px-2.5 py-1 font-medium whitespace-nowrap transition-all duration-150",
       selected
         ? "bg-selected text-ink shadow-pill"
         : "text-ink-secondary hover:text-ink"
@@ -42,7 +42,8 @@ const TabButton = ({ title, count, selected, onClick }: TabButtonProps) => (
 
 /**
  * アクティビティ（右ペイン）。共通のチャンネル見出しの下に収まる従属カラムとして、
- * 「アクティビティ」小見出し、一括アーカイブ、未読/アーカイブのセグメント切替、日ごとのタイムラインを並べる
+ * 未読/アーカイブのセグメント切替と一括アーカイブを1行に、その下に日ごとのタイムラインを並べる。
+ * ペインの名前はチャンネル見出しの「アクティビティ」ボタンが示すので、小見出しは置かない
  */
 export const Activity = ({
   activity,
@@ -55,26 +56,7 @@ export const Activity = ({
     className="flex min-h-0 shrink-0 flex-col"
     style={{ width }}
   >
-    <div className="shrink-0 space-y-2.5 px-4 pt-3.5 pb-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className="text-meta text-ink-secondary font-semibold whitespace-nowrap"
-          data-snap
-        >
-          アクティビティ
-        </span>
-        {activity.canArchive && (
-          <button
-            className="rounded-control text-micro text-ink-tertiary hover:bg-hover hover:text-ink inline-flex items-center gap-1 px-1.5 py-0.5 transition-colors duration-150"
-            onClick={onArchive}
-            title="このチャンネルの未読をすべてアーカイブ"
-            type="button"
-          >
-            <SymbolIcon name="archivebox" size={11} />
-            <span>すべてアーカイブ</span>
-          </button>
-        )}
-      </div>
+    <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-2">
       <div className="bg-chip rounded-row grid grid-cols-2 p-[2.5px]">
         <TabButton
           count={activity.unreadCount}
@@ -89,6 +71,17 @@ export const Activity = ({
           title="アーカイブ"
         />
       </div>
+      {activity.canArchive && (
+        <button
+          className="rounded-control text-meta text-ink-tertiary hover:bg-hover hover:text-ink inline-flex items-center gap-1 px-1.5 py-0.5 transition-colors duration-150"
+          onClick={onArchive}
+          title="このチャンネルの未読をすべてアーカイブ"
+          type="button"
+        >
+          <SymbolIcon name="archivebox" size={11} />
+          <span>すべてアーカイブ</span>
+        </button>
+      )}
     </div>
     <ScrollArea>
       <div className="px-4 pt-1 pb-4">
@@ -101,10 +94,10 @@ export const Activity = ({
         ) : (
           activity.groups.map((group, groupIndex) => (
             <div
-              className={groupIndex > 0 ? "mt-5" : undefined}
+              className={groupIndex > 0 ? "mt-4" : undefined}
               key={group.key}
             >
-              <div className="mb-2 flex items-center gap-2">
+              <div className="mb-1.5 flex items-center gap-2">
                 <span
                   className="text-micro text-ink-tertiary shrink-0 font-semibold whitespace-nowrap"
                   data-snap

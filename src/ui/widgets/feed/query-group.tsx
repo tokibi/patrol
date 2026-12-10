@@ -56,7 +56,7 @@ const QueryHeader = ({
 }) => (
   <div
     className={cx(
-      "bg-header-band relative flex items-center gap-2 px-3.5 py-2",
+      "bg-header-band relative flex items-center gap-2 px-3.5 py-1.5",
       hasDivider && "border-separator border-b"
     )}
   >
@@ -86,7 +86,7 @@ const QueryHeader = ({
       {group.name}
     </span>
     {group.hostLabel && (
-      <span className="bg-chip text-ink-tertiary text-caption rounded-nested shrink-0 px-1.5 py-px font-medium">
+      <span className="bg-chip text-ink-tertiary text-micro rounded-nested shrink-0 px-1.5 py-px font-medium">
         {group.hostLabel}
       </span>
     )}

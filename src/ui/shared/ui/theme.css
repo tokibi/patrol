@@ -9,8 +9,10 @@
 
   --ink-rgb: 15 23 42;
   --ink: rgb(var(--ink-rgb) / 0.9);
-  --ink-secondary: rgb(var(--ink-rgb) / 0.58);
-  --ink-tertiary: rgb(var(--ink-rgb) / 0.4);
+  --ink-secondary: rgb(var(--ink-rgb) / 0.7);
+  --ink-tertiary: rgb(var(--ink-rgb) / 0.6);
+  /* 入力欄のプレースホルダー。入力済みの値と見分けられるよう、読み物の文字より一段薄くする */
+  --ink-placeholder: rgb(var(--ink-rgb) / 0.4);
   --ink-faint: rgb(var(--ink-rgb) / 0.18);
 
   --chrome: #f3f4f6;
@@ -31,8 +33,8 @@
   --accent: #2563eb;
   --critical: #dc2626;
   --critical-strong: #b91c1c;
-  --caution: #d97706;
-  --positive: #16a34a;
+  --caution: #b45309;
+  --positive: #15803d;
   --muted: #94a3b8;
 
   /* ステータスバナー・検索式エラーの不透明面（グレー背景と混ざって濁らないよう panel 基準で合成） */
@@ -96,8 +98,9 @@
   :root {
     --ink-rgb: 255 255 255;
     --ink: rgb(var(--ink-rgb) / 0.93);
-    --ink-secondary: rgb(var(--ink-rgb) / 0.62);
-    --ink-tertiary: rgb(var(--ink-rgb) / 0.4);
+    --ink-secondary: rgb(var(--ink-rgb) / 0.68);
+    --ink-tertiary: rgb(var(--ink-rgb) / 0.5);
+    --ink-placeholder: rgb(var(--ink-rgb) / 0.4);
     --ink-faint: rgb(var(--ink-rgb) / 0.2);
 
     --chrome: #141518;
@@ -228,19 +231,16 @@
   --text-heading--line-height: 20px;
   /* 主役。PR/Issueタイトル、ダイアログ見出し */
   --text-title: 13.5px;
-  --text-title--line-height: 19px;
+  --text-title--line-height: 18px;
   /* 副。サイドバー項目、クエリ見出し、フォーム本文 */
   --text-body: 13px;
-  --text-body--line-height: 17px;
+  --text-body--line-height: 16px;
   /* 注釈。メタ行、アクティビティ本文、ボタン */
   --text-meta: 12px;
   --text-meta--line-height: 16px;
-  /* 補足。件数、時刻、ラベルバッジ、検索式 */
+  /* 補足。件数、ラベル・ホストのタグ、キートップ、検索式 */
   --text-micro: 11px;
   --text-micro--line-height: 15px;
-  /* 極小タグ */
-  --text-caption: 10.5px;
-  --text-caption--line-height: 14px;
 }
 
 /* 見出しの字間(チャンネル名、設定、アプリ名)。見出しのサイズの役割が違っても同じ字間にする */
@@ -250,7 +250,7 @@
 
 /* 各ペインの見出しの行の高さ。サイドバー、フィード、設定の見出しの下端をそろえる */
 @theme {
-  --spacing-header: 54px;
+  --spacing-header: 44px;
 }
 
 /* 角丸の役割。角を丸めない場合は rounded-none、正円やカプセルは rounded-full を使う */

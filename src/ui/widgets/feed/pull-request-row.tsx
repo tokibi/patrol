@@ -41,7 +41,7 @@ export const PullRequestRow = ({ pr, onToggleChecks }: PullRequestRowProps) => {
 
   return (
     <div data-jump={`item:${pr.id}`}>
-      <div className="group/row hover:bg-hover relative flex items-start gap-2.5 px-3.5 py-2.5 transition-colors duration-150">
+      <div className="group/row hover:bg-hover relative flex items-start gap-2.5 px-3.5 py-2 transition-colors duration-150">
         {/* 行見出し全体を覆うcheck展開ボタン。リンクはこの手前に重ねる */}
         {hasChecks && (
           <button
@@ -81,9 +81,9 @@ export const PullRequestRow = ({ pr, onToggleChecks }: PullRequestRowProps) => {
           </ItemMetaLine>
           {/* 3行目: Draftバッジ（破線）＋ラベル（透明枠線） */}
           {hasBadges && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
               {pr.isDraft && (
-                <span className="border-draft-border text-ink-tertiary text-caption rounded-nested border border-dashed px-1.5 py-px font-medium">
+                <span className="border-draft-border text-ink-tertiary text-micro rounded-nested border border-dashed px-1.5 py-px font-medium">
                   Draft
                 </span>
               )}

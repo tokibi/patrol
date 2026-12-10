@@ -93,7 +93,7 @@ export const Feed = ({
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col" style={{ width }}>
       <ScrollArea ref={scroller}>
-        <div className="flex flex-col gap-4 p-4">
+        <div className="flex flex-col gap-3 p-3">
           {body.type === "empty" ? (
             <div className="text-meta text-ink-tertiary py-10 text-center">
               {EMPTY_TEXT[body.reason]}
