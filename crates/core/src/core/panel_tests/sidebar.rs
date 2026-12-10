@@ -614,3 +614,118 @@ fn adding_a_query_creates_it_in_the_channel_and_opens_its_editor() {
         Some(DialogView::QueryEditor(ref editor)) if editor.query_id == rows[1].id
     ));
 }
+
+fn finish_with(fixture: &mut Fixture, queries: Vec<crate::models::QuerySnapshot>) {
+    fixture
+        .core
+        .finish_tick(TickOutcome::Updated(td::snapshot(queries), Vec::new()));
+}
+
+fn pr_items(ids: &[&str]) -> Vec<WorkItem> {
+    ids.iter().map(|id| td::pr_item(id)).collect()
+}
+
+#[test]
+fn a_channel_group_counts_an_item_matched_by_two_of_its_queries_once() {
+    let mut fixture = three_query_fixture();
+    finish_with(
+        &mut fixture,
+        vec![
+            td::query_snapshot(work_query().id, pr_items(&["PR_1", "PR_2"])),
+            td::query_snapshot(QueryId::from_u128(0x13), pr_items(&["PR_2", "PR_3"])),
+            td::query_snapshot(quiet_query().id, pr_items(&["PR_2"])),
+        ],
+    );
+
+    let sidebar = sidebar(&fixture);
+
+    // 「仕事」の行は1+2=4件ぶんだが、PR_2が重なるので3件。別チャンネルのPR_2は数えない
+    assert_eq!(sidebar.groups[0].item_count, 3);
+    assert_eq!(sidebar.groups[1].item_count, 1);
+}
+
+fn orphan_fixture() -> Fixture {
+    let store = Arc::new(MemoryStore::new());
+    let gone = ChannelId::from_u128(0xDEAD);
+    seed(
+        &store,
+        &[work()],
+        &[
+            work_query(),
+            td::query_with(0x14, "孤児1", gone),
+            td::query_with(0x15, "孤児2", gone),
+        ],
+        &[GitHubHost::dot_com()],
+    );
+    new_core(&store)
+}
+
+#[test]
+fn the_unaffiliated_group_counts_an_item_matched_by_two_queries_once() {
+    let mut fixture = orphan_fixture();
+    finish_with(
+        &mut fixture,
+        vec![
+            td::query_snapshot(work_query().id, pr_items(&["PR_1"])),
+            td::query_snapshot(QueryId::from_u128(0x14), pr_items(&["PR_5", "PR_6"])),
+            td::query_snapshot(QueryId::from_u128(0x15), pr_items(&["PR_5"])),
+        ],
+    );
+
+    let last = group(&fixture, 1);
+
+    assert_eq!(last.group, SidebarGroup::Unaffiliated);
+    assert_eq!(last.item_count, 2);
+    assert_eq!(
+        last.queries
+            .iter()
+            .map(|query| query.count)
+            .collect::<Vec<_>>(),
+        [2, 1],
+        "クエリ行は、それぞれの取得件数のまま"
+    );
+}
+
+#[test]
+fn a_group_without_a_snapshot_counts_zero() {
+    let fixture = orphan_fixture();
+
+    assert_eq!(group(&fixture, 0).item_count, 0);
+    assert_eq!(group(&fixture, 1).item_count, 0);
+}
+
+#[test]
+fn failure_flags_are_set_exactly_where_a_query_holds_a_ci_failing_pr() {
+    let mut fixture = three_query_fixture();
+    assert!(
+        !group(&fixture, 0).has_failure,
+        "スナップショット前は失敗なし"
+    );
+    assert!(!group(&fixture, 0).queries[0].has_failure);
+
+    finish_with(
+        &mut fixture,
+        vec![
+            td::query_snapshot(
+                work_query().id,
+                vec![td::pr_item("PR_1"), failing_item("PR_F")],
+            ),
+            // issueはCIを持たないので、失敗にならない
+            td::query_snapshot(QueryId::from_u128(0x13), vec![td::issue_item("ISSUE_1")]),
+            td::query_snapshot(quiet_query().id, pr_items(&["PR_2"])),
+        ],
+    );
+
+    let work_group = group(&fixture, 0);
+    assert!(work_group.has_failure);
+    assert_eq!(
+        work_group
+            .queries
+            .iter()
+            .map(|query| query.has_failure)
+            .collect::<Vec<_>>(),
+        [true, false]
+    );
+    assert!(!group(&fixture, 1).has_failure);
+    assert!(!group(&fixture, 1).queries[0].has_failure);
+}

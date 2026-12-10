@@ -629,3 +629,80 @@ fn opening_settings_forgets_the_expanded_checks() {
         ChecksView::Collapsed
     );
 }
+
+#[test]
+fn host_label_is_the_hostname_only_for_a_query_on_another_host() {
+    let store = Arc::new(MemoryStore::new());
+    let on_ghes = QueryConfig {
+        host_id: Some(test_data::ghes().id),
+        ..td::query_with(0x13, "GHES", work().id)
+    };
+    let on_dot_com = QueryConfig {
+        host_id: Some(GitHubHost::DOT_COM_ID),
+        ..td::query_with(0x14, "明示のgithub.com", work().id)
+    };
+    seed(
+        &store,
+        &[work()],
+        &[work_query(), on_ghes, on_dot_com],
+        &[GitHubHost::dot_com(), test_data::ghes()],
+    );
+    let fixture = new_core(&store);
+
+    let labels: Vec<_> = groups(&fixture)
+        .iter()
+        .map(|group| group.host_label.clone())
+        .collect();
+
+    assert_eq!(labels, [None, Some("ghes.example.com".to_owned()), None]);
+}
+
+#[test]
+fn a_group_carries_the_search_query_of_its_config() {
+    let fixture = one_query_fixture();
+
+    let queries: Vec<_> = groups(&fixture)
+        .iter()
+        .map(|group| group.search_query.clone())
+        .collect();
+
+    assert_eq!(
+        queries,
+        [
+            work_query().search_query,
+            td::query_with(0x13, "2つ目", work().id).search_query
+        ]
+    );
+    assert!(!queries[0].is_empty());
+}
+
+#[test]
+fn rows_carry_the_updated_at_of_their_item() {
+    let mut fixture = one_query_fixture();
+    let pr = PullRequest {
+        updated_at: test_data::at(1_700_000_123),
+        ..td::pr("PR_1")
+    };
+    let issue = crate::models::Issue {
+        updated_at: test_data::at(1_700_000_456),
+        ..td::issue("ISSUE_1")
+    };
+    tick(
+        &mut fixture,
+        vec![td::query_snapshot(
+            work_query().id,
+            vec![pr_item_of(pr), WorkItem::Issue(Box::new(issue))],
+        )],
+    );
+
+    let items = groups(&fixture).remove(0).items;
+
+    let ItemView::PullRequest(pr_row) = &items[0] else {
+        panic!("PR行ではない");
+    };
+    let ItemView::Issue(issue_row) = &items[1] else {
+        panic!("issue行ではない");
+    };
+    assert_eq!(pr_row.updated_at, test_data::at(1_700_000_123));
+    assert_eq!(issue_row.updated_at, test_data::at(1_700_000_456));
+}
