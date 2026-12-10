@@ -171,7 +171,6 @@ make package VERSION=1.0.0 BUILD_NUMBER=1
 
 ```
 patrol/
-├── README.md                        # 導入・インストール・リリース手順
 ├── SPEC.md                          # 本ファイル(仕様)
 ├── AGENTS.md                        # コードの構造と開発の規約
 ├── docs/                            # 開発者向け解説
@@ -239,7 +238,6 @@ patrol/
 - cloneしたリポジトリで `make install` を実行すると、Releaseビルドが `/Applications/Patrol.app` に配置されて起動し、起動中のPatrolは終了してから置き換わる
 - `make package VERSION=1.0.0 BUILD_NUMBER=1` で、arm64とx86_64を含むアドホック署名済みアプリのzipとSHA-256チェックサムを生成できる
 - `vMAJOR.MINOR.PATCH` タグをpushするとGitHub Actionsが `pnpm verify`、Releaseビルド、配布物検証を行い、GitHub Releaseへzipとチェックサムを公開する
-- `README.md` に必要環境、ソースからのビルドとインストール・更新方法、ビルド済みアプリの入手方法と未公証アプリを開く方法、リリース手順が記載されている
 
 ### パネル・表示・操作
 
