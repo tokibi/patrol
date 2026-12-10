@@ -6,10 +6,7 @@ import { LabelChips } from "./label-chips";
 
 /** Issue行。PR行と同じ視線構造（タイトル / repo#番号＋右端更新時刻 / ラベル） */
 export const IssueRow = ({ issue }: { issue: IssueRowView }) => (
-  <div
-    className="group/row hover:bg-hover flex items-start gap-2.5 px-3.5 py-2 transition-colors duration-150"
-    data-jump={`item:${issue.id}`}
-  >
+  <div className="group/row hover:bg-hover flex items-start gap-2.5 px-3.5 py-2 transition-colors duration-150">
     <ItemGlyph tone="text-ink-tertiary">
       <RowSymbol name="smallcircle.filled.circle" />
     </ItemGlyph>

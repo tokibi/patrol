@@ -15,7 +15,6 @@ const renderFeed = (change: (feed: ReturnType<typeof mainFeed>) => void) => {
       feed={feed}
       onEditQuery={noop}
       onJumpHandled={noop}
-      onJumpToFirstFailure={noop}
       onToggleChecks={noop}
       onToggleQueryCollapsed={noop}
       width={390}
@@ -50,7 +49,9 @@ describe("Feed", () => {
   it("shows a non-default host tag and collapsed item count on query cards", () => {
     const text = textOf(renderFeed(keep));
     expect(text).toContain("ghes.example.test");
-    expect(text).toContain("1件");
+    // 折りたたんだクエリの件数は、数字だけのバッジ
+    expect(text).toContain("ghes.example.test 1");
+    expect(text).not.toContain("1件");
   });
 
   it("explains how to add a query when the channel has none", () => {

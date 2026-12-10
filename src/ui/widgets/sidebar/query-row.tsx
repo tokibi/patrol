@@ -1,7 +1,7 @@
 import type { SidebarQueryView } from "../../shared/core/generated/SidebarQueryView";
+import { CountBadge } from "../../shared/ui/count-badge";
 import { cx } from "../../shared/ui/cx";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
-import { CountBadge } from "./count-badge";
 
 interface QueryRowProps {
   query: SidebarQueryView;
@@ -13,7 +13,7 @@ interface QueryRowProps {
 
 /**
  * クエリ行。クリックでフィードの該当クエリへジャンプする。
- * 右端は折り畳み時のチャンネル行と揃え、失敗ありの赤丸＋控えめな件数を表示し、ホバーで設定（⚙）に替わる。
+ * 右端は折り畳み時のチャンネル行と揃え、件数のバッジを表示し、ホバーで設定（⚙）に替わる。
  * ホバーは背景ではなく、行の左にあるチャンネルの縦線を、その行の高さだけ太くして示す
  */
 export const QueryRow = ({
@@ -55,7 +55,12 @@ export const QueryRow = ({
         <SymbolIcon name="exclamationmark.triangle" size={10} />
       </span>
     )}
-    <CountBadge count={query.count} hasFailure={query.hasFailure} />
+    {query.count > 0 && (
+      <CountBadge
+        className="shrink-0 group-hover/row:hidden"
+        count={query.count}
+      />
+    )}
     <button
       aria-label="クエリ設定"
       className="text-ink-tertiary hover:text-ink relative hidden items-center justify-center group-hover/row:flex"

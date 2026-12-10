@@ -37,7 +37,7 @@ describe("Sidebar", () => {
     expect(text).toContain("自分のPR");
   });
 
-  it("hides the queries of a collapsed group and rolls up the count and failure dot", () => {
+  it("hides the queries of a collapsed group and rolls up the count", () => {
     const view = sampleViewState();
     const [first] = view.sidebar.groups;
     if (first) {
@@ -46,7 +46,6 @@ describe("Sidebar", () => {
     const html = renderView(view);
     expect(textOf(html)).not.toContain("レビュー依頼");
     expect(html).toContain(">2</span>");
-    expect(html).toContain('title="チェック失敗あり"');
   });
 
   it("shows the item count of a query, and nothing for an empty one", () => {
@@ -83,7 +82,6 @@ describe("Sidebar", () => {
         selected: false,
         collapsed: false,
         itemCount: 0,
-        hasFailure: false,
         queries: [],
       },
     ];

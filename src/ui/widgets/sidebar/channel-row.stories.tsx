@@ -24,7 +24,6 @@ const meta = {
     selected: false,
     collapsed: false,
     itemCount: firstGroup?.itemCount ?? 0,
-    hasFailure: firstGroup?.hasFailure ?? false,
     canAddQuery: true,
     onSelect: fn(),
     onToggleCollapse: fn(),
@@ -43,7 +42,7 @@ export const Selected: Story = { args: { selected: true } };
 export const Collapsed: Story = { args: { collapsed: true } };
 
 export const CollapsedQuiet: Story = {
-  args: { collapsed: true, itemCount: 4, hasFailure: false },
+  args: { collapsed: true, itemCount: 4 },
 };
 
 /** クエリを追加できない(上限に達した) */

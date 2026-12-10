@@ -88,7 +88,6 @@ const GroupHeader = ({
         canAddQuery={canAddQuery}
         channel={channel}
         collapsed={group.collapsed}
-        hasFailure={group.hasFailure}
         itemCount={group.itemCount}
         onAddQuery={() => channel && onAddQuery(channel.id)}
         onEdit={() => channel && onEditChannel(channel.id)}

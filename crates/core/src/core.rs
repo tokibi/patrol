@@ -151,7 +151,6 @@ impl Core {
             Action::SelectChannel { channel_id } => self.select_channel(channel_id),
             Action::ToggleSidebarGroup { group } => self.panel.toggle_group_collapsed(group),
             Action::JumpToQuery { query_id } => self.jump_to_query(query_id),
-            Action::JumpToFirstFailure { query_id } => self.jump_to_first_failure(query_id),
             Action::ClearJumpTarget => self.panel.jump_target = None,
             Action::MoveQuery { query_id, target } => self.move_query(query_id, target),
             Action::MoveChannel {

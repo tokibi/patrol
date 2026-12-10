@@ -41,27 +41,6 @@ impl Core {
         self.panel.jump_target = Some(JumpTarget::Query { query_id });
     }
 
-    /// クエリ見出しの警告のクリック: クエリを開いて、CI失敗中の先頭PRへスクロールさせる
-    pub(super) fn jump_to_first_failure(&mut self, query_id: QueryId) {
-        let failing = self
-            .state
-            .snapshot
-            .as_ref()
-            .and_then(|snapshot| snapshot.queries.iter().find(|query| query.id == query_id))
-            .and_then(|query| {
-                query
-                    .items
-                    .iter()
-                    .find(|item| item.pull_request().is_some_and(|pr| pr.is_ci_failing()))
-            })
-            .map(|item| item.id().to_owned());
-        let Some(item_id) = failing else {
-            return;
-        };
-        self.state.expand_query(query_id);
-        self.panel.jump_target = Some(JumpTarget::Item { item_id });
-    }
-
     /// クエリをドロップ先へ移動する。保存先は設定ダイアログと同じstore
     pub(super) fn move_query(&mut self, query_id: QueryId, target: QueryDropTarget) {
         let queries = self.query_store.load();

@@ -1,4 +1,5 @@
 import type { QueryGroupView } from "../../shared/core";
+import { CountBadge } from "../../shared/ui/count-badge";
 import { cx } from "../../shared/ui/cx";
 import { IconButton } from "../../shared/ui/icon-button";
 import { SmallButton } from "../../shared/ui/small-button";
@@ -9,7 +10,6 @@ import { PullRequestRow } from "./pull-request-row";
 interface QueryGroupProps {
   group: QueryGroupView;
   onToggleCollapsed: (queryId: string) => void;
-  onJumpToFirstFailure: (queryId: string) => void;
   onToggleChecks: (prId: string) => void;
   onEditQuery: (queryId: string) => void;
 }
@@ -45,13 +45,11 @@ const QueryHeader = ({
   group,
   hasDivider,
   onToggleCollapsed,
-  onJumpToFirstFailure,
   onEditQuery,
 }: {
   group: QueryGroupView;
   hasDivider: boolean;
   onToggleCollapsed: () => void;
-  onJumpToFirstFailure: () => void;
   onEditQuery: () => void;
 }) => (
   <div
@@ -101,23 +99,7 @@ const QueryHeader = ({
     )}
     <span className="min-w-1 flex-1" />
     {group.collapsed && group.itemCount > 0 && (
-      <span
-        className="text-micro text-ink-tertiary shrink-0 tabular-nums"
-        data-snap
-      >
-        {group.itemCount}件
-      </span>
-    )}
-    {group.failureCount > 0 && (
-      <button
-        className="bg-notice-critical-badge text-critical text-micro hover:bg-critical/20 relative inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 font-semibold tabular-nums transition-colors duration-150"
-        onClick={onJumpToFirstFailure}
-        title="チェック失敗中のPRへ移動"
-        type="button"
-      >
-        <SymbolIcon name="xmark" size={9} weight="medium" />
-        <span>{group.failureCount}</span>
-      </button>
+      <CountBadge className="shrink-0" count={group.itemCount} />
     )}
     <IconButton
       box={24}
@@ -138,7 +120,6 @@ const QueryHeader = ({
 export const QueryGroup = ({
   group,
   onToggleCollapsed,
-  onJumpToFirstFailure,
   onToggleChecks,
   onEditQuery,
 }: QueryGroupProps) => {
@@ -156,7 +137,6 @@ export const QueryGroup = ({
         group={group}
         hasDivider={Boolean(queryError || showItems || showEmpty)}
         onEditQuery={() => onEditQuery(group.id)}
-        onJumpToFirstFailure={() => onJumpToFirstFailure(group.id)}
         onToggleCollapsed={() => onToggleCollapsed(group.id)}
       />
       {queryError && (

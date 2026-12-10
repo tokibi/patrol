@@ -27,7 +27,6 @@ const meta = {
     group: review,
     onEditQuery: fn(),
     onToggleCollapsed: fn(),
-    onJumpToFirstFailure: fn(),
     onToggleChecks: fn(),
   },
 } satisfies Meta<typeof QueryGroup>;

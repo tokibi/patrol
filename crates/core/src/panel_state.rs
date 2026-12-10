@@ -59,8 +59,6 @@ pub enum JumpTarget {
         #[ts(type = "string")]
         query_id: QueryId,
     },
-    /// アイテム行(`WorkItem::id`)
-    Item { item_id: String },
 }
 
 pub struct PanelState {

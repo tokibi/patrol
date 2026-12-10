@@ -113,7 +113,7 @@ fn an_empty_feed_says_why() {
 }
 
 #[test]
-fn a_group_counts_its_items_and_the_failing_pull_requests() {
+fn a_group_counts_its_items() {
     let mut fixture = one_query_fixture();
     tick(
         &mut fixture,
@@ -130,13 +130,13 @@ fn a_group_counts_its_items_and_the_failing_pull_requests() {
 
     let group = &groups(&fixture)[0];
 
-    assert_eq!((group.item_count, group.failure_count), (4, 2));
+    assert_eq!(group.item_count, 4);
     assert_eq!(group.items.len(), 4);
     assert!(!group.collapsed);
 }
 
 #[test]
-fn collapsing_a_group_hides_its_items_but_keeps_the_counts_and_is_persisted() {
+fn collapsing_a_group_hides_its_items_but_keeps_the_count_and_is_persisted() {
     let mut fixture = one_query_fixture();
     tick(
         &mut fixture,
@@ -160,7 +160,7 @@ fn collapsing_a_group_hides_its_items_but_keeps_the_counts_and_is_persisted() {
     let group = &groups(&fixture)[0];
     assert!(group.collapsed);
     assert!(group.items.is_empty());
-    assert_eq!((group.item_count, group.failure_count), (1, 1));
+    assert_eq!(group.item_count, 1);
     assert!(new_core(&fixture.store)
         .core
         .state

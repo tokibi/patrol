@@ -40,11 +40,6 @@ pub enum Action {
         #[ts(type = "string")]
         query_id: QueryId,
     },
-    /// クエリ見出しの警告のクリック。クエリを開き、CI失敗中の先頭PRへジャンプする
-    JumpToFirstFailure {
-        #[ts(type = "string")]
-        query_id: QueryId,
-    },
     /// UIがジャンプのスクロールを終えた
     ClearJumpTarget,
     /// クエリ行のドラッグ。ドロップ先はUIが座標から決めて渡す

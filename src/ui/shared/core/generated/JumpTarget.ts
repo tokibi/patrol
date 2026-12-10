@@ -3,4 +3,4 @@
 /**
  * フィードのジャンプ先。UIがスクロールし終えたら `Action::ClearJumpTarget` で消す
  */
-export type JumpTarget = { "type": "query", queryId: string, } | { "type": "item", itemId: string, };
+export type JumpTarget = { "type": "query", queryId: string, };

@@ -17,11 +17,7 @@ searchQuery: string,
 /**
  * 取得したアイテム数(畳んでいても出す)
  */
-itemCount: number, 
-/**
- * CI失敗中のPRの数
- */
-failureCount: number, collapsed: boolean, error: QueryErrorView | null, 
+itemCount: number, collapsed: boolean, error: QueryErrorView | null, 
 /**
  * 畳んでいるときは空
  */

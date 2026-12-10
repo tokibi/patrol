@@ -90,8 +90,6 @@ pub struct QueryGroupView {
     pub search_query: String,
     /// 取得したアイテム数(畳んでいても出す)
     pub item_count: usize,
-    /// CI失敗中のPRの数
-    pub failure_count: usize,
     pub collapsed: bool,
     pub error: Option<QueryErrorView>,
     /// 畳んでいるときは空
@@ -345,10 +343,6 @@ fn query_group(ctx: &ViewContext<'_>, config: &QueryConfig) -> QueryGroupView {
         host_label,
         search_query: config.search_query.clone(),
         item_count: items.len(),
-        failure_count: items
-            .iter()
-            .filter(|item| item.pull_request().is_some_and(PullRequest::is_ci_failing))
-            .count(),
         collapsed,
         error: query_snapshot
             .and_then(|query| query.error_message.clone())

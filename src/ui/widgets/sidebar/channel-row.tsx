@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
 import type { ChannelSummary } from "../../shared/core/generated/ChannelSummary";
+import { CountBadge } from "../../shared/ui/count-badge";
 import { cx } from "../../shared/ui/cx";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
-import { CountBadge } from "./count-badge";
 
 interface ChannelRowProps {
   /** 未所属グループ（削除済みチャンネルを参照するクエリの受け皿）は null。選択・追加・設定はできない */
@@ -11,7 +11,6 @@ interface ChannelRowProps {
   selected: boolean;
   collapsed: boolean;
   itemCount: number;
-  hasFailure: boolean;
   canAddQuery: boolean;
   onSelect: () => void;
   onToggleCollapse: () => void;
@@ -94,7 +93,7 @@ const ChannelActions = ({
 
 /**
  * チャンネル行。選択中は浮き上がる白いピルで示し、折り畳み時のみ右端に
- * クエリ行と同じ「赤丸（失敗あり）＋控えめな件数」を揃えて表示する。
+ * クエリ行と同じ件数のバッジを表示する。ホバー中は操作のボタンに替わる。
  * 行の高さは固定する。中身の高さで決めると、シンボルごとに行の高さが変わり、ホバーで操作のボタンが出たときに行が伸びて下の行がずれる
  */
 export const ChannelRow = ({
@@ -102,7 +101,6 @@ export const ChannelRow = ({
   selected,
   collapsed,
   itemCount,
-  hasFailure,
   canAddQuery,
   onSelect,
   onToggleCollapse,
@@ -149,7 +147,12 @@ export const ChannelRow = ({
       >
         {name}
       </span>
-      {collapsed && <CountBadge count={itemCount} hasFailure={hasFailure} />}
+      {collapsed && itemCount > 0 && (
+        <CountBadge
+          className="shrink-0 group-hover/row:hidden"
+          count={itemCount}
+        />
+      )}
       <ChannelActions
         canAddQuery={canAddQuery}
         canEdit={channel !== null}

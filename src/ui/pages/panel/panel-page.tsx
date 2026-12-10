@@ -114,9 +114,6 @@ export const Panel = ({ view }: { view: ViewState }) => {
                   dispatch({ type: "openQueryEditor", queryId })
                 }
                 onJumpHandled={() => dispatch({ type: "clearJumpTarget" })}
-                onJumpToFirstFailure={(queryId) =>
-                  dispatch({ type: "jumpToFirstFailure", queryId })
-                }
                 onToggleChecks={(prId) =>
                   dispatch({ type: "toggleChecks", prId })
                 }

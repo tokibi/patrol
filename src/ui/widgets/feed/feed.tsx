@@ -9,7 +9,6 @@ interface FeedProps {
   /** 幅(px)。ペイン幅はコアが決める */
   width: number;
   onToggleQueryCollapsed: (queryId: string) => void;
-  onJumpToFirstFailure: (queryId: string) => void;
   onToggleChecks: (prId: string) => void;
   onEditQuery: (queryId: string) => void;
   /** ジャンプ先へスクロールし終えた */
@@ -24,9 +23,8 @@ const EMPTY_TEXT = {
 /** スクロールの着地を待つ時間(ms)。着地後に、周辺のレイアウトが確定してずれた分を直す */
 const SETTLE_MS = 350;
 
-/** ジャンプ先の要素の目印。QueryGroup と各行の `data-jump` に対応する */
-const jumpKey = (target: JumpTarget) =>
-  target.type === "query" ? `query:${target.queryId}` : `item:${target.itemId}`;
+/** ジャンプ先の要素の目印。QueryGroup の `data-jump` に対応する */
+const jumpKey = (target: JumpTarget) => `query:${target.queryId}`;
 
 /** ジャンプ先が、スクロール領域の上端に来る位置 */
 const scrollTopFor = (scroller: HTMLElement, key: string): number | null => {
@@ -82,7 +80,6 @@ export const Feed = ({
   feed,
   width,
   onToggleQueryCollapsed,
-  onJumpToFirstFailure,
   onToggleChecks,
   onEditQuery,
   onJumpHandled,
@@ -104,7 +101,6 @@ export const Feed = ({
                 group={group}
                 key={group.id}
                 onEditQuery={onEditQuery}
-                onJumpToFirstFailure={onJumpToFirstFailure}
                 onToggleChecks={onToggleChecks}
                 onToggleCollapsed={onToggleQueryCollapsed}
               />

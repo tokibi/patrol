@@ -1,4 +1,5 @@
 import type { ChannelSummary } from "../../shared/core/generated/ChannelSummary";
+import { CountBadge } from "../../shared/ui/count-badge";
 import { cx } from "../../shared/ui/cx";
 import { IconButton } from "../../shared/ui/icon-button";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
@@ -61,11 +62,7 @@ export const ChannelHeader = ({
       >
         <SymbolIcon name="sidebar.right" size={13} />
         <span>アクティビティ</span>
-        {!activityOpen && unreadCount > 0 && (
-          <span className="bg-chip text-ink-secondary text-micro rounded-full px-1.5 tabular-nums">
-            {unreadCount}
-          </span>
-        )}
+        {!activityOpen && unreadCount > 0 && <CountBadge count={unreadCount} />}
       </button>
     </div>
   </header>

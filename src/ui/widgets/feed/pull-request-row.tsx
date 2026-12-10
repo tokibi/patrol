@@ -40,7 +40,7 @@ export const PullRequestRow = ({ pr, onToggleChecks }: PullRequestRowProps) => {
   const hasBadges = pr.isDraft || pr.labels.visible.length > 0;
 
   return (
-    <div data-jump={`item:${pr.id}`}>
+    <div>
       <div className="group/row hover:bg-hover relative flex items-start gap-2.5 px-3.5 py-2 transition-colors duration-150">
         {/* 行見出し全体を覆うcheck展開ボタン。リンクはこの手前に重ねる */}
         {hasChecks && (

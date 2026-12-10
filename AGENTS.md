@@ -33,7 +33,7 @@ app/app.tsx
   |                               layout.panelWidth; every callback becomes a dispatch.
   |                               dialog-host.tsx picks the dialog the core opened and keeps its last content for the 150 ms closing motion.
   +- widgets/sidebar/             Sidebar: the title row (app name, sync, add channel, settings), channel and query rows with the
-  |                               failure dot and count (CountBadge). use-reorder.ts reads pointer positions, reorder.ts and
+  |                               item count (CountBadge, shared). use-reorder.ts reads pointer positions, reorder.ts and
   |                               drop-target.ts turn them into the semantic drop targets (unit tested)
   +- widgets/status-banner/       StatusBanner: the banner for authError / rateLimited / networkError, shown on both screens
   +- widgets/channel-header/      ChannelHeader: the selected channel, its settings button, and the activity toggle with the

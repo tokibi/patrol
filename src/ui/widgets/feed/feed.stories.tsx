@@ -20,7 +20,6 @@ const meta = {
     ...stateArgs("panel"),
     onEditQuery: fn(),
     onToggleQueryCollapsed: fn(),
-    onJumpToFirstFailure: fn(),
     onToggleChecks: fn(),
     onJumpHandled: fn(),
   },
