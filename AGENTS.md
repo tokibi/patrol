@@ -42,7 +42,8 @@ app/app.tsx
   |                               and issue rows (ItemMetaLine), check summary and list, reviewers, labels. Scrolls to the
   |                               core's jump target, then reports it handled
   +- widgets/activity/            Activity: tabs, archive, day groups and event rows on a timeline
-  +- widgets/pane-resize/         PaneResizeHandle: pointer capture, screenX delta, one report per frame
+  +- widgets/pane-resize/         PaneResizeHandle: pointer capture, screenX delta, one report per frame, a layer over the
+  |                               whole panel during a drag (keeps the resize cursor when the pointer leaves the handle)
   +- widgets/query-editor/        QueryEditor: the query dialog (form or raw search string, mode switch, hint, preview with copy)
   +- widgets/channel-editor/      ChannelEditor: name, SymbolPalette (the core's 32 symbols), toggles, the three delete footers
   +- widgets/alerts/              ImportConfirm and Notice (Swift's NSAlert, drawn in the panel)
