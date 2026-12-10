@@ -54,7 +54,13 @@ pub fn is_visible(app: &AppHandle) -> bool {
 
 pub fn show(app: &AppHandle) {
     if let Ok(p) = app.get_webview_panel(PANEL) {
-        p.show_and_make_key();
+        // `show_and_make_key` は使わない。あれは先に contentView を first responder にしようとするが、
+        // contentView は WebView の親(WryWebViewParent)で first responder になれないため、first responder が
+        // いったんウィンドウに移る。キーにしたときに AppKit がキービューを選び直し、WebKit はそれを
+        // キーボードでの移動とみなして最初のボタン(同期)にフォーカスを入れるので、開くたびにフォーカスリングが出た。
+        // WebView はウィンドウを作ったときから first responder なので、前面に出してキーにするだけでよい
+        p.order_front_regardless();
+        p.make_key_window();
     }
 }
 
