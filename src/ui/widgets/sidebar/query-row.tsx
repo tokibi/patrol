@@ -13,7 +13,8 @@ interface QueryRowProps {
 
 /**
  * クエリ行。クリックでフィードの該当クエリへジャンプする。
- * 右端は折り畳み時のチャンネル行と揃え、失敗ありの赤丸＋控えめな件数を表示し、ホバーで設定（⚙）に替わる
+ * 右端は折り畳み時のチャンネル行と揃え、失敗ありの赤丸＋控えめな件数を表示し、ホバーで設定（⚙）に替わる。
+ * ホバーは背景ではなく、行の左にあるチャンネルの縦線を、その行の高さだけ太くして示す
  */
 export const QueryRow = ({
   query,
@@ -21,7 +22,15 @@ export const QueryRow = ({
   onJump,
   onEdit,
 }: QueryRowProps) => (
-  <div className="group/row rounded-control hover:bg-hover relative flex items-center gap-2 py-[5.5px] pr-2.5 pl-2 transition-colors duration-150">
+  <div className="group/row rounded-control relative flex items-center gap-2 py-[5.5px] pr-2.5 pl-2">
+    {/*
+      縦線(1px)は親のクエリ一覧の左の罫線で、この行の左端から7px左にある。
+      3pxの線を罫線の中心に重ねる
+    */}
+    <span
+      aria-hidden="true"
+      className="group-hover/row:bg-ink-tertiary pointer-events-none absolute inset-y-0 -left-2 w-[3px] rounded-full transition-colors duration-150"
+    />
     {/* 行全体を覆うジャンプのボタン。入れ子のボタンは作れないので、設定のボタンはこの手前に重ねる */}
     <button
       aria-label={`${query.name}へ移動`}
