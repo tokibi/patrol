@@ -75,78 +75,77 @@ export const Panel = ({ view }: { view: ViewState }) => {
       {/* サイドバーと右領域の間のchrome帯がリサイズハンドル */}
       <PaneResizeHandle className="w-2 shrink-0" {...paneDrag("sidebarFeed")} />
       <div className="mr-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+        {/* 認証エラーなどは、メイン画面でも設定画面でも右領域の上に出す */}
+        <StatusBanner
+          onRefresh={() => dispatch({ type: "refreshNow" })}
+          status={view.status}
+        />
         {screen.type === "main" ? (
-          <>
-            <StatusBanner
-              onRefresh={() => dispatch({ type: "refreshNow" })}
-              status={view.status}
+          <div className="bg-panel rounded-workspace shadow-workspace flex min-h-0 flex-1 flex-col overflow-hidden">
+            <ChannelHeader
+              activityOpen={screen.activity !== null}
+              channel={screen.feed.header.channel}
+              onEditChannel={
+                screen.feed.header.channel
+                  ? () => {
+                      const channelId = screen.feed.header.channel?.id;
+                      if (channelId) {
+                        dispatch({ type: "openChannelEditor", channelId });
+                      }
+                    }
+                  : undefined
+              }
+              onToggleActivity={() => dispatch({ type: "toggleActivity" })}
+              unreadCount={screen.feed.header.unreadActivityCount}
             />
-            <div className="bg-panel rounded-workspace shadow-workspace flex min-h-0 flex-1 flex-col overflow-hidden">
-              <ChannelHeader
-                activityOpen={screen.activity !== null}
-                channel={screen.feed.header.channel}
-                onEditChannel={
-                  screen.feed.header.channel
-                    ? () => {
-                        const channelId = screen.feed.header.channel?.id;
-                        if (channelId) {
-                          dispatch({ type: "openChannelEditor", channelId });
-                        }
-                      }
-                    : undefined
+            <div className="flex min-h-0 flex-1">
+              <Feed
+                feed={screen.feed}
+                key={scope}
+                onEditQuery={(queryId) =>
+                  dispatch({ type: "openQueryEditor", queryId })
                 }
-                onToggleActivity={() => dispatch({ type: "toggleActivity" })}
-                unreadCount={screen.feed.header.unreadActivityCount}
+                onJumpHandled={() => dispatch({ type: "clearJumpTarget" })}
+                onJumpToFirstFailure={(queryId) =>
+                  dispatch({ type: "jumpToFirstFailure", queryId })
+                }
+                onToggleChecks={(prId) =>
+                  dispatch({ type: "toggleChecks", prId })
+                }
+                onToggleQueryCollapsed={(queryId) =>
+                  dispatch({ type: "toggleQueryCollapsed", queryId })
+                }
+                width={layout.feedWidth}
               />
-              <div className="flex min-h-0 flex-1">
-                <Feed
-                  feed={screen.feed}
-                  key={scope}
-                  onEditQuery={(queryId) =>
-                    dispatch({ type: "openQueryEditor", queryId })
-                  }
-                  onJumpHandled={() => dispatch({ type: "clearJumpTarget" })}
-                  onJumpToFirstFailure={(queryId) =>
-                    dispatch({ type: "jumpToFirstFailure", queryId })
-                  }
-                  onToggleChecks={(prId) =>
-                    dispatch({ type: "toggleChecks", prId })
-                  }
-                  onToggleQueryCollapsed={(queryId) =>
-                    dispatch({ type: "toggleQueryCollapsed", queryId })
-                  }
-                  width={layout.feedWidth}
-                />
-                {screen.activity && (
-                  <>
-                    {/* 見た目は1pxの罫線のまま、±5pxの見えないハンドルを重ねる */}
-                    <div className="bg-separator relative w-px shrink-0">
-                      <PaneResizeHandle
-                        className="absolute inset-y-0 -left-[5px] z-[3] w-[11px]"
-                        {...paneDrag("feedActivity")}
-                      />
-                    </div>
-                    <Activity
-                      activity={screen.activity}
-                      key={scope}
-                      onArchive={() => {
-                        if (sidebar.selectedChannelId) {
-                          dispatch({
-                            type: "archiveTimeline",
-                            channelId: sidebar.selectedChannelId,
-                          });
-                        }
-                      }}
-                      onSetTab={(tab) =>
-                        dispatch({ type: "setActivityTab", tab })
-                      }
-                      width={layout.activityWidth}
+              {screen.activity && (
+                <>
+                  {/* 見た目は1pxの罫線のまま、±5pxの見えないハンドルを重ねる */}
+                  <div className="bg-separator relative w-px shrink-0">
+                    <PaneResizeHandle
+                      className="absolute inset-y-0 -left-[5px] z-[3] w-[11px]"
+                      {...paneDrag("feedActivity")}
                     />
-                  </>
-                )}
-              </div>
+                  </div>
+                  <Activity
+                    activity={screen.activity}
+                    key={scope}
+                    onArchive={() => {
+                      if (sidebar.selectedChannelId) {
+                        dispatch({
+                          type: "archiveTimeline",
+                          channelId: sidebar.selectedChannelId,
+                        });
+                      }
+                    }}
+                    onSetTab={(tab) =>
+                      dispatch({ type: "setActivityTab", tab })
+                    }
+                    width={layout.activityWidth}
+                  />
+                </>
+              )}
             </div>
-          </>
+          </div>
         ) : (
           <div className="bg-panel rounded-workspace shadow-workspace flex min-h-0 flex-1 flex-col overflow-hidden">
             <SettingsPane onAction={dispatch} view={screen.settings} />
