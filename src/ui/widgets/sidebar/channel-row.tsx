@@ -34,7 +34,7 @@ const InlineButton = ({
   <button
     aria-label={title}
     className={cx(
-      "rounded-nested hover:text-ink relative items-center justify-center p-0.5 transition-colors duration-150",
+      "rounded-nested hover:text-ink relative size-5 shrink-0 items-center justify-center transition-colors duration-150",
       className
     )}
     onClick={onClick}
@@ -81,7 +81,7 @@ const ChannelActions = ({
       </InlineButton>
     )}
     <InlineButton
-      className="text-ink-tertiary hidden w-4 group-hover/row:flex"
+      className="text-ink-tertiary hidden group-hover/row:flex"
       onClick={onToggleCollapse}
       title={collapsed ? "クエリを表示" : "クエリを隠す"}
     >
@@ -94,7 +94,8 @@ const ChannelActions = ({
 
 /**
  * チャンネル行。選択中は浮き上がる白いピルで示し、折り畳み時のみ右端に
- * クエリ行と同じ「赤丸（失敗あり）＋控えめな件数」を揃えて表示する
+ * クエリ行と同じ「赤丸（失敗あり）＋控えめな件数」を揃えて表示する。
+ * 行の高さは固定する。中身の高さで決めると、シンボルごとに行の高さが変わり、ホバーで操作のボタンが出たときに行が伸びて下の行がずれる
  */
 export const ChannelRow = ({
   channel,
@@ -114,7 +115,7 @@ export const ChannelRow = ({
   return (
     <div
       className={cx(
-        "group/row rounded-row relative flex items-center gap-2 px-2.5 py-[7px] transition-colors duration-150",
+        "group/row rounded-row relative flex h-[30px] items-center gap-2 px-2.5 transition-colors duration-150",
         selected
           ? "bg-selected text-ink shadow-pill"
           : "text-ink-secondary hover:bg-hover"
