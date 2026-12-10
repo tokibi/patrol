@@ -116,7 +116,7 @@ const QueryRows = ({
   const draggedId = reorder?.kind === "query" ? reorder.draggedId : null;
   const highlighted = group.selected && !settingsSelected;
   return (
-    <div className="border-border relative mt-1 ml-[17px] flex flex-col gap-0.5 border-l pl-3">
+    <div className="border-border relative mt-1 ml-[17px] flex flex-col gap-0.5 border-l pl-1.5">
       {group.queries.map((query) => {
         const edge = dropEdge(reorder, "query", query.id);
         return (
