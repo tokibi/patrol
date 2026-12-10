@@ -17,6 +17,7 @@ mod notification;
 mod panel;
 mod polling_loop;
 mod random_ids;
+mod revision;
 mod settings_dialog;
 mod shortcut;
 #[cfg(target_os = "macos")]
@@ -95,10 +96,11 @@ fn main() {
             .with_local_offset(local_offset());
             let startup_effects = core.startup_effects();
             app.manage(CoreState(Mutex::new(core)));
+            app.manage(revision::Revisions::default());
             app.manage(panel::PanelState::default());
             app.manage(polling_loop::Refresher::default());
 
-            let presenter = notification::NotificationPresenter::start(app.handle());
+            let presenter = notification::NotificationPresenter::start();
             app.manage(presenter.clone());
 
             // tray::build がコアの状態を読むため、CoreState を管理した後に呼ぶ
@@ -106,15 +108,14 @@ fn main() {
             #[cfg(target_os = "macos")]
             panel::convert_to_nspanel(app.handle())?;
             // 最初の表示から保存済みのペイン幅で開くため、公開より前にウィンドウの幅を合わせる
-            let panel_width = app
-                .state::<CoreState>()
-                .0
-                .lock()
-                .unwrap()
-                .view()
-                .layout
-                .panel_width;
-            panel::fit_to_width(app.handle(), panel_width);
+            let initial = app
+                .state::<revision::Revisions>()
+                .snapshot(&app.state::<CoreState>().0);
+            panel::fit_to_width(
+                app.handle(),
+                initial.revision,
+                initial.view.layout.panel_width,
+            );
 
             // 保存済みの値ではなく、OSのログイン項目の実際の状態を設定に出す
             ipc::sync_launch_at_login(app.handle());

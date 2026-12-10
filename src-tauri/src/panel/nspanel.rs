@@ -27,6 +27,9 @@ pub fn convert(app: &AppHandle) -> tauri::Result<()> {
     let window = app.get_webview_window(PANEL).expect("panel window");
     let panel = window.to_panel::<PatrolPanel>()?;
     panel.set_level(PanelLevel::Floating.value());
+    // NSPanelは既定でアプリが非アクティブになると自動で隠れ、`panel::hide` を通らない。
+    // 表示中かどうかは `PanelState::visible` が持つため、隠れる経路を `panel::hide` だけにする
+    panel.set_hides_on_deactivate(false);
     panel.set_collection_behavior(
         CollectionBehavior::new()
             .can_join_all_spaces()
@@ -46,22 +49,19 @@ pub fn convert(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-pub fn is_visible(app: &AppHandle) -> bool {
-    app.get_webview_panel(PANEL)
-        .map(|p| p.is_visible())
-        .unwrap_or(false)
-}
-
-pub fn show(app: &AppHandle) {
-    if let Ok(p) = app.get_webview_panel(PANEL) {
-        // `show_and_make_key` は使わない。あれは先に contentView を first responder にしようとするが、
-        // contentView は WebView の親(WryWebViewParent)で first responder になれないため、first responder が
-        // いったんウィンドウに移る。キーにしたときに AppKit がキービューを選び直し、WebKit はそれを
-        // キーボードでの移動とみなして最初のボタン(同期)にフォーカスを入れるので、開くたびにフォーカスリングが出た。
-        // WebView はウィンドウを作ったときから first responder なので、前面に出してキーにするだけでよい
-        p.order_front_regardless();
-        p.make_key_window();
-    }
+/// パネルを表示してキーにする。パネルがなければ何もせず偽を返す
+pub fn show(app: &AppHandle) -> bool {
+    let Ok(p) = app.get_webview_panel(PANEL) else {
+        return false;
+    };
+    // `show_and_make_key` は使わない。あれは先に contentView を first responder にしようとするが、
+    // contentView は WebView の親(WryWebViewParent)で first responder になれないため、first responder が
+    // いったんウィンドウに移る。キーにしたときに AppKit がキービューを選び直し、WebKit はそれを
+    // キーボードでの移動とみなして最初のボタン(同期)にフォーカスを入れるので、開くたびにフォーカスリングが出た。
+    // WebView はウィンドウを作ったときから first responder なので、前面に出してキーにするだけでよい
+    p.order_front_regardless();
+    p.make_key_window();
+    true
 }
 
 pub fn hide(app: &AppHandle) {

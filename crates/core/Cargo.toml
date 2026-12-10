@@ -25,6 +25,8 @@ async-trait = "0.1"
 unicode-segmentation = "1"
 # ホスト別の取得を並列に待つ(join_all)。非同期ランタイム(tokio)にはコアが依存しない
 futures = { version = "0.3", default-features = false, features = ["alloc"] }
+# checkの表示名の順序と同一性はSwiftのStringと同じNFC(正準等価)で扱う
+unicode-normalization = "0.1"
 
 [dev-dependencies]
 proptest = "1"
