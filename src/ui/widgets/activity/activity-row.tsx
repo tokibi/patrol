@@ -30,11 +30,11 @@ export const ActivityRow = ({ row, onArchive }: ActivityRowProps) => {
     <div className="group/row relative -mx-1.5 flex items-start gap-2.5 px-1.5 py-1.5">
       {/*
         タイムラインの縦線(1px)は親の一覧の左から10pxが中心で、この行は一覧より6px左から始まる。
-        3pxの線を同じ中心に重ね、一覧の線と同じく最初のノードの中心から最後の行の14px上までに収める
+        3pxの線を同じ中心に重ね、長さは右の中身(上下の余白6pxを除いた部分)に揃える。上の端はノードに隠れる
       */}
       <span
         aria-hidden="true"
-        className="group-hover/row:bg-ink-tertiary pointer-events-none absolute top-3.5 bottom-3.5 left-[14.5px] w-[3px] rounded-full transition-colors duration-150"
+        className="group-hover/row:bg-ink-tertiary pointer-events-none absolute top-1.5 bottom-1.5 left-[14.5px] w-[3px] rounded-full transition-colors duration-150"
       />
       {/* タイムライン上のアイコンノード。20pxのノードの中心を、1行目(行の高さ16px)の中心に合わせる */}
       <span

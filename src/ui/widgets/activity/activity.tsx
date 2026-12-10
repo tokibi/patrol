@@ -118,7 +118,8 @@ export const Activity = ({
                 <span className="bg-separator h-px min-w-0 flex-1" />
               </div>
               <div className="relative flex flex-col gap-1">
-                <span className="bg-separator pointer-events-none absolute top-3.5 bottom-3.5 left-[9.5px] w-px" />
+                {/* 最初のノードの中心から、最後の行の中身の下端まで(ホバーで太くなる線と同じ終わり) */}
+                <span className="bg-separator pointer-events-none absolute top-3.5 bottom-1.5 left-[9.5px] w-px" />
                 {group.entries.map((row) => (
                   <ActivityRow
                     key={row.id}
