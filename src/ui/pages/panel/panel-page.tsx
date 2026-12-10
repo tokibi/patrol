@@ -72,8 +72,16 @@ export const Panel = ({ view }: { view: ViewState }) => {
         view={sidebar}
         width={layout.sidebarWidth}
       />
-      {/* サイドバーと右領域の間のchrome帯がリサイズハンドル */}
-      <PaneResizeHandle className="w-2 shrink-0" {...paneDrag("sidebarFeed")} />
+      {/*
+        サイドバーと右領域の間の8pxのchrome帯に、両側へ6pxずつはみ出す見えないハンドルを重ねる。
+        8pxだけでは狭かった。6pxは、サイドバーの行(端から12px)とカードの中身(端から12px以上)にかからない幅
+      */}
+      <div className="relative w-2 shrink-0">
+        <PaneResizeHandle
+          className="absolute -inset-x-1.5 inset-y-0 z-[3]"
+          {...paneDrag("sidebarFeed")}
+        />
+      </div>
       <div className="mr-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col gap-2">
         {/* 認証エラーなどは、メイン画面でも設定画面でも右領域の上に出す */}
         <StatusBanner
