@@ -28,41 +28,48 @@ The panel is one page. It renders `ViewState` and sends `Action` through `dispat
 
 ```
 app/app.tsx
-  pages/panel/panel-page.tsx      Panel: the layout (pane widths come from layout.panelWidth), the dispatch of every callback.
+  pages/panel/panel-page.tsx      Panel: the full-height sidebar, and on its right the status banner above one card (the channel
+  |                               header with the feed and the activity, or the settings pane). Pane widths come from
+  |                               layout.panelWidth; every callback becomes a dispatch.
   |                               dialog-host.tsx picks the dialog the core opened and keeps its last content for the 150 ms closing motion.
-  +- widgets/sidebar/             Sidebar: nav rows, the status card (the banner for authError / rateLimited / networkError),
-  |                               channel and query rows. use-reorder.ts reads pointer positions, reorder.ts and drop-target.ts
-  |                               turn them into the semantic drop targets (unit tested)
-  +- widgets/feed/                Feed: header, query groups, pull request and issue rows, check summary and list, reviewers,
-  |                               labels. Scrolls to the core's jump target, then reports it handled
-  +- widgets/activity/            Activity: tabs, archive, day groups and event rows
+  +- widgets/sidebar/             Sidebar: the title row (app name, sync, add channel, settings), channel and query rows with the
+  |                               failure dot and count (CountBadge). use-reorder.ts reads pointer positions, reorder.ts and
+  |                               drop-target.ts turn them into the semantic drop targets (unit tested)
+  +- widgets/status-banner/       StatusBanner: the banner for authError / rateLimited / networkError, shown on both screens
+  +- widgets/channel-header/      ChannelHeader: the selected channel, its settings button, and the activity toggle with the
+  |                               unread count (feed.header.unreadActivityCount, sent even while the activity is hidden)
+  +- widgets/feed/                Feed: query group cards (host issue in the header, a search error strip with 修正), pull request
+  |                               and issue rows (ItemMetaLine), check summary and list, reviewers, labels. Scrolls to the
+  |                               core's jump target, then reports it handled
+  +- widgets/activity/            Activity: tabs, archive, day groups and event rows on a timeline
   +- widgets/pane-resize/         PaneResizeHandle: pointer capture, screenX delta, one report per frame
-  +- widgets/query-editor/        QueryEditor: the query dialog (form or raw search string, mode link, hint, composed-string chip)
+  +- widgets/query-editor/        QueryEditor: the query dialog (form or raw search string, mode switch, hint, preview with copy)
   +- widgets/channel-editor/      ChannelEditor: name, SymbolPalette (the core's 32 symbols), toggles, the three delete footers
   +- widgets/alerts/              ImportConfirm and Notice (Swift's NSAlert, drawn in the panel)
-  +- widgets/settings/            SettingsPane: switch, ShortcutRecorder, HostRows, AddHostRow, file buttons
-  shared/ui/                      Primitives and the rendering rules measured from the former Swift app (below)
+  +- widgets/settings/            SettingsPane: switch, ShortcutRecorder (one keycap per element of shortcut.keys), HostRows,
+  |                               AddHostRow, file buttons
+  shared/ui/                      Primitives (SmallButton, PushButton, DialogFrame, ...) and the rendering rules (below)
   shared/core/                    useViewState, dispatch, openUrl (the only importer of @tauri-apps/api), generated/ types
 ```
 
 Widgets take props only, so they do not import `dispatch`; the page maps their callbacks to actions. The exception is the dialog and settings widgets: nearly every control is one `Action`, so they take `onAction: (action: Action) => void` and build the `Action` themselves; the page passes `dispatch`. A widget that must be clickable as a whole puts an `absolute inset-0` button behind its content and lifts the real links and buttons above it with `relative` (a button cannot contain a button or a link). `SymbolIcon` is `pointer-events-none` so the icons never swallow that click.
 
-### Rendering rules ported from the spike
+### Rendering rules
 
-The spike was a throwaway Tauri prototype that measured the Swift panel. The rules it found are kept here and in the code that applies them.
+The spike was a throwaway Tauri prototype that measured the Swift panel. The text and layout rules it found are kept here and in the code that applies them. The UI redesign (PR #2) replaced the measured colours, type scale and dialog chrome with its own values; those rows describe the current values.
 
 | Rule | Where |
 | --- | --- |
-| Colors are NSColor values measured in light and dark, as CSS variables (`--ink`, `--panel`, `--chrome`, ...) | `shared/ui/theme.css` |
-| Line heights 12 to 15, 13 to 16, 14 to 17 | the `text-meta` / `text-body` / `text-title` roles |
+| Colors are CSS variables with a light and a dark value (`--ink`, `--chrome`, `--panel`, ...). The chrome (outer frame, sidebar) and the panel (the right-hand card) are two tones. Notice strips and timeline nodes use opaque colours, so the grey behind them does not tint them | `shared/ui/theme.css` |
+| Type roles, size / line height in px: heading 16/20, title 13.5/19, body 13/17, meta 12/16, micro 11/15, caption 10.5/14. Headings share `tracking-heading`; pane title rows share `h-header` (54 px) | `shared/ui/theme.css` |
 | Native scrollbars hidden; an overlay thumb is drawn | `scroll-area.tsx` |
 | Two-line titles break like Core Text (`pushOut`), by measuring in the DOM | `typography.ts`, `title-link.tsx` |
 | Check names truncate in the middle, measured in the DOM | `typography.ts`, `middle-truncated.tsx` |
 | Text widths snap to device pixels (`data-snap`, applied by `useSnappedText`) | `typography.ts`, `use-typography.ts` |
-| `text-spacing-trim: normal; text-autospace: no-autospace` on the body, `text-autospace: normal` only on two-line titles; no focus ring | `app/app.css`, `title-link.tsx` |
+| `text-spacing-trim: normal; text-autospace: no-autospace` on the body, `text-autospace: normal` only on two-line titles; the focus ring shows only for keyboard focus (`:focus-visible`) | `app/app.css`, `title-link.tsx` |
 | Relative times use Apple's formatting, recomputed on a 15 s timer (the core carries no clock for the UI) | `format.ts` (`relativeTime`, fitted to 570 Apple samples in `relative-time.samples.tsv`), `use-now.ts` |
-| The grouped Form and the AppKit controls it draws (pop-up button, switch, bordered button, borderless text field, NSMenu) use metrics measured in light and dark. Structural selectors (row separators, the 38/37 px row heights) live in `native-form.css`; fonts and radii stay roles in the TSX. **That file is outside Tailwind's layers, so its rules beat utility classes on the same element**: put a property in the CSS file or in the class, not both | `shared/ui/native-form.css`, `form.tsx`, `popup-button.tsx`, `switch.tsx`, `text-field.tsx`, `push-button.tsx` |
-| Dialog chrome: dimmed backdrop, 40 px title row with close, 1 px rule, `<dialog open>` of a fixed content height; Esc closes, Return presses the `data-default` button, a 150 ms scale/fade. The pop-up menu is HTML, in a portal with `position: fixed`; the selected item opens over the button's value, and a press outside only closes it (the click is swallowed) | `dialog-frame.tsx`, `popup-button.tsx` |
+| The grouped Form and the controls it draws (pop-up button, switch, bordered button, text field, menu). Structural selectors (row separators, control heights, the switch's pseudo-elements, the dialog motion) live in `native-form.css`; fonts and radii stay roles in the TSX. **That file is outside Tailwind's layers, so its rules beat utility classes on the same element**: put a property in the CSS file or in the class, not both | `shared/ui/native-form.css`, `form.tsx`, `popup-button.tsx`, `switch.tsx`, `text-field.tsx`, `push-button.tsx` |
+| Dialog chrome: dimmed backdrop, 48 px title row with an icon and close, 1 px rule. The dialog is at most the panel's height: the content takes the rest of it, the editor body scrolls and the footer stays visible (`dialogs.spec.ts` checks every dialog state at the 600 px panel). Esc closes, Return presses the `data-default` button (also in the raw search field, whose value is one line), a 150 ms scale/fade. The pop-up menu is HTML, in a portal with `position: fixed`; the selected item opens over the button's value, and a press outside only closes it (the click is swallowed) | `dialog-frame.tsx`, `popup-button.tsx` |
 | Esc closes the topmost layer: `useEscape(handler, ESCAPE_LAYER.x)`; dialog above the add-host field above the settings pane. Layers are explicit because effects of a child run before its parent's | `use-escape.ts` |
 | Two-step delete (4 s) is UI state; only the confirmed `deleteQuery` / `deleteChannel` goes to the core | `destructive-button.tsx` |
 | A text field keeps its own draft and sends an `Action` per change. The core's value is copied in only while the field is not focused, because the reply is asynchronous | `text-field.tsx` |
@@ -77,7 +84,7 @@ The spike was a throwaway Tauri prototype that measured the Swift panel. The rul
 - **States come from the real core.** `e2e/core-state.ts` runs the `e2e_view_state` example (a fixture plus a list of `Action`s) and the test injects the JSON. The UI has no state-building code of its own. The example is built once per process and a private copy of its binary is run directly (a state costs milliseconds, not a `cargo run`; the copy is checked to start, because macOS kills a binary that another process's `cargo build` relinks at that moment).
 - **Time is fixed** with `page.clock`, the time zone is `Asia/Tokyo`, and the color scheme is set per test with `emulateMedia`.
 - **SF Symbols** are rendered locally by `e2e/scripts/render-symbol.swift` and served by `e2e/symbols.ts` at `/__symbols/`, cached in the git-ignored `e2e/.cache/` (the licence forbids committing them). macOS only.
-- `e2e/dialog-states.ts` lists every dialog and settings state (query form, raw, hint, one host; channel normal, new, delete stages; import confirm, notices; settings with shortcut, recording, add host) as fixture + `Action`s (+ a `patch` of fixture keys). `dialogs.spec.ts` and `settings.spec.ts` render each in light and dark and drive the controls, asserting the dispatched actions. The demo fixture is a legacy-format store, so the core seeds a muted channel; the "delete blocked" state patches `channels.v1.mutedSeeded`.
+- `e2e/dialog-states.ts` lists every dialog and settings state (query form, raw, hint, one host; channel normal, new, delete stages; import confirm, notices; settings with shortcut, recording, add host) as fixture + `Action`s (+ a `patch` of fixture keys). `dialogs.spec.ts` and `settings.spec.ts` render each in light and dark and drive the controls, asserting the dispatched actions. `dialogs.spec.ts` also checks that each dialog and its default button fit inside the 600 px panel. The demo fixture is a legacy-format store, so the core seeds a muted channel; the "delete blocked" state patches `channels.v1.mutedSeeded`.
 - Assertions are on observable behavior: what the panel shows and which actions it sends.
 - `e2e/storybook.spec.ts` is the smoke test of Storybook, see below. `playwright.config.ts` starts both dev servers (port 1421 for the app, 6007 for Storybook).
 - Install the browser once with `pnpm exec playwright install webkit`.
@@ -127,7 +134,7 @@ The modules were ported one by one from the Swift `Core/Sources/Core/` files, wh
 | `sidebar_tree` | `SidebarView`, `SidebarReorderHandle` | `channel_groups` (display grouping with the trailing unaffiliated group), `moved_queries` and `moved_channels` (the drag rules; the UI sends semantic drop targets, never coordinates) |
 | `dialog` | `QueryEditorView`, `ChannelEditor*`, `SymbolPalettePicker` | `Dialog` (a union: query editor, channel editor, import confirmation, notice), `QueryEditorSession` (QueryForm canonicalisation, comma-label splitting, the mode-switch hint) and `SYMBOL_PALETTE` |
 | `shell_settings` | `SettingsView`, `KeyboardShortcuts` | `ShellSettings`: launch at login and the global shortcut, which the core persists and the shell applies |
-| `shortcut_keys` | `KeyboardShortcuts`' recorder | The one key table: Carbon key code and `KeyboardEvent.code`. `record(code, modifiers)` decides what a pressed key means (Esc cancels the recording, Backspace/Delete clears the value and the recording goes on, command/option/control required except F1 to F20, shift alone is not enough, unknown keys rejected; it follows `RecorderCocoa.swift` of KeyboardShortcuts, and leaves out its AppKit-only checks: conflicts with the app menu and the system shortcuts, and the sandboxed macOS 15.0/15.1 restriction), `label` gives the display text (⌃⌥⇧⌘ order, e.g. ⌥⌘P). The shell parses `code_for_carbon` as the plugin's `Code` |
+| `shortcut_keys` | `KeyboardShortcuts`' recorder | The one key table: Carbon key code and `KeyboardEvent.code`. `record(code, modifiers)` decides what a pressed key means (Esc cancels the recording, Backspace/Delete clears the value and the recording goes on, command/option/control required except F1 to F20, shift alone is not enough, unknown keys rejected; it follows `RecorderCocoa.swift` of KeyboardShortcuts, and leaves out its AppKit-only checks: conflicts with the app menu and the system shortcuts, and the sandboxed macOS 15.0/15.1 restriction), `keys` gives the keycaps to display, one element each (the modifiers in ⌃⌥⇧⌘ order, then the key, e.g. `["⌥", "⌘", "P"]`). The shell parses `code_for_carbon` as the plugin's `Code` |
 | `view_state` | `PanelView`, `SidebarView`, `FeedView`, `ActivityView`, `ItemRows`, `CheckViews`, `SettingsView` | `ViewState` and its tree, one file per area (`sidebar`, `feed`, `activity`, `settings`, `dialog`). Built by `Core::view` from a `ViewContext` |
 | `collections` | (Swift `Dictionary(uniquingKeysWith:)`) | `first_by_key` |
 | `swift_import` | (Swift `UserDefaults`) | `PlistValue`, `convert(key, value)`, the `PreferencesSource` trait and `import_on_first_launch`: the first-launch import of the Swift app's data (see "Importing the Swift app's data") |
@@ -236,7 +243,7 @@ Debug builds read more environment variables (see `debug.rs`): `PATROL_REFRESH_O
 ## Settings effects
 
 - **Launch at login.** `ipc::sync_launch_at_login` reads the real status and sends `Action::SyncLaunchAtLogin` to the core. It runs in `setup` and in `ipc::apply` before `OpenSettings` / `ToggleSettings`, so the settings show what the OS says, not the saved value (a login item is per bundle, so the value imported from the Swift app is usually wrong). If `register` / `unregister` fails, `set_launch_at_login` logs the error and syncs the same way, which turns the toggle back. The core has no notice kind for this, as in Swift (which only prints).
-- **Shortcut.** The core stores `{carbonKeyCode, carbonModifiers}` and shows `settings.shortcut.label`. The key table is `patrol_core::shortcut_keys` (Carbon key code and `KeyboardEvent.code`; modifier bits cmd 256, shift 512, option 2048, control 4096). `shortcut::convert` maps a stored value to the plugin's `(Modifiers, Code)`: a key code that is not in the table, or a modifier bit that is not one of the four, is not registered and is logged (dropping a bit would register a different combination). `register` calls `unregister_all` first, then registers the new one. There is no hard-coded shortcut: Swift's `togglePopover` has no default, so a shortcut exists only after the core says `RegisterShortcut(Some(..))` (saved value at launch, or a recording). A registration the OS refuses (another app owns it) is only logged.
+- **Shortcut.** The core stores `{carbonKeyCode, carbonModifiers}` and shows `settings.shortcut.keys`. The key table is `patrol_core::shortcut_keys` (Carbon key code and `KeyboardEvent.code`; modifier bits cmd 256, shift 512, option 2048, control 4096). `shortcut::convert` maps a stored value to the plugin's `(Modifiers, Code)`: a key code that is not in the table, or a modifier bit that is not one of the four, is not registered and is logged (dropping a bit would register a different combination). `register` calls `unregister_all` first, then registers the new one. There is no hard-coded shortcut: Swift's `togglePopover` has no default, so a shortcut exists only after the core says `RegisterShortcut(Some(..))` (saved value at launch, or a recording). A registration the OS refuses (another app owns it) is only logged.
 - **Recording.** The settings recorder is a button that sends `StartRecordingShortcut` on focus, `RecordShortcutKey { code, modifiers }` for each key while `recordingShortcut` is true, and `StopRecordingShortcut` on blur. The core decides the result (see `shortcut_keys::record`) and ends the recording (Esc or a new shortcut; Delete only clears the value), and the UI blurs the field. `Core::dispatch` sends `RegisterShortcut(None)` when a recording starts (otherwise the key pressed to record the current shortcut would toggle the panel) and `RegisterShortcut(saved)` when it ends, including when the settings screen is left. The clear button sends `SetShortcut { shortcut: null }`. An unmodified Tab is not sent, so it moves the focus out. Keys the app's menu claims (for example command-W) may never reach the webview; this was not checked in the real app.
 - **Settings file dialogs.** Both run on the main thread, on a short-lived thread plus `run_on_main_thread`, so they never run inside the IPC command that asked. The result goes back through `ipc::apply`: `SettingsFileRead { text }` or `SettingsFileFailed { Read | Write, message }`. Closing the panel without choosing sends nothing.
 - **Keeping the panel open.** A modal takes the key window, which would hide the panel through `panel::on_blur`. `panel::run_modal` raises `PanelState::modal_depth` and activates the app (`activateIgnoringOtherApps`, which the OS may refuse), and `on_blur` ignores the loss while it is above 0. When the depth returns to 0 and the panel is open, the panel gets the key back. This is Swift's `runModalKeepingPanel`. Use `run_modal` for any new modal.
@@ -302,7 +309,7 @@ To add a key, add it to `IMPORT_KEYS` with the kind that matches the Swift type 
 - Model state so that invalid combinations cannot be represented. Do not stack independent booleans.
 - In the UI, import only downward: `app` → `pages` → `widgets` → `shared`. Pages do not import other pages, and widgets do not import other widgets; the layer above composes them. `pnpm fallow` enforces this.
 - `@tauri-apps/*` may be imported only under `src/ui/shared/core/`. `pnpm check` (oxlint `no-restricted-imports`) rejects it elsewhere.
-- Specify font size, corner radius and shadow by role, never by value: `text-title` / `text-body` / `text-meta`, `rounded-nested` / `rounded-control` / `rounded-row` / `rounded-surface` / `rounded-panel` / `rounded-full` / `rounded-none`, and `shadow-surface` / `shadow-overlay`. The roles are defined in `src/ui/shared/ui/theme.css`; `pnpm check` rejects raw values (`lint/design-token-plugin.ts`).
+- Specify font size, corner radius and shadow by role, never by value: the `--text-*`, `--radius-*` and `--shadow-*` tokens in `src/ui/shared/ui/theme.css` (for example `text-body`, `rounded-control`, `shadow-card`), plus `rounded-full` / `rounded-none`. The list is not repeated here, so it cannot go stale; `pnpm check` rejects raw values (`lint/design-token-plugin.ts`).
 - A new UI component comes with its story (see "Storybook"), and a state the story needs comes from the core (`e2e/story-states.ts`), not from a hand-written `ViewState`.
 - Use `pnpm tauri` only through the scripts below. Never write to the UserDefaults domain `com.tokibi.Patrol`: it belongs to the Swift app that may still be installed. Only the import reads it, read-only.
 
