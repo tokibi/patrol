@@ -178,9 +178,9 @@ export const Sidebar = ({
 
   return (
     <aside className="flex min-h-0 shrink-0 flex-col" style={{ width }}>
-      <div className="flex h-[54px] shrink-0 items-center justify-between gap-2 pr-3 pl-4">
+      <div className="h-header flex shrink-0 items-center justify-between gap-2 pr-3 pl-4">
         <span
-          className="text-title text-ink font-semibold tracking-[-0.02em] whitespace-nowrap"
+          className="text-title text-ink tracking-heading font-semibold whitespace-nowrap"
           data-snap
         >
           Patrol

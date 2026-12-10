@@ -22,13 +22,13 @@ export const ChannelHeader = ({
   onEditChannel,
   onToggleActivity,
 }: ChannelHeaderProps) => (
-  <header className="border-border flex h-[54px] shrink-0 items-center justify-between gap-3 border-b px-4">
+  <header className="border-border h-header flex shrink-0 items-center justify-between gap-3 border-b px-4">
     <div className="flex min-w-0 items-center gap-2.5">
       <span className="bg-chip text-ink rounded-button flex size-7 shrink-0 items-center justify-center">
         <SymbolIcon name={channel?.symbol ?? "tray.full"} size={14} />
       </span>
       <span
-        className="text-heading text-ink min-w-0 truncate font-bold tracking-[-0.02em]"
+        className="text-heading text-ink tracking-heading min-w-0 truncate font-bold"
         data-snap
       >
         {channel?.name ?? "—"}

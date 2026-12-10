@@ -243,6 +243,16 @@
   --text-caption--line-height: 14px;
 }
 
+/* 見出しの字間(チャンネル名、設定、アプリ名)。見出しのサイズの役割が違っても同じ字間にする */
+@theme {
+  --tracking-heading: -0.02em;
+}
+
+/* 各ペインの見出しの行の高さ。サイドバー、フィード、設定の見出しの下端をそろえる */
+@theme {
+  --spacing-header: 54px;
+}
+
 /* 角丸の役割。角を丸めない場合は rounded-none、正円やカプセルは rounded-full を使う */
 @theme static {
   /* 行内の小さなタグ・キートップ */

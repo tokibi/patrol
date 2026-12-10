@@ -31,7 +31,7 @@ export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* ヘッダー（チャンネル見出しと同じ高さ・太さ） */}
-      <header className="border-border flex h-[54px] shrink-0 items-center justify-between gap-3 border-b px-4">
+      <header className="border-border h-header flex shrink-0 items-center justify-between gap-3 border-b px-4">
         <div className="flex items-center gap-2">
           <button
             aria-label="監視画面に戻る"
@@ -47,7 +47,7 @@ export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
           <span className="bg-chip text-ink rounded-control flex size-[26px] items-center justify-center">
             <SymbolIcon name="gearshape" size={13} />
           </span>
-          <span className="text-heading text-ink font-bold tracking-[-0.02em]">
+          <span className="text-heading text-ink tracking-heading font-bold">
             設定
           </span>
         </div>
