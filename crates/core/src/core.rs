@@ -54,8 +54,6 @@ pub struct TickInput {
 pub struct MenuBarState {
     /// 表示がONのチャンネルを並び順に並べたもの
     pub segments: Vec<MenuBarSegment>,
-    /// 警告アイコンを先頭に出すか(セグメントの有無とは独立)
-    pub has_ci_failure: bool,
 }
 
 /// メニューバーの1セグメント(アイコン+件数)。件数は0でも表示する
@@ -239,7 +237,6 @@ impl Core {
                     count: badge.count,
                 })
                 .collect(),
-            has_ci_failure: self.state.has_ci_failure(),
         }
     }
 

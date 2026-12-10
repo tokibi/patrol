@@ -3,7 +3,6 @@ use proptest::prelude::*;
 use super::*;
 use crate::ids::TimelineEventId;
 use crate::kv_store::MemoryStore;
-use crate::models::{CiState, ReviewDecision};
 use crate::test_data::{self, at};
 use crate::test_support as td;
 
@@ -86,7 +85,6 @@ fn initial_state_is_setting_up_with_zero_counts() {
     assert_eq!(state.status, AppStatus::SettingUp);
     assert_eq!(state.snapshot, None);
     assert_eq!(state.badge_segments(), vec![]);
-    assert!(!state.has_ci_failure());
 }
 
 #[test]
@@ -487,67 +485,6 @@ fn timeline_entries_do_not_merge_different_comments() {
     state.timeline_events = vec![by_alice, by_bob, other_excerpt];
 
     assert_eq!(state.timeline_entries(Some(visible().id), None).len(), 3);
-}
-
-#[test]
-fn has_ci_failure_looks_only_at_ci_notifying_channels() {
-    let mut state = new_state();
-    state.channels = vec![visible(), hidden(), ChannelConfig::muted_channel()];
-    state.configs = vec![sec_a(), sec_c(), muted_query()];
-    let failing = |id: &str| {
-        WorkItem::PullRequest(Box::new(td::pr_with(
-            id,
-            CiState::Failure,
-            ReviewDecision::None,
-        )))
-    };
-
-    state.snapshot = Some(td::snapshot(vec![td::query_snapshot(
-        sec_c().id,
-        vec![failing("C")],
-    )]));
-    assert!(
-        !state.has_ci_failure(),
-        "CI通知OFFのチャンネルの失敗は警告しない"
-    );
-
-    state.snapshot = Some(td::snapshot(vec![td::query_snapshot(
-        muted_query().id,
-        vec![failing("D")],
-    )]));
-    assert!(
-        !state.has_ci_failure(),
-        "通知なしチャンネル(CI通知OFF)所属クエリの失敗は警告しない"
-    );
-
-    state.snapshot = Some(td::snapshot(vec![td::query_snapshot(
-        sec_a().id,
-        vec![failing("A")],
-    )]));
-    assert!(
-        state.has_ci_failure(),
-        "CI通知ONのチャンネルに所属するクエリの失敗で警告する"
-    );
-}
-
-#[test]
-fn has_ci_failure_ignores_issues_and_passing_pull_requests() {
-    let mut state = new_state();
-    state.channels = vec![visible()];
-    state.configs = vec![sec_a()];
-    state.snapshot = Some(td::snapshot(vec![td::query_snapshot(
-        sec_a().id,
-        vec![
-            td::issue_item("I"),
-            WorkItem::PullRequest(Box::new(td::pr_with(
-                "P",
-                CiState::Success,
-                ReviewDecision::None,
-            ))),
-        ],
-    )]));
-
-    assert!(!state.has_ci_failure());
 }
 
 // MARK: - 保存形式

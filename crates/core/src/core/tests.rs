@@ -9,7 +9,6 @@ use crate::channels::ChannelConfig;
 use crate::github::transport::test_double::{response, StubTransport};
 use crate::ids::{QueryId, SequentialIdGenerator};
 use crate::kv_store::MemoryStore;
-use crate::models::{CiState, QuerySnapshot, ReviewDecision, WorkItem};
 use crate::polling::Event;
 use crate::test_data::{self, at};
 use crate::test_support as td;
@@ -659,14 +658,6 @@ fn exported_settings_import_into_another_core() {
 
 // MARK: - メニューバー
 
-fn ci_failing_item(id: &str) -> WorkItem {
-    WorkItem::PullRequest(Box::new(td::pr_with(
-        id,
-        CiState::Failure,
-        ReviewDecision::None,
-    )))
-}
-
 fn menu_bar_fixture(channels: &[ChannelConfig], queries: &[QueryConfig]) -> Fixture {
     let store = Arc::new(MemoryStore::new());
     seed(&store, channels, queries, &[GitHubHost::dot_com()]);
@@ -689,7 +680,6 @@ fn menu_bar_is_empty_before_the_first_snapshot() {
         fixture.core.menu_bar(),
         MenuBarState {
             segments: Vec::new(),
-            has_ci_failure: false
         }
     );
 }
@@ -741,61 +731,6 @@ fn menu_bar_lists_the_visible_channels_in_channel_order_with_unique_counts() {
         ],
         "件数は0でも出し、同一アイテムは1件に数える"
     );
-}
-
-#[test]
-fn menu_bar_flags_a_ci_failure_only_in_channels_that_notify_on_ci_changes() {
-    let watching = ChannelConfig {
-        notify_on_ci_change: true,
-        ..td::channel(0x0A, "見張る")
-    };
-    let ignoring = ChannelConfig {
-        notify_on_ci_change: false,
-        ..td::channel(0x0B, "見張らない")
-    };
-    let q_watching = td::query_with(0x41, "w", watching.id);
-    let q_ignoring = td::query_with(0x42, "i", ignoring.id);
-    let queries = [q_watching.clone(), q_ignoring.clone()];
-    let failing = |query: &QueryConfig| {
-        td::snapshot(vec![QuerySnapshot {
-            items: vec![ci_failing_item("PR_F")],
-            ..td::query_snapshot(query.id, Vec::new())
-        }])
-    };
-
-    let mut fixture = menu_bar_fixture(&[watching.clone(), ignoring.clone()], &queries);
-    fixture
-        .core
-        .finish_tick(TickOutcome::Updated(failing(&q_ignoring), Vec::new()));
-    assert!(!fixture.core.menu_bar().has_ci_failure);
-
-    fixture
-        .core
-        .finish_tick(TickOutcome::Updated(failing(&q_watching), Vec::new()));
-    assert!(fixture.core.menu_bar().has_ci_failure);
-}
-
-#[test]
-fn menu_bar_ci_failure_does_not_depend_on_having_segments() {
-    let hidden = ChannelConfig {
-        shows_in_menu_bar: false,
-        notify_on_ci_change: true,
-        ..td::channel(0x0A, "A")
-    };
-    let query = td::query_with(0x51, "q", hidden.id);
-    let mut fixture = menu_bar_fixture(&[hidden], std::slice::from_ref(&query));
-
-    fixture.core.finish_tick(TickOutcome::Updated(
-        td::snapshot(vec![td::query_snapshot(
-            query.id,
-            vec![ci_failing_item("PR_F")],
-        )]),
-        Vec::new(),
-    ));
-
-    let menu_bar = fixture.core.menu_bar();
-    assert!(menu_bar.segments.is_empty());
-    assert!(menu_bar.has_ci_failure);
 }
 
 #[test]

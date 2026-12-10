@@ -1,6 +1,6 @@
 //! メニューバーのチャンネル別表示(Swift版の `MenuBarLabel.swift` と `AppController.statusItemClicked`)。
-//! バッジ対象チャンネルをアイコン+件数で、CI失敗がある場合は警告アイコンを先頭に並べ、
-//! NSStatusItemのボタン画像(テンプレート画像)として1枚に描く。
+//! バッジ対象チャンネルをアイコン+件数で並べ、NSStatusItemのボタン画像(テンプレート画像)として1枚に描く。
+//! Swift版が先頭に出していたCI失敗の警告アイコンは出さない(失敗は各PRの行で分かる)。
 //! 画像と一緒に各チャンネルセグメントのX範囲を返す。ボタンは1個で画像も1枚のため、
 //! 「どのチャンネルのセグメントをクリックしたか」はこの範囲へのヒットテストで解決する。
 //!
@@ -12,12 +12,11 @@
 use std::ops::Range;
 
 use patrol_core::ids::ChannelId;
-use patrol_core::MenuBarState;
 
 #[cfg(target_os = "macos")]
 pub mod appkit;
 
-/// パート(警告アイコンとチャンネルセグメント)の間隔(pt)
+/// チャンネルセグメントの間隔(pt)
 pub const PART_SPACING: f64 = 6.0;
 /// セグメント内の、アイコンと件数の間隔(pt)
 pub const SYMBOL_COUNT_SPACING: f64 = 2.0;
@@ -25,15 +24,8 @@ pub const SYMBOL_COUNT_SPACING: f64 = 2.0;
 pub const HEIGHT: f64 = 18.0;
 /// 文字とアイコンのフォントサイズ(pt)。ウェイトはmedium
 pub const FONT_SIZE: f64 = 13.0;
-/// CI失敗がある場合に先頭に出す警告アイコン
-pub const CI_WARNING_SYMBOL: &str = "exclamationmark.triangle.fill";
 /// 表示するものがない場合の既定のアイコン
 pub const FALLBACK_SYMBOL: &str = "tray";
-
-/// 警告アイコンもセグメントもない場合は、空画像だとステータスアイテムが見えなくなるため既定アイコンを出す
-pub fn is_empty(state: &MenuBarState) -> bool {
-    state.segments.is_empty() && !state.has_ci_failure
-}
 
 /// チャンネルセグメントのクリック判定範囲(画像座標系のX、pt単位)
 #[derive(Debug, Clone, PartialEq)]
@@ -42,11 +34,10 @@ pub struct SegmentHit {
     pub range: Range<f64>,
 }
 
-/// 画像を構成するパートの列挙(表示とヒットテストで同じ列挙を使い、ズレを防ぐ)。
-/// `channel_id` が `None` のものは警告アイコン(クリックしてもチャンネル選択を変えない)
+/// 画像を構成するパートの列挙(表示とヒットテストで同じ列挙を使い、ズレを防ぐ)
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PartWidth {
-    pub channel_id: Option<ChannelId>,
+    pub channel_id: ChannelId,
     pub width: f64,
 }
 
@@ -58,19 +49,17 @@ pub fn layout(parts: &[PartWidth]) -> (f64, Vec<SegmentHit>) {
         if index > 0 {
             cursor += PART_SPACING;
         }
-        if let Some(channel_id) = part.channel_id {
-            hits.push(SegmentHit {
-                channel_id,
-                range: cursor..cursor + part.width,
-            });
-        }
+        hits.push(SegmentHit {
+            channel_id: part.channel_id,
+            range: cursor..cursor + part.width,
+        });
         cursor += part.width;
     }
     (cursor, hits)
 }
 
 /// ボタン内のクリック位置(ボタンの左端からのX、pt)をチャンネルセグメントに解決する。
-/// 範囲外(警告アイコン・余白)は `None` = チャンネル選択を変更しない。
+/// 範囲外(余白)は `None` = チャンネル選択を変更しない。
 /// 画像はボタン内で中央寄せされる
 pub fn hit_test(
     hits: &[SegmentHit],
@@ -120,64 +109,53 @@ mod tests {
         ChannelId::from_u128(value)
     }
 
-    fn part(channel_id: Option<ChannelId>, width: f64) -> PartWidth {
+    fn part(channel_id: ChannelId, width: f64) -> PartWidth {
         PartWidth { channel_id, width }
     }
 
     #[test]
     fn layout_places_parts_in_a_row_with_the_spacing() {
-        let parts = [
-            part(None, 16.0),
-            part(Some(channel(1)), 30.0),
-            part(Some(channel(2)), 24.0),
-        ];
+        let parts = [part(channel(1), 30.0), part(channel(2), 24.0)];
 
         let (width, hits) = layout(&parts);
 
-        assert_eq!(width, 16.0 + 6.0 + 30.0 + 6.0 + 24.0);
+        assert_eq!(width, 30.0 + 6.0 + 24.0);
         assert_eq!(
             hits,
             vec![
                 SegmentHit {
                     channel_id: channel(1),
-                    range: 22.0..52.0
+                    range: 0.0..30.0
                 },
                 SegmentHit {
                     channel_id: channel(2),
-                    range: 58.0..82.0
+                    range: 36.0..60.0
                 },
             ]
         );
     }
 
     #[test]
-    fn the_warning_has_no_hit_range_and_a_single_part_has_no_spacing() {
-        assert_eq!(layout(&[part(None, 16.0)]), (16.0, Vec::new()));
+    fn a_single_part_has_no_spacing() {
         assert_eq!(layout(&[]), (0.0, Vec::new()));
-        let (width, hits) = layout(&[part(Some(channel(1)), 30.0)]);
+        let (width, hits) = layout(&[part(channel(1), 30.0)]);
         assert_eq!(width, 30.0);
         assert_eq!(hits.len(), 1);
     }
 
     #[test]
     fn hit_test_resolves_the_segment_under_a_centered_image() {
-        let (width, hits) = layout(&[
-            part(None, 16.0),
-            part(Some(channel(1)), 30.0),
-            part(Some(channel(2)), 24.0),
-        ]);
+        let (width, hits) = layout(&[part(channel(1), 30.0), part(channel(2), 24.0)]);
         // ボタンは画像より左右に4ptずつ広い
         let button = width + 8.0;
 
-        // 画像の左端はボタンのx=4。警告アイコンの上
-        assert_eq!(hit_test(&hits, width, button, 4.0 + 5.0), None);
-        // 警告とセグメントの間の余白
-        assert_eq!(hit_test(&hits, width, button, 4.0 + 19.0), None);
-        assert_eq!(hit_test(&hits, width, button, 4.0 + 22.0), Some(channel(1)));
-        assert_eq!(hit_test(&hits, width, button, 4.0 + 51.9), Some(channel(1)));
-        // 範囲の終端は含まない
-        assert_eq!(hit_test(&hits, width, button, 4.0 + 52.0), None);
-        assert_eq!(hit_test(&hits, width, button, 4.0 + 60.0), Some(channel(2)));
+        // 画像の左端はボタンのx=4
+        assert_eq!(hit_test(&hits, width, button, 4.0), Some(channel(1)));
+        assert_eq!(hit_test(&hits, width, button, 4.0 + 29.9), Some(channel(1)));
+        // 範囲の終端は含まない。セグメントの間の余白
+        assert_eq!(hit_test(&hits, width, button, 4.0 + 30.0), None);
+        assert_eq!(hit_test(&hits, width, button, 4.0 + 33.0), None);
+        assert_eq!(hit_test(&hits, width, button, 4.0 + 40.0), Some(channel(2)));
         // 画像の外(ボタンの余白)
         assert_eq!(hit_test(&hits, width, button, 1.0), None);
         assert_eq!(hit_test(&hits, width, button, button - 1.0), None);
@@ -236,15 +214,5 @@ mod tests {
                 }
             );
         }
-    }
-
-    #[test]
-    fn an_empty_state_falls_back_to_the_default_icon() {
-        let state = |has_ci_failure| MenuBarState {
-            segments: Vec::new(),
-            has_ci_failure,
-        };
-        assert!(is_empty(&state(false)));
-        assert!(!is_empty(&state(true)));
     }
 }

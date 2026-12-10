@@ -281,32 +281,6 @@ impl AppState {
             .len()
     }
 
-    /// CI通知がONのチャンネルに所属するクエリ内にCI失敗PRがあるか(アイコンの警告表示に使う)
-    pub fn has_ci_failure(&self) -> bool {
-        let Some(snapshot) = &self.snapshot else {
-            return false;
-        };
-        let ci_channel_ids: HashSet<ChannelId> = self
-            .channels
-            .iter()
-            .filter(|channel| channel.notify_on_ci_change)
-            .map(|channel| channel.id)
-            .collect();
-        let watched_query_ids: HashSet<QueryId> = self
-            .configs
-            .iter()
-            .filter(|config| ci_channel_ids.contains(&config.channel_id))
-            .map(|config| config.id)
-            .collect();
-        snapshot.queries.iter().any(|query| {
-            watched_query_ids.contains(&query.id)
-                && query
-                    .items
-                    .iter()
-                    .any(|item| item.pull_request().is_some_and(|pr| pr.is_ci_failing()))
-        })
-    }
-
     fn persist_collapsed_query_ids(&self) {
         let mut ids: Vec<String> = self
             .collapsed_query_ids

@@ -12,8 +12,7 @@ use objc2_foundation::{NSAttributedString, NSDictionary, NSPoint, NSRect, NSSize
 use patrol_core::MenuBarState;
 
 use super::{
-    is_empty, layout, PartWidth, SegmentHit, CI_WARNING_SYMBOL, FALLBACK_SYMBOL, FONT_SIZE, HEIGHT,
-    SYMBOL_COUNT_SPACING,
+    layout, PartWidth, SegmentHit, FALLBACK_SYMBOL, FONT_SIZE, HEIGHT, SYMBOL_COUNT_SPACING,
 };
 use crate::appkit_symbol::symbol_image;
 use crate::symbol_scheme::SymbolWeight;
@@ -38,15 +37,15 @@ struct Placed {
     size: NSSize,
 }
 
-/// パート1つ分(警告アイコン、またはアイコン+件数)。左端を0とした配置
+/// パート1つ分(チャンネルのアイコン+件数)。左端を0とした配置
 struct Part {
-    channel_id: Option<patrol_core::ids::ChannelId>,
+    channel_id: patrol_core::ids::ChannelId,
     width: f64,
     placed: Vec<Placed>,
 }
 
 pub fn render(state: &MenuBarState) -> Rendered {
-    if is_empty(state) {
+    if state.segments.is_empty() {
         // 初回ポーリング前(snapshotなし)やバッジ対象チャンネルが無い場合は、
         // 空画像だとステータスアイテムが見えなくなるため、既定アイコンを表示する
         let image = symbol_image(FALLBACK_SYMBOL, FONT_SIZE, SymbolWeight::Medium)
@@ -66,17 +65,11 @@ pub fn render(state: &MenuBarState) -> Rendered {
         };
     }
 
-    let mut parts = Vec::new();
-    if state.has_ci_failure {
-        parts.push(symbol_part(None, CI_WARNING_SYMBOL));
-    }
-    for segment in &state.segments {
-        parts.push(segment_part(
-            segment.channel_id,
-            &segment.symbol,
-            segment.count,
-        ));
-    }
+    let parts: Vec<Part> = state
+        .segments
+        .iter()
+        .map(|segment| segment_part(segment.channel_id, &segment.symbol, segment.count))
+        .collect();
 
     let widths: Vec<PartWidth> = parts
         .iter()
@@ -115,33 +108,27 @@ pub fn render(state: &MenuBarState) -> Rendered {
     Rendered { image, width, hits }
 }
 
-/// アイコンだけのパート
-fn symbol_part(channel_id: Option<patrol_core::ids::ChannelId>, symbol: &str) -> Part {
+/// アイコン、2pt、件数の順に並べたセグメント。件数は0でも表示する。
+/// 未知のシンボル名ならアイコンは幅を取らない
+fn segment_part(channel_id: patrol_core::ids::ChannelId, symbol: &str, count: usize) -> Part {
     let mut placed = Vec::new();
-    let mut width = 0.0;
+    let mut icon_width = 0.0;
     if let Some(image) = symbol_image(symbol, FONT_SIZE, SymbolWeight::Medium) {
         let size = image.size();
-        width = size.width;
+        icon_width = size.width;
         placed.push(centered(Drawable::Symbol(image), 0.0, size));
     }
-    Part {
-        channel_id,
-        width,
-        placed,
-    }
-}
-
-/// アイコン、2pt、件数の順に並べたセグメント。件数は0でも表示する
-fn segment_part(channel_id: patrol_core::ids::ChannelId, symbol: &str, count: usize) -> Part {
-    let mut part = symbol_part(Some(channel_id), symbol);
     let text = count_text(&count.to_string());
     let measured = text.size();
     // SwiftUIのTextの幅は2x画素(0.5pt)単位に切り上げられるため、同じ幅にそろえる
     let size = NSSize::new((measured.width * 2.0).ceil() / 2.0, measured.height);
-    let x = part.width + SYMBOL_COUNT_SPACING;
-    part.placed.push(centered(Drawable::Text(text), x, size));
-    part.width = x + size.width;
-    part
+    let x = icon_width + SYMBOL_COUNT_SPACING;
+    placed.push(centered(Drawable::Text(text), x, size));
+    Part {
+        channel_id,
+        width: x + size.width,
+        placed,
+    }
 }
 
 /// 高さ方向を画像の中央に置く(SwiftUIのHStackは子を中央揃えにする)
@@ -251,7 +238,6 @@ mod tests {
     fn the_label_is_an_18pt_template_image_with_a_hit_range_per_segment() {
         let state = MenuBarState {
             segments: vec![segment(1, "tray.full", 3), segment(2, "eye", 12)],
-            has_ci_failure: true,
         };
 
         let rendered = render(&state);
@@ -259,12 +245,12 @@ mod tests {
         assert!(rendered.image.isTemplate());
         assert_eq!(rendered.image.size().height, 18.0);
         assert_eq!(rendered.image.size().width, rendered.width);
-        // 警告アイコンにはヒット範囲がなく、セグメントは左から並ぶ
+        // セグメントは左端から並ぶ
         let [first, second] = rendered.hits.as_slice() else {
             panic!("セグメントの数だけ範囲がある: {:?}", rendered.hits);
         };
         assert_eq!(first.channel_id, ChannelId::from_u128(1));
-        assert!(first.range.start > PART_SPACING);
+        assert_eq!(first.range.start, 0.0);
         assert_eq!(second.range.start, first.range.end + PART_SPACING);
         assert_eq!(second.range.end, rendered.width);
     }
@@ -273,7 +259,6 @@ mod tests {
     fn the_layout_stays_on_the_half_point_grid_like_swiftui() {
         let rendered = render(&MenuBarState {
             segments: vec![segment(1, "tray.full", 3), segment(2, "eye", 12)],
-            has_ci_failure: true,
         });
         assert_eq!(rendered.width * 2.0, (rendered.width * 2.0).round());
         for hit in &rendered.hits {
@@ -286,7 +271,6 @@ mod tests {
         let width = |count| {
             render(&MenuBarState {
                 segments: vec![segment(1, "tray.full", count)],
-                has_ci_failure: false,
             })
             .width
         };
@@ -297,7 +281,6 @@ mod tests {
     fn the_drawing_handler_paints_the_symbols_and_the_counts() {
         let rendered = render(&MenuBarState {
             segments: vec![segment(1, "tray.full", 3)],
-            has_ci_failure: true,
         });
         let (width, height, opaque, png) = rasterize(&rendered.image);
         assert_eq!(height, 36);
@@ -312,7 +295,6 @@ mod tests {
     fn an_empty_state_draws_the_fallback_symbol_without_hit_ranges() {
         let rendered = render(&MenuBarState {
             segments: Vec::new(),
-            has_ci_failure: false,
         });
 
         assert!(rendered.hits.is_empty());
@@ -325,11 +307,9 @@ mod tests {
     fn an_unknown_symbol_keeps_the_count_and_takes_no_width() {
         let known = render(&MenuBarState {
             segments: vec![segment(1, "tray.full", 3)],
-            has_ci_failure: false,
         });
         let unknown = render(&MenuBarState {
             segments: vec![segment(1, "no.such.symbol", 3)],
-            has_ci_failure: false,
         });
         assert!(unknown.width < known.width);
         assert!(unknown.width > SYMBOL_COUNT_SPACING);
