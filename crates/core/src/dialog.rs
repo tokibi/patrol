@@ -211,6 +211,8 @@ impl QueryEditorSession {
             }),
             QueryEdit::Repo { repo } => self.edit_form(|session| session.form.repo = repo),
             QueryEdit::SearchQuery { text } => {
+                // 検索式は1行。改行はフォームの解析(空白区切り)とYAMLの書き出しを壊すので、空白にする
+                let text = text.replace(['\r', '\n'], " ");
                 if self.mode == EditorMode::Raw && self.query.search_query != text {
                     self.query.search_query = text;
                     self.shows_form_unavailable_hint = false;
