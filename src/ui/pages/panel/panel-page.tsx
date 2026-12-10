@@ -5,10 +5,12 @@ import type { PaneHandle, ViewState } from "../../shared/core";
 import { useQuitKey } from "../../shared/ui/use-quit-key";
 import { useSnappedText } from "../../shared/ui/use-typography";
 import { Activity } from "../../widgets/activity/activity";
+import { ChannelHeader } from "../../widgets/channel-header/channel-header";
 import { Feed } from "../../widgets/feed/feed";
 import { PaneResizeHandle } from "../../widgets/pane-resize/pane-resize-handle";
 import { SettingsPane } from "../../widgets/settings/settings-pane";
 import { Sidebar } from "../../widgets/sidebar/sidebar";
+import { StatusBanner } from "../../widgets/status-banner/status-banner";
 import { DialogHost } from "./dialog-host";
 
 /** ペインの境界のハンドルが、コアに渡す2つの操作 */
@@ -19,9 +21,9 @@ const paneDrag = (handle: PaneHandle) => ({
 });
 
 /**
- * パネル。サイドバーと、選択中チャンネルのカード（フィードとアクティビティ）を、ペイン幅どおりに並べる。
- * 描画はコアの `ViewState` のとおりで、操作はすべて `dispatch` でコアに渡す。
- * 設定画面とダイアログは、1つの操作ごとに `Action` を作るため、ウィジェットが `Action` を作り、ここでは `dispatch` を渡す
+ * パネル。全高サイドバーと、右側のワークスペース領域（最上部のアプリ全体ステータスバー＋
+ * 選択中チャンネルのワークスペースカード）を並べる。
+ * チャンネル見出しはフィードとアクティビティを横断させ、アクティビティがこのチャンネルに属することを示す
  */
 export const PanelPage = () => {
   const view = useViewState();
@@ -43,6 +45,7 @@ export const Panel = ({ view }: { view: ViewState }) => {
       style={{ width: layout.panelWidth }}
     >
       <Sidebar
+        lastUpdated={view.lastUpdated}
         onAddChannel={() => dispatch({ type: "addChannel" })}
         onAddQuery={(channelId) => dispatch({ type: "addQuery", channelId })}
         onEditChannel={(channelId) =>
@@ -66,60 +69,99 @@ export const Panel = ({ view }: { view: ViewState }) => {
           dispatch({ type: "toggleSidebarGroup", group })
         }
         onToggleSettings={() => dispatch({ type: "toggleSettings" })}
-        status={view.status}
         view={sidebar}
         width={layout.sidebarWidth}
       />
-      {/* サイドバーとカードの間の、chrome色の帯そのものがハンドルの面。色の差が境目を示すので、見える線は置かない */}
-      <PaneResizeHandle className="w-2 shrink-0" {...paneDrag("sidebarFeed")} />
-      <div className="bg-panel rounded-surface mr-2 mb-2 flex min-w-0 flex-1">
+      {/*
+        サイドバーと右領域の間の8pxのchrome帯に、両側へ6pxずつはみ出す見えないハンドルを重ねる。
+        8pxだけでは狭かった。6pxは、サイドバーの行(端から12px)とカードの中身(端から12px以上)にかからない幅
+      */}
+      <div className="relative w-2 shrink-0">
+        <PaneResizeHandle
+          className="absolute -inset-x-1.5 inset-y-0 z-[3]"
+          {...paneDrag("sidebarFeed")}
+        />
+      </div>
+      <div className="mr-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+        {/* 認証エラーなどは、メイン画面でも設定画面でも右領域の上に出す */}
+        <StatusBanner
+          onRefresh={() => dispatch({ type: "refreshNow" })}
+          status={view.status}
+        />
         {screen.type === "main" ? (
-          <>
-            <Feed
-              feed={screen.feed}
-              key={scope}
-              onJumpHandled={() => dispatch({ type: "clearJumpTarget" })}
-              onJumpToFirstFailure={(queryId) =>
-                dispatch({ type: "jumpToFirstFailure", queryId })
+          <div className="bg-panel rounded-workspace shadow-workspace flex min-h-0 flex-1 flex-col overflow-hidden">
+            <ChannelHeader
+              activityOpen={screen.activity !== null}
+              channel={screen.feed.header.channel}
+              onEditChannel={
+                screen.feed.header.channel
+                  ? () => {
+                      const channelId = screen.feed.header.channel?.id;
+                      if (channelId) {
+                        dispatch({ type: "openChannelEditor", channelId });
+                      }
+                    }
+                  : undefined
               }
               onToggleActivity={() => dispatch({ type: "toggleActivity" })}
-              onToggleChecks={(prId) =>
-                dispatch({ type: "toggleChecks", prId })
-              }
-              onToggleQueryCollapsed={(queryId) =>
-                dispatch({ type: "toggleQueryCollapsed", queryId })
-              }
-              width={layout.feedWidth}
+              unreadCount={screen.feed.header.unreadActivityCount}
             />
-            {screen.activity && (
-              <>
-                {/* 見た目は1pxの罫線のまま、±5pxの見えないハンドルを重ねる（レイアウトの幅は増やさない） */}
-                <div className="bg-separator relative w-px shrink-0">
-                  <PaneResizeHandle
-                    className="absolute inset-y-0 -left-[5px] z-[3] w-[11px]"
-                    {...paneDrag("feedActivity")}
-                  />
-                </div>
-                <Activity
-                  activity={screen.activity}
-                  key={scope}
-                  onArchive={() => {
-                    if (sidebar.selectedChannelId) {
-                      dispatch({
-                        type: "archiveTimeline",
-                        channelId: sidebar.selectedChannelId,
-                      });
+            <div className="flex min-h-0 flex-1">
+              <Feed
+                feed={screen.feed}
+                key={scope}
+                onEditQuery={(queryId) =>
+                  dispatch({ type: "openQueryEditor", queryId })
+                }
+                onJumpHandled={() => dispatch({ type: "clearJumpTarget" })}
+                onToggleChecks={(prId) =>
+                  dispatch({ type: "toggleChecks", prId })
+                }
+                onToggleQueryCollapsed={(queryId) =>
+                  dispatch({ type: "toggleQueryCollapsed", queryId })
+                }
+                width={layout.feedWidth}
+              />
+              {screen.activity && (
+                <>
+                  {/*
+                    見た目は1pxの罫線のまま、±8pxの見えないハンドルを重ねる。
+                    ±5pxでは等倍のディスプレイで狭すぎた。8pxは、フィードのカード(罫線から12px)と
+                    アクティビティの行のホバー(罫線から10px)にかからない幅
+                  */}
+                  <div className="bg-separator relative w-px shrink-0">
+                    <PaneResizeHandle
+                      className="absolute inset-y-0 -left-2 z-[3] w-[17px]"
+                      {...paneDrag("feedActivity")}
+                    />
+                  </div>
+                  <Activity
+                    activity={screen.activity}
+                    key={scope}
+                    onArchive={() => {
+                      if (sidebar.selectedChannelId) {
+                        dispatch({
+                          type: "archiveTimeline",
+                          channelId: sidebar.selectedChannelId,
+                        });
+                      }
+                    }}
+                    onArchiveRow={(id) =>
+                      dispatch({ type: "archiveTimelineEntry", id })
                     }
-                  }}
-                  onSetTab={(tab) => dispatch({ type: "setActivityTab", tab })}
-                  onToggleActivity={() => dispatch({ type: "toggleActivity" })}
-                  width={layout.activityWidth}
-                />
-              </>
-            )}
-          </>
+                    onSetTab={(tab) =>
+                      dispatch({ type: "setActivityTab", tab })
+                    }
+                    width={layout.activityWidth}
+                  />
+                </>
+              )}
+            </div>
+          </div>
         ) : (
-          <SettingsPane onAction={dispatch} view={screen.settings} />
+          <div className="bg-panel rounded-workspace shadow-workspace flex min-h-0 flex-1 flex-col overflow-hidden">
+            <SettingsPane onAction={dispatch} view={screen.settings} />
+          </div>
         )}
       </div>
       {/* ウィンドウの左右の端の見えないハンドル。フィードの幅だけを増減する */}

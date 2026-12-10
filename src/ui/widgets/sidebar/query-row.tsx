@@ -1,4 +1,5 @@
 import type { SidebarQueryView } from "../../shared/core/generated/SidebarQueryView";
+import { CountBadge } from "../../shared/ui/count-badge";
 import { cx } from "../../shared/ui/cx";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
 
@@ -11,8 +12,9 @@ interface QueryRowProps {
 }
 
 /**
- * クエリ行。クリックでフィードの該当クエリグループへジャンプする。ホバーで件数が設定（⚙）に替わる。
- * 取得元ホストに障害があれば、控えめなアイコンを出す（行動できない継続状態なので灯さず、詳細はホバーで示す）
+ * クエリ行。クリックでフィードの該当クエリへジャンプする。
+ * 右端は折り畳み時のチャンネル行と揃え、件数のバッジを表示し、ホバーで設定（⚙）に替わる。
+ * ホバーは背景ではなく、行の左にあるチャンネルの縦線を、その行の高さだけ太くして示す
  */
 export const QueryRow = ({
   query,
@@ -20,17 +22,25 @@ export const QueryRow = ({
   onJump,
   onEdit,
 }: QueryRowProps) => (
-  <div className="group/row rounded-row hover:bg-hover relative flex items-center gap-1.5 px-2 py-1.5">
+  <div className="group/row rounded-control relative flex items-center gap-2 py-[5.5px] pr-2.5 pl-2">
+    {/*
+      縦線(1px)は親のクエリ一覧の左の罫線で、この行の左端から7px左にある。
+      3pxの線を罫線の中心に重ねる
+    */}
+    <span
+      aria-hidden="true"
+      className="group-hover/row:bg-ink-tertiary pointer-events-none absolute inset-y-0 -left-2 w-[3px] rounded-full transition-colors duration-150"
+    />
     {/* 行全体を覆うジャンプのボタン。入れ子のボタンは作れないので、設定のボタンはこの手前に重ねる */}
     <button
       aria-label={`${query.name}へ移動`}
-      className="rounded-row absolute inset-0"
+      className="rounded-control absolute inset-0"
       onClick={onJump}
       type="button"
     />
     <span
       className={cx(
-        "text-title min-w-0 overflow-hidden text-ellipsis whitespace-nowrap",
+        "text-body min-w-0 flex-1 truncate",
         inSelectedChannel ? "text-ink" : "text-ink-secondary"
       )}
       title={query.name}
@@ -38,27 +48,27 @@ export const QueryRow = ({
       {query.name}
     </span>
     {query.hostIssueMessage && (
-      <span className="text-ink-tertiary flex" title={query.hostIssueMessage}>
+      <span
+        className="text-ink-tertiary relative flex shrink-0 group-hover/row:hidden"
+        title={query.hostIssueMessage}
+      >
         <SymbolIcon name="exclamationmark.triangle" size={10} />
       </span>
     )}
-    <span className="min-w-1 flex-1" />
+    {query.count > 0 && (
+      <CountBadge
+        className="shrink-0 group-hover/row:hidden"
+        count={query.count}
+      />
+    )}
     <button
       aria-label="クエリ設定"
-      className="text-ink-secondary relative hidden items-center justify-center group-hover/row:flex"
+      className="text-ink-tertiary hover:text-ink relative hidden items-center justify-center group-hover/row:flex"
       onClick={onEdit}
       title="クエリ設定"
       type="button"
     >
       <SymbolIcon name="gearshape" size={12} />
     </button>
-    {query.count > 0 && (
-      <span
-        className="text-meta text-ink-tertiary font-medium tabular-nums group-hover/row:hidden"
-        data-snap
-      >
-        {query.count}
-      </span>
-    )}
   </div>
 );

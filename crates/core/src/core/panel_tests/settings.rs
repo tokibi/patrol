@@ -358,8 +358,8 @@ fn the_shortcut_is_saved_shown_and_registered_by_the_shell() {
 
     assert_eq!(effects, [Effect::RegisterShortcut(Some(shortcut()))]);
     assert_eq!(
-        settings(&fixture).shortcut.map(|shortcut| shortcut.label),
-        Some("⌃⌦".to_owned())
+        settings(&fixture).shortcut.map(|shortcut| shortcut.keys),
+        Some(vec!["⌃".to_owned(), "⌦".to_owned()])
     );
     assert!(act(
         &mut fixture,
@@ -395,8 +395,11 @@ const NO_MODIFIERS: ModifierKeys = ModifierKeys {
     ctrl: false,
 };
 
-fn label(fixture: &Fixture) -> Option<String> {
-    settings(fixture).shortcut.map(|shortcut| shortcut.label)
+/// 画面に出るキートップをつなげたテキスト
+fn shown(fixture: &Fixture) -> Option<String> {
+    settings(fixture)
+        .shortcut
+        .map(|shortcut| shortcut.keys.concat())
 }
 
 #[test]
@@ -423,7 +426,7 @@ fn recording_pauses_the_registered_shortcut_and_a_recorded_key_replaces_it() {
     };
     assert_eq!(recorded, [Effect::RegisterShortcut(Some(expected))]);
     assert!(!settings(&fixture).recording_shortcut);
-    assert_eq!(label(&fixture), Some("⌥⌘P".to_owned()));
+    assert_eq!(shown(&fixture), Some("⌥⌘P".to_owned()));
     // 保存もされる(再起動しても同じ)
     assert_eq!(
         new_core(&fixture.store).core.startup_effects(),
@@ -446,7 +449,7 @@ fn escape_cancels_the_recording_and_keeps_the_saved_shortcut() {
 
     assert_eq!(effects, [Effect::RegisterShortcut(Some(shortcut()))]);
     assert!(!settings(&fixture).recording_shortcut);
-    assert_eq!(label(&fixture), Some("⌃⌦".to_owned()));
+    assert_eq!(shown(&fixture), Some("⌃⌦".to_owned()));
 }
 
 #[test]
@@ -463,7 +466,7 @@ fn delete_clears_the_shortcut_and_recording_goes_on() {
     // 記録中は登録を外してあり、消した後も記録が続くため、登録の指示は出ない
     assert!(act(&mut fixture, key("Backspace", NO_MODIFIERS)).is_empty());
 
-    assert_eq!(label(&fixture), None);
+    assert_eq!(shown(&fixture), None);
     assert!(settings(&fixture).recording_shortcut);
 
     // 続けて押したキーが、新しい値になる
@@ -494,7 +497,7 @@ fn delete_while_recording_stays_cleared_after_the_recording_stops() {
     let effects = act(&mut fixture, Action::StopRecordingShortcut);
 
     assert_eq!(effects, [Effect::RegisterShortcut(None)]);
-    assert_eq!(label(&fixture), None);
+    assert_eq!(shown(&fixture), None);
 }
 
 #[test]
@@ -507,7 +510,7 @@ fn a_key_that_cannot_be_a_shortcut_is_ignored_and_recording_goes_on() {
     assert!(act(&mut fixture, key("IntlBackslash", OPTION_COMMAND)).is_empty());
 
     assert!(settings(&fixture).recording_shortcut);
-    assert_eq!(label(&fixture), None);
+    assert_eq!(shown(&fixture), None);
 }
 
 #[test]
@@ -516,7 +519,7 @@ fn a_key_outside_a_recording_is_ignored() {
 
     assert!(act(&mut fixture, key("KeyP", OPTION_COMMAND)).is_empty());
 
-    assert_eq!(label(&fixture), None);
+    assert_eq!(shown(&fixture), None);
 }
 
 #[test]

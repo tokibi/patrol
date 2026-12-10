@@ -6,7 +6,7 @@ interface SymbolPaletteProps {
   onSelect: (symbol: string) => void;
 }
 
-/** チャンネルのアイコンの選択。8列のグリッドで、選択中は面が付く(Swift版の `SymbolPalettePicker`) */
+/** チャンネルのアイコン選択。全幅8列のグリッドで、選択中はアクセント色の面と枠を付ける */
 export const SymbolPalette = ({
   symbols,
   selected,
@@ -22,7 +22,7 @@ export const SymbolPalette = ({
         title={symbol}
         type="button"
       >
-        <SymbolIcon name={symbol} size={13} />
+        <SymbolIcon name={symbol} size={14} />
       </button>
     ))}
   </div>

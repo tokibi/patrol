@@ -1,0 +1,45 @@
+import type { ReactNode } from "react";
+
+import { relativeTime } from "../../shared/ui/format";
+import { LinkText } from "../../shared/ui/link-text";
+import { useNow } from "../../shared/ui/use-now";
+
+interface ItemMetaLineProps {
+  url: string;
+  repository: string;
+  number: bigint;
+  /** ISO 8601 */
+  updatedAt: string;
+  /** 更新時刻の右に並べるもの(PRのCIバー) */
+  children?: ReactNode;
+}
+
+/** PR行とIssue行の2行目。`repo#番号` のリンクを左に、更新時刻(と、あれば続くもの)を右端に固定する */
+export const ItemMetaLine = ({
+  url,
+  repository,
+  number,
+  updatedAt,
+  children,
+}: ItemMetaLineProps) => {
+  const now = useNow();
+  return (
+    <div className="mt-0.5 flex min-w-0 items-center justify-between gap-3">
+      <LinkText
+        className="text-meta text-ink-secondary hover:text-ink relative min-w-0 truncate"
+        url={url}
+      >
+        <span data-snap>{`${repository}#${number}`}</span>
+      </LinkText>
+      <div className="flex shrink-0 items-center gap-2.5">
+        <span
+          className="text-meta text-ink-tertiary whitespace-nowrap tabular-nums"
+          data-snap
+        >
+          {relativeTime(Date.parse(updatedAt), now)}
+        </span>
+        {children}
+      </div>
+    </div>
+  );
+};

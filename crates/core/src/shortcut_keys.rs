@@ -224,19 +224,19 @@ pub fn code_for_carbon(carbon_key_code: u32) -> Option<&'static str> {
         .map(|(_, code)| *code)
 }
 
-/// 画面に出す表記。修飾キーの記号(⌃⌥⇧⌘)にキーの表記を続ける。例: ⌥⌘P
-pub fn label(shortcut: Shortcut) -> String {
-    let mut text: String = MODIFIER_GLYPHS
+/// 画面に出すキートップの並び。修飾キーの記号(⌃⌥⇧⌘の順)を1つずつ、最後にキーの表記。例: `["⌥", "⌘", "P"]`
+pub fn keys(shortcut: Shortcut) -> Vec<String> {
+    let mut keys: Vec<String> = MODIFIER_GLYPHS
         .iter()
         .filter(|(bit, _)| shortcut.carbon_modifiers & bit != 0)
-        .map(|(_, glyph)| *glyph)
+        .map(|(_, glyph)| (*glyph).to_owned())
         .collect();
-    match code_for_carbon(shortcut.carbon_key_code) {
-        Some(code) => text.push_str(&key_label(code)),
+    keys.push(match code_for_carbon(shortcut.carbon_key_code) {
+        Some(code) => key_label(code),
         // 取り込んだ値などで表にないキーのときも、設定されていることは示す
-        None => text.push_str(&format!("Key {}", shortcut.carbon_key_code)),
-    }
-    text
+        None => format!("Key {}", shortcut.carbon_key_code),
+    });
+    keys
 }
 
 fn key_label(code: &str) -> String {
@@ -503,17 +503,33 @@ mod tests {
         }
     }
 
+    fn keycaps(key: u32, modifiers: u32) -> Vec<String> {
+        keys(shortcut(key, modifiers))
+    }
+
     #[test]
-    fn the_label_lists_modifiers_in_the_system_order() {
-        assert_eq!(label(shortcut(35, 2304)), "⌥⌘P");
-        assert_eq!(label(shortcut(35, 256 + 512 + 2048 + 4096)), "⌃⌥⇧⌘P");
-        assert_eq!(label(shortcut(117, 4096)), "⌃⌦");
-        assert_eq!(label(shortcut(122, 0)), "F1");
-        assert_eq!(label(shortcut(49, 256)), "⌘Space");
-        assert_eq!(label(shortcut(18, 256)), "⌘1");
-        assert_eq!(label(shortcut(42, 256)), "⌘\\");
-        assert_eq!(label(shortcut(126, 2048)), "⌥↑");
-        assert_eq!(label(shortcut(82, 256)), "⌘Numpad 0");
-        assert_eq!(label(shortcut(200, 256)), "⌘Key 200");
+    fn each_modifier_and_the_key_are_separate_keycaps() {
+        assert_eq!(keycaps(111, 256), ["⌘", "F12"]);
+        assert_eq!(keycaps(49, 2048), ["⌥", "Space"]);
+        assert_eq!(keycaps(35, 2304), ["⌥", "⌘", "P"]);
+        assert_eq!(keycaps(122, 0), ["F1"]);
+        assert_eq!(keycaps(82, 256), ["⌘", "Numpad 0"]);
+    }
+
+    #[test]
+    fn the_keycaps_list_modifiers_in_the_system_order() {
+        assert_eq!(
+            keycaps(
+                35,
+                CARBON_COMMAND | CARBON_SHIFT | CARBON_OPTION | CARBON_CONTROL
+            ),
+            ["⌃", "⌥", "⇧", "⌘", "P"]
+        );
+        assert_eq!(keycaps(117, CARBON_CONTROL), ["⌃", "⌦"]);
+    }
+
+    #[test]
+    fn a_key_code_outside_the_table_still_shows_as_a_keycap() {
+        assert_eq!(keycaps(200, 256), ["⌘", "Key 200"]);
     }
 }

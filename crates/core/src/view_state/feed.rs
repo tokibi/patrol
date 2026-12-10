@@ -1,5 +1,6 @@
 //! フィード(`FeedView`)。選択中チャンネルの見出しと、クエリグループの列
 
+use chrono::{DateTime, Utc};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -12,6 +13,7 @@ use crate::models::{
 use crate::panel_state::JumpTarget;
 use crate::queries::QueryConfig;
 
+use super::activity;
 use super::sidebar::ChannelSummary;
 use super::ViewContext;
 
@@ -37,12 +39,9 @@ pub struct FeedView {
 pub struct FeedHeader {
     /// チャンネルが1つもなければnull
     pub channel: Option<ChannelSummary>,
-    /// このチャンネル配下のクエリ数
-    pub query_count: usize,
-    /// 配下のクエリを横断したユニークなアイテム数(メニューバーの件数と同じ数え方)
-    pub item_count: usize,
-    /// アクティビティの開閉ボタンをここに出すか(アクティビティが非表示のときだけ)
-    pub shows_activity_toggle: bool,
+    /// アクティビティの未読タブに出る件数。アクティビティが閉じているときも数える
+    /// (閉じているときの見出しのバッジ用で、`ScreenView::Main.activity` はnullになる)
+    pub unread_activity_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -85,10 +84,12 @@ pub struct QueryGroupView {
     #[ts(type = "string")]
     pub id: QueryId,
     pub name: String,
+    /// 既定(github.com)以外の取得元ホスト名。ツールチップや見出しのタグに使う
+    pub host_label: Option<String>,
+    /// GitHubの検索式。見出しのツールチップで参照する
+    pub search_query: String,
     /// 取得したアイテム数(畳んでいても出す)
     pub item_count: usize,
-    /// CI失敗中のPRの数
-    pub failure_count: usize,
     pub collapsed: bool,
     pub error: Option<QueryErrorView>,
     /// 畳んでいるときは空
@@ -141,6 +142,8 @@ pub struct PullRequestRow {
     /// "owner/name"
     pub repository: String,
     pub number: i64,
+    #[ts(type = "string")]
+    pub updated_at: DateTime<Utc>,
     pub is_draft: bool,
     pub ci_glyph: CiGlyph,
     pub labels: LabelsView,
@@ -159,6 +162,8 @@ pub struct IssueRow {
     pub url: String,
     pub repository: String,
     pub number: i64,
+    #[ts(type = "string")]
+    pub updated_at: DateTime<Utc>,
     pub labels: LabelsView,
 }
 
@@ -284,9 +289,7 @@ impl FeedView {
                     name: channel.name.clone(),
                     symbol: channel.symbol_name.clone(),
                 }),
-            query_count: configs.len(),
-            item_count: state.channel_item_count(selected),
-            shows_activity_toggle: !ctx.panel.activity_visible,
+            unread_activity_count: activity::rows(ctx, false).len(),
         };
         let body = if configs.is_empty() {
             FeedBody::Empty {
@@ -318,6 +321,15 @@ fn query_group(ctx: &ViewContext<'_>, config: &QueryConfig) -> QueryGroupView {
         snapshot.and_then(|snapshot| snapshot.queries.iter().find(|query| query.id == config.id));
     let items: &[WorkItem] = query_snapshot.map_or(&[], |query| &query.items);
     let host_id = config.host_id.unwrap_or(GitHubHost::DOT_COM_ID);
+    let host_label = (host_id != GitHubHost::DOT_COM_ID)
+        .then(|| {
+            ctx.state
+                .hosts
+                .iter()
+                .find(|host| host.id == host_id)
+                .map(|host| host.hostname.clone())
+        })
+        .flatten();
     let is_host_issue = snapshot.is_some_and(|snapshot| {
         snapshot
             .host_issues
@@ -328,11 +340,9 @@ fn query_group(ctx: &ViewContext<'_>, config: &QueryConfig) -> QueryGroupView {
     QueryGroupView {
         id: config.id,
         name: config.name.clone(),
+        host_label,
+        search_query: config.search_query.clone(),
         item_count: items.len(),
-        failure_count: items
-            .iter()
-            .filter(|item| item.pull_request().is_some_and(PullRequest::is_ci_failing))
-            .count(),
         collapsed,
         error: query_snapshot
             .and_then(|query| query.error_message.clone())
@@ -366,6 +376,7 @@ fn pull_request_row(ctx: &ViewContext<'_>, pr: &PullRequest) -> PullRequestRow {
         url: pr.url.to_string(),
         repository: pr.repository.clone(),
         number: pr.number,
+        updated_at: pr.updated_at,
         is_draft: pr.is_draft,
         ci_glyph: match pr.ci_state {
             CiState::Failure | CiState::Error => CiGlyph::Failure,
@@ -387,6 +398,7 @@ fn issue_row(issue: &Issue) -> IssueRow {
         url: issue.url.to_string(),
         repository: issue.repository.clone(),
         number: issue.number,
+        updated_at: issue.updated_at,
         labels: labels_view(&issue.labels),
     }
 }

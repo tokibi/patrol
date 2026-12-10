@@ -1,10 +1,13 @@
 //! サイドバー(`SidebarView`)。チャンネルを最上位とするツリーと、設定への入口
 
+use std::collections::HashSet;
+
 use serde::Serialize;
 use ts_rs::TS;
 
 use crate::hosts::GitHubHost;
 use crate::ids::{ChannelId, QueryId};
+use crate::models::{QuerySnapshot, WorkItem};
 use crate::panel_state::Screen;
 use crate::queries::QueryConfig;
 use crate::sidebar_tree::{channel_groups, SidebarGroup};
@@ -37,6 +40,8 @@ pub struct SidebarGroupView {
     pub selected: bool,
     /// 配下のクエリ行を畳んでいるか
     pub collapsed: bool,
+    /// グループ配下のアイテム件数(畳んでいるときに行の右端へ出す。チャンネルはユニーク件数)
+    pub item_count: usize,
     pub queries: Vec<SidebarQueryView>,
 }
 
@@ -72,25 +77,28 @@ impl SidebarView {
             .into_iter()
             .map(|group| {
                 let key = group.group();
+                let queries: Vec<SidebarQueryView> = group
+                    .configs
+                    .iter()
+                    .map(|config| SidebarQueryView {
+                        id: config.id,
+                        name: config.name.clone(),
+                        count: query_item_count(ctx, config),
+                        host_issue_message: host_issue_message(ctx, config),
+                    })
+                    .collect();
+                let item_count = unique_item_count(ctx, &group.configs);
                 SidebarGroupView {
                     group: key,
                     selected: group.channel.is_some_and(|channel| channel.id == selected),
                     collapsed: ctx.panel.is_group_collapsed(key),
+                    item_count,
                     channel: group.channel.map(|channel| ChannelSummary {
                         id: channel.id,
                         name: channel.name.clone(),
                         symbol: channel.symbol_name.clone(),
                     }),
-                    queries: group
-                        .configs
-                        .iter()
-                        .map(|config| SidebarQueryView {
-                            id: config.id,
-                            name: config.name.clone(),
-                            count: query_item_count(ctx, config),
-                            host_issue_message: host_issue_message(ctx, config),
-                        })
-                        .collect(),
+                    queries,
                 }
             })
             .collect();
@@ -103,14 +111,29 @@ impl SidebarView {
     }
 }
 
+/// クエリの取得結果。スナップショット未取得や、まだ取得していないクエリはNone
+fn query_snapshot<'a>(ctx: &'a ViewContext<'_>, config: &QueryConfig) -> Option<&'a QuerySnapshot> {
+    ctx.state
+        .snapshot
+        .as_ref()?
+        .queries
+        .iter()
+        .find(|query| query.id == config.id)
+}
+
 fn query_item_count(ctx: &ViewContext<'_>, config: &QueryConfig) -> usize {
-    ctx.state.snapshot.as_ref().map_or(0, |snapshot| {
-        snapshot
-            .queries
-            .iter()
-            .find(|query| query.id == config.id)
-            .map_or(0, |query| query.items.len())
-    })
+    query_snapshot(ctx, config).map_or(0, |query| query.items.len())
+}
+
+/// クエリをまたいだユニークなアイテム数。複数のクエリにマッチするアイテムは1件と数える
+/// (チャンネルのバッジ `AppState::channel_item_count` と同じ数え方で、未所属グループにも使う)
+fn unique_item_count(ctx: &ViewContext<'_>, configs: &[QueryConfig]) -> usize {
+    configs
+        .iter()
+        .filter_map(|config| query_snapshot(ctx, config))
+        .flat_map(|query| query.items.iter().map(WorkItem::id))
+        .collect::<HashSet<&str>>()
+        .len()
 }
 
 /// クエリの取得元ホスト(未設定ならgithub.com)に障害があれば、その注記

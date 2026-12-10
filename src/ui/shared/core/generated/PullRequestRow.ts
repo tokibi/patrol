@@ -13,7 +13,7 @@ id: string, title: string, url: string,
 /**
  * "owner/name"
  */
-repository: string, number: bigint, isDraft: boolean, ciGlyph: CiGlyph, labels: LabelsView, reviewers: ReviewersView, 
+repository: string, number: bigint, updatedAt: string, isDraft: boolean, ciGlyph: CiGlyph, labels: LabelsView, reviewers: ReviewersView, 
 /**
  * check一覧と同じ並び(要行動が先)で、0件の状態は含まない
  */

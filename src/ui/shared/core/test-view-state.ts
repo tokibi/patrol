@@ -20,6 +20,7 @@ const pullRequest = (
   url: "https://github.com/acme/widgets/pull/412",
   repository: "acme/widgets",
   number: 412n,
+  updatedAt: "2026-12-09T09:52:00Z",
   isDraft: false,
   ciGlyph: "failure",
   labels: { visible: [{ name: "bug", colorHex: "d73a4a" }], overflow: 1 },
@@ -41,9 +42,7 @@ const pullRequest = (
 const feed = (): FeedView => ({
   header: {
     channel: { id: CHANNEL_A, name: "要確認", symbol: "tray.full" },
-    queryCount: 2,
-    itemCount: 3,
-    showsActivityToggle: false,
+    unreadActivityCount: 0,
   },
   body: {
     type: "groups",
@@ -51,8 +50,9 @@ const feed = (): FeedView => ({
       {
         id: QUERY_REVIEW,
         name: "レビュー依頼",
+        hostLabel: null,
+        searchQuery: "is:open is:pr review-requested:@me",
         itemCount: 2,
-        failureCount: 1,
         collapsed: false,
         error: null,
         items: [
@@ -64,6 +64,7 @@ const feed = (): FeedView => ({
             url: "https://github.com/acme/widgets/issues/7",
             repository: "acme/widgets",
             number: 7n,
+            updatedAt: "2026-12-09T08:00:00Z",
             labels: { visible: [], overflow: 0 },
           },
         ],
@@ -71,8 +72,9 @@ const feed = (): FeedView => ({
       {
         id: QUERY_MINE,
         name: "自分のPR",
+        hostLabel: "ghes.example.test",
+        searchQuery: "is:open is:pr author:@me",
         itemCount: 1,
-        failureCount: 0,
         collapsed: true,
         error: { message: "検索式を解釈できません", cause: "query" },
         items: [],
@@ -142,6 +144,7 @@ export const sampleViewState = (): ViewState => ({
         channel: { id: CHANNEL_A, name: "要確認", symbol: "tray.full" },
         selected: true,
         collapsed: false,
+        itemCount: 2,
         queries: [
           {
             id: QUERY_REVIEW,
@@ -162,6 +165,7 @@ export const sampleViewState = (): ViewState => ({
         channel: { id: CHANNEL_B, name: "メンテナンス", symbol: "wrench" },
         selected: false,
         collapsed: true,
+        itemCount: 0,
         queries: [],
       },
     ],

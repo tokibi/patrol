@@ -35,7 +35,7 @@ const Body = () => (
 
 /** 見出しと閉じるボタンがある。Escでも閉じる */
 export const WithTitle: Story = {
-  args: { title: "クエリ設定", height: 220, children: <Body /> },
+  args: { title: "クエリ設定", children: <Body /> },
 };
 
 /** 確認や通知。見出しの行と区切り線を出さない */
@@ -43,5 +43,5 @@ export const Untitled: Story = { args: { children: <Body /> } };
 
 /** 閉じる動きの間。操作を受けない */
 export const Closing: Story = {
-  args: { title: "クエリ設定", height: 220, closing: true, children: <Body /> },
+  args: { title: "クエリ設定", closing: true, children: <Body /> },
 };

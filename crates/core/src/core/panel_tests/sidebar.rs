@@ -356,86 +356,6 @@ fn clearing_the_jump_target() {
     assert_eq!(feed(&fixture).jump_target, None);
 }
 
-fn failing_item(id: &str) -> WorkItem {
-    WorkItem::PullRequest(Box::new(td::pr_with(
-        id,
-        CiState::Failure,
-        ReviewDecision::None,
-    )))
-}
-
-#[test]
-fn jumping_to_the_first_failure_expands_the_query_and_targets_the_first_failing_item() {
-    let mut fixture = three_query_fixture();
-    let snapshot = td::snapshot(vec![td::query_snapshot(
-        work_query().id,
-        vec![
-            td::pr_item("PR_OK"),
-            failing_item("PR_BAD1"),
-            failing_item("PR_BAD2"),
-        ],
-    )]);
-    fixture
-        .core
-        .finish_tick(TickOutcome::Updated(snapshot, Vec::new()));
-    act(
-        &mut fixture,
-        Action::ToggleQueryCollapsed {
-            query_id: work_query().id,
-        },
-    );
-
-    act(
-        &mut fixture,
-        Action::JumpToFirstFailure {
-            query_id: work_query().id,
-        },
-    );
-
-    assert!(!fixture.core.state.is_query_collapsed(work_query().id));
-    assert_eq!(
-        feed(&fixture).jump_target,
-        Some(JumpTarget::Item {
-            item_id: "PR_BAD1".to_owned()
-        })
-    );
-}
-
-#[test]
-fn jumping_to_the_first_failure_without_one_does_nothing() {
-    let mut fixture = three_query_fixture();
-    let snapshot = snapshot_of(&[(&work_query(), &["PR_OK"])]);
-    fixture
-        .core
-        .finish_tick(TickOutcome::Updated(snapshot, Vec::new()));
-    act(
-        &mut fixture,
-        Action::ToggleQueryCollapsed {
-            query_id: work_query().id,
-        },
-    );
-
-    act(
-        &mut fixture,
-        Action::JumpToFirstFailure {
-            query_id: work_query().id,
-        },
-    );
-
-    assert!(
-        fixture.core.state.is_query_collapsed(work_query().id),
-        "折りたたみは解除しない"
-    );
-    assert_eq!(fixture.core.panel.jump_target, None);
-    act(
-        &mut fixture,
-        Action::JumpToFirstFailure {
-            query_id: QueryId::from_u128(0xBAD),
-        },
-    );
-    assert_eq!(fixture.core.panel.jump_target, None);
-}
-
 // MARK: - 並び替え
 
 #[test]
@@ -613,4 +533,83 @@ fn adding_a_query_creates_it_in_the_channel_and_opens_its_editor() {
         fixture.core.view().dialog,
         Some(DialogView::QueryEditor(ref editor)) if editor.query_id == rows[1].id
     ));
+}
+
+fn finish_with(fixture: &mut Fixture, queries: Vec<crate::models::QuerySnapshot>) {
+    fixture
+        .core
+        .finish_tick(TickOutcome::Updated(td::snapshot(queries), Vec::new()));
+}
+
+fn pr_items(ids: &[&str]) -> Vec<WorkItem> {
+    ids.iter().map(|id| td::pr_item(id)).collect()
+}
+
+#[test]
+fn a_channel_group_counts_an_item_matched_by_two_of_its_queries_once() {
+    let mut fixture = three_query_fixture();
+    finish_with(
+        &mut fixture,
+        vec![
+            td::query_snapshot(work_query().id, pr_items(&["PR_1", "PR_2"])),
+            td::query_snapshot(QueryId::from_u128(0x13), pr_items(&["PR_2", "PR_3"])),
+            td::query_snapshot(quiet_query().id, pr_items(&["PR_2"])),
+        ],
+    );
+
+    let sidebar = sidebar(&fixture);
+
+    // 「仕事」の行は1+2=4件ぶんだが、PR_2が重なるので3件。別チャンネルのPR_2は数えない
+    assert_eq!(sidebar.groups[0].item_count, 3);
+    assert_eq!(sidebar.groups[1].item_count, 1);
+}
+
+fn orphan_fixture() -> Fixture {
+    let store = Arc::new(MemoryStore::new());
+    let gone = ChannelId::from_u128(0xDEAD);
+    seed(
+        &store,
+        &[work()],
+        &[
+            work_query(),
+            td::query_with(0x14, "孤児1", gone),
+            td::query_with(0x15, "孤児2", gone),
+        ],
+        &[GitHubHost::dot_com()],
+    );
+    new_core(&store)
+}
+
+#[test]
+fn the_unaffiliated_group_counts_an_item_matched_by_two_queries_once() {
+    let mut fixture = orphan_fixture();
+    finish_with(
+        &mut fixture,
+        vec![
+            td::query_snapshot(work_query().id, pr_items(&["PR_1"])),
+            td::query_snapshot(QueryId::from_u128(0x14), pr_items(&["PR_5", "PR_6"])),
+            td::query_snapshot(QueryId::from_u128(0x15), pr_items(&["PR_5"])),
+        ],
+    );
+
+    let last = group(&fixture, 1);
+
+    assert_eq!(last.group, SidebarGroup::Unaffiliated);
+    assert_eq!(last.item_count, 2);
+    assert_eq!(
+        last.queries
+            .iter()
+            .map(|query| query.count)
+            .collect::<Vec<_>>(),
+        [2, 1],
+        "クエリ行は、それぞれの取得件数のまま"
+    );
+}
+
+#[test]
+fn a_group_without_a_snapshot_counts_zero() {
+    let fixture = orphan_fixture();
+
+    assert_eq!(group(&fixture, 0).item_count, 0);
+    assert_eq!(group(&fixture, 1).item_count, 0);
 }

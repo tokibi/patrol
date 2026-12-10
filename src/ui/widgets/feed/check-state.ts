@@ -1,38 +1,38 @@
 import type { CheckState } from "../../shared/core";
 
-/** check一覧の状態ごとの見出しと記号。GitHubの用語なので翻訳せず、公式のステータス名を英語のまま使う */
+/** check一覧の状態ごとの表示名・ドット色・文字色 */
 export const CHECK_STATE = {
-  success: {
-    label: "Success",
-    symbol: "checkmark.circle",
-    summarySymbol: "checkmark",
-    color: "text-positive",
-  },
   failure: {
-    label: "Failure",
-    symbol: "xmark.circle.fill",
-    summarySymbol: "xmark",
-    color: "text-critical",
+    label: "Failed",
+    dot: "bg-critical",
+    text: "text-critical font-medium",
+    pulse: false,
   },
   pending: {
-    label: "Pending",
-    symbol: "circle.dotted",
-    summarySymbol: "circle.dotted",
-    color: "text-ink-tertiary",
+    label: "Running",
+    dot: "bg-caution",
+    text: "text-caution font-medium",
+    pulse: true,
+  },
+  success: {
+    label: "Passed",
+    dot: "bg-positive",
+    text: "text-ink-tertiary",
+    pulse: false,
   },
   skipped: {
     label: "Skipped",
-    symbol: "minus.circle",
-    summarySymbol: "minus.circle",
-    color: "text-ink-tertiary",
+    dot: "bg-muted",
+    text: "text-ink-tertiary",
+    pulse: false,
   },
   cancelled: {
     label: "Cancelled",
-    symbol: "stop.circle",
-    summarySymbol: "stop.circle",
-    color: "text-ink-tertiary",
+    dot: "bg-muted",
+    text: "text-ink-tertiary",
+    pulse: false,
   },
 } as const satisfies Record<
   CheckState,
-  { label: string; symbol: string; summarySymbol: string; color: string }
+  { label: string; dot: string; text: string; pulse: boolean }
 >;

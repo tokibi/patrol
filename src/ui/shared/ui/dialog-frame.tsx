@@ -3,13 +3,14 @@ import type { ReactNode } from "react";
 
 import { cx } from "./cx";
 import { IconButton } from "./icon-button";
+import { SymbolIcon } from "./symbol-icon";
 import { ESCAPE_LAYER, useEscape } from "./use-escape";
 
 interface DialogFrameProps {
   /** 見出し。なければ、見出しの行と区切り線を出さない(確認や通知) */
   title?: string;
-  /** 内容の高さ(px)。なければ内容の高さになる */
-  height?: number;
+  /** 見出し左のアイコンバッジ(SF Symbol) */
+  symbol?: string;
   width: number;
   /** 背景のクリック、閉じるボタン、Esc */
   onClose: () => void;
@@ -19,12 +20,12 @@ interface DialogFrameProps {
 }
 
 /**
- * パネルの中のモーダルの枠(Swift版の `PanelView.dialog`)。薄暗い背景、見出しの行と閉じるボタン、区切り線、内容。
- * Escで閉じ、Returnで、内容の既定のボタン(`data-default`)を押す(`keyboardShortcut` の `.cancelAction` / `.defaultAction`)
+ * パネルの中のモーダルの枠。薄暗い背景、見出しの行と閉じるボタン、区切り線、内容。
+ * Escで閉じ、Returnで内容の既定のボタン(`data-default`)を押す
  */
 export const DialogFrame = ({
   title,
-  height,
+  symbol,
   width,
   onClose,
   closing = false,
@@ -40,7 +41,8 @@ export const DialogFrame = ({
       if (event.key !== "Enter" || event.isComposing) {
         return;
       }
-      // 既定でないボタンにフォーカスがあるときは、そのボタンを押す
+      // 既定でないボタンにフォーカスがあるときは、既定ボタンを発火しない。
+      // 検索式の入力欄(textarea)の値は1行の文字列なので、そこでもReturnは既定ボタンを押す
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("button:not([data-default])")) {
         return;
@@ -58,51 +60,53 @@ export const DialogFrame = ({
 
   return (
     <div
-      className="dialog-layer absolute inset-0 z-20 flex items-center justify-center"
+      className="dialog-layer absolute inset-0 z-20 flex items-center justify-center p-3"
       data-closing={closing || undefined}
     >
       {/* 背景。クリックで閉じる(キーはEscが受ける) */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-black/25"
+        className="absolute inset-0 bg-black/25 backdrop-blur-[1.5px]"
         onClick={onClose}
       />
       {/* ブラウザの既定の見た目(位置、枠、余白、色)は、すべて打ち消す */}
       <dialog
         aria-label={title}
-        className="bg-panel rounded-dialog shadow-dialog relative m-0 border-0 p-0 text-inherit"
+        className="bg-panel rounded-dialog shadow-dialog relative m-0 flex max-h-full max-w-full flex-col border-0 p-0 text-inherit"
         open
         ref={frame}
         style={{ width }}
       >
         {title !== undefined && (
           <>
-            <div className="flex h-10 items-center pr-2.5 pl-4">
-              <span className="text-body text-ink-secondary font-semibold">
-                {title}
-              </span>
+            <div className="flex h-12 shrink-0 items-center gap-2 pr-3 pl-4">
+              {symbol && (
+                <span className="bg-chip text-ink rounded-control flex size-6 shrink-0 items-center justify-center">
+                  <SymbolIcon name={symbol} size={13} />
+                </span>
+              )}
+              <span className="text-title text-ink font-semibold">{title}</span>
               <span className="min-w-0 flex-1" />
               <IconButton
-                box={24}
+                box={28}
                 onClick={onClose}
                 symbol="xmark"
                 symbolSize={12}
                 title="閉じる"
               />
             </div>
-            <div className="bg-separator h-px" />
+            <div className="bg-separator h-px shrink-0" />
           </>
         )}
+        {/* 内容は、見出しの行を除いた残りの高さを使う。高さが足りなければ、内容の中の本文がスクロールする */}
         <div
           className={cx(
-            "relative overflow-hidden",
+            "relative flex min-h-0 flex-1 flex-col overflow-hidden",
             title === undefined ? "rounded-dialog" : "rounded-b-dialog"
           )}
-          style={height === undefined ? undefined : { height }}
         >
           {children}
         </div>
-        <div className="rounded-dialog border-separator pointer-events-none absolute inset-0 border" />
       </dialog>
     </div>
   );

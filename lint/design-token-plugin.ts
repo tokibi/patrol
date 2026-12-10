@@ -42,7 +42,9 @@ const ruleFor = (pattern: RegExp, messageFor: (raw: string) => string) => ({
   },
 });
 
-const ROLES = "役割は src/ui/shared/ui/theme.css の @theme にある";
+/** 役割の一覧は、古くならないよう、メッセージに書き写さず、定義の場所を指す */
+const where = (prefix: string, example: string) =>
+  `役割は src/ui/shared/ui/theme.css の ${prefix}-* の定義にある(例: ${example})`;
 
 export default {
   meta: { name: "design-token" },
@@ -50,17 +52,17 @@ export default {
     "no-raw-radius": ruleFor(
       RAW_RADIUS,
       (raw) =>
-        `角丸 ${raw} を値で指定しない。役割の名前（rounded-nested・rounded-control・rounded-row・rounded-surface・rounded-panel）か、rounded-full・rounded-none で指定する。${ROLES}`
+        `角丸 ${raw} を値で指定しない。役割の名前で指定する(rounded-full と rounded-none は使える)。${where("--radius", "rounded-control")}`
     ),
     "no-raw-shadow": ruleFor(
       RAW_SHADOW,
       (raw) =>
-        `影 ${raw} を値で指定しない。役割の名前（shadow-surface・shadow-overlay）か shadow-none で指定する。輪郭は ring-* を使う。${ROLES}`
+        `影 ${raw} を値で指定しない。役割の名前か shadow-none で指定する。輪郭は ring-* を使う。${where("--shadow", "shadow-surface")}`
     ),
     "no-raw-text-size": ruleFor(
       RAW_TEXT_SIZE,
       (raw) =>
-        `文字サイズ ${raw} を値で指定しない。役割の名前（text-title・text-body・text-meta）で指定する。${ROLES}`
+        `文字サイズ ${raw} を値で指定しない。役割の名前で指定する。${where("--text", "text-body")}`
     ),
   },
 };

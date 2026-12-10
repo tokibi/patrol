@@ -5,7 +5,8 @@ import { viewState } from "../../shared/storybook/core-states";
 import { onChrome } from "../../shared/storybook/surfaces";
 import { ChannelRow } from "./channel-row";
 
-const channel = viewState("panel").sidebar.groups[0]?.channel ?? null;
+const [firstGroup] = viewState("panel").sidebar.groups;
+const channel = firstGroup?.channel ?? null;
 
 const meta = {
   title: "widgets/sidebar/ChannelRow",
@@ -22,6 +23,7 @@ const meta = {
     channel,
     selected: false,
     collapsed: false,
+    itemCount: firstGroup?.itemCount ?? 0,
     canAddQuery: true,
     onSelect: fn(),
     onToggleCollapse: fn(),
@@ -39,7 +41,11 @@ export const Selected: Story = { args: { selected: true } };
 
 export const Collapsed: Story = { args: { collapsed: true } };
 
-/** クエリを追加できない(ホストがない) */
+export const CollapsedQuiet: Story = {
+  args: { collapsed: true, itemCount: 4 },
+};
+
+/** クエリを追加できない(上限に達した) */
 export const CannotAddQuery: Story = { args: { canAddQuery: false } };
 
 /** 名前が長いと、末尾を省略する */

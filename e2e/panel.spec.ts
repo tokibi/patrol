@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import type { Action } from "../src/ui/shared/core/generated/Action.ts";
 import { coreViewState } from "./core-state.ts";
 import { dispatched, openedUrls, showPanel } from "./panel.ts";
+import { STORY_STATES } from "./story-states.ts";
 
 /** 6b0 のフィクスチャが入るまでは、スパイクの合成データを使う */
 const FIXTURE = "e2e/fixtures/demo-fixture.json";
@@ -17,7 +19,9 @@ test.describe("render", () => {
       await showPanel(page, view, NOW_MS);
 
       await expect(page.getByText("レビュー依頼").first()).toBeVisible();
-      await expect(page.getByText("アクティビティ")).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "アクティビティ" })
+      ).toBeVisible();
       await testInfo.attach(`panel-${scheme}`, {
         body: await page.screenshot(),
         contentType: "image/png",
@@ -39,6 +43,43 @@ const first = async <T>(page: Page, read: () => Promise<T[]>) => {
   const [action] = await read();
   return action;
 };
+
+/** `story-states.ts` の状態を、コアに作らせて表示する */
+const showStatus = (page: Page, name: string, then: Action[] = []) => {
+  const state = STORY_STATES.find((candidate) => candidate.name === name);
+  if (!state) {
+    throw new Error(`no state ${name}`);
+  }
+  return showPanel(
+    page,
+    coreViewState(FIXTURE, [...state.actions, ...then], state.patch),
+    NOW_MS
+  );
+};
+
+test.describe("the status banner", () => {
+  for (const name of ["panel-auth-error", "panel-network-error"]) {
+    test(`retry asks the core to refresh (${name})`, async ({ page }) => {
+      await showStatus(page, name);
+      await page.getByRole("button", { name: "再試行" }).click();
+      expect(await dispatched(page)).toEqual([{ type: "refreshNow" }]);
+    });
+  }
+
+  test("there is no retry while the rate limit lasts", async ({ page }) => {
+    await showStatus(page, "panel-rate-limited");
+    await expect(page.getByRole("status")).toContainText("API レート制限中");
+    await expect(page.getByRole("button", { name: "再試行" })).toHaveCount(0);
+  });
+
+  test("stays in view on the settings screen", async ({ page }) => {
+    await showStatus(page, "panel-auth-error", [{ type: "openSettings" }]);
+    await expect(page.getByText("ログイン時に自動起動")).toBeVisible();
+    await expect(page.getByRole("status")).toContainText(
+      "GitHub の認証が切れています"
+    );
+  });
+});
 
 test.describe("operations", () => {
   test("command-Q asks the core to quit, other command keys do not", async ({
@@ -92,6 +133,71 @@ test.describe("operations", () => {
     expect(await openedUrls(page)).toHaveLength(1);
     expect(await dispatched(page)).toHaveLength(1);
   });
+
+  test("an activity row shows its archive button on hover and archives only itself", async ({
+    page,
+  }) => {
+    await showPanel(page, coreViewState(FIXTURE), NOW_MS);
+    const row = page
+      .getByRole("region", { name: "アクティビティ" })
+      .locator(".group\\/row")
+      .first();
+    const archive = row.getByRole("button", { name: "アーカイブ" });
+    await expect(archive).toBeHidden();
+
+    await row.hover();
+    await archive.click();
+    expect(await dispatched(page)).toEqual([
+      { type: "archiveTimelineEntry", id: expect.any(String) },
+    ]);
+  });
+
+  for (const [name, locate] of [
+    [
+      "activity",
+      (page: Page) =>
+        page
+          .getByRole("region", { name: "アクティビティ" })
+          .locator("[data-scroll-area]"),
+    ],
+    [
+      "feed",
+      (page: Page) =>
+        page.locator("[data-scroll-area]", {
+          has: page.locator("[data-jump]"),
+        }),
+    ],
+  ] as const) {
+    test(`the scroll thumb of the ${name} appears near the edge and can be dragged`, async ({
+      page,
+    }) => {
+      await showPanel(page, coreViewState(FIXTURE), NOW_MS);
+      const area = locate(page);
+      const box = await area.boundingBox();
+      if (!box) {
+        throw new Error("the scroll area is on the screen");
+      }
+      const thumb = area.locator("[data-scroll-thumb]");
+      // 右端にポインタが来ると、つまみが出る。フィードの右端の8pxはペイン幅のハンドルが覆うので、その内側
+      await page.mouse.move(box.x + box.width - 12, box.y + box.height / 2);
+      await expect(thumb).toHaveAttribute("data-on", "true");
+      const thumbBox = await thumb.boundingBox();
+      if (!thumbBox) {
+        throw new Error("the thumb is on the screen");
+      }
+      const x = thumbBox.x + thumbBox.width / 2;
+      const y = thumbBox.y + thumbBox.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + 60, { steps: 4 });
+      await page.mouse.up();
+      const scrollTop = await area
+        .locator(":scope > div")
+        .first()
+        .evaluate((element) => element.scrollTop);
+      expect(scrollTop).toBeGreaterThan(0);
+    });
+  }
 
   test("tabs and the hide button reach the core", async ({ page }) => {
     await showPanel(page, coreViewState(FIXTURE), NOW_MS);

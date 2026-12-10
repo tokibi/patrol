@@ -23,7 +23,11 @@ export const ImportConfirm = ({
     <PushButton onClick={() => onAction({ type: "closeDialog" })}>
       キャンセル
     </PushButton>
-    <PushButton isDefault onClick={() => onAction({ type: "confirmImport" })}>
+    <PushButton
+      destructive
+      isDefault
+      onClick={() => onAction({ type: "confirmImport" })}
+    >
       置き換える
     </PushButton>
   </AlertLayout>

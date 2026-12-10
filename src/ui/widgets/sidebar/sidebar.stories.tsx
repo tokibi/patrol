@@ -7,8 +7,8 @@ import { Sidebar } from "./sidebar";
 
 /** コアが作った状態の、サイドバーに渡す部分 */
 const stateArgs = (name: string) => {
-  const { sidebar, status, layout } = viewState(name);
-  return { view: sidebar, status, width: layout.sidebarWidth };
+  const { sidebar, lastUpdated, layout } = viewState(name);
+  return { view: sidebar, lastUpdated, width: layout.sidebarWidth };
 };
 
 const meta = {
@@ -35,7 +35,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** チャンネルのツリー。選択中のチャンネルのクエリは濃く、ツリーレールも濃い。ホバーで、件数が設定のボタンに替わる */
+/** チャンネルのツリー。選択中チャンネルが白いピルで浮き上がる */
 export const Default: Story = {};
 
 /** 別のチャンネルを選んだ状態 */
@@ -50,18 +50,8 @@ export const GroupCollapsed: Story = {
 /** チャンネルが消えたクエリの受け皿。選択も追加もできない */
 export const Unaffiliated: Story = { args: stateArgs("panel-unaffiliated") };
 
-/** 設定を開いている。「設定」の行に面が付く */
+/** 設定を開いている。右上の歯車アイコンが選択状態になる */
 export const SettingsOpen: Story = { args: stateArgs("settings") };
-
-export const AuthError: Story = { args: stateArgs("panel-auth-error") };
-
-export const RateLimited: Story = { args: stateArgs("panel-rate-limited") };
-
-export const RateLimitedUnknownEnd: Story = {
-  args: stateArgs("panel-rate-limited-unknown"),
-};
-
-export const NetworkError: Story = { args: stateArgs("panel-network-error") };
 
 /** チャンネルもクエリもない */
 export const NoChannels: Story = { args: stateArgs("panel-no-channels") };

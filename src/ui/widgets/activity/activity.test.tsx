@@ -20,9 +20,9 @@ const renderActivity = (activity: ActivityView) =>
     <Activity
       activity={activity}
       onArchive={noop}
+      onArchiveRow={noop}
       onSetTab={noop}
-      onToggleActivity={noop}
-      width={390}
+      width={304}
     />
   );
 
@@ -50,16 +50,16 @@ describe("Activity", () => {
 
   it("offers archiving only when the core allows it", () => {
     const activity = sampleActivity();
-    expect(renderActivity(activity)).toContain("group-hover/col:opacity-100");
+    expect(textOf(renderActivity(activity))).toContain("すべてアーカイブ");
     activity.canArchive = false;
-    expect(renderActivity(activity)).not.toContain(
-      "group-hover/col:opacity-100"
-    );
+    expect(textOf(renderActivity(activity))).not.toContain("すべてアーカイブ");
   });
 
   it("says so when there is nothing to show", () => {
     const activity = sampleActivity();
     activity.groups = [];
-    expect(textOf(renderActivity(activity))).toContain("なし");
+    expect(textOf(renderActivity(activity))).toContain(
+      "未読のアクティビティはありません"
+    );
   });
 });

@@ -61,6 +61,9 @@ struct SymbolRequest {
     scale: u32,
 }
 
+// `size` を呼ぶのは、macOSの描画(`appkit_symbol`)とテストだけ。
+// macOS以外のテストを除くビルドでは未使用の警告になるので、その2つに限って有効にする
+#[cfg(any(target_os = "macos", test))]
 impl SymbolRequest {
     fn size(&self) -> f64 {
         f64::from_bits(self.size_bits)

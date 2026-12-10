@@ -3,7 +3,6 @@ import {
   DeleteConfirmButton,
   DestructiveButton,
 } from "../../shared/ui/destructive-button";
-import { FormBody, FormRow, FormSection } from "../../shared/ui/form";
 import { PopupButton } from "../../shared/ui/popup-button";
 import { PushButton } from "../../shared/ui/push-button";
 import { ScrollArea } from "../../shared/ui/scroll-area";
@@ -16,80 +15,121 @@ interface ChannelEditorProps {
   onAction: (action: Action) => void;
 }
 
+const NOTIFY_ITEMS: {
+  key:
+    | "notifyOnNewMatch"
+    | "notifyOnCiChange"
+    | "notifyOnReviewDecision"
+    | "notifyOnNewComment";
+  label: string;
+  description: string;
+}[] = [
+  {
+    key: "notifyOnNewMatch",
+    label: "新しくマッチしたら通知",
+    description: "クエリに新しい PR / Issue が追加されたとき",
+  },
+  {
+    key: "notifyOnCiChange",
+    label: "チェック失敗・回復で通知",
+    description: "CI の結果が失敗または回復に変わったとき",
+  },
+  {
+    key: "notifyOnReviewDecision",
+    label: "承認・要修正で通知",
+    description: "レビュー結果が更新されたとき",
+  },
+  {
+    key: "notifyOnNewComment",
+    label: "新しいコメントで通知",
+    description: "新しいコメントが投稿されたとき",
+  },
+];
+
 /**
- * チャンネル設定ダイアログの中身(Swift版の `InlineChannelEditor`)。
- * 値と削除の段階はコアが持つ。2回押す削除の確認だけがUIの状態
+ * チャンネル設定ダイアログの中身。名前＋メニューバー表示、全幅8列のアイコンパレット、
+ * 補足付きの通知トグル群の3ブロックで構成する
  */
 export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
   const edit = (change: ChannelEdit) =>
     onAction({ type: "editChannel", edit: change });
-  const toggle = (
-    label: string,
-    enabled: boolean,
-    type:
-      | "showsInMenuBar"
-      | "notifyOnNewMatch"
-      | "notifyOnCiChange"
-      | "notifyOnReviewDecision"
-      | "notifyOnNewComment"
-  ) => (
-    <FormRow label={label}>
-      <Switch
-        checked={enabled}
-        label={label}
-        onChange={(next) => edit({ type, enabled: next })}
-      />
-    </FormRow>
-  );
 
   return (
-    <div className="flex h-full flex-col">
-      <ScrollArea startAtEnd>
-        <FormBody>
-          <FormSection>
-            <FormRow label="名前">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ScrollArea>
+        <div className="space-y-3 px-4 py-3">
+          {/* 基本情報: チャンネル名 + メニューバー表示 */}
+          <div className="grid grid-cols-[1fr_auto] items-end gap-3">
+            <div className="space-y-1">
+              <span className="text-micro text-ink-secondary block px-0.5 font-medium">
+                チャンネル名
+              </span>
               <TextField
                 label="名前"
                 onChange={(name) => edit({ type: "name", name })}
+                placeholder="例: プロダクト開発"
                 value={view.name}
               />
-            </FormRow>
-            <FormRow label="アイコン" top>
-              <SymbolPalette
-                onSelect={(symbol) => edit({ type: "symbol", symbol })}
-                selected={view.symbol}
-                symbols={view.symbolPalette}
+            </div>
+            <div className="bg-tint border-separator rounded-button flex h-8 items-center gap-2.5 border px-3">
+              <span className="text-meta text-ink font-medium whitespace-nowrap">
+                メニューバーに表示
+              </span>
+              <Switch
+                checked={view.showsInMenuBar}
+                label="メニューバーに表示"
+                onChange={(enabled) =>
+                  edit({ type: "showsInMenuBar", enabled })
+                }
               />
-            </FormRow>
-            {toggle(
-              "メニューバーに表示",
-              view.showsInMenuBar,
-              "showsInMenuBar"
-            )}
-            {toggle(
-              "新しくマッチしたら通知",
-              view.notifyOnNewMatch,
-              "notifyOnNewMatch"
-            )}
-            {toggle(
-              "チェック失敗・回復で通知",
-              view.notifyOnCiChange,
-              "notifyOnCiChange"
-            )}
-            {toggle(
-              "承認・要修正で通知",
-              view.notifyOnReviewDecision,
-              "notifyOnReviewDecision"
-            )}
-            {toggle(
-              "新しいコメントで通知",
-              view.notifyOnNewComment,
-              "notifyOnNewComment"
-            )}
-          </FormSection>
-        </FormBody>
+            </div>
+          </div>
+
+          {/* 全幅アイコンパレット */}
+          <div className="space-y-1">
+            <span className="text-micro text-ink-secondary block px-0.5 font-medium">
+              アイコン
+            </span>
+            <SymbolPalette
+              onSelect={(symbol) => edit({ type: "symbol", symbol })}
+              selected={view.symbol}
+              symbols={view.symbolPalette}
+            />
+          </div>
+
+          {/* 通知設定 */}
+          <div className="space-y-1">
+            <span className="text-micro text-ink-secondary block px-0.5 font-medium">
+              通知
+            </span>
+            <div className="bg-tint border-separator divide-separator rounded-surface divide-y border px-3.5">
+              {NOTIFY_ITEMS.map(({ key, label, description }) => (
+                <div
+                  className="flex items-center justify-between gap-3 py-1.5"
+                  key={key}
+                >
+                  <div className="min-w-0">
+                    <div className="text-meta text-ink font-medium">
+                      {label}
+                    </div>
+                    <div className="text-micro text-ink-tertiary">
+                      {description}
+                    </div>
+                  </div>
+                  <Switch
+                    checked={view[key]}
+                    label={label}
+                    onChange={(enabled) => edit({ type: key, enabled })}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       </ScrollArea>
-      <div className="text-body flex shrink-0 items-center gap-2 p-3">
+
+      {/* フッタ */}
+      <div className="bg-tint border-separator text-meta flex shrink-0 items-center gap-2 border-t px-4 py-2.5">
         <Footer onAction={onAction} view={view} />
       </div>
     </div>
@@ -108,8 +148,7 @@ const Footer = ({
   if (stage.type === "choosingDestination") {
     return (
       <>
-        {/* 「削除...」の文字(カプセルの内側余白8)とFormのカード左端に揃える */}
-        <span className="text-ink-secondary pl-2 whitespace-nowrap">
+        <span className="text-ink-secondary whitespace-nowrap">
           クエリ{view.memberCount}件の移動先
         </span>
         <PopupButton

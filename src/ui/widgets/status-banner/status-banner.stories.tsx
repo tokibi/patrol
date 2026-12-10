@@ -1,22 +1,26 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { fn } from "storybook/test";
 
 import { viewState } from "../../shared/storybook/core-states";
 import { onChrome } from "../../shared/storybook/surfaces";
-import { StatusCard } from "./status-card";
+import { StatusBanner } from "./status-banner";
 
 const meta = {
-  title: "widgets/sidebar/StatusCard",
-  component: StatusCard,
+  title: "widgets/status-banner/StatusBanner",
+  component: StatusBanner,
   decorators: [
     onChrome(120),
     (Story) => (
-      <div className="w-[224px]">
+      <div className="w-[780px] p-2">
         <Story />
       </div>
     ),
   ],
-  args: { status: viewState("panel-auth-error").status },
-} satisfies Meta<typeof StatusCard>;
+  args: {
+    status: viewState("panel-auth-error").status,
+    onRefresh: fn(),
+  },
+} satisfies Meta<typeof StatusBanner>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

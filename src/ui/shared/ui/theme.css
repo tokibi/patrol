@@ -1,70 +1,169 @@
 /*
- * パネルの見た目のトークン。値は、Swift版の見た目を実機のNSColorで測った値である。
- * デザインの意見ではないので、変える場合は実機の見た目と照らし合わせてから直す。
+ * パネルの見た目のトークン。ライト・ダークとも chrome（外周・サイドバー）と panel（右ワークスペース）の
+ * 2トーンを基本とし、階層は不透明度の重ね塗りと1pxの境界線で作る。
+ * エラー枠とアクティビティのアイコンノードは、背景色の透けによる濁りを避けるため不透明色を使う。
  * 文字サイズ・角丸・影は値ではなく役割の名前で指定し、pnpm check が値の直接指定を拒否する（lint/design-token-plugin.ts）
  */
 :root {
   color-scheme: light dark;
 
-  /*
-   * 文字と面の色。Color.primary は labelColor（不透明度 0.8471）なので、トークンの不透明度はそれに掛け合わさる。
-   * 例: textPrimary = primary.opacity(0.94) なので 0.8471 * 0.94 = 0.7963
-   */
-  --ink-rgb: 0 0 0;
-  --ink: rgb(var(--ink-rgb) / 0.7963);
-  --ink-secondary: rgb(var(--ink-rgb) / 0.6099);
-  --ink-tertiary: rgb(var(--ink-rgb) / 0.4235);
-  --ink-faint: rgb(var(--ink-rgb) / 0.2372);
-  --hover: rgb(var(--ink-rgb) / 0.0508);
-  --hover-strong: rgb(var(--ink-rgb) / 0.0678);
-  --selected: rgb(var(--ink-rgb) / 0.0762);
-  --chip: rgb(var(--ink-rgb) / 0.0424);
-  /* .separator と .quaternary は、どちらもこの値になる */
-  --separator: rgb(var(--ink-rgb) / 0.098);
-  --scroll-thumb: rgb(var(--ink-rgb) / 0.45);
-  /* windowBackgroundColor。フィードとアクティビティのカードの背景 */
-  --panel: #fff;
-  /* サイドバーとカードの外周。NSColor(white: 0.965) */
-  --chrome: rgb(246 246 246);
-  /* 「色は行動が必要なものにだけ灯る」の色 */
-  --critical: rgb(219 112 112);
-  --critical-strong: rgb(158 46 46);
-  --caution: rgb(255 141 40);
-  --positive: rgb(52 199 89);
-  --muted: rgb(142 142 147);
-  /* フォームの文字。Color.primary そのもの（labelColor） */
-  --label: rgb(var(--ink-rgb) / 0.8471);
-  /* groupedなFormのカードの面と、行の区切り。設定画面のカードは少し薄い */
-  --form-card: rgb(var(--ink-rgb) / 0.04);
-  --form-separator: rgb(var(--ink-rgb) / 0.053);
-  /* ポップアップのバッジ、ボーダー付きボタン */
-  --control-fill: rgb(var(--ink-rgb) / 0.08);
-  --control-fill-pressed: rgb(var(--ink-rgb) / 0.14);
-  /* アイコンのパレットの選択面。Color.accentColor.opacity(0.25) をカードの上に描いた結果を測った値 */
-  --palette-selected: rgb(194 209 245);
-  /* NSMenu の面と、その文字、輪郭の影 */
-  --menu: rgb(246 246 246 / 0.78);
-  --menu-ink: rgb(0 0 0 / 0.85);
-  --shadow-menu: 0 0 0 0.5px rgb(0 0 0 / 0.18), 0 8px 24px rgb(0 0 0 / 0.25);
+  --ink-rgb: 15 23 42;
+  --ink: rgb(var(--ink-rgb) / 0.9);
+  --ink-secondary: rgb(var(--ink-rgb) / 0.7);
+  --ink-tertiary: rgb(var(--ink-rgb) / 0.6);
+  /* 入力欄のプレースホルダー。入力済みの値と見分けられるよう、読み物の文字より一段薄くする */
+  --ink-placeholder: rgb(var(--ink-rgb) / 0.4);
+  --ink-faint: rgb(var(--ink-rgb) / 0.18);
+
+  --chrome: #f3f4f6;
+  --panel: #ffffff;
+  --selected: #ffffff;
+
+  --header-band: rgb(var(--ink-rgb) / 0.042);
+  --tint: rgb(var(--ink-rgb) / 0.024);
+  --chip: rgb(var(--ink-rgb) / 0.055);
+  --hover: rgb(var(--ink-rgb) / 0.032);
+  --hover-strong: rgb(var(--ink-rgb) / 0.065);
+  --border: rgb(var(--ink-rgb) / 0.095);
+  --separator: rgb(var(--ink-rgb) / 0.065);
+  --draft-border: rgb(var(--ink-rgb) / 0.16);
+  --scroll-thumb: rgb(var(--ink-rgb) / 0.3);
+
+  /* 意味を持つ色（失敗・警告・成功・アクセント） */
+  --accent: #2563eb;
+  --critical: #dc2626;
+  --critical-strong: #b91c1c;
+  --caution: #b45309;
+  --positive: #15803d;
+  --muted: #94a3b8;
+
+  /* ステータスバナー・検索式エラーの不透明面（グレー背景と混ざって濁らないよう panel 基準で合成） */
+  --notice-critical: #fdf6f6;
+  --notice-critical-border: rgb(220 38 38 / 0.18);
+  --notice-critical-badge: rgb(220 38 38 / 0.11);
+  --notice-caution: #fffbf2;
+  --notice-caution-border: rgb(217 119 6 / 0.22);
+  --notice-caution-badge: rgb(217 119 6 / 0.13);
+  --notice-quiet: #f9fafb;
+  --notice-quiet-border: rgb(15 23 42 / 0.095);
+  --notice-quiet-badge: rgb(15 23 42 / 0.055);
+
+  /* アクティビティのタイムラインアイコンノードの不透明面 */
+  --node-critical: #fcebeb;
+  --node-caution: #fef3e2;
+  --node-positive: #eaf8ef;
+  --node-neutral: #f1f3f6;
+
+  /* 削除ボタン */
+  --destructive-border: rgb(220 38 38 / 0.28);
+  --destructive-border-hover: rgb(220 38 38 / 0.44);
+  --destructive-hover: #fef2f2;
+  --destructive-solid: #dc2626;
+
+  /* フォームとコントロール */
+  --label: var(--ink);
+  --form-card: var(--tint);
+  --form-separator: var(--separator);
+  --control-fill: rgb(var(--ink-rgb) / 0.06);
+  --control-fill-pressed: rgb(var(--ink-rgb) / 0.11);
+  --palette-selected: rgb(37 99 235 / 0.14);
+  --palette-selected-ring: rgb(37 99 235 / 0.35);
+
+  /* ポップアップメニュー */
+  --menu: rgb(255 255 255 / 0.92);
+  --menu-ink: rgb(15 23 42 / 0.9);
+  --shadow-menu:
+    0 0 0 1px rgb(15 23 42 / 0.09), 0 10px 28px -4px rgb(15 23 42 / 0.18);
+
+  /* 影の実値（ライト・ダークで切り替える） */
+  --shadow-pill-val:
+    0 1px 2px rgb(15 23 42 / 0.06), 0 0 0 1px rgb(15 23 42 / 0.06);
+  --shadow-button-val:
+    0 1px 1.5px rgb(15 23 42 / 0.05), 0 0 0 1px rgb(15 23 42 / 0.09);
+  --shadow-card-val:
+    0 0 0 1px rgb(15 23 42 / 0.08), 0 1px 2px rgb(15 23 42 / 0.03);
+  --shadow-workspace-val:
+    0 0 0 1px rgb(15 23 42 / 0.065), 0 1px 3px rgb(15 23 42 / 0.04);
+  --shadow-surface-val: 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow-overlay-val: 0 10px 28px rgb(15 23 42 / 0.16);
+  --shadow-dialog-val:
+    0 0 0 1px rgb(15 23 42 / 0.1), 0 24px 60px -12px rgb(15 23 42 / 0.25);
+
   font-family:
-    system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP",
-    sans-serif;
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans",
+    "Noto Sans JP", sans-serif;
 }
+
 @media (prefers-color-scheme: dark) {
   :root {
     --ink-rgb: 255 255 255;
-    --panel: #1e1e1e;
-    --chrome: rgb(51 51 51);
-    --critical: rgb(250 148 148);
-    --critical-strong: rgb(255 158 158);
-    --caution: rgb(255 146 48);
-    --positive: rgb(48 209 88);
-    --muted: rgb(152 152 157);
-    --palette-selected: rgb(39 56 91);
-    --menu: rgb(48 48 48 / 0.78);
-    --menu-ink: rgb(255 255 255 / 0.85);
+    --ink: rgb(var(--ink-rgb) / 0.93);
+    --ink-secondary: rgb(var(--ink-rgb) / 0.68);
+    --ink-tertiary: rgb(var(--ink-rgb) / 0.5);
+    --ink-placeholder: rgb(var(--ink-rgb) / 0.4);
+    --ink-faint: rgb(var(--ink-rgb) / 0.2);
+
+    --chrome: #141518;
+    --panel: #1c1e24;
+    --selected: #252831;
+
+    --header-band: rgb(var(--ink-rgb) / 0.048);
+    --tint: rgb(var(--ink-rgb) / 0.026);
+    --chip: rgb(var(--ink-rgb) / 0.07);
+    --hover: rgb(var(--ink-rgb) / 0.045);
+    --hover-strong: rgb(var(--ink-rgb) / 0.085);
+    --border: rgb(var(--ink-rgb) / 0.095);
+    --separator: rgb(var(--ink-rgb) / 0.06);
+    --draft-border: rgb(var(--ink-rgb) / 0.16);
+    --scroll-thumb: rgb(var(--ink-rgb) / 0.32);
+
+    --accent: #3b82f6;
+    --critical: #f27474;
+    --critical-strong: #fca5a5;
+    --caution: #f0a14a;
+    --positive: #48c774;
+    --muted: #94a3b8;
+
+    --notice-critical: #261e21;
+    --notice-critical-border: rgb(242 116 116 / 0.22);
+    --notice-critical-badge: rgb(242 116 116 / 0.16);
+    --notice-caution: #25211a;
+    --notice-caution-border: rgb(240 161 74 / 0.24);
+    --notice-caution-badge: rgb(240 161 74 / 0.16);
+    --notice-quiet: #212329;
+    --notice-quiet-border: rgb(255 255 255 / 0.095);
+    --notice-quiet-badge: rgb(255 255 255 / 0.07);
+
+    --node-critical: #352124;
+    --node-caution: #33291b;
+    --node-positive: #1e3026;
+    --node-neutral: #262932;
+
+    --destructive-border: rgb(242 116 116 / 0.34);
+    --destructive-border-hover: rgb(242 116 116 / 0.52);
+    --destructive-hover: rgb(242 116 116 / 0.16);
+    --destructive-solid: #dc4c4c;
+
+    --control-fill: rgb(var(--ink-rgb) / 0.07);
+    --control-fill-pressed: rgb(var(--ink-rgb) / 0.13);
+    --palette-selected: rgb(59 130 246 / 0.2);
+    --palette-selected-ring: rgb(59 130 246 / 0.42);
+
+    --menu: rgb(32 35 42 / 0.94);
+    --menu-ink: rgb(255 255 255 / 0.9);
     --shadow-menu:
-      0 0 0 0.5px rgb(255 255 255 / 0.18), 0 8px 24px rgb(0 0 0 / 0.5);
+      0 0 0 1px rgb(255 255 255 / 0.12), 0 12px 32px rgb(0 0 0 / 0.6);
+
+    --shadow-pill-val:
+      0 1px 3px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.08);
+    --shadow-button-val:
+      0 1px 2px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(255 255 255 / 0.1);
+    --shadow-card-val: 0 0 0 1px rgb(255 255 255 / 0.08);
+    --shadow-workspace-val: 0 0 0 1px rgb(255 255 255 / 0.075);
+    --shadow-surface-val: 0 1px 2px rgb(0 0 0 / 0.35);
+    --shadow-overlay-val: 0 12px 32px rgb(0 0 0 / 0.55);
+    --shadow-dialog-val:
+      0 0 0 1px rgb(255 255 255 / 0.12), 0 28px 68px -12px rgb(0 0 0 / 0.78);
   }
 }
 
@@ -73,19 +172,41 @@
   --color-ink-secondary: var(--ink-secondary);
   --color-ink-tertiary: var(--ink-tertiary);
   --color-ink-faint: var(--ink-faint);
+  --color-chrome: var(--chrome);
+  --color-panel: var(--panel);
+  --color-selected: var(--selected);
+  --color-header-band: var(--header-band);
+  --color-tint: var(--tint);
+  --color-chip: var(--chip);
   --color-hover: var(--hover);
   --color-hover-strong: var(--hover-strong);
-  --color-selected: var(--selected);
-  --color-chip: var(--chip);
+  --color-border: var(--border);
   --color-separator: var(--separator);
+  --color-draft-border: var(--draft-border);
   --color-scroll-thumb: var(--scroll-thumb);
-  --color-panel: var(--panel);
-  --color-chrome: var(--chrome);
+  --color-accent: var(--accent);
   --color-critical: var(--critical);
   --color-critical-strong: var(--critical-strong);
   --color-caution: var(--caution);
   --color-positive: var(--positive);
   --color-muted: var(--muted);
+  --color-notice-critical: var(--notice-critical);
+  --color-notice-critical-border: var(--notice-critical-border);
+  --color-notice-critical-badge: var(--notice-critical-badge);
+  --color-notice-caution: var(--notice-caution);
+  --color-notice-caution-border: var(--notice-caution-border);
+  --color-notice-caution-badge: var(--notice-caution-badge);
+  --color-notice-quiet: var(--notice-quiet);
+  --color-notice-quiet-border: var(--notice-quiet-border);
+  --color-notice-quiet-badge: var(--notice-quiet-badge);
+  --color-node-critical: var(--node-critical);
+  --color-node-caution: var(--node-caution);
+  --color-node-positive: var(--node-positive);
+  --color-node-neutral: var(--node-neutral);
+  --color-destructive-border: var(--destructive-border);
+  --color-destructive-border-hover: var(--destructive-border-hover);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-solid: var(--destructive-solid);
   --color-label: var(--label);
   --color-form-card: var(--form-card);
   --color-form-separator: var(--form-separator);
@@ -94,55 +215,60 @@
   --color-palette-selected: var(--palette-selected);
   --color-menu: var(--menu);
   --color-menu-ink: var(--menu-ink);
-  /* ドロップ位置の挿入線。システムのアクセントカラー（Swift版の Color.accentColor） */
-  --color-accent: AccentColor;
+  --shadow-pill: var(--shadow-pill-val);
+  --shadow-button: var(--shadow-button-val);
+  --shadow-card: var(--shadow-card-val);
+  --shadow-workspace: var(--shadow-workspace-val);
+  --shadow-surface: var(--shadow-surface-val);
+  --shadow-overlay: var(--shadow-overlay-val);
+  --shadow-dialog: var(--shadow-dialog-val);
 }
 
-/*
- * 文字サイズの役割。行の高さはフォントのメトリクスから決まるSwiftUIのTextに合わせ、
- * 12pt→15px、13pt→16px、14pt→17px にする（line-height: normal だと高さが変わる）。
- * ウェイトは役割に含めず、font-medium などで指定する
- */
+/* 文字サイズの役割。ウェイトは役割に含めず、font-medium などで指定する */
 @theme {
-  /* 主役。行タイトル、サイドバーの名前、チャンネルバーの名前 */
-  --text-title: 14px;
-  --text-title--line-height: 17px;
-  /* 副。構造見出し、check名、空表示 */
+  /* チャンネル・設定の大見出し */
+  --text-heading: 16px;
+  --text-heading--line-height: 20px;
+  /* 主役。PR/Issueタイトル、ダイアログ見出し */
+  --text-title: 13.5px;
+  --text-title--line-height: 18px;
+  /* 副。サイドバー項目、クエリ見出し、フォーム本文 */
   --text-body: 13px;
   --text-body--line-height: 16px;
-  /* 注釈。メタ行、件数、チップ、相対時刻 */
+  /* 注釈。メタ行、アクティビティ本文、ボタン */
   --text-meta: 12px;
-  --text-meta--line-height: 15px;
-  /* 補足の本文。等幅の検索式のチップ */
+  --text-meta--line-height: 16px;
+  /* 補足。件数、ラベル・ホストのタグ、キートップ、検索式 */
   --text-micro: 11px;
-  --text-micro--line-height: 14px;
-  /* フォームの脚注 */
-  --text-caption: 10px;
-  --text-caption--line-height: 13px;
+  --text-micro--line-height: 15px;
+}
+
+/* 見出しの字間(チャンネル名、設定、アプリ名)。見出しのサイズの役割が違っても同じ字間にする */
+@theme {
+  --tracking-heading: -0.02em;
+}
+
+/* 各ペインの見出しの行の高さ。サイドバー、フィード、設定の見出しの下端をそろえる */
+@theme {
+  --spacing-header: 44px;
 }
 
 /* 角丸の役割。角を丸めない場合は rounded-none、正円やカプセルは rounded-full を使う */
 @theme static {
-  /* 行内の小さな面。check行、メトリクスの最小単位 */
-  --radius-nested: 4px;
-  /* 小さな操作ボタン */
-  --radius-control: 5px;
-  /* 行。ホバーの面、サイドバーの行 */
-  --radius-row: 6px;
-  /* カードや状況カードなど、面の中にある面 */
-  --radius-surface: 8px;
-  /* パネルのウィンドウ。枠のないウィンドウの角は、ページが自前で丸める */
-  --radius-panel: 12px;
-  /* ダイアログ、その中のフォームのカード、ポップアップのメニュー */
-  --radius-dialog: 10px;
-  /* ボーダー付きのボタンとポップアップ(AppKitのコントロール) */
-  --radius-button: 7px;
-}
-
-/* 影の役割。置いてある面は shadow-surface、ほかの表示の上に浮かぶものは shadow-overlay */
-@theme static {
-  --shadow-surface: 0 1px 2px rgb(0 0 0 / 0.08);
-  --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.18);
-  /* ダイアログ。パネルの上で最も手前に出る */
-  --shadow-dialog: 0 8px 24px rgb(0 0 0 / 0.25);
+  /* 行内の小さなタグ・キートップ */
+  --radius-nested: 5px;
+  /* 小さな操作ボタン・メニュー項目 */
+  --radius-control: 7px;
+  /* ボーダー付きボタン・入力欄 */
+  --radius-button: 8px;
+  /* サイドバー・アクティビティの行 */
+  --radius-row: 9px;
+  /* クエリカード・設定カード・ステータスバー */
+  --radius-surface: 10px;
+  /* 右側のワークスペースカード */
+  --radius-workspace: 11px;
+  /* ダイアログ */
+  --radius-dialog: 13px;
+  /* パネルのウィンドウ外枠 */
+  --radius-panel: 14px;
 }

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { cx } from "../../shared/ui/cx";
 
@@ -15,7 +15,10 @@ interface PaneResizeHandleProps {
 /**
  * ペインの幅をドラッグで変えるための、見えないハンドル。移動量はスクリーン座標で測る。
  * 幅が変わるとウィンドウの位置も動くため、ウィンドウ内の座標は基準にならない。
- * 移動量は描画のフレームごとに1回にまとめて渡す
+ * 移動量は描画のフレームごとに1回にまとめて渡す。
+ * ドラッグ中は画面全体を覆う層を置く。ポインタがハンドルから外れても(幅が上限に達したときや、
+ * ハンドルの移動が1フレーム遅れたとき)カーソルをリサイズのままにし、下の行のホバーも出さない。
+ * 層がパネルを塞いだまま残らないよう、ポインタのキャプチャが外れたらどんな理由でもドラッグを終える
  */
 export const PaneResizeHandle = ({
   onDrag,
@@ -24,6 +27,7 @@ export const PaneResizeHandle = ({
   className,
 }: PaneResizeHandleProps) => {
   const start = useRef<number | null>(null);
+  const [dragging, setDragging] = useState(false);
   const latest = useRef(0);
   const frame = useRef<number | null>(null);
 
@@ -41,34 +45,40 @@ export const PaneResizeHandle = ({
     }
     flush();
     start.current = null;
+    setDragging(false);
     onEnd();
   };
 
   return (
-    <div
-      className={cx("cursor-ew-resize touch-none", className)}
-      data-pane-handle={name}
-      onPointerCancel={end}
-      onPointerDown={(event) => {
-        if (event.button !== 0) {
-          return;
-        }
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        start.current = event.screenX;
-        latest.current = 0;
-      }}
-      onPointerMove={(event) => {
-        if (start.current === null) {
-          return;
-        }
-        latest.current = event.screenX - start.current;
-        frame.current ??= requestAnimationFrame(() => {
-          frame.current = null;
-          onDrag(latest.current);
-        });
-      }}
-      onPointerUp={end}
-    />
+    <>
+      <div
+        className={cx("cursor-ew-resize touch-none", className)}
+        data-pane-handle={name}
+        onLostPointerCapture={end}
+        onPointerCancel={end}
+        onPointerDown={(event) => {
+          if (event.button !== 0) {
+            return;
+          }
+          event.preventDefault();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          start.current = event.screenX;
+          latest.current = 0;
+          setDragging(true);
+        }}
+        onPointerMove={(event) => {
+          if (start.current === null) {
+            return;
+          }
+          latest.current = event.screenX - start.current;
+          frame.current ??= requestAnimationFrame(() => {
+            frame.current = null;
+            onDrag(latest.current);
+          });
+        }}
+        onPointerUp={end}
+      />
+      {dragging && <div className="fixed inset-0 z-50 cursor-ew-resize" />}
+    </>
   );
 };

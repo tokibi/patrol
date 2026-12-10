@@ -6,7 +6,6 @@ import {
   FormRow,
   FormSection,
 } from "../../shared/ui/form";
-import { IconButton } from "../../shared/ui/icon-button";
 import { PushButton } from "../../shared/ui/push-button";
 import { ScrollArea } from "../../shared/ui/scroll-area";
 import { Switch } from "../../shared/ui/switch";
@@ -22,87 +21,126 @@ interface SettingsPaneProps {
 }
 
 /**
- * 設定画面(Swift版の `PanelView.settingsPane` と `GeneralSettingsView`)。カードの全域を置き換える。
- * 設定の値と、ホストの追加の可否、ショートカットの記録は、コアが決める。Escで監視画面に戻る
+ * 設定画面。右ワークスペースカードを置き換え、一般・APIホスト・設定ファイルの3セクションを並べる。
+ * 設定の値とホスト追加の可否、ショートカットの記録はコアが決める。Escで監視画面に戻る
  */
 export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
   const close = () => onAction({ type: "closeSettings" });
   useEscape(close, ESCAPE_LAYER.screen);
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
-      <div className="flex h-[38px] shrink-0 items-center gap-1.5 pt-2 pr-3.5 pb-1.5 pl-2">
-        <IconButton
-          box={24}
-          onClick={close}
-          symbol="chevron.left"
-          symbolSize={12}
-          title="監視画面に戻る"
-        />
-        <SymbolIcon className="text-ink-secondary" name="gearshape" size={12} />
-        <span className="text-body text-ink-secondary font-semibold">設定</span>
-      </div>
-      {/* 広いウィンドウでラベルとコントロールが離れすぎないよう、設定内容の幅に上限を設ける */}
-      <ScrollArea className="w-[560px] max-w-full flex-none self-center">
-        <FormBody className="form-settings pt-5">
-          <FormSection>
-            <FormRow label="ログイン時に自動起動">
-              <Switch
-                checked={view.launchAtLogin}
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {/* ヘッダー（チャンネル見出しと同じ高さ・太さ） */}
+      <header className="border-border h-header flex shrink-0 items-center justify-between gap-3 border-b px-4">
+        <div className="flex items-center gap-2">
+          <button
+            aria-label="監視画面に戻る"
+            className="rounded-button text-meta text-ink-secondary hover:bg-hover hover:text-ink inline-flex h-7 items-center gap-1 pr-2.5 pl-1.5 font-medium transition-colors duration-150"
+            onClick={close}
+            title="監視画面に戻る (Esc)"
+            type="button"
+          >
+            <SymbolIcon name="chevron.left" size={12} weight="medium" />
+            <span>戻る</span>
+          </button>
+          <span className="bg-border h-4 w-px" />
+          <span className="bg-chip text-ink rounded-control flex size-[26px] items-center justify-center">
+            <SymbolIcon name="gearshape" size={13} />
+          </span>
+          <span className="text-heading text-ink tracking-heading font-bold">
+            設定
+          </span>
+        </div>
+        <span className="text-micro text-ink-tertiary inline-flex items-center gap-1">
+          <kbd className="bg-chip text-ink-secondary text-micro rounded-nested px-1.5 py-px font-medium">
+            Esc
+          </kbd>
+          <span>で閉じる</span>
+        </span>
+      </header>
+
+      <ScrollArea>
+        <div className="mx-auto w-full max-w-[600px]">
+          <FormBody>
+            <FormSection header={<FormHeader title="一般" />}>
+              <FormRow
+                description="macOS の起動時に Patrol を自動で立ち上げます"
                 label="ログイン時に自動起動"
-                onChange={(enabled) =>
-                  onAction({ type: "setLaunchAtLogin", enabled })
-                }
-              />
-            </FormRow>
-            <FormRow label="パネルの表示/非表示">
-              <ShortcutRecorder
-                onAction={onAction}
-                recording={view.recordingShortcut}
-                shortcut={view.shortcut}
-              />
-            </FormRow>
-          </FormSection>
-          <FormSection
-            footer={
-              <FormFooter>
-                追加したホストはクエリの編集画面で選択できます。ホストを利用するには、gh
-                auth login --hostname &lt;ホスト名&gt;
-                でトークンを取得してください
-              </FormFooter>
-            }
-            header={<FormHeader title="APIホスト" />}
-          >
-            {view.hosts.map((host, index) => (
-              <HostRows
-                host={host}
-                index={index}
-                key={host.id}
-                onAction={onAction}
-                pollIntervalChoices={view.pollIntervalChoices}
-              />
-            ))}
-            <AddHostRow onAction={onAction} view={view.addHost} />
-          </FormSection>
-          <FormSection
-            footer={
-              <FormFooter>
-                チャンネルとクエリの設定をYAMLファイルに書き出し、バックアップや別のMacへの移行に利用できます。読み込むと現在のチャンネルとクエリはすべて置き換えられます(APIホストは保持され、ファイルで参照されている未登録のホストのみ追加されます)
-              </FormFooter>
-            }
-            header={<FormHeader title="チャンネルとクエリ" />}
-          >
-            <FormRow label="設定ファイル(YAML)">
-              <span className="min-w-0 flex-1" />
-              <PushButton onClick={() => onAction({ type: "exportSettings" })}>
-                書き出す…
-              </PushButton>
-              <PushButton onClick={() => onAction({ type: "importSettings" })}>
-                読み込む…
-              </PushButton>
-            </FormRow>
-          </FormSection>
-        </FormBody>
+              >
+                <Switch
+                  checked={view.launchAtLogin}
+                  label="ログイン時に自動起動"
+                  onChange={(enabled) =>
+                    onAction({ type: "setLaunchAtLogin", enabled })
+                  }
+                />
+              </FormRow>
+              <FormRow
+                description="どの画面からでもメニューバーパネルを開閉できます"
+                label="パネルの表示 / 非表示"
+              >
+                <ShortcutRecorder
+                  onAction={onAction}
+                  recording={view.recordingShortcut}
+                  shortcut={view.shortcut}
+                />
+              </FormRow>
+            </FormSection>
+
+            <FormSection
+              footer={
+                <FormFooter>
+                  追加したホストはクエリ設定から選択できます。利用するには{" "}
+                  <code className="bg-chip text-ink-secondary rounded-nested px-1.5 py-px font-mono">
+                    gh auth login --hostname &lt;ホスト名&gt;
+                  </code>{" "}
+                  で認証してください。
+                </FormFooter>
+              }
+              header={<FormHeader title="API ホスト" />}
+            >
+              {view.hosts.map((host) => (
+                <HostRows
+                  host={host}
+                  key={host.id}
+                  onAction={onAction}
+                  pollIntervalChoices={view.pollIntervalChoices}
+                />
+              ))}
+              <AddHostRow onAction={onAction} view={view.addHost} />
+            </FormSection>
+
+            <FormSection
+              footer={
+                <FormFooter>
+                  読み込むと現在のチャンネルとクエリは置き換えられます（登録済みの
+                  API ホストは保持されます）。
+                </FormFooter>
+              }
+              header={<FormHeader title="チャンネルとクエリ" />}
+            >
+              <FormRow
+                description="バックアップや別の Mac への移行に利用できます"
+                label="設定ファイル (YAML)"
+              >
+                <div className="flex shrink-0 items-center gap-2">
+                  <PushButton
+                    onClick={() => onAction({ type: "exportSettings" })}
+                  >
+                    <SymbolIcon name="square.and.arrow.up" size={12} />
+                    <span>書き出す…</span>
+                  </PushButton>
+                  <PushButton
+                    onClick={() => onAction({ type: "importSettings" })}
+                  >
+                    <SymbolIcon name="square.and.arrow.down" size={12} />
+                    <span>読み込む…</span>
+                  </PushButton>
+                </div>
+              </FormRow>
+            </FormSection>
+          </FormBody>
+        </div>
       </ScrollArea>
     </div>
   );

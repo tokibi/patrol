@@ -1,8 +1,8 @@
 import type { ActivityTab, ActivityView } from "../../shared/core";
 import { cx } from "../../shared/ui/cx";
 import { dayBucketLabel } from "../../shared/ui/format";
-import { IconButton } from "../../shared/ui/icon-button";
 import { ScrollArea } from "../../shared/ui/scroll-area";
+import { SymbolIcon } from "../../shared/ui/symbol-icon";
 import { ActivityRow } from "./activity-row";
 
 interface ActivityProps {
@@ -11,7 +11,8 @@ interface ActivityProps {
   width: number;
   onSetTab: (tab: ActivityTab) => void;
   onArchive: () => void;
-  onToggleActivity: () => void;
+  /** 1行をアーカイブする。`id` は行のID */
+  onArchiveRow: (id: string) => void;
 }
 
 interface TabButtonProps {
@@ -21,122 +22,116 @@ interface TabButtonProps {
   onClick: () => void;
 }
 
-/** 未読とアーカイブ済みの切り替え。選択は、面やアクセントカラーではなく、文字と下線で示す */
+/** 2分割セグメントコントロールの各タブ */
 const TabButton = ({ title, count, selected, onClick }: TabButtonProps) => (
   <button
     aria-pressed={selected}
-    className="group/tab text-meta relative flex h-5 shrink-0 items-center gap-1 font-medium whitespace-nowrap"
+    className={cx(
+      "rounded-control text-meta flex min-w-0 items-center justify-center gap-1 px-2.5 py-1 font-medium whitespace-nowrap transition-all duration-150",
+      selected
+        ? "bg-selected text-ink shadow-pill"
+        : "text-ink-secondary hover:text-ink"
+    )}
     onClick={onClick}
     type="button"
   >
-    <span
-      className={cx(
-        "group-hover/tab:text-ink",
-        selected ? "text-ink" : "text-ink-tertiary"
-      )}
-      data-snap
-    >
+    <span className="min-w-0 truncate" data-snap>
       {title}
     </span>
     <span
-      className={cx(
-        "tabular-nums",
-        selected ? "text-ink-tertiary" : "text-ink-faint"
-      )}
+      className="text-micro text-ink-tertiary shrink-0 tabular-nums"
       data-snap
     >
       {count}
     </span>
-    {selected && (
-      <span className="bg-ink-secondary absolute inset-x-0 bottom-0 h-px" />
-    )}
   </button>
 );
 
 /**
- * アクティビティ（右ペイン）。固定の見出し（タイトル、未読とアーカイブのタブ、一括アーカイブ、開閉）と、
- * 発生日ごとに見出しを付けたイベントの履歴。選択中チャンネルにスコープされ、複数クエリが同時に検出した同じイベントは1行に畳まれている。
- * 一括アーカイブは履歴を消さないので確認は挟まず、ボタンの場所は常に確保して、ホバーしたときだけ見せる（レイアウトが動かない）
+ * アクティビティ（右ペイン）。共通のチャンネル見出しの下に収まる従属カラムとして、
+ * 未読/アーカイブのセグメント切替と一括アーカイブを1行に、その下に日ごとのタイムラインを並べる。
+ * ペインの名前はチャンネル見出しの「アクティビティ」ボタンが示すので、小見出しは置かない。
+ * 1行に収まるよう、タブは残りの幅を分け合い、一括アーカイブはペインが380px未満ならアイコンだけにする
+ * (最小の260pxでは文字付きのボタンとタブが並ばない)
  */
 export const Activity = ({
   activity,
   width,
   onSetTab,
   onArchive,
-  onToggleActivity,
+  onArchiveRow,
 }: ActivityProps) => (
   <section
-    className="group/col flex min-h-0 shrink-0 flex-col"
+    aria-label="アクティビティ"
+    className="@container flex min-h-0 shrink-0 flex-col"
     style={{ width }}
   >
-    <div className="h-[38px] shrink-0 px-3.5">
-      {/* 見出しの内側の幅をコンテナクエリで測り、290px以上のときだけタイトルを出す（タイトル、2つのタブ、2つの操作を間隔8pxで並べられる広さ） */}
-      <div className="@container h-full">
-        <div className="flex h-full items-center gap-2">
-          <span
-            className="text-body text-ink-secondary hidden shrink-0 font-semibold whitespace-nowrap @min-[290px]:block"
-            data-snap
-          >
-            アクティビティ
-          </span>
-          <span className="hidden min-w-2 flex-1 @min-[290px]:block" />
-          <TabButton
-            count={activity.unreadCount}
-            onClick={() => onSetTab("unread")}
-            selected={activity.tab === "unread"}
-            title="未読"
-          />
-          <TabButton
-            count={activity.archivedCount}
-            onClick={() => onSetTab("archived")}
-            selected={activity.tab === "archived"}
-            title="アーカイブ"
-          />
-          <span className="min-w-2 flex-1 @min-[290px]:hidden" />
-          <IconButton
-            box={22}
-            className={cx(
-              "pointer-events-none opacity-0",
-              activity.canArchive &&
-                "group-hover/col:pointer-events-auto group-hover/col:opacity-100"
-            )}
-            hoverFill="strong"
-            onClick={onArchive}
-            symbol="archivebox"
-            symbolSize={12}
-            title="このチャンネルの未読をすべてアーカイブ"
-            weight="medium"
-          />
-          <IconButton
-            box={22}
-            onClick={onToggleActivity}
-            symbol="chevron.left.2"
-            symbolSize={13}
-            title="アクティビティを隠す"
-            tone="raised"
-          />
-        </div>
+    <div className="flex shrink-0 items-center gap-2 px-4 pt-3 pb-2">
+      <div className="bg-chip rounded-row grid min-w-0 flex-1 grid-cols-2 p-[2.5px]">
+        <TabButton
+          count={activity.unreadCount}
+          onClick={() => onSetTab("unread")}
+          selected={activity.tab === "unread"}
+          title="未読"
+        />
+        <TabButton
+          count={activity.archivedCount}
+          onClick={() => onSetTab("archived")}
+          selected={activity.tab === "archived"}
+          title="アーカイブ"
+        />
       </div>
+      {activity.canArchive && (
+        <button
+          aria-label="すべてアーカイブ"
+          className="rounded-control text-meta text-ink-tertiary hover:bg-hover hover:text-ink inline-flex shrink-0 items-center gap-1 px-1.5 py-1 transition-colors duration-150"
+          onClick={onArchive}
+          title="このチャンネルの未読をすべてアーカイブ"
+          type="button"
+        >
+          <SymbolIcon name="archivebox" size={11} />
+          <span className="hidden @min-[380px]:inline">すべてアーカイブ</span>
+        </button>
+      )}
     </div>
     <ScrollArea>
-      <div className="px-1.5 pb-3">
+      <div className="px-4 pt-1 pb-4">
         {activity.groups.length === 0 ? (
-          <div className="text-body text-ink-tertiary pt-2 pl-[38px]">なし</div>
+          <div className="text-meta text-ink-tertiary py-10 text-center">
+            {activity.tab === "unread"
+              ? "未読のアクティビティはありません"
+              : "アーカイブ済みの履歴はありません"}
+          </div>
         ) : (
-          activity.groups.map((group) => (
-            <div key={group.key}>
-              <div className="flex items-center gap-1.5 px-2.5 pt-3.5 pb-1">
+          activity.groups.map((group, groupIndex) => (
+            <div
+              className={groupIndex > 0 ? "mt-4" : undefined}
+              key={group.key}
+            >
+              <div className="mb-1.5 flex items-center gap-2">
                 <span
-                  className="text-body text-ink font-semibold whitespace-nowrap"
+                  className="text-micro text-ink-tertiary shrink-0 font-semibold whitespace-nowrap"
                   data-snap
                 >
                   {dayBucketLabel(group.day)}
                 </span>
                 <span className="bg-separator h-px min-w-0 flex-1" />
               </div>
-              {group.entries.map((row) => (
-                <ActivityRow key={row.id} row={row} />
-              ))}
+              <div className="relative flex flex-col gap-1">
+                {/* 最初のノードの中心から、最後の行の中身の下端まで(ホバーで太くなる線と同じ終わり) */}
+                <span className="bg-separator pointer-events-none absolute top-3.5 bottom-1.5 left-[9.5px] w-px" />
+                {group.entries.map((row) => (
+                  <ActivityRow
+                    key={row.id}
+                    onArchive={
+                      activity.canArchive
+                        ? () => onArchiveRow(row.id)
+                        : undefined
+                    }
+                    row={row}
+                  />
+                ))}
+              </div>
             </div>
           ))
         )}

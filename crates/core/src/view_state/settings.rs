@@ -31,8 +31,8 @@ pub struct SettingsView {
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct ShortcutView {
-    /// 画面に出す表記。例: ⌥⌘P
-    pub label: String,
+    /// キートップ1つずつの表記。修飾キーの記号(⌃⌥⇧⌘の順)のあとにキー。例: `["⌥", "⌘", "P"]`
+    pub keys: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -81,7 +81,7 @@ impl SettingsView {
         Self {
             launch_at_login: ctx.shell_settings.launch_at_login,
             shortcut: ctx.shell_settings.shortcut.map(|shortcut| ShortcutView {
-                label: shortcut_keys::label(shortcut),
+                keys: shortcut_keys::keys(shortcut),
             }),
             recording_shortcut,
             hosts: hosts

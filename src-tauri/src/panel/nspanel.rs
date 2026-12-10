@@ -3,6 +3,11 @@
 // tauri_panel! の構文が戻り値の型 `-> ()` を要求するため、clippy の unused_unit が出る
 #![allow(clippy::unused_unit)]
 
+use std::ptr::NonNull;
+
+use block2::RcBlock;
+// MainThreadMarker と NSEvent は tauri_panel! が取り込む
+use objc2_app_kit::{NSCursor, NSEventMask};
 use tauri::{AppHandle, Manager};
 use tauri_nspanel::{
     tauri_panel, CollectionBehavior, ManagerExt, PanelLevel, StyleMask, WebviewWindowExt,
@@ -46,7 +51,37 @@ pub fn convert(app: &AppHandle) -> tauri::Result<()> {
         let _ = h.run_on_main_thread(move || super::on_blur(&h2));
     });
     panel.set_event_handler(Some(handler.as_ref()));
+    keep_cursor_while_moving(std::ptr::from_ref(panel.as_panel()) as usize);
     Ok(())
+}
+
+/// パネルの上でマウスが動くたびに、WebView が最後に選んだカーソルを設定し直す。
+/// パネルはアプリをアクティブにしないので、開いている間も最前面は別のアプリのままで、マウスが動くとカーソルが
+/// 矢印に戻される。WebKit は最後に設定したカーソル(`NSCursor.currentCursor`)と同じなら設定し直さないため、
+/// 境界線の上でもリサイズのカーソルが矢印に戻ったまま、ドラッグだけが効いていた。
+/// 設定し直すまでの短い間は矢印が見えるので、マウスを動かしている間は少しちらつく。
+/// `SetsCursorInBackground`(CGS の接続プロパティ)を立てても変わらなかった。
+/// Swift版も、ハンドルの上でマウスが動くたびにカーソルを設定し直していた
+fn keep_cursor_while_moving(panel: usize) {
+    let handler = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
+        // ローカルモニタはメインスレッドで呼ばれる
+        let mtm = MainThreadMarker::new().expect("local monitor on the main thread");
+        // SAFETY: AppKit が渡すイベントは、ハンドラが返るまで有効
+        let window = unsafe { event.as_ref() }.window(mtm);
+        if window.is_some_and(|w| std::ptr::from_ref(&*w).cast::<()>() as usize == panel) {
+            NSCursor::currentCursor().set();
+        }
+        event.as_ptr()
+    });
+    // SAFETY: ハンドラは受け取ったイベントをそのまま返し、イベントの流れを変えない
+    let monitor = unsafe {
+        NSEvent::addLocalMonitorForEventsMatchingMask_handler(
+            NSEventMask::MouseMoved | NSEventMask::LeftMouseDragged,
+            &handler,
+        )
+    };
+    // アプリが終わるまで外さない
+    std::mem::forget(monitor);
 }
 
 /// パネルを表示してキーにする。パネルがなければ何もせず偽を返す
@@ -54,7 +89,13 @@ pub fn show(app: &AppHandle) -> bool {
     let Ok(p) = app.get_webview_panel(PANEL) else {
         return false;
     };
-    p.show_and_make_key();
+    // `show_and_make_key` は使わない。あれは先に contentView を first responder にしようとするが、
+    // contentView は WebView の親(WryWebViewParent)で first responder になれないため、first responder が
+    // いったんウィンドウに移る。キーにしたときに AppKit がキービューを選び直し、WebKit はそれを
+    // キーボードでの移動とみなして最初のボタン(同期)にフォーカスを入れるので、開くたびにフォーカスリングが出た。
+    // WebView はウィンドウを作ったときから first responder なので、前面に出してキーにするだけでよい
+    p.order_front_regardless();
+    p.make_key_window();
     true
 }
 

@@ -23,6 +23,7 @@ mod shortcut;
 #[cfg(target_os = "macos")]
 mod swift_preferences;
 mod symbol_scheme;
+mod tooltip;
 mod tray;
 
 use std::sync::{Arc, Mutex};
@@ -54,6 +55,7 @@ fn local_offset() -> patrol_core::LocalOffset {
 }
 
 fn main() {
+    tooltip::shorten_initial_delay();
     // WebViewのアイコンはSFシンボルを描いて返す(画像は同梱しない)
     let symbols = symbol_scheme::SymbolCache::default();
     let builder = tauri::Builder::default()

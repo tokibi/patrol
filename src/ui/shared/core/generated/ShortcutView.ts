@@ -2,6 +2,6 @@
 
 export type ShortcutView = { 
 /**
- * 画面に出す表記。例: ⌥⌘P
+ * キートップ1つずつの表記。修飾キーの記号(⌃⌥⇧⌘の順)のあとにキー。例: `["⌥", "⌘", "P"]`
  */
-label: string, };
+keys: Array<string>, };

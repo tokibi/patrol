@@ -89,7 +89,7 @@ pub fn describe(view: &ViewState) -> String {
         ScreenView::Settings { settings } => format!(
             "settings(launchAtLogin={}, shortcut={:?}, recording={})",
             settings.launch_at_login,
-            settings.shortcut.as_ref().map(|s| &s.label),
+            settings.shortcut.as_ref().map(|s| s.keys.join("")),
             settings.recording_shortcut
         ),
         ScreenView::Main { .. } => "main".to_owned(),

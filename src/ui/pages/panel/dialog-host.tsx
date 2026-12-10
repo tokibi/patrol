@@ -10,15 +10,25 @@ import { QueryEditor } from "../../widgets/query-editor/query-editor";
 /** 閉じる動き(150ms)の長さ。`native-form.css` の `dialog-out` と同じ */
 const CLOSE_DURATION = 150;
 
-/** ダイアログの種類ごとの大きさ。エディタは内容の高さが決まっていて、確認と通知は内容に合わせる */
-const FRAME: Record<
-  DialogView["type"],
-  { title?: string; height?: number; width: number }
-> = {
-  queryEditor: { title: "クエリ設定", height: 480, width: 480 },
-  channelEditor: { title: "チャンネル設定", height: 440, width: 480 },
-  importConfirm: { width: 380 },
-  notice: { width: 380 },
+/** ダイアログの種類ごとの見出し・アイコン・幅 */
+const frameProps = (
+  dialog: DialogView
+): { title?: string; symbol?: string; width: number } => {
+  switch (dialog.type) {
+    case "queryEditor": {
+      return { title: "クエリ設定", symbol: "gearshape", width: 500 };
+    }
+    case "channelEditor": {
+      return { title: "チャンネル設定", symbol: dialog.symbol, width: 500 };
+    }
+    case "importConfirm":
+    case "notice": {
+      return { width: 400 };
+    }
+    default: {
+      return dialog satisfies never;
+    }
+  }
 };
 
 const Content = ({
@@ -79,7 +89,7 @@ export const DialogHost = ({
       closing={dialog === null}
       key={shown.type}
       onClose={() => onAction({ type: "closeDialog" })}
-      {...FRAME[shown.type]}
+      {...frameProps(shown)}
     >
       <Content dialog={shown} onAction={onAction} />
     </DialogFrame>

@@ -3,8 +3,8 @@
 @import "../shared/ui/native-form.css";
 
 /*
- * WebViewの既定のままでは、SwiftUIのパネルと一致しない点を直す（理由は AGENTS.md の「Rendering rules ported from the spike」の表）。
- * パネルのウィンドウは透明で枠がないため、背景は面(ページ側)が描く
+ * パネルのベーススタイル。ウィンドウは透明で枠がないため、背景はページ側が描く。
+ * キーボード操作時のフォーカスリングは :focus-visible でのみ表示する
  */
 @layer base {
   html,
@@ -19,13 +19,12 @@
   body {
     color: var(--ink);
     font-size: 12px;
-    line-height: 15px;
+    line-height: 16px;
     /* アプリのUIなので、テキストは選択できず、カーソルは矢印のまま */
     cursor: default;
     -webkit-user-select: none;
     user-select: none;
     -webkit-text-size-adjust: none;
-    /* Core Text(macOS 26以降)のCJK句読点の詰めと、和欧文の間隔は、CSSの初期値と同じ。1行のTextは自動間隔を受けない */
     text-spacing-trim: normal;
     text-autospace: no-autospace;
   }
@@ -35,9 +34,15 @@
     text-decoration: none;
   }
 
-  /* 既定のキーボード設定のmacOSでは、ボタンはフォーカスを受けず、リングも出ない */
-  button:focus,
-  [role="button"]:focus {
+  button:focus:not(:focus-visible),
+  [role="button"]:focus:not(:focus-visible) {
     outline: none;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+    outline-offset: 1px;
   }
 }

@@ -151,7 +151,6 @@ impl Core {
             Action::SelectChannel { channel_id } => self.select_channel(channel_id),
             Action::ToggleSidebarGroup { group } => self.panel.toggle_group_collapsed(group),
             Action::JumpToQuery { query_id } => self.jump_to_query(query_id),
-            Action::JumpToFirstFailure { query_id } => self.jump_to_first_failure(query_id),
             Action::ClearJumpTarget => self.panel.jump_target = None,
             Action::MoveQuery { query_id, target } => self.move_query(query_id, target),
             Action::MoveChannel {
@@ -169,6 +168,7 @@ impl Core {
             Action::ToggleChecks { pr_id } => self.panel.toggle_checks(&pr_id),
             Action::SetActivityTab { tab } => self.panel.activity_tab = tab,
             Action::ArchiveTimeline { channel_id } => self.archive_timeline(Some(channel_id)),
+            Action::ArchiveTimelineEntry { id } => self.archive_timeline_entry(id),
             Action::ToggleActivity => self.panel.toggle_activity(),
             Action::DragPane { handle, dx } => self.panel.drag_pane(handle, dx),
             Action::EndPaneDrag => self.panel.end_drag(),
@@ -306,6 +306,15 @@ impl Core {
             .iter()
             .map(|event| event.id)
             .collect();
+        let at = (self.clock)();
+        self.state.timeline_events = self.timeline_store.archive(&ids, at);
+    }
+
+    /// 選択中チャンネルのアクティビティの1行をアーカイブする。
+    /// 同時検知で1行に畳まれた、他のクエリのイベントも一緒にアーカイブする
+    fn archive_timeline_entry(&mut self, id: TimelineEventId) {
+        let channel = Some(self.state.effective_selected_channel_id());
+        let ids = self.state.timeline_entry_event_ids(channel, id);
         let at = (self.clock)();
         self.state.timeline_events = self.timeline_store.archive(&ids, at);
     }

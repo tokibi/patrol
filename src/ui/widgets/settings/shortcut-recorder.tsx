@@ -10,10 +10,41 @@ interface ShortcutRecorderProps {
   onAction: (action: Action) => void;
 }
 
+const RecorderLabel = ({
+  recording,
+  shortcut,
+}: {
+  recording: boolean;
+  shortcut: ShortcutView | null;
+}) => {
+  if (recording) {
+    return (
+      <>
+        <span className="bg-accent pulse-soft size-1.5 rounded-full" />
+        <span>キーを入力…</span>
+      </>
+    );
+  }
+  if (shortcut) {
+    return (
+      <>
+        {shortcut.keys.map((key, index) => (
+          <kbd
+            className="bg-chip text-ink text-micro rounded-nested inline-flex h-[18px] min-w-[18px] items-center justify-center px-1 font-medium"
+            key={`${key}:${index}`}
+          >
+            {key}
+          </kbd>
+        ))}
+      </>
+    );
+  }
+  return <span>ショートカットを記録</span>;
+};
+
 /**
- * ショートカットの欄(KeyboardShortcutsの `Recorder`)。クリックかフォーカスで記録が始まり、押されたキーを
- * `KeyboardEvent.code` と修飾キーのままコアに渡す。何が登録でき(修飾キーが要る)、Escが取り消しで、Deleteが解除かは、コアが決める。
- * 記録が終わったら(コアの `recording` が戻ったら)、フォーカスを外す
+ * ショートカットの記録欄。クリックかフォーカスで記録が始まり、押されたキーをコアに渡す。
+ * 設定済みショートカットはキートップ風のバッジで示し、記録中は青いリングと日本語ラベルで示す
  */
 export const ShortcutRecorder = ({
   shortcut,
@@ -31,7 +62,7 @@ export const ShortcutRecorder = ({
 
   return (
     <div
-      className="recorder text-body"
+      className="recorder text-meta"
       data-has-shortcut={shortcut ? "" : undefined}
       data-recorder=""
       data-recording={recording || undefined}
@@ -76,18 +107,17 @@ export const ShortcutRecorder = ({
         ref={field}
         type="button"
       >
-        {recording && "Press Shortcut"}
-        {!recording && (shortcut ? shortcut.label : "Record Shortcut")}
+        <RecorderLabel recording={recording} shortcut={shortcut} />
       </button>
       {!recording && shortcut && (
         <button
           aria-label="ショートカットを解除"
-          className="recorder-clear text-ink-tertiary hover:text-ink-secondary"
+          className="recorder-clear"
           onClick={() => onAction({ type: "setShortcut", shortcut: null })}
           title="ショートカットを解除"
           type="button"
         >
-          <SymbolIcon name="xmark.circle.fill" size={12} />
+          <SymbolIcon name="xmark" size={11} weight="medium" />
         </button>
       )}
     </div>

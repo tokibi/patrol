@@ -259,6 +259,62 @@ fn the_condition_switches_to_raw_and_a_typed_query_is_saved() {
 }
 
 #[test]
+fn newlines_in_a_raw_query_become_spaces_so_the_form_can_still_read_it() {
+    let mut fixture = two_channel_fixture();
+    open_query(&mut fixture, &work_query());
+    for edit in [
+        QueryEdit::Mode {
+            mode: EditorMode::Raw,
+        },
+        QueryEdit::SearchQuery {
+            text: "is:open is:pr\nauthor:@me".to_owned(),
+        },
+    ] {
+        act(&mut fixture, Action::EditQuery { edit });
+    }
+
+    assert_eq!(
+        stored_query(&fixture, work_query().id).search_query,
+        "is:open is:pr author:@me"
+    );
+
+    act(
+        &mut fixture,
+        Action::EditQuery {
+            edit: QueryEdit::Mode {
+                mode: EditorMode::Form,
+            },
+        },
+    );
+
+    assert!(matches!(
+        query_editor(&fixture).condition,
+        ConditionView::Form { .. }
+    ));
+}
+
+#[test]
+fn carriage_returns_in_a_pasted_query_become_spaces_too() {
+    let mut fixture = two_channel_fixture();
+    open_query(&mut fixture, &work_query());
+    for edit in [
+        QueryEdit::Mode {
+            mode: EditorMode::Raw,
+        },
+        QueryEdit::SearchQuery {
+            text: "is:open\r\nis:issue\r".to_owned(),
+        },
+    ] {
+        act(&mut fixture, Action::EditQuery { edit });
+    }
+
+    assert_eq!(
+        stored_query(&fixture, work_query().id).search_query,
+        "is:open  is:issue "
+    );
+}
+
+#[test]
 fn switching_back_to_the_form_with_an_unparsable_query_stays_raw_with_a_hint() {
     let mut fixture = two_channel_fixture();
     open_query(&mut fixture, &work_query());

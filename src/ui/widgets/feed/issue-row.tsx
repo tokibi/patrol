@@ -1,29 +1,28 @@
 import type { IssueRow as IssueRowView } from "../../shared/core";
-import { HoverRow } from "../../shared/ui/hover-row";
-import { LinkText } from "../../shared/ui/link-text";
 import { TitleLink } from "../../shared/ui/title-link";
 import { ItemGlyph, RowSymbol } from "./item-glyph";
+import { ItemMetaLine } from "./item-meta-line";
 import { LabelChips } from "./label-chips";
 
-/** issue行。PR行と同じ2行構成（タイトル / リポジトリ#番号とラベル） */
+/** Issue行。PR行と同じ視線構造（タイトル / repo#番号＋右端更新時刻 / ラベル） */
 export const IssueRow = ({ issue }: { issue: IssueRowView }) => (
-  <HoverRow jumpKey={`item:${issue.id}`}>
-    <div className="flex items-start gap-2.5">
-      <ItemGlyph tone="text-ink-secondary">
-        <RowSymbol name="smallcircle.filled.circle" />
-      </ItemGlyph>
-      <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-        <TitleLink text={issue.title} url={issue.url} />
-        <div className="flex min-w-0 items-center gap-2">
-          <LinkText
-            className="text-meta text-ink-secondary whitespace-nowrap"
-            url={issue.url}
-          >
-            <span data-snap>{`${issue.repository}#${issue.number}`}</span>
-          </LinkText>
+  <div className="group/row hover:bg-hover flex items-start gap-2.5 px-3.5 py-2 transition-colors duration-150">
+    <ItemGlyph tone="text-ink-tertiary">
+      <RowSymbol name="smallcircle.filled.circle" />
+    </ItemGlyph>
+    <div className="flex min-w-0 flex-1 flex-col">
+      <TitleLink text={issue.title} url={issue.url} />
+      <ItemMetaLine
+        number={issue.number}
+        repository={issue.repository}
+        updatedAt={issue.updatedAt}
+        url={issue.url}
+      />
+      {issue.labels.visible.length > 0 && (
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
           <LabelChips labels={issue.labels} />
         </div>
-      </div>
+      )}
     </div>
-  </HoverRow>
+  </div>
 );

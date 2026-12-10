@@ -9,43 +9,41 @@ const intervalLabel = (seconds: number) =>
 
 interface HostRowsProps {
   host: HostView;
-  /** カードの中での順番。ポップアップを含む行の高さが、格子の上で交互になる */
-  index: number;
   pollIntervalChoices: number[];
   onAction: (action: Action) => void;
 }
 
 /**
- * ホスト1つ分の行。ホスト名のサブ見出し(semibold)と、字下げした設定行で、カードの中にまとまりを作る
+ * ホスト1つ分の行。左にアイコンとホスト名、右に控えめな「ポーリング間隔」ラベル・プルダウン・削除ボタンを並べる。
+ * 既定ホストには削除ボタン分の空き幅を確保し、全ホストのプルダウンを縦に揃える
  */
 export const HostRows = ({
   host,
-  index,
   pollIntervalChoices,
   onAction,
 }: HostRowsProps) => (
-  <>
-    <FormRow>
-      <span className="font-semibold">{host.hostname}</span>
-      {host.isDefault && (
-        <span className="text-caption text-ink-tertiary">デフォルト</span>
-      )}
-      <span className="min-w-0 flex-1" />
-      {!host.isDefault && (
-        <button
-          aria-label={`${host.hostname}を削除`}
-          className="text-ink-secondary flex"
-          onClick={() => onAction({ type: "removeHost", hostId: host.id })}
-          title="このホストを削除(参照中のクエリはエラー表示になります)"
-          type="button"
-        >
-          <SymbolIcon name="trash" size={12} />
-        </button>
-      )}
-    </FormRow>
-    {/* 37.5ptの行は、画素の格子の上で38、37、38と並ぶ */}
-    <FormRow indent label="ポーリング間隔" minHeight={index % 2 ? 37 : 38}>
+  <FormRow>
+    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      <span className="bg-panel border-separator text-ink-secondary rounded-control flex size-7 shrink-0 items-center justify-center border">
+        <SymbolIcon name="globe" size={13} />
+      </span>
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="text-body text-ink truncate font-semibold">
+          {host.hostname}
+        </span>
+        {host.isDefault && (
+          <span className="bg-chip text-ink-tertiary text-micro rounded-nested shrink-0 px-1.5 py-px font-medium">
+            デフォルト
+          </span>
+        )}
+      </div>
+    </div>
+    <div className="flex shrink-0 items-center gap-2">
+      <span className="text-micro text-ink-tertiary whitespace-nowrap">
+        ポーリング間隔
+      </span>
       <PopupButton
+        bordered
         fallbackLabel={intervalLabel(host.pollInterval)}
         label={`${host.hostname}のポーリング間隔`}
         onChange={(seconds) =>
@@ -57,6 +55,19 @@ export const HostRows = ({
         }))}
         value={host.pollInterval}
       />
-    </FormRow>
-  </>
+      {host.isDefault ? (
+        <span aria-hidden="true" className="size-7 shrink-0" />
+      ) : (
+        <button
+          aria-label={`${host.hostname}を削除`}
+          className="text-ink-tertiary hover:bg-notice-critical-badge hover:text-critical rounded-control flex size-7 shrink-0 items-center justify-center transition-colors duration-150"
+          onClick={() => onAction({ type: "removeHost", hostId: host.id })}
+          title="このホストを削除（参照中のクエリはエラー表示になります）"
+          type="button"
+        >
+          <SymbolIcon name="trash" size={13} />
+        </button>
+      )}
+    </div>
+  </FormRow>
 );

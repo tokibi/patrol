@@ -2,7 +2,7 @@ use serde::Deserialize;
 use ts_rs::TS;
 
 use crate::dialog::QueryEdit;
-use crate::ids::{ChannelId, HostId, QueryId};
+use crate::ids::{ChannelId, HostId, QueryId, TimelineEventId};
 use crate::layout::PaneHandle;
 use crate::panel_state::ActivityTab;
 use crate::shell_settings::Shortcut;
@@ -37,11 +37,6 @@ pub enum Action {
     },
     /// クエリ行のクリック。メイン画面に戻り、必要ならチャンネルを切り替え、フィードの該当グループへジャンプする
     JumpToQuery {
-        #[ts(type = "string")]
-        query_id: QueryId,
-    },
-    /// クエリ見出しの警告のクリック。クエリを開き、CI失敗中の先頭PRへジャンプする
-    JumpToFirstFailure {
         #[ts(type = "string")]
         query_id: QueryId,
     },
@@ -91,6 +86,11 @@ pub enum Action {
     ArchiveTimeline {
         #[ts(type = "string")]
         channel_id: ChannelId,
+    },
+    /// 選択中チャンネルのアクティビティの1行をアーカイブする。`id` は行のID(`ActivityRow::id`)
+    ArchiveTimelineEntry {
+        #[ts(type = "string")]
+        id: TimelineEventId,
     },
     /// アクティビティの開閉ボタン(保存する)
     ToggleActivity,
