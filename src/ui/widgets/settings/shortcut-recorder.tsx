@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import type { Action, ShortcutView } from "../../shared/core";
+import { useMessages } from "../../shared/i18n";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
 
 interface ShortcutRecorderProps {
@@ -17,11 +18,12 @@ const RecorderLabel = ({
   recording: boolean;
   shortcut: ShortcutView | null;
 }) => {
+  const t = useMessages().settings;
   if (recording) {
     return (
       <>
         <span className="bg-accent pulse-soft size-1.5 rounded-full" />
-        <span>キーを入力…</span>
+        <span>{t.shortcutPrompt}</span>
       </>
     );
   }
@@ -39,7 +41,7 @@ const RecorderLabel = ({
       </>
     );
   }
-  return <span>ショートカットを記録</span>;
+  return <span>{t.shortcutRecord}</span>;
 };
 
 /**
@@ -51,6 +53,7 @@ export const ShortcutRecorder = ({
   recording,
   onAction,
 }: ShortcutRecorderProps) => {
+  const t = useMessages().settings;
   const field = useRef<HTMLButtonElement>(null);
   const wasRecording = useRef(recording);
   useEffect(() => {
@@ -68,7 +71,7 @@ export const ShortcutRecorder = ({
       data-recording={recording || undefined}
     >
       <button
-        aria-label="パネルの表示/非表示のショートカット"
+        aria-label={t.shortcutField}
         className="recorder-field"
         onBlur={() => {
           if (recording) {
@@ -111,10 +114,10 @@ export const ShortcutRecorder = ({
       </button>
       {!recording && shortcut && (
         <button
-          aria-label="ショートカットを解除"
+          aria-label={t.shortcutClear}
           className="recorder-clear"
           onClick={() => onAction({ type: "setShortcut", shortcut: null })}
-          title="ショートカットを解除"
+          title={t.shortcutClear}
           type="button"
         >
           <SymbolIcon name="xmark" size={11} weight="medium" />

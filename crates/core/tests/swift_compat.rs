@@ -3,13 +3,16 @@
 //! JSONはSwift版の `JSONEncoder` の実際の出力(キーの順序や `\/` のエスケープ、`pollInterval` の `60` を含む)。
 //! 値は架空のもので、実データは含まない。
 
+use patrol_core::locale::InitialNames;
 use std::sync::Arc;
 
 use patrol_core::channels::{ChannelConfig, ChannelConfigStore};
 use patrol_core::hosts::{GitHubHost, HostStore};
 use patrol_core::ids::{ChannelId, HostId, QueryId};
 use patrol_core::kv_store::{KeyValueStore, MemoryStore};
-use patrol_core::models::{CheckState, CiState, ReviewDecision, Snapshot, WorkItem};
+use patrol_core::models::{
+    CheckState, CiState, HostErrorKind, QueryError, ReviewDecision, Snapshot, WorkItem,
+};
 use patrol_core::queries::QueryConfigStore;
 
 const CHANNELS_V1: &str = r#"[{"notifyOnReviewDecision":false,"showsInMenuBar":true,"notifyOnNewComment":false,"notifyOnCIChange":false,"id":"5C7A11E1-0000-4000-8000-000000000001","name":"デフォルト","notifyOnNewMatch":true,"symbolName":"tray.full"},{"notifyOnCIChange":false,"symbolName":"bell.slash","notifyOnNewMatch":false,"notifyOnReviewDecision":false,"showsInMenuBar":false,"name":"通知なし","id":"5C7A11E1-0000-4000-8000-000000000002","notifyOnNewComment":false},{"notifyOnCIChange":true,"notifyOnNewMatch":true,"notifyOnNewComment":true,"id":"CCCCCCCC-0000-4000-8000-000000000001","name":"仕事","symbolName":"flag","showsInMenuBar":true,"notifyOnReviewDecision":false}]"#;
@@ -36,11 +39,11 @@ fn reads_channels_written_by_the_swift_app() {
         ("channels.v1.mutedSeeded", "true"),
     ]);
 
-    let channels = ChannelConfigStore::new(memory).load();
+    let channels = ChannelConfigStore::new(memory).load(&ja_names());
 
     assert_eq!(channels.len(), 3);
-    assert_eq!(channels[0], ChannelConfig::default_channel());
-    assert_eq!(channels[1], ChannelConfig::muted_channel());
+    assert_eq!(channels[0], ChannelConfig::default_channel(&ja_names()));
+    assert_eq!(channels[1], ChannelConfig::muted_channel(&ja_names()));
     assert_eq!(channels[2].name, "仕事");
     assert_eq!(channels[2].symbol_name, "flag");
     assert!(channels[2].notify_on_ci_change);
@@ -54,8 +57,8 @@ fn channels_without_the_seeded_flag_keep_their_order_and_get_nothing_twice() {
     let memory = store_with(&[("channels.v1", CHANNELS_V1)]);
     let store = ChannelConfigStore::new(memory.clone());
 
-    let first = store.load();
-    let second = store.load();
+    let first = store.load(&ja_names());
+    let second = store.load(&ja_names());
 
     assert_eq!(first.len(), 3);
     assert_eq!(first, second);
@@ -69,10 +72,13 @@ fn channels_without_the_seeded_flag_keep_their_order_and_get_nothing_twice() {
 fn reads_queries_written_by_the_swift_app() {
     let memory = store_with(&[("sections.v1", SECTIONS_V1)]);
 
-    let queries = QueryConfigStore::new(memory).load();
+    let queries = QueryConfigStore::new(memory).load(&ja_names());
 
     assert_eq!(queries.len(), 4);
-    assert_eq!(&queries[..3], QueryConfigStore::presets().as_slice());
+    assert_eq!(
+        &queries[..3],
+        QueryConfigStore::presets(&ja_names()).as_slice()
+    );
     let ghes = &queries[3];
     assert_eq!(ghes.name, "GHES");
     assert_eq!(ghes.search_query, "is:open is:pr label:need_review");
@@ -118,7 +124,7 @@ fn saved_json_keeps_the_swift_keys_uppercase_ids_and_integer_seconds() {
     let queries = QueryConfigStore::new(memory.clone());
 
     hosts.save(&hosts.load());
-    queries.save(&queries.load());
+    queries.save(&queries.load(&ja_names()));
 
     let saved_hosts: serde_json::Value =
         serde_json::from_str(&memory.get("hosts.v1").unwrap()).unwrap();
@@ -145,10 +151,12 @@ fn reads_the_snapshot_written_by_the_swift_app() {
     let snapshot: Snapshot = serde_json::from_str(SNAPSHOT).unwrap();
 
     assert_eq!(snapshot.queries.len(), 2);
-    assert_eq!(snapshot.host_issues[0].message, "接続エラー");
+    assert_eq!(snapshot.host_issues[0].kind, HostErrorKind::Network);
     assert_eq!(
-        snapshot.queries[1].error_message.as_deref(),
-        Some("検索式が不正です")
+        snapshot.queries[1].error,
+        Some(QueryError::Search {
+            message: "検索式が不正です".to_owned()
+        })
     );
     let WorkItem::PullRequest(pr) = &snapshot.queries[0].items[0] else {
         panic!("先頭はPR");
@@ -197,12 +205,22 @@ fn legacy_defaults_still_apply_through_the_stores() {
         ),
     ]);
 
-    let channels = ChannelConfigStore::new(memory.clone()).load();
-    let queries = QueryConfigStore::new(memory.clone()).load();
+    let channels = ChannelConfigStore::new(memory.clone()).load(&ja_names());
+    let queries = QueryConfigStore::new(memory.clone()).load(&ja_names());
     let hosts = HostStore::new(memory).load();
 
     assert!(!channels[0].notify_on_new_comment);
     assert_eq!(queries[0].channel_id, ChannelConfig::MUTED_CHANNEL_ID);
     assert_eq!(queries[0].host_id, None);
     assert_eq!(hosts[1].poll_interval, GitHubHost::DEFAULT_POLL_INTERVAL);
+}
+
+fn ja_names() -> InitialNames {
+    InitialNames {
+        default_channel: "デフォルト".to_owned(),
+        muted_channel: "通知なし".to_owned(),
+        review_requests: "レビュー依頼".to_owned(),
+        my_pull_requests: "自分のPR".to_owned(),
+        assigned_issues: "アサインissue".to_owned(),
+    }
 }

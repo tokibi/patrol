@@ -6,6 +6,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::app_state::{AppState, AppStatus};
+use crate::locale::{Language, Locale};
 use crate::panel_state::{PanelState, Screen};
 use crate::shell_settings::ShellSettings;
 
@@ -25,7 +26,7 @@ pub use dialog::{
 pub use feed::{
     CheckGroup, CheckRowView, CheckSummarySegment, ChecksView, CiGlyph, FeedBody, FeedEmpty,
     FeedHeader, FeedView, IssueRow, ItemView, LabelView, LabelsView, MoreChecks, PullRequestRow,
-    QueryErrorCause, QueryErrorView, QueryGroupView, ReviewerView, ReviewersView,
+    QueryGroupView, ReviewerView, ReviewersView,
 };
 pub use settings::{
     normalized_hostname, AddHostView, HostView, SettingsView, ShortcutView, POLL_INTERVAL_CHOICES,
@@ -37,6 +38,8 @@ pub(crate) struct ViewContext<'a> {
     pub state: &'a AppState,
     pub panel: &'a PanelState,
     pub shell_settings: &'a ShellSettings,
+    pub locale: Locale,
+    pub language: Language,
     pub now: DateTime<Utc>,
     pub offset: FixedOffset,
 }
@@ -45,6 +48,8 @@ pub(crate) struct ViewContext<'a> {
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct ViewState {
+    /// 画面の言語。UIはこれで文言を選ぶ
+    pub locale: Locale,
     pub status: StatusView,
     /// 最後に取得へ成功した時刻。まだ成功していなければnull
     #[ts(type = "string | null")]
@@ -158,6 +163,7 @@ impl ViewState {
             },
         };
         Self {
+            locale: ctx.locale,
             status: (&ctx.state.status).into(),
             last_updated: ctx.state.last_updated,
             layout: LayoutView {

@@ -1,12 +1,13 @@
 use super::*;
 use crate::ids::QueryId;
-use crate::models::{Check, CheckState, HostIssue, LabelTag, PullRequest, Reviewer, ReviewerState};
+use crate::models::{
+    Check, CheckState, HostErrorKind, HostIssue, LabelTag, PullRequest, QueryError, Reviewer,
+    ReviewerState,
+};
 use crate::test_data;
 use crate::test_support as td;
 use crate::view_state::FeedBody;
-use crate::view_state::{
-    ChecksView, CiGlyph, FeedEmpty, ItemView, PullRequestRow, QueryErrorCause, QueryGroupView,
-};
+use crate::view_state::{ChecksView, CiGlyph, FeedEmpty, ItemView, PullRequestRow, QueryGroupView};
 
 fn groups(fixture: &Fixture) -> Vec<QueryGroupView> {
     match feed(fixture).body {
@@ -175,31 +176,46 @@ fn collapsing_a_group_hides_its_items_but_keeps_the_count_and_is_persisted() {
 }
 
 #[test]
-fn a_query_error_is_shown_as_a_query_problem_unless_its_host_has_an_issue() {
+fn a_query_error_is_carried_as_data_for_the_ui() {
     let mut fixture = one_query_fixture();
     let failed = crate::models::QuerySnapshot {
-        error_message: Some("検索式が不正です".to_owned()),
+        error: Some(QueryError::Search {
+            message: "invalid query".to_owned(),
+        }),
         ..td::query_snapshot(work_query().id, Vec::new())
     };
     tick(&mut fixture, vec![failed.clone()]);
 
-    let error = groups(&fixture)[0].error.clone().unwrap();
-    assert_eq!(error.message, "検索式が不正です");
-    assert_eq!(error.cause, QueryErrorCause::Query);
+    assert_eq!(
+        groups(&fixture)[0].error,
+        Some(QueryError::Search {
+            message: "invalid query".to_owned()
+        })
+    );
     assert_eq!(groups(&fixture)[1].error, None);
 
-    let mut snapshot = td::snapshot(vec![failed]);
+    let host_failed = crate::models::QuerySnapshot {
+        error: Some(QueryError::Host {
+            kind: HostErrorKind::Network,
+            hostname: "github.com".to_owned(),
+        }),
+        ..failed
+    };
+    let mut snapshot = td::snapshot(vec![host_failed]);
     snapshot.host_issues = vec![HostIssue {
         host_id: GitHubHost::DOT_COM_ID,
         hostname: "github.com".to_owned(),
-        message: "接続エラー".to_owned(),
+        kind: HostErrorKind::Network,
     }];
     fixture
         .core
         .finish_tick(TickOutcome::Updated(snapshot, Vec::new()));
     assert_eq!(
-        groups(&fixture)[0].error.clone().unwrap().cause,
-        QueryErrorCause::Host
+        groups(&fixture)[0].error,
+        Some(QueryError::Host {
+            kind: HostErrorKind::Network,
+            hostname: "github.com".to_owned()
+        })
     );
 }
 

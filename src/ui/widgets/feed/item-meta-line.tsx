@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { useLocale } from "../../shared/i18n";
 import { relativeTime } from "../../shared/ui/format";
 import { LinkText } from "../../shared/ui/link-text";
 import { useNow } from "../../shared/ui/use-now";
@@ -23,6 +24,7 @@ export const ItemMetaLine = ({
   children,
 }: ItemMetaLineProps) => {
   const now = useNow();
+  const locale = useLocale();
   return (
     <div className="mt-0.5 flex min-w-0 items-center justify-between gap-3">
       <LinkText
@@ -36,7 +38,7 @@ export const ItemMetaLine = ({
           className="text-meta text-ink-tertiary whitespace-nowrap tabular-nums"
           data-snap
         >
-          {relativeTime(Date.parse(updatedAt), now)}
+          {relativeTime(Date.parse(updatedAt), now, locale)}
         </span>
         {children}
       </div>

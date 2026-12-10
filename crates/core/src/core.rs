@@ -23,6 +23,7 @@ use crate::github::transport::HttpTransport;
 use crate::hosts::{GitHubHost, HostStore};
 use crate::ids::{ChannelId, IdGenerator, TimelineEventId};
 use crate::kv_store::KeyValueStore;
+use crate::locale::{InitialNames, Language, LanguageStore, Locale};
 use crate::notifier::{self, NotificationContent};
 use crate::panel_state::PanelState;
 use crate::polling::{Clock, PollingService, SnapshotStore, TickError, TickOutcome};
@@ -76,6 +77,10 @@ pub struct Core {
     snapshot_store: SnapshotStore,
     panel: PanelState,
     shell_settings: ShellSettings,
+    language_store: LanguageStore,
+    language: Language,
+    system_locale: Locale,
+    initial_names: fn(Locale) -> InitialNames,
     clock: Clock,
     local_offset: LocalOffset,
     ids: Box<dyn IdGenerator + Send + Sync>,
@@ -84,12 +89,18 @@ pub struct Core {
 impl Core {
     /// 起動時の読み込みまで行う。初回tickの完了まで画面が空のままにならないよう、
     /// 前回tickの取得結果を即座に表示する。ダウンタイム中の変化を再起動時に一斉通知しないため、
-    /// 差分検出には渡さない(`PollingService` は前回なしの状態から始まり、初回tickではイベントが出ない)
+    /// 差分検出には渡さない(`PollingService` は前回なしの状態から始まり、初回tickではイベントが出ない)。
+    /// `system_locale` はOSの優先言語から決めた言語で、設定が `Language::System` のときに使う。
+    /// `initial_names` は、チャンネルとクエリを初めて作るときの名前を、コアが決めた言語で返す
     pub fn new(
         store: Arc<dyn KeyValueStore>,
         clock: Clock,
         ids: Box<dyn IdGenerator + Send + Sync>,
+        system_locale: Locale,
+        initial_names: fn(Locale) -> InitialNames,
     ) -> Self {
+        let language_store = LanguageStore::new(Arc::clone(&store));
+        let language = language_store.load();
         let mut core = Self {
             state: AppState::new(Arc::clone(&store)),
             query_store: QueryConfigStore::new(Arc::clone(&store)),
@@ -99,6 +110,10 @@ impl Core {
             snapshot_store: SnapshotStore::new(Arc::clone(&store)),
             panel: PanelState::new(Arc::clone(&store)),
             shell_settings: ShellSettings::new(store),
+            language_store,
+            language,
+            system_locale,
+            initial_names,
             clock,
             local_offset: Box::new(|_| Utc.fix()),
             ids,
@@ -115,6 +130,15 @@ impl Core {
     pub fn with_local_offset(mut self, local_offset: LocalOffset) -> Self {
         self.local_offset = local_offset;
         self
+    }
+
+    /// 画面・通知・初期データの言語。保存した選択を、OSの言語に照らして決めたもの
+    pub fn locale(&self) -> Locale {
+        self.language.resolve(self.system_locale)
+    }
+
+    fn initial_names(&self) -> InitialNames {
+        (self.initial_names)(self.locale())
     }
 
     /// 起動時にシェルが実行する処理。保存済みのグローバルショートカットを登録させる。
@@ -156,8 +180,8 @@ impl Core {
                 target,
                 after,
             } => self.move_channel(channel_id, target, after),
-            Action::AddChannel => self.add_channel(),
-            Action::AddQuery { channel_id } => self.add_query(channel_id),
+            Action::AddChannel { name } => self.add_channel(name),
+            Action::AddQuery { channel_id, name } => self.add_query(channel_id, name),
             Action::RefreshNow => return vec![Effect::RefreshNow],
             Action::Quit => return vec![Effect::Quit],
             Action::ToggleQueryCollapsed { query_id } => {
@@ -189,6 +213,7 @@ impl Core {
             Action::SyncLaunchAtLogin { enabled } => {
                 self.shell_settings.set_launch_at_login(enabled);
             }
+            Action::SetLanguage { language } => return self.set_language(language),
             Action::SetShortcut { shortcut } => return self.set_shortcut(shortcut),
             Action::StartRecordingShortcut => self.start_recording_shortcut(),
             Action::StopRecordingShortcut => self.stop_recording_shortcut(),
@@ -220,6 +245,8 @@ impl Core {
             state: &self.state,
             panel: &self.panel,
             shell_settings: &self.shell_settings,
+            locale: self.locale(),
+            language: self.language,
             now,
             offset: (self.local_offset)(now),
         })
@@ -291,7 +318,7 @@ impl Core {
     /// チャンネル定義の変更を即時反映する(設定画面から呼ばれる)。
     /// メニューバーのセグメントはstateから導出されるため、これのみで次のtickを待たずに反映される
     pub fn reload_channels(&mut self) {
-        self.state.channels = self.channel_store.load();
+        self.state.channels = self.channel_store.load(&self.initial_names());
     }
 
     /// 指定チャンネルの未読アクティビティを一括アーカイブする。
@@ -319,8 +346,8 @@ impl Core {
     /// 現在のチャンネルとクエリとホストの設定を、YAMLテキストに変換する(設定ファイルの書き出し)
     pub fn export_settings_file(&self) -> Result<String, SettingsFileError> {
         settings_file::export(
-            &self.channel_store.load(),
-            &self.query_store.load(),
+            &self.channel_store.load(&self.initial_names()),
+            &self.query_store.load(&self.initial_names()),
             &self.host_store.load(),
         )
     }
@@ -349,9 +376,9 @@ impl Core {
 
     /// ストアからクエリ定義・ホスト一覧・チャンネル定義を読み直す
     fn reload_definitions(&mut self) {
-        self.state.configs = self.query_store.load();
+        self.state.configs = self.query_store.load(&self.initial_names());
         self.state.hosts = self.host_store.load();
-        self.state.channels = self.channel_store.load();
+        self.state.channels = self.channel_store.load(&self.initial_names());
     }
 }
 

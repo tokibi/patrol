@@ -2,14 +2,8 @@ import { useState } from "react";
 
 import type { ReviewersView } from "../../shared/core";
 import type { ReviewerView } from "../../shared/core/generated/ReviewerView";
+import { useMessages } from "../../shared/i18n";
 import { cx } from "../../shared/ui/cx";
-
-const STATE_LABEL: Record<ReviewerView["state"], string> = {
-  requested: "レビュー待ち",
-  approved: "承認済み",
-  changesRequested: "要修正",
-  commented: "コメント済み",
-};
 
 /** レビュー結果を示すリング。承認は緑、要修正は橙、コメントは灰。依頼中はなし */
 const RING: Record<ReviewerView["state"], string> = {
@@ -22,13 +16,14 @@ const RING: Record<ReviewerView["state"], string> = {
 const Avatar = ({ reviewer }: { reviewer: ReviewerView }) => {
   // 画像を読めなかったら、灰色の円のまま残す
   const [failed, setFailed] = useState(false);
+  const t = useMessages().feed;
   return (
     <span
       className={cx(
         "bg-separator relative size-[18px] shrink-0 rounded-full not-first:-ml-1",
         reviewer.state === "requested" && "opacity-45"
       )}
-      title={`${reviewer.login}(${STATE_LABEL[reviewer.state]})`}
+      title={t.reviewerTitle(reviewer.login, t.reviewerStates[reviewer.state])}
     >
       {reviewer.avatarUrl && !failed && (
         <img

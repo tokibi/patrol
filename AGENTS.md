@@ -14,10 +14,10 @@ Decisions live in the Rust core. The UI only renders the core's `ViewState` and 
 | `src/main.tsx`, `src/ui/app/` | Entry point and app shell (`app.css` loads Tailwind and the tokens) |
 | `src/ui/pages/` | One folder per screen. A page reads state with `useViewState`, sends actions with `dispatch`, and composes widgets. Today only `panel/` (see "UI structure") |
 | `src/ui/widgets/` | One folder per screen region: `sidebar/`, `feed/`, `activity/`, `pane-resize/`. Takes props, does not talk to the core |
-| `src/ui/shared/` | Code used by any page or widget. `ui/theme.css` holds the role tokens (font size, radius, shadow, colors) |
+| `src/ui/shared/` | Code used by any page or widget. `ui/theme.css` holds the role tokens (font size, radius, shadow, colors). `i18n/` holds the English and Japanese copy (see "Languages") |
 | `e2e/`, `playwright.config.ts` | Playwright (WebKit) tests of the panel UI, and the smoke test of every story, see "E2E tests" and "Storybook" |
 | `.storybook/`, `src/**/*.stories.tsx`, `src/ui/shared/storybook/` | Storybook: the config, a story next to every component, and the helpers the stories share (state access, surfaces). See "Storybook" |
-| `crates/core/examples/e2e_view_state.rs` | Loads a fixture into a `MemoryStore`, applies actions (and, with `tickFailure`, a failed tick for the status card) and prints the `ViewState` as JSON. The e2e tests and the stories build every screen state with it |
+| `crates/core/examples/e2e_view_state.rs` | Loads a fixture into a `MemoryStore`, applies actions (and, with `tickFailure`, a failed tick for the status card) and prints the `ViewState` as JSON. `systemLocale` (`"en"` or `"ja"`, default `"ja"`) is the OS language the core sees. The e2e tests and the stories build every screen state with it |
 | `lint/` | oxlint JS plugin that rejects raw font sizes, radii and shadows |
 | `scripts/bindings.sh`, `scripts/check-bindings.sh` | Generate the TS types, and check that the committed ones are current |
 | `scripts/package-release.sh`, `Makefile` | The universal release build, its checks and the zip with its SHA-256 (see "Dev and release builds"). The `Makefile` only wraps the scripts of `package.json` and this one |
@@ -51,9 +51,10 @@ app/app.tsx
   |                               AddHostRow, file buttons
   shared/ui/                      Primitives (SmallButton, PushButton, DialogFrame, ...) and the rendering rules (below)
   shared/core/                    useViewState, dispatch, openUrl (the only importer of @tauri-apps/api), generated/ types
+  shared/i18n/                    LocaleProvider, useMessages, useLocale, the ja and en catalogs, the settings file error sentences
 ```
 
-Widgets take props only, so they do not import `dispatch`; the page maps their callbacks to actions. The exception is the dialog and settings widgets: nearly every control is one `Action`, so they take `onAction: (action: Action) => void` and build the `Action` themselves; the page passes `dispatch`. A widget that must be clickable as a whole puts an `absolute inset-0` button behind its content and lifts the real links and buttons above it with `relative` (a button cannot contain a button or a link). `SymbolIcon` is `pointer-events-none` so the icons never swallow that click.
+Widgets take props only, so they do not import `dispatch`; the page maps their callbacks to actions. The exception is the dialog and settings widgets: nearly every control is one `Action`, so they take `onAction: (action: Action) => void` and build the `Action` themselves; the page passes `dispatch`. A widget that must be clickable as a whole puts an `absolute inset-0` button behind its content and lifts the real links and buttons above it with `relative` (a button cannot contain a button or a link). `SymbolIcon` is `pointer-events-none` so the icons never swallow that click. Widgets read their copy with `useMessages()` and the locale with `useLocale()` from `shared/i18n`; that is not a way to the core, so it does not break the props-only rule.
 
 ### Rendering rules
 
@@ -68,7 +69,7 @@ The spike was a throwaway Tauri prototype that measured the Swift panel. The tex
 | Check names truncate in the middle, measured in the DOM | `typography.ts`, `middle-truncated.tsx` |
 | Text widths snap to device pixels (`data-snap`, applied by `useSnappedText`) | `typography.ts`, `use-typography.ts` |
 | `text-spacing-trim: normal; text-autospace: no-autospace` on the body, `text-autospace: normal` only on two-line titles; no `-webkit-font-smoothing: antialiased`, which draws text thinner than the system does; the focus ring shows only for keyboard focus (`:focus-visible`) | `app/app.css`, `title-link.tsx` |
-| Relative times use Apple's formatting, recomputed on a 15 s timer (the core carries no clock for the UI) | `format.ts` (`relativeTime`, fitted to 570 Apple samples in `relative-time.samples.tsv`), `use-now.ts` |
+| Relative times use Apple's formatting, recomputed on a 15 s timer (the core carries no clock for the UI). The units and their boundaries were fitted to Apple's formatter; the words come from `Intl.RelativeTimeFormat`, which matches Apple's output in both languages | `format.ts` (`relativeTime`, tested against 570 Apple samples per language in `relative-time.samples.tsv` and `relative-time.samples.en.tsv`), `use-now.ts` |
 | The grouped Form and the controls it draws (pop-up button, switch, bordered button, text field, menu). Structural selectors (row separators, control heights, the switch's pseudo-elements, the dialog motion) live in `native-form.css`; fonts and radii stay roles in the TSX. **That file is outside Tailwind's layers, so its rules beat utility classes on the same element**: put a property in the CSS file or in the class, not both | `shared/ui/native-form.css`, `form.tsx`, `popup-button.tsx`, `switch.tsx`, `text-field.tsx`, `push-button.tsx` |
 | Dialog chrome: dimmed backdrop, 48 px title row with an icon and close, 1 px rule. The dialog is at most the panel's height: the content takes the rest of it, the editor body scrolls and the footer stays visible (`dialogs.spec.ts` checks every dialog state at the 600 px panel). Esc closes, Return presses the `data-default` button (also in the raw search field, whose value is one line), a 150 ms scale/fade. The pop-up menu is HTML, in a portal with `position: fixed`; the selected item opens over the button's value, and a press outside only closes it (the click is swallowed) | `dialog-frame.tsx`, `popup-button.tsx` |
 | Esc closes the topmost layer: `useEscape(handler, ESCAPE_LAYER.x)`; dialog above the add-host field above the settings pane. Layers are explicit because effects of a child run before its parent's | `use-escape.ts` |
@@ -78,12 +79,34 @@ The spike was a throwaway Tauri prototype that measured the Swift panel. The tex
 
 `TitleLink` and `MiddleTruncated` have no React children: a layout effect writes their text, because the passes above mutate the DOM text and must not fight React's reconciliation. `observeResize` (`shared/ui/resize.ts`) re-runs them when the width changes.
 
+## Languages
+
+The panel, the notifications, the seeded data and the status item's menu come in English and Japanese. The core holds no words: it decides which language applies and sends kinds and values, and the UI and the shell write the words.
+
+- **Which language.** The shell reads the OS preferred languages once at launch (`NSLocale.preferredLanguages`, `system_locale.rs`) and passes `Core::new` the first one that is English or Japanese, or English when none is (macOS picks a bundle localization the same way). The choice in Settings → General (`Language`: system, English, 日本語) is persisted under `language`, and `Core::locale()` resolves it against the OS language. `ViewState.locale` is the resolved locale and `settings.language` is the choice.
+- **Where the copy lives.**
+
+  | Copy | Owner |
+  | --- | --- |
+  | The panel: every label, dialog, setting, relative time, and the sentence of each settings file error | `src/ui/shared/i18n/messages/ja.ts` and `en.ts`. `ja.ts` defines the shape, so a key missing from `en.ts` is a type error |
+  | The name of a new channel or query | The UI catalogs; the UI sends it in `AddChannel { name }` / `AddQuery { name }` |
+  | macOS notification titles, the names of the channels and queries made on the first launch, the status item's right-click menu | `src-tauri/src/copy.rs`. The core passes kinds (`NotificationTitle`) and asks for `InitialNames` with its locale |
+  | The settings file's header comment | Fixed in English (`settings_file.rs`); it is part of the file format, not copy |
+  | AppKit's own UI (the open and save panels) | macOS, in the OS language (`CFBundleLocalizations` in `src-tauri/Info.plist`) |
+  | stderr logs and the debug hooks | Japanese only |
+
+- **Data keeps its language.** The default channels and the preset queries are written to the store on the first launch, with names in the language of that moment, and are not renamed later. Names the user typed are never translated.
+- **Errors are data.** The core sends `QueryError`, `HostErrorKind`, `SettingsFileError` and `NoticeView` variants with their values; the UI writes the sentence. GitHub's own search errors (`QueryError::Search`) and the OS's file errors are shown as they came. Snapshots written before this change hold Swift's Japanese strings (`errorMessage`, `message`); the readers in `models.rs` map the known ones back to kinds.
+- **In the UI** a widget reads its copy with `useMessages()`, and the formatters take the locale (`relativeTime`, `dayBucketLabel`, `shortTime`). `PanelPage` provides the core's locale and keeps `<html lang>` equal to it.
+- **Adding copy.** Add the key to both catalogs. English uses Title Case for buttons, menu items, dialog and pane titles, section headers and tabs, and sentence case for everything else.
+
 ## E2E tests
 
 `pnpm e2e` runs Playwright with WebKit against `vite --mode e2e`. There is no shell: `shared/core/bridge.ts` branches on `import.meta.env.MODE === "e2e"` to `e2e-bridge.ts`, which exposes `window.__patrolE2e` (`setViewState`, the recorded `dispatched` actions and `opened` URLs). Vite removes the branch in the production build; check with `grep -r __patrolE2e dist-web` after `pnpm build`.
 
 - **States come from the real core.** `e2e/core-state.ts` runs the `e2e_view_state` example (a fixture plus a list of `Action`s) and the test injects the JSON. The UI has no state-building code of its own. The example is built once per process and a private copy of its binary is run directly (a state costs milliseconds, not a `cargo run`; the copy is checked to start, because macOS kills a binary that another process's `cargo build` relinks at that moment).
 - **Time is fixed** with `page.clock`, the time zone is `Asia/Tokyo`, and the color scheme is set per test with `emulateMedia`.
+- **The tests run in Japanese** because the example's `systemLocale` defaults to `"ja"`. A test of the English panel patches the fixture with `systemLocale: "en"`.
 - **SF Symbols** are rendered locally by `e2e/scripts/render-symbol.swift` and served by `e2e/symbols.ts` at `/__symbols/`, cached in the git-ignored `e2e/.cache/` (the licence forbids committing them). macOS only.
 - `e2e/dialog-states.ts` lists every dialog and settings state (query form, raw, hint, one host; channel normal, new, delete stages; import confirm, notices; settings with shortcut, recording, add host) as fixture + `Action`s (+ a `patch` of fixture keys). `dialogs.spec.ts` and `settings.spec.ts` render each in light and dark and drive the controls, asserting the dispatched actions. `dialogs.spec.ts` also checks that each dialog and its default button fit inside the 600 px panel. The demo fixture is a legacy-format store, so the core seeds a muted channel; the "delete blocked" state patches `channels.v1.mutedSeeded`.
 - Assertions are on observable behavior: what the panel shows and which actions it sends.
@@ -98,7 +121,7 @@ Every UI component has a story, so the components can be browsed and reworked in
 - **A new component gets a story in the same commit.** Put `<component>.stories.tsx` next to it, titled `<layer>/<folder>/<Component>` (`shared/ui/PushButton`, `widgets/feed/Feed`). Add a story for each meaningful state (empty, error, collapsed and expanded, long text, every dialog mode). Log callbacks with `fn()` from `storybook/test`. Stories follow the layering of the component they sit next to (a widget story imports only `shared`), and the smoke test fails when one throws or logs a console error.
 - **Data comes from the real core, never from hand-built `ViewState`s.** `e2e/story-states.ts` lists named states (fixture + `Action`s + optional fixture `patch`, and it includes the dialog and settings states of `e2e/dialog-states.ts`). `.storybook/core-states.ts` is a Vite plugin: the virtual module `virtual:patrol-view-states` runs the `e2e_view_state` example for every name each time the dev server or the build loads it, so the data cannot drift from the core (restart Storybook after changing the core). Stories read it through `src/ui/shared/storybook/core-states.ts` (`viewState`, `mainScreen`, `activityOf`, `settingsOf`, `dialogOf`, `queryGroups`, `pullRequest`, `issue`, `activityRow`) and pass slices to the widget. To get a new state, add it to `STORY_STATES`. Primitives in `shared/ui` take plain props.
 - **Bridge.** `.storybook/vite-plugins.ts` replaces `shared/core/bridge.ts` with `.storybook/mock-bridge.ts`: `dispatch` and `openUrl` go to the Actions panel, and `PanelPage` gets the state named by the story parameter `viewState`. The `Action`s do not change the state, because no core runs in the browser.
-- **Look.** `preview.ts` loads `app.css`. The toolbar toggle (system, light, dark) rewrites the `prefers-color-scheme` media rules of the loaded CSS (`.storybook/theme.ts`), because the theme in `theme.css` is a media query. `Date.now()` is fixed to the demo fixture's "now" (`.storybook/fixed-clock.ts`), so relative times are stable. `shared/storybook/surfaces.tsx` puts a component on the surface it has in the panel (`onChrome`, `onCard`, `onDialog`).
+- **Look.** `preview.ts` loads `app.css`. The toolbar toggle (system, light, dark) rewrites the `prefers-color-scheme` media rules of the loaded CSS (`.storybook/theme.ts`), because the theme in `theme.css` is a media query. `Date.now()` is fixed to the demo fixture's "now" (`.storybook/fixed-clock.ts`), so relative times are stable. A second toolbar global, `locale` (日本語 by default, English), wraps every story in `LocaleProvider`; the data stays the Japanese demo data. `PanelPage` stories follow the state's own `locale`. `shared/storybook/surfaces.tsx` puts a component on the surface it has in the panel (`onChrome`, `onCard`, `onDialog`).
 - **SF Symbols** take the e2e path: `symbol-icon.tsx` uses `/__symbols/` when `MODE === "e2e"` or `import.meta.env.STORYBOOK === "true"`, and the dev server serves them through `e2e/symbols.ts` from the git-ignored `e2e/.cache/`. They are never part of `storybook-static/` (the licence).
 - **Smoke test.** `e2e/storybook.spec.ts` opens one preview iframe of the dev server, switches through every story with the Storybook channel, and fails on a story that does not finish rendering or on any console error or page error (except Safari's `ResizeObserver loop` notice, which the title measuring pass causes). It runs with `pnpm e2e` (about 30 s), not in `verify`, because it needs WebKit and macOS like the rest of e2e.
 - `.storybook/` has its own fallow zone (`storybook`, which may read `e2e`, `ui-shared` and `ui-app/app.css`). Story files sit in the zone of their component.
@@ -109,12 +132,12 @@ The modules were ported one by one from the Swift `Core/Sources/Core/` files, wh
 
 | Module | Swift source | Contents |
 | --- | --- | --- |
-| `models` | `Models.swift` | `LabelTag`, `LatestComment`, `PullRequest` (`Check`, `Reviewer`), `Issue`, `WorkItem`, `QuerySnapshot`, `HostIssue`, `Snapshot` |
+| `models` | `Models.swift` | `LabelTag`, `LatestComment`, `PullRequest` (`Check`, `Reviewer`), `Issue`, `WorkItem`, `QuerySnapshot` (with `QueryError`), `HostIssue` (with `HostErrorKind`), `Snapshot`. The errors are data, not Swift's Japanese messages; reading still accepts the Swift app's `errorMessage` and `message` (see "Languages") |
 | `channels` | `Channels.swift` | `ChannelConfig`, `ChannelConfigStore` (seeds the default and muted channels once) |
 | `queries` | `Queries.swift` | `QueryConfig`, `QueryConfigStore`, `reassigning_channel` |
 | `hosts` | `Hosts.swift` | `GitHubHost`, `HostStore`, and `GitHubEndpoint` (defined in `GitHubClient.swift` in Swift, here because `GitHubHost::endpoint` returns it) |
 | `query_form` | `QueryForm.swift` | `QueryForm`: form model and its search string |
-| `settings_file` | `SettingsFile.swift` | YAML settings file `export` / `decode`. `settings_file/yaml.rs` ports the Yams composer, resolver and constructor on top of `libyaml-safer` so the output is byte-identical to the Swift app's and errors point to the same line |
+| `settings_file` | `SettingsFile.swift` | YAML settings file `export` / `decode`. `settings_file/yaml.rs` ports the Yams composer, resolver and constructor on top of `libyaml-safer` so the output is byte-identical to the Swift app's and errors point to the same line. Errors are `SettingsFileError { line, kind }`, one `SettingsFileErrorKind` per message the Swift app wrote; the UI writes the sentence. `export` writes the fixed header comment `# Patrol channels and queries` in every language (the Swift app wrote a Japanese one; reading ignores comments) |
 | `ids` | (Swift `UUID`) | `QueryId`, `ChannelId`, `HostId`, `TimelineEventId` newtypes, and `IdGenerator` |
 | `date` | (Swift `Date` coding) | serde adapter for persisted dates |
 | `kv_store` | (Swift `UserDefaults`) | `KeyValueStore` and the in-memory `MemoryStore` |
@@ -125,7 +148,8 @@ The modules were ported one by one from the Swift `Core/Sources/Core/` files, wh
 | `auth` | `Auth/` | `CommandRunner` trait with `CommandError` (`CommandRunning`, `CommandError`, `CommandFailure`) and `TokenProvider` (caches `gh auth token` per hostname behind a `Mutex`), plus `HostTokenSource`, the per-host `TokenSource` |
 | `polling` | `Polling/SnapshotDiff.swift`, `SnapshotStore.swift`, `PollingService.swift` | `polling::snapshot_diff` (`Event`, `events`), `polling::snapshot_store` (`SnapshotStore`, key `snapshot.v1`), `polling::service` (`PollingService`, `TickOutcome`, `TickError`, the `TokenRefresher` trait, `ClientFactory`, `Clock`). `PollingService` is a plain struct with `&mut self` methods (`tick`, `next_tick_delay`, `invalidate_schedule`); the shell serializes access. It depends only on `GitHubFetching`; hosts are fetched concurrently with `futures::future::join_all` (no async runtime in the core) |
 | `timeline` | `Timeline.swift` | `TimelineEvent` (`make` takes the id as an argument), `TimelineEntry`, `TimelineStore` (key `timeline.v1`, newest first, `MAX_EVENTS` = 200) |
-| `notifier` | `Notifier.swift` | `contents(events, channels)` → `NotificationContent` (channel toggles, de-duplication per channel, item and kind) |
+| `notifier` | `Notifier.swift` | `contents(events, channels)` → `NotificationContent` (channel toggles, de-duplication per channel, item and kind). The title is a `NotificationTitle` kind; the shell writes its words |
+| `locale` | (none) | `Locale` (`en`, `ja`), `Language` (`system`, `en`, `ja`), `LanguageStore` (key `language`) and `InitialNames`, the names of the data made on the first launch, which the shell passes in. See "Languages" |
 | `app_state` | `AppState.swift` | `AppState` (plain struct, turned into `ViewState` by `Core::view`), `AppStatus` (kind only: `AuthError` carries no message, the copy belongs to the UI), `BadgeSegment`. Persists `selectedChannelID` and `collapsedSections` through `KeyValueStore`. `channel_item_count` is the per-channel count that `badge_segments` also uses |
 | `core` | `App/AppController.swift` | `Core`, `TickInput`, `MenuBarState` / `MenuBarSegment`, `LocalOffset` and `polling_service`: the decisions around each poll tick and the user operations. `core/sidebar_ops.rs`, `core/dialog_ops.rs` and `core/settings_ops.rs` hold the `Action` handlers by area; `core/fixture.rs` and `core/panel_tests/` hold the test fixture and the panel tests |
 | `action` | (intents in the SwiftUI views) | `Action`: every user intent of the panel, with `ChannelEdit` and `FileFailure`. Deserialize + TS only |
@@ -157,9 +181,11 @@ Rules for ported modules:
 `Core` (`crates/core/src/core.rs`) owns `AppState`, the stores, the `Clock` and the `IdGenerator`. It is synchronous and never holds a lock across an `await`: the shell keeps it behind a `Mutex` and runs the poll loop itself.
 
 ```rust
-Core::new(store: Arc<dyn KeyValueStore>, clock: Clock, ids: Box<dyn IdGenerator + Send + Sync>) -> Core
+Core::new(store: Arc<dyn KeyValueStore>, clock: Clock, ids: Box<dyn IdGenerator + Send + Sync>,
+          system_locale: Locale, initial_names: fn(Locale) -> InitialNames) -> Core
+core.locale() -> Locale                 // the saved Language resolved against the OS locale
 core.dispatch(Action) -> Vec<Effect>   // every panel intent (see `action.rs`); the effects run in order
-core.view() -> ViewState                // status, layout, sidebar, screen (main: feed + activity, or settings), dialog
+core.view() -> ViewState                // locale, status, layout, sidebar, screen (main: feed + activity, or settings), dialog
 core.startup_effects() -> Vec<Effect>   // run once at launch (registers the saved shortcut)
 core.with_local_offset(LocalOffset)     // UTC offset of the user's time zone, for the activity's day groups (default UTC)
 core.menu_bar() -> MenuBarState         // segments in channel order
@@ -191,8 +217,9 @@ Operations that stay outside `Action`: `reload_channels`, `export_settings_file`
 | `ExportSettings { text }` | Write `text` to a file the user picks. On failure send `Action::SettingsFileFailed` |
 | `ImportSettingsRequested` | Let the user pick a file and send its text with `Action::SettingsFileRead`; on failure `SettingsFileFailed` |
 | `Quit` | `app.exit(0)`. Sent by `Action::Quit`, which the panel dispatches on command-Q (`use-quit-key.ts`; the Swift app has a hidden button for it). Not checked in the real app (no key events allowed in the run): if the OS menu claims command-Q first, it quits as well. A recorder that is recording takes the key first |
+| `ApplyLocale(Locale)` | Relabel the native right-click menu of the status item (`tray::apply_locale`). Sent by `Action::SetLanguage` |
 
-The shell implements all six (see "Settings effects"). The core persists a setting the shell applies (`launchAtLogin`, the shortcut) and shows it from `ViewState`, so the UI never keeps its own copy.
+The shell implements all seven (see "Settings effects"). The core persists a setting the shell applies (`launchAtLogin`, the shortcut) and shows it from `ViewState`, so the UI never keeps its own copy.
 
 ### Persisted keys
 
@@ -209,6 +236,7 @@ UI prefs go through `KeyValueStore` under the Swift `UserDefaults` key names, so
 | `rightPaneVisible` | bool | `panel_state` | Activity pane visible, default true |
 | `launchAtLogin` | bool | `shell_settings` | Launch at login |
 | `KeyboardShortcuts_togglePopover` | string holding `{"carbonKeyCode":..,"carbonModifiers":..}`, or `null` | `shell_settings` | Global shortcut, in the format of the Swift KeyboardShortcuts library |
+| `language` | `"system"`, `"en"` or `"ja"` | `locale` | Language chosen in the settings, default `system`. Not a Swift key, so the import never writes it |
 
 Widths are written when a drag ends (`EndPaneDrag`), not on every move. First-run fallbacks read keys that the import copies: the feed width falls back to `popoverWidth` minus the sidebar, the activity width to `notificationColumnWidth`, and the visibility to `notificationsPaneVisible` or `timelinePaneVisible`. Everything else on the screen (open dialog, current screen, activity tab, expanded checks, jump target) is in memory only and resets on restart.
 
@@ -229,9 +257,11 @@ IPC: `view_state` returns the current state for the initial load as a `ViewState
 | `file_store` | `KeyValueStore` (`FileStore`) | One file per key, `<escaped key>.json`, under `app.path().app_data_dir()` (`~/Library/Application Support/<identifier>/`). Temp file in the same directory, then rename. Keys are escaped (`%XX` for everything except `[A-Za-z0-9_-]` and non-leading `.`), so a key can never leave the directory. **The store never reads or writes UserDefaults**: importing the Swift app's values is a separate, read-only step (`swift_preferences`, see "Importing the Swift app's data") |
 | `notification`, `notification/user_notifications` | `NotificationContent` delivery (`NotificationPresenter`) | `UNUserNotificationCenter` through `objc2-user-notifications` directly, as the Swift `UserNotificationPresenter` did (the `user-notify` crate cannot set a sound). `start` (main thread) sets a `define_class!` delegate, which is leaked on purpose because the center holds it weakly, and asks for authorization `[.alert, .sound]`. The delegate opens the `url` of the `userInfo` on a click of the notification itself, through `ipc::is_openable`, and presents `[.banner, .sound]` while the app is frontmost. `present` sends the title, body, `userInfo` and `UNNotificationSound.default`. Without a bundle id (`cargo run`) and off macOS, `start` logs once and `present` does nothing. Tests build the real `UNMutableNotificationContent` (no bundle needed) and check the sound, the `userInfo` and that the delegate class registers. Delivery itself is checked by hand: `PATROL_NOTIFY_ON_LAUNCH=<url>` in a bundled debug build |
 | `menu_bar_label`, `menu_bar_label/appkit` | (Swift `MenuBarLabel`, `statusItemClicked`) | `menu_bar_label.rs` is OS independent: it draws the core's `MenuBarState` directly (no segments means the fallback icon), `layout` (6 pt between segments, hit ranges), `hit_test`, `resolve_click`. `appkit.rs` draws the template `NSImage` with a drawing handler (SF Symbols at 13 pt medium, `NSAttributedString` counts, 18 pt high). Unlike the Swift app, it shows no CI failure warning. Never draw it in the webview |
-| `tray` | status item | `set_label(app, MenuBarState)` sets the image on the `NSStatusItem` button, then calls `tray.set_title(None)` so tray-icon's click view follows the new width. The core connection is `StatusItemCallbacks` (`selected_channel`, `on_select`, `on_refresh`); `for_core(app)` connects them to the core (the selection is the `selected` channel of `Core::view`, the other two go through `ipc::apply`). Left click: select the clicked segment; if the panel is open and the channel differs only select, otherwise toggle the panel. Right click: the native menu 今すぐ同期 / Patrolを終了 |
+| `tray` | status item | `set_label(app, MenuBarState)` sets the image on the `NSStatusItem` button, then calls `tray.set_title(None)` so tray-icon's click view follows the new width. The core connection is `StatusItemCallbacks` (`selected_channel`, `on_select`, `on_refresh`); `for_core(app)` connects them to the core (the selection is the `selected` channel of `Core::view`, the other two go through `ipc::apply`). Left click: select the clicked segment; if the panel is open and the channel differs only select, otherwise toggle the panel. Right click: the native menu 今すぐ同期 / Patrolを終了 (Sync Now / Quit Patrol in English; the words are in `copy.rs`, chosen by the core's locale at launch and on `Effect::ApplyLocale`) |
 | `symbol_scheme`, `appkit_symbol` | custom URI scheme `patrol-symbol` | `patrol-symbol://localhost/<name>?size=13&weight=medium&scale=2` returns the system SF Symbol as a black PNG (404 for unknown names, 400 for a bad query), cached in memory, with `Access-Control-Allow-Origin: *` because `mask-image` fetches in CORS mode. **SF Symbols images are never bundled (licence)**: the UI gets every icon from this scheme. In the UI use `SymbolIcon` (`src/ui/shared/ui/symbol-icon.tsx`), which tints with `mask-image` and `currentColor`. `tauri.conf.json` has `csp: null`; if a CSP is added, allow `patrol-symbol:` in `img-src` |
 | `tooltip` | (AppKit tooltip delay) | The webview's `title` tooltips are AppKit tooltips, whose delay (1.5 s by default) the web side cannot change. `main` calls `shorten_initial_delay` first, which registers `NSInitialToolTipDelay` = 400 ms with `registerDefaults`: the registration domain is in memory only, so nothing is written to any UserDefaults domain |
+| `copy` | the shell's words | The words the shell shows outside the webview, in English and Japanese: `initial_names` (passed to `Core::new`), `notification_title` (`NotificationPresenter::present` takes the locale that `polling_loop` reads with `finish_tick`) and `MenuText` |
+| `system_locale` | the core's `system_locale` | `current()` reads `NSLocale.preferredLanguages` once at launch and turns it into a `Locale` with `Locale::from_preferred_languages` (the rule is the core's). English off macOS. The result goes to stderr |
 | `swift_preferences` | `PreferencesSource` (`CfPreferences`) | Reads the Swift app's UserDefaults domain through CFPreferences (`CFPreferencesCopyKeyList` / `CFPreferencesCopyValue`, current user and any host, so no fall-back to the global domain) and turns each CF value into a `PlistValue`. **Read-only: it never calls a setter or `CFPreferencesSynchronize`.** `import_swift_data(store)` runs the import, see below |
 
 | `panel` | show/hide rules of the NSPanel | `PanelState::visible` (an `AtomicBool`) is the one place that knows whether the panel is shown. `panel::show` and `panel::hide` are the only functions that show or hide it (the shortcut, the tray click, the blur and the close request all go through `toggle` / `hide`), and they update it, so `is_visible` can be called from any thread; `NSPanel.isVisible` is main-thread only. `nspanel::convert` turns `hidesOnDeactivate` off, because AppKit would otherwise hide the panel itself when the app is deactivated, without going through `hide`. It also adds a local event monitor that sets the WebView's current cursor again on every mouse move over the panel: the panel does not activate the app, so another app stays frontmost and the cursor falls back to the arrow on each move (a short flicker remains). A new way to show or hide the panel must go through `panel.rs` |
@@ -254,7 +284,7 @@ Debug builds read more environment variables (see `debug.rs`): `PATROL_REFRESH_O
 
 ## Wiring and the polling loop
 
-`main.rs` builds everything in `setup`, where the app handle exists, and manages it: `CoreState(Mutex<Core>)` (store `FileStore::for_app`, clock `chrono::Utc::now`, ids `RandomIdGenerator` in `random_ids.rs`, uuid v4 lives in the shell only), `Refresher`, `NotificationPresenter` and the tray. `tray::build` reads the core, so `CoreState` is managed before it. Then `polling_loop::run` is spawned with `tauri::async_runtime::spawn`, and it owns the `PollingService` (`polling_service(ReqwestTransport, ProcessCommandRunner::new(login_path), clock)`). An empty store makes the core seed Swift's default channels and queries.
+`main.rs` builds everything in `setup`, where the app handle exists, and manages it: `CoreState(Mutex<Core>)` (store `FileStore::for_app`, clock `chrono::Utc::now`, ids `RandomIdGenerator` in `random_ids.rs`, uuid v4 lives in the shell only; the OS language from `system_locale::current`), `Refresher`, `NotificationPresenter` and the tray. `tray::build` reads the core, so `CoreState` is managed before it. Then `polling_loop::run` is spawned with `tauri::async_runtime::spawn`, and it owns the `PollingService` (`polling_service(ReqwestTransport, ProcessCommandRunner::new(login_path), clock)`). An empty store makes the core seed Swift's default channels and queries.
 
 One loop iteration (`src-tauri/src/polling_loop.rs`):
 
@@ -315,7 +345,7 @@ To add a key, add it to `IMPORT_KEYS` with the kind that matches the Swift type 
 ## Core and UI rule
 
 - Put decisions in the core: what to show, ordering, counts, what to persist. The UI renders `ViewState` and sends `Action`; it holds no business logic.
-- Keep copy, colors and layout in the UI.
+- Keep copy, colors and layout in the UI. The core sends kinds and values (an error kind, a host name, a count), never a sentence for the UI; the UI's copy lives in the `shared/i18n` catalogs in both languages.
 - The core takes external values (time, environment, processes) as arguments or traits so tests can replace them.
 - Model state so that invalid combinations cannot be represented. Do not stack independent booleans.
 - In the UI, import only downward: `app` → `pages` → `widgets` → `shared`. Pages do not import other pages, and widgets do not import other widgets; the layer above composes them. `pnpm fallow` enforces this.

@@ -25,7 +25,7 @@ fn channel_editor(fixture: &Fixture) -> ChannelEditorView {
 
 fn stored_query(fixture: &Fixture, id: QueryId) -> QueryConfig {
     QueryConfigStore::new(fixture.store.clone())
-        .load()
+        .load(&crate::test_support::ja_names())
         .into_iter()
         .find(|query| query.id == id)
         .unwrap()
@@ -33,7 +33,7 @@ fn stored_query(fixture: &Fixture, id: QueryId) -> QueryConfig {
 
 fn stored_channel(fixture: &Fixture, id: ChannelId) -> ChannelConfig {
     ChannelConfigStore::new(fixture.store.clone())
-        .load()
+        .load(&crate::test_support::ja_names())
         .into_iter()
         .find(|channel| channel.id == id)
         .unwrap()
@@ -604,7 +604,9 @@ fn channel_edits_without_a_channel_editor_are_ignored() {
 
     assert_eq!(fixture.store.get("channels.v1"), before);
     assert_eq!(
-        ChannelConfigStore::new(fixture.store.clone()).load().len(),
+        ChannelConfigStore::new(fixture.store.clone())
+            .load(&crate::test_support::ja_names())
+            .len(),
         2
     );
 }
@@ -612,7 +614,12 @@ fn channel_edits_without_a_channel_editor_are_ignored() {
 #[test]
 fn an_empty_channel_has_no_destination_stage() {
     let mut fixture = two_channel_fixture();
-    act(&mut fixture, Action::AddChannel);
+    act(
+        &mut fixture,
+        Action::AddChannel {
+            name: "新しいチャンネル".to_owned(),
+        },
+    );
 
     act(&mut fixture, Action::BeginChannelDelete);
 
@@ -622,7 +629,12 @@ fn an_empty_channel_has_no_destination_stage() {
 #[test]
 fn an_empty_channel_is_deleted_directly() {
     let mut fixture = two_channel_fixture();
-    act(&mut fixture, Action::AddChannel);
+    act(
+        &mut fixture,
+        Action::AddChannel {
+            name: "新しいチャンネル".to_owned(),
+        },
+    );
     assert_eq!(channel_editor(&fixture).delete, ChannelDeleteView::Direct);
 
     act(&mut fixture, Action::DeleteChannel);
@@ -644,7 +656,9 @@ fn a_channel_with_queries_needs_a_destination_before_it_can_be_deleted() {
     // 移動先を選ぶ前は削除できない
     act(&mut fixture, Action::DeleteChannel);
     assert_eq!(
-        ChannelConfigStore::new(fixture.store.clone()).load().len(),
+        ChannelConfigStore::new(fixture.store.clone())
+            .load(&crate::test_support::ja_names())
+            .len(),
         2
     );
     // 2段階目でない間は移動先を受け付けない
@@ -673,7 +687,9 @@ fn a_channel_with_queries_needs_a_destination_before_it_can_be_deleted() {
     );
     act(&mut fixture, Action::DeleteChannel);
     assert_eq!(
-        ChannelConfigStore::new(fixture.store.clone()).load().len(),
+        ChannelConfigStore::new(fixture.store.clone())
+            .load(&crate::test_support::ja_names())
+            .len(),
         2,
         "移動先未選択では消えない"
     );
@@ -697,9 +713,11 @@ fn a_channel_with_queries_needs_a_destination_before_it_can_be_deleted() {
     act(&mut fixture, Action::DeleteChannel);
 
     assert_eq!(fixture.core.view().dialog, None);
-    let channels = ChannelConfigStore::new(fixture.store.clone()).load();
+    let channels =
+        ChannelConfigStore::new(fixture.store.clone()).load(&crate::test_support::ja_names());
     assert_eq!(channels, [quiet()]);
-    let queries = QueryConfigStore::new(fixture.store.clone()).load();
+    let queries =
+        QueryConfigStore::new(fixture.store.clone()).load(&crate::test_support::ja_names());
     assert!(
         queries.iter().all(|q| q.channel_id == quiet().id),
         "所属クエリは移動先へ付け替わる"
@@ -802,7 +820,9 @@ fn the_only_channel_with_queries_cannot_be_deleted() {
     );
     act(&mut fixture, Action::DeleteChannel);
     assert_eq!(
-        ChannelConfigStore::new(fixture.store.clone()).load().len(),
+        ChannelConfigStore::new(fixture.store.clone())
+            .load(&crate::test_support::ja_names())
+            .len(),
         1
     );
 }

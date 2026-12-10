@@ -1,9 +1,10 @@
 use super::*;
 use crate::action::FileFailure;
-use crate::dialog::NoticeKind;
+use crate::settings_file::{SettingsFileError, SettingsFileErrorKind};
 use crate::shell_settings::Shortcut;
 use crate::shortcut_keys::ModifierKeys;
 use crate::test_data;
+use crate::view_state::NoticeView;
 use crate::view_state::{AddHostView, DialogView};
 
 fn ghes() -> GitHubHost {
@@ -598,13 +599,26 @@ fn a_failed_export_opens_a_notice() {
     let effects = act(&mut fixture, Action::ExportSettings);
 
     assert!(effects.is_empty());
-    let Some(DialogView::Notice(notice)) = fixture.core.view().dialog else {
+    let Some(DialogView::Notice { notice }) = fixture.core.view().dialog else {
         panic!("通知が出ていない");
     };
-    assert_eq!(notice.kind, NoticeKind::ExportFailed);
     assert_eq!(
-        notice.message,
-        fixture.core.export_settings_file().unwrap_err().to_string()
+        notice,
+        NoticeView::ExportFailed {
+            error: fixture.core.export_settings_file().unwrap_err()
+        }
+    );
+    let NoticeView::ExportFailed { error } = notice else {
+        unreachable!()
+    };
+    assert_eq!(
+        error,
+        SettingsFileError::new(
+            None,
+            SettingsFileErrorKind::QueryHostMissing {
+                query: work_query().name
+            }
+        )
     );
 }
 
@@ -635,7 +649,7 @@ fn a_valid_file_opens_the_confirmation_and_saves_nothing_yet() {
     assert_eq!((confirm.channel_count, confirm.query_count), (1, 2));
     assert_eq!(confirm.added_hostnames, ["ghes.example.com"]);
     assert_eq!(
-        ChannelConfigStore::new(fixture.store.clone()).load(),
+        ChannelConfigStore::new(fixture.store.clone()).load(&crate::test_support::ja_names()),
         [work(), quiet()]
     );
     assert_eq!(
@@ -655,11 +669,21 @@ fn an_invalid_file_opens_a_notice_with_the_line_of_the_error() {
         },
     );
 
-    let Some(DialogView::Notice(notice)) = fixture.core.view().dialog else {
+    let Some(DialogView::Notice { notice }) = fixture.core.view().dialog else {
         panic!("通知が出ていない");
     };
-    assert_eq!(notice.kind, NoticeKind::ImportInvalid);
-    assert!(notice.message.starts_with("1行目: "), "{}", notice.message);
+    assert_eq!(
+        notice,
+        NoticeView::ImportInvalid {
+            error: SettingsFileError::new(
+                Some(1),
+                SettingsFileErrorKind::UnsupportedVersion {
+                    version: 2,
+                    supported: 1
+                }
+            )
+        }
+    );
 }
 
 #[test]
@@ -673,12 +697,14 @@ fn file_failures_reported_by_the_shell_open_a_notice() {
             message: "権限がありません".to_owned(),
         },
     );
-    let Some(DialogView::Notice(notice)) = fixture.core.view().dialog else {
+    let Some(DialogView::Notice { notice }) = fixture.core.view().dialog else {
         panic!()
     };
     assert_eq!(
-        (notice.kind, notice.message.as_str()),
-        (NoticeKind::FileWriteFailed, "権限がありません")
+        notice,
+        NoticeView::FileWriteFailed {
+            message: "権限がありません".to_owned()
+        }
     );
 
     act(
@@ -688,10 +714,34 @@ fn file_failures_reported_by_the_shell_open_a_notice() {
             message: "x".to_owned(),
         },
     );
-    let Some(DialogView::Notice(notice)) = fixture.core.view().dialog else {
+    let Some(DialogView::Notice { notice }) = fixture.core.view().dialog else {
         panic!()
     };
-    assert_eq!(notice.kind, NoticeKind::FileReadFailed);
+    assert_eq!(
+        notice,
+        NoticeView::FileReadFailed {
+            message: "x".to_owned()
+        }
+    );
+}
+
+#[test]
+fn a_notice_dialog_keeps_its_own_type_apart_from_the_notice_type() {
+    let mut fixture = settings_fixture();
+
+    act(
+        &mut fixture,
+        Action::SettingsFileFailed {
+            failure: FileFailure::Read,
+            message: "x".to_owned(),
+        },
+    );
+
+    let json = serde_json::to_string(&fixture.core.view().dialog).unwrap();
+    assert_eq!(
+        json,
+        r#"{"type":"notice","notice":{"type":"fileReadFailed","message":"x"}}"#
+    );
 }
 
 #[test]
@@ -732,7 +782,7 @@ fn closing_the_confirmation_discards_the_file() {
     assert_eq!(fixture.core.view().dialog, None);
     assert!(act(&mut fixture, Action::ConfirmImport).is_empty());
     assert_eq!(
-        ChannelConfigStore::new(fixture.store.clone()).load(),
+        ChannelConfigStore::new(fixture.store.clone()).load(&crate::test_support::ja_names()),
         [work(), quiet()]
     );
 }

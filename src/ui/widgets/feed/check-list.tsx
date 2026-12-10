@@ -1,5 +1,6 @@
 import type { CheckState, ChecksView } from "../../shared/core";
 import type { CheckRowView } from "../../shared/core/generated/CheckRowView";
+import { useMessages } from "../../shared/i18n";
 import { cx } from "../../shared/ui/cx";
 import { openInBrowser } from "../../shared/ui/link-text";
 import { MiddleTruncated } from "../../shared/ui/middle-truncated";
@@ -24,6 +25,7 @@ const CheckRow = ({
   check: CheckRowView;
   state: CheckState;
 }) => {
+  const t = useMessages().feed;
   const style = CHECK_STATE[state];
   const content = (
     <>
@@ -42,7 +44,7 @@ const CheckRow = ({
         text={check.name}
       />
       <span className={cx("text-micro shrink-0 whitespace-nowrap", style.text)}>
-        {style.label}
+        {t.checkStates[state]}
       </span>
       {check.url && <OpenMark />}
     </>
@@ -56,7 +58,7 @@ const CheckRow = ({
       className={cx(rowClass, "hover:bg-hover")}
       href={url}
       onClick={(event) => openInBrowser(event, url)}
-      title="ジョブの結果をブラウザで開く"
+      title={t.openJobResult}
     >
       {content}
     </a>
@@ -71,35 +73,38 @@ export const CheckList = ({
   checks,
 }: {
   checks: Extract<ChecksView, { type: "expanded" }>;
-}) => (
-  <div className="bg-tint border-separator border-t py-2 pr-3.5 pl-[42px]">
-    <div className="border-border flex flex-col gap-0.5 border-l pl-2.5">
-      {checks.groups.flatMap((group, groupIndex) =>
-        group.checks.map((check, index) => (
-          <CheckRow
-            check={check}
-            key={`${group.state}:${groupIndex}:${check.name}:${index}`}
-            state={group.state}
-          />
-        ))
-      )}
-      {checks.more && (
-        <a
-          className={cx(rowClass, "hover:bg-hover text-ink-tertiary")}
-          href={checks.more.url}
-          onClick={(event) => {
-            if (checks.more) {
-              openInBrowser(event, checks.more.url);
-            }
-          }}
-        >
-          <span className="size-[6.5px] shrink-0" />
-          <span className="text-micro flex-1">
-            残り{checks.more.count}件をGitHubで表示
-          </span>
-          <OpenMark />
-        </a>
-      )}
+}) => {
+  const t = useMessages().feed;
+  return (
+    <div className="bg-tint border-separator border-t py-2 pr-3.5 pl-[42px]">
+      <div className="border-border flex flex-col gap-0.5 border-l pl-2.5">
+        {checks.groups.flatMap((group, groupIndex) =>
+          group.checks.map((check, index) => (
+            <CheckRow
+              check={check}
+              key={`${group.state}:${groupIndex}:${check.name}:${index}`}
+              state={group.state}
+            />
+          ))
+        )}
+        {checks.more && (
+          <a
+            className={cx(rowClass, "hover:bg-hover text-ink-tertiary")}
+            href={checks.more.url}
+            onClick={(event) => {
+              if (checks.more) {
+                openInBrowser(event, checks.more.url);
+              }
+            }}
+          >
+            <span className="size-[6.5px] shrink-0" />
+            <span className="text-micro flex-1">
+              {t.moreChecks(Number(checks.more.count))}
+            </span>
+            <OpenMark />
+          </a>
+        )}
+      </div>
     </div>
-  </div>
-);
+  );
+};

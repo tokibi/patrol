@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
+import { useMessages } from "../i18n";
 import { cx } from "./cx";
 import { IconButton } from "./icon-button";
 import { SymbolIcon } from "./symbol-icon";
@@ -31,6 +32,7 @@ export const DialogFrame = ({
   closing = false,
   children,
 }: DialogFrameProps) => {
+  const t = useMessages();
   const frame = useRef<HTMLDialogElement>(null);
   useEscape(onClose, ESCAPE_LAYER.dialog, !closing);
   useEffect(() => {
@@ -92,7 +94,7 @@ export const DialogFrame = ({
                 onClick={onClose}
                 symbol="xmark"
                 symbolSize={12}
-                title="閉じる"
+                title={t.common.close}
               />
             </div>
             <div className="bg-separator h-px shrink-0" />

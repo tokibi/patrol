@@ -1,4 +1,5 @@
 import type { QueryGroupView } from "../../shared/core";
+import { useMessages } from "../../shared/i18n";
 import { CountBadge } from "../../shared/ui/count-badge";
 import { cx } from "../../shared/ui/cx";
 import { IconButton } from "../../shared/ui/icon-button";
@@ -21,24 +22,27 @@ const QueryErrorStrip = ({
 }: {
   message: string;
   onFix: () => void;
-}) => (
-  <div className="bg-notice-critical border-notice-critical-border flex items-center justify-between gap-2.5 border-b px-3.5 py-1.5 last:border-b-0">
-    <div className="flex min-w-0 items-center gap-2">
-      <span className="bg-notice-critical-badge text-critical rounded-nested flex size-5 shrink-0 items-center justify-center">
-        <SymbolIcon name="exclamationmark.triangle.fill" size={11} />
-      </span>
-      <div className="text-micro flex min-w-0 items-baseline gap-1.5">
-        <span className="text-critical shrink-0 font-semibold">
-          検索式エラー
+}) => {
+  const t = useMessages().feed;
+  return (
+    <div className="bg-notice-critical border-notice-critical-border flex items-center justify-between gap-2.5 border-b px-3.5 py-1.5 last:border-b-0">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="bg-notice-critical-badge text-critical rounded-nested flex size-5 shrink-0 items-center justify-center">
+          <SymbolIcon name="exclamationmark.triangle.fill" size={11} />
         </span>
-        <span className="text-ink-secondary truncate" title={message}>
-          {message}
-        </span>
+        <div className="text-micro flex min-w-0 items-baseline gap-1.5">
+          <span className="text-critical shrink-0 font-semibold">
+            {t.searchQueryError}
+          </span>
+          <span className="text-ink-secondary truncate" title={message}>
+            {message}
+          </span>
+        </div>
       </div>
+      <SmallButton onClick={onFix}>{t.fix}</SmallButton>
     </div>
-    <SmallButton onClick={onFix}>修正</SmallButton>
-  </div>
-);
+  );
+};
 
 /** クエリカード上端のヘッダー帯 */
 const QueryHeader = ({
@@ -51,66 +55,73 @@ const QueryHeader = ({
   hasDivider: boolean;
   onToggleCollapsed: () => void;
   onEditQuery: () => void;
-}) => (
-  <div
-    className={cx(
-      "bg-header-band relative flex items-center gap-2 px-3.5 py-1.5",
-      hasDivider && "border-separator border-b"
-    )}
-  >
-    <button
-      aria-expanded={!group.collapsed}
-      aria-label={`${group.name}を開閉`}
-      className="absolute inset-0"
-      onClick={onToggleCollapsed}
-      title={group.searchQuery}
-      type="button"
-    />
-    <span className="text-ink-tertiary flex size-4 shrink-0 items-center justify-center">
-      <span
-        className={cx(
-          "transition-transform duration-150",
-          !group.collapsed && "rotate-90"
-        )}
-      >
-        <SymbolIcon name="chevron.right" size={10} weight="semibold" />
-      </span>
-    </span>
-    <span
-      className="text-body text-ink min-w-0 truncate font-semibold"
-      data-snap
-      title={group.searchQuery}
+}) => {
+  const messages = useMessages();
+  const t = messages.feed;
+  return (
+    <div
+      className={cx(
+        "bg-header-band relative flex items-center gap-2 px-3.5 py-1.5",
+        hasDivider && "border-separator border-b"
+      )}
     >
-      {group.name}
-    </span>
-    {group.hostLabel && (
-      <span className="bg-chip text-ink-tertiary text-micro rounded-nested shrink-0 px-1.5 py-px font-medium">
-        {group.hostLabel}
+      <button
+        aria-expanded={!group.collapsed}
+        aria-label={t.toggleQuery(group.name)}
+        className="absolute inset-0"
+        onClick={onToggleCollapsed}
+        title={group.searchQuery}
+        type="button"
+      />
+      <span className="text-ink-tertiary flex size-4 shrink-0 items-center justify-center">
+        <span
+          className={cx(
+            "transition-transform duration-150",
+            !group.collapsed && "rotate-90"
+          )}
+        >
+          <SymbolIcon name="chevron.right" size={10} weight="semibold" />
+        </span>
       </span>
-    )}
-    {group.error?.cause === "host" && (
       <span
-        className="text-ink-tertiary text-micro relative inline-flex shrink-0 items-center gap-1"
-        title={group.error.message}
+        className="text-body text-ink min-w-0 truncate font-semibold"
+        data-snap
+        title={group.searchQuery}
       >
-        <SymbolIcon name="wifi.slash" size={11} />
-        <span>接続不可</span>
+        {group.name}
       </span>
-    )}
-    <span className="min-w-1 flex-1" />
-    {group.collapsed && group.itemCount > 0 && (
-      <CountBadge className="shrink-0" count={group.itemCount} />
-    )}
-    <IconButton
-      box={24}
-      className="relative"
-      onClick={onEditQuery}
-      symbol="gearshape"
-      symbolSize={12}
-      title="クエリ設定"
-    />
-  </div>
-);
+      {group.hostLabel && (
+        <span className="bg-chip text-ink-tertiary text-micro rounded-nested shrink-0 px-1.5 py-px font-medium">
+          {group.hostLabel}
+        </span>
+      )}
+      {group.error?.type === "host" && (
+        <span
+          className="text-ink-tertiary text-micro relative inline-flex shrink-0 items-center gap-1"
+          title={messages.queryError.host(
+            group.error.kind,
+            group.error.hostname
+          )}
+        >
+          <SymbolIcon name="wifi.slash" size={11} />
+          <span>{t.hostUnreachable}</span>
+        </span>
+      )}
+      <span className="min-w-1 flex-1" />
+      {group.collapsed && group.itemCount > 0 && (
+        <CountBadge className="shrink-0" count={group.itemCount} />
+      )}
+      <IconButton
+        box={24}
+        className="relative"
+        onClick={onEditQuery}
+        symbol="gearshape"
+        symbolSize={12}
+        title={t.querySettings}
+      />
+    </div>
+  );
+};
 
 /**
  * クエリカード。1つのクエリを角丸の枠で囲み、上端にヘッダー帯を統合する。
@@ -123,7 +134,11 @@ export const QueryGroup = ({
   onToggleChecks,
   onEditQuery,
 }: QueryGroupProps) => {
-  const queryError = group.error?.cause === "query" ? group.error : null;
+  const messages = useMessages();
+  const t = messages.feed;
+  // ホストの障害はユーザーが直せない状態が続くため、見出しの「接続不可」だけで示す。
+  // 検索式の誤りと、ホスト一覧にないホストは、直せるので帯で目立たせる
+  const queryError = group.error?.type === "host" ? null : group.error;
   const showItems = !group.collapsed && group.items.length > 0;
   const showEmpty =
     !group.collapsed && group.items.length === 0 && !group.error;
@@ -141,7 +156,11 @@ export const QueryGroup = ({
       />
       {queryError && (
         <QueryErrorStrip
-          message={queryError.message}
+          message={
+            queryError.type === "search"
+              ? queryError.message
+              : messages.queryError.hostNotFound
+          }
           onFix={() => onEditQuery(group.id)}
         />
       )}
@@ -161,7 +180,9 @@ export const QueryGroup = ({
         </div>
       )}
       {showEmpty && (
-        <div className="text-body text-ink-tertiary px-3.5 py-3">該当なし</div>
+        <div className="text-body text-ink-tertiary px-3.5 py-3">
+          {t.noMatches}
+        </div>
       )}
     </div>
   );

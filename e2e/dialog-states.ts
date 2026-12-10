@@ -115,7 +115,7 @@ export const DIALOG_STATES: DialogState[] = [
   },
   {
     name: "channel-new",
-    actions: [{ type: "addChannel" }],
+    actions: [{ type: "addChannel", name: "新しいチャンネル" }],
     text: "新しいチャンネル",
   },
   {

@@ -2,6 +2,7 @@
 //!
 //! 値は `swift_compat.rs` と同じく、Swift版の `JSONEncoder` の出力の形をした架空のもので、実データは含まない。
 
+use patrol_core::locale::{InitialNames, Locale};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -74,6 +75,14 @@ fn core_on(store: &Arc<MemoryStore>) -> Core {
         store.clone(),
         Box::new(|| Utc.timestamp_opt(1_800_000_000, 0).unwrap()),
         Box::new(SequentialIdGenerator::new()),
+        Locale::Ja,
+        |_| InitialNames {
+            default_channel: "デフォルト".to_owned(),
+            muted_channel: "通知なし".to_owned(),
+            review_requests: "レビュー依頼".to_owned(),
+            my_pull_requests: "自分のPR".to_owned(),
+            assigned_issues: "アサインissue".to_owned(),
+        },
     )
 }
 

@@ -5,7 +5,7 @@ import { dialogOf } from "../../shared/storybook/core-states";
 import { onDialog } from "../../shared/storybook/surfaces";
 import { Notice } from "./notice";
 
-const notice = (name: string) => dialogOf(name, "notice");
+const notice = (name: string) => dialogOf(name, "notice").notice;
 
 const meta = {
   title: "widgets/alerts/Notice",

@@ -4,6 +4,7 @@ use ts_rs::TS;
 use crate::dialog::QueryEdit;
 use crate::ids::{ChannelId, HostId, QueryId, TimelineEventId};
 use crate::layout::PaneHandle;
+use crate::locale::Language;
 use crate::panel_state::ActivityTab;
 use crate::shell_settings::Shortcut;
 use crate::shortcut_keys::ModifierKeys;
@@ -55,12 +56,16 @@ pub enum Action {
         target: SidebarGroup,
         after: bool,
     },
-    /// 見出しの「+」。チャンネルを作成して設定ダイアログを開く
-    AddChannel,
+    /// 見出しの「+」。チャンネルを作成して設定ダイアログを開く。`name` は新しいチャンネルの名前(文言はUIが言語に合わせて決める)
+    AddChannel {
+        name: String,
+    },
     /// チャンネル行の「+」。そのチャンネル所属でクエリを作成してエディタを開く
     AddQuery {
         #[ts(type = "string")]
         channel_id: ChannelId,
+        /// 新しいクエリの名前(文言はUIが言語に合わせて決める)
+        name: String,
     },
     /// 今すぐ同期する
     RefreshNow,
@@ -147,6 +152,10 @@ pub enum Action {
     /// シェルが、実際のログイン項目の状態を報告する(起動時と、`SetLaunchAtLogin` の失敗後)
     SyncLaunchAtLogin {
         enabled: bool,
+    },
+    /// 設定画面の言語の選択。保存し、シェルにネイティブのメニューの言語を変えさせる
+    SetLanguage {
+        language: Language,
     },
     SetShortcut {
         shortcut: Option<Shortcut>,

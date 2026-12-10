@@ -1,9 +1,10 @@
 //! 設定画面の操作(Swift版 `SettingsView`)
 
 use crate::action::FileFailure;
-use crate::dialog::{Dialog, Notice, NoticeKind};
+use crate::dialog::{Dialog, Notice};
 use crate::hosts::GitHubHost;
 use crate::ids::HostId;
+use crate::locale::Language;
 use crate::panel_state::Screen;
 use crate::shell_settings::Shortcut;
 use crate::shortcut_keys::{self, ModifierKeys, Recorded};
@@ -19,6 +20,12 @@ impl Core {
         }
         self.shell_settings.set_launch_at_login(enabled);
         vec![Effect::SetLaunchAtLogin(enabled)]
+    }
+
+    pub(super) fn set_language(&mut self, language: Language) -> Vec<Effect> {
+        self.language = language;
+        self.language_store.save(language);
+        vec![Effect::ApplyLocale(self.locale())]
     }
 
     pub(super) fn set_shortcut(&mut self, shortcut: Option<Shortcut>) -> Vec<Effect> {
@@ -157,7 +164,7 @@ impl Core {
         match self.export_settings_file() {
             Ok(text) => vec![Effect::ExportSettings { text }],
             Err(error) => {
-                self.show_notice(NoticeKind::ExportFailed, error.to_string());
+                self.show_notice(Notice::ExportFailed { error });
                 Vec::new()
             }
         }
@@ -167,16 +174,15 @@ impl Core {
     pub(super) fn settings_file_read(&mut self, text: &str) {
         match self.decode_settings_file(text) {
             Ok(imported) => self.panel.dialog = Some(Dialog::ImportConfirm(imported)),
-            Err(error) => self.show_notice(NoticeKind::ImportInvalid, error.to_string()),
+            Err(error) => self.show_notice(Notice::ImportInvalid { error }),
         }
     }
 
     pub(super) fn settings_file_failed(&mut self, failure: FileFailure, message: String) {
-        let kind = match failure {
-            FileFailure::Write => NoticeKind::FileWriteFailed,
-            FileFailure::Read => NoticeKind::FileReadFailed,
-        };
-        self.show_notice(kind, message);
+        self.show_notice(match failure {
+            FileFailure::Write => Notice::FileWriteFailed { message },
+            FileFailure::Read => Notice::FileReadFailed { message },
+        });
     }
 
     pub(super) fn confirm_import(&mut self) -> Vec<Effect> {
@@ -186,7 +192,7 @@ impl Core {
         self.apply_imported_settings(&imported)
     }
 
-    fn show_notice(&mut self, kind: NoticeKind, message: String) {
-        self.panel.dialog = Some(Dialog::Notice(Notice { kind, message }));
+    fn show_notice(&mut self, notice: Notice) {
+        self.panel.dialog = Some(Dialog::Notice(notice));
     }
 }

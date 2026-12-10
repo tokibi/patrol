@@ -46,8 +46,8 @@ mod tests {
     use crate::ids::{HostId, QueryId};
     use crate::kv_store::MemoryStore;
     use crate::models::{
-        Check, CheckState, CiState, HostIssue, Issue, LabelTag, PullRequest, QuerySnapshot,
-        ReviewDecision, Reviewer, ReviewerState, WorkItem,
+        Check, CheckState, CiState, HostErrorKind, HostIssue, Issue, LabelTag, PullRequest,
+        QueryError, QuerySnapshot, ReviewDecision, Reviewer, ReviewerState, WorkItem,
     };
     use crate::test_data::{at, url};
     use crate::test_support as td;
@@ -135,12 +135,12 @@ mod tests {
                     WorkItem::PullRequest(Box::new(pr)),
                     WorkItem::Issue(Box::new(issue)),
                 ],
-                error_message: None,
+                error: None,
             }],
             host_issues: vec![HostIssue {
                 host_id: HostId::from_u128(0x9DA9DE28_0001_4000_8000_000000000001),
                 hostname: "github.com".to_owned(),
-                message: "接続エラー".to_owned(),
+                kind: HostErrorKind::Network,
             }],
         };
 
@@ -208,7 +208,7 @@ mod tests {
                 queries: vec![QuerySnapshot {
                     id: QueryId::from_u128(7),
                     items: ids.iter().map(|id| td::pr_item(id)).collect(),
-                    error_message: message,
+                    error: message.map(|message| QueryError::Search { message }),
                 }],
                 host_issues: Vec::new(),
             };

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import type { FeedView, JumpTarget } from "../../shared/core";
+import { useMessages } from "../../shared/i18n";
 import { ScrollArea } from "../../shared/ui/scroll-area";
 import { QueryGroup } from "./query-group";
 
@@ -14,11 +15,6 @@ interface FeedProps {
   /** ジャンプ先へスクロールし終えた */
   onJumpHandled: () => void;
 }
-
-const EMPTY_TEXT = {
-  noChannels: "チャンネルがありません（サイドバー上部の + で追加できます）",
-  noQueries: "クエリがありません（チャンネル行の + で追加できます）",
-} as const;
 
 /** スクロールの着地を待つ時間(ms)。着地後に、周辺のレイアウトが確定してずれた分を直す */
 const SETTLE_MS = 350;
@@ -84,6 +80,7 @@ export const Feed = ({
   onEditQuery,
   onJumpHandled,
 }: FeedProps) => {
+  const t = useMessages().feed;
   const scroller = useRef<HTMLDivElement>(null);
   useJump(scroller, feed.jumpTarget, onJumpHandled);
   const { body } = feed;
@@ -93,7 +90,7 @@ export const Feed = ({
         <div className="flex flex-col gap-3 p-3">
           {body.type === "empty" ? (
             <div className="text-meta text-ink-tertiary py-10 text-center">
-              {EMPTY_TEXT[body.reason]}
+              {t[body.reason]}
             </div>
           ) : (
             body.groups.map((group) => (

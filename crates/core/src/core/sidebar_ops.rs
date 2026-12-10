@@ -43,7 +43,7 @@ impl Core {
 
     /// クエリをドロップ先へ移動する。保存先は設定ダイアログと同じstore
     pub(super) fn move_query(&mut self, query_id: QueryId, target: QueryDropTarget) {
-        let queries = self.query_store.load();
+        let queries = self.query_store.load(&self.initial_names());
         let Some(moved) = moved_queries(&self.state.channels, &queries, query_id, target) else {
             return;
         };
@@ -58,7 +58,7 @@ impl Core {
         target: SidebarGroup,
         after: bool,
     ) {
-        let channels = self.channel_store.load();
+        let channels = self.channel_store.load(&self.initial_names());
         let Some(moved) = moved_channels(&channels, channel_id, target, after) else {
             return;
         };
@@ -68,9 +68,9 @@ impl Core {
     }
 
     /// 見出しの「+」: チャンネルを作成して、すぐ設定ダイアログを開く
-    pub(super) fn add_channel(&mut self) {
-        let mut channels = self.channel_store.load();
-        let new = ChannelConfig::new(ChannelId::from(self.ids.new_uuid()), "新しいチャンネル");
+    pub(super) fn add_channel(&mut self, name: String) {
+        let mut channels = self.channel_store.load(&self.initial_names());
+        let new = ChannelConfig::new(ChannelId::from(self.ids.new_uuid()), name);
         let channel_id = new.id;
         channels.push(new);
         self.channel_store.save(&channels);
@@ -80,14 +80,14 @@ impl Core {
 
     /// チャンネル行の「+」: そのチャンネル所属でクエリを作成して、すぐエディタを開く。
     /// クエリは全体で `MAX_QUERIES` まで
-    pub(super) fn add_query(&mut self, channel_id: ChannelId) {
-        let mut queries = self.query_store.load();
+    pub(super) fn add_query(&mut self, channel_id: ChannelId, name: String) {
+        let mut queries = self.query_store.load(&self.initial_names());
         if queries.len() >= QueryConfig::MAX_QUERIES {
             return;
         }
         let new = QueryConfig::new(
             QueryId::from(self.ids.new_uuid()),
-            "新しいクエリ",
+            name,
             QueryForm::default().build_query(),
             channel_id,
         );

@@ -1,5 +1,6 @@
 //! コアのテストで使い回す保存先・時計つきのフィクスチャ
 
+use crate::locale::Locale;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Arc;
 
@@ -49,11 +50,17 @@ pub(super) fn seed(
 }
 
 pub(super) fn new_core(store: &Arc<MemoryStore>) -> Fixture {
+    new_core_with_locale(store, Locale::Ja)
+}
+
+pub(super) fn new_core_with_locale(store: &Arc<MemoryStore>, system_locale: Locale) -> Fixture {
     let now = Arc::new(AtomicI64::new(START));
     let core = Core::new(
         store.clone(),
         fixed_clock(&now),
         Box::new(SequentialIdGenerator::new()),
+        system_locale,
+        crate::test_support::initial_names,
     );
     Fixture {
         core,

@@ -12,7 +12,7 @@ if (!(first && second)) {
 /** 取得元のホストに障害があるクエリ(通知なしチャンネルの、社内GHES) */
 const withHostIssue = viewState("panel-muted-channel")
   .sidebar.groups.flatMap((group) => group.queries)
-  .find((query) => query.hostIssueMessage);
+  .find((query) => query.hostIssue);
 if (!withHostIssue) {
   throw new Error("the muted channel has a query with a host issue");
 }

@@ -63,6 +63,8 @@ mod tests {
             Arc::new(MemoryStore::new()),
             Box::new(|| Utc.timestamp_opt(1_000, 0).unwrap()),
             Box::new(SequentialIdGenerator::new()),
+            patrol_core::locale::Locale::Ja,
+            crate::copy::initial_names,
         ))
     }
 

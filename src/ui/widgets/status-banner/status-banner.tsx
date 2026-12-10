@@ -1,4 +1,6 @@
-import type { StatusView } from "../../shared/core";
+import type { Locale, StatusView } from "../../shared/core";
+import { useLocale, useMessages } from "../../shared/i18n";
+import type { Messages } from "../../shared/i18n";
 import { cx } from "../../shared/ui/cx";
 import { shortTime } from "../../shared/ui/format";
 import { SmallButton } from "../../shared/ui/small-button";
@@ -15,25 +17,29 @@ interface BannerConfig {
 }
 
 /** 状況バナーの中身。ok と settingUp では何も出さない */
-const bannerFor = (status: StatusView): BannerConfig | null => {
+const bannerFor = (
+  status: StatusView,
+  t: Messages,
+  locale: Locale
+): BannerConfig | null => {
   switch (status.kind) {
     case "authError": {
       return {
         symbol: "exclamationmark.triangle.fill",
-        title: "GitHub の認証が切れています",
-        detail: "ターミナルで再認証してください",
+        title: t.statusBanner.authError.title,
+        detail: t.statusBanner.authError.detail,
         command: "gh auth login",
-        actionLabel: "再試行",
+        actionLabel: t.common.retry,
         tone: "critical",
       };
     }
     case "rateLimited": {
       const detail = status.until
-        ? `${shortTime(status.until)}に自動で再開します`
-        : "しばらく待ってから自動で再開します";
+        ? t.statusBanner.rateLimited.resumesAt(shortTime(status.until, locale))
+        : t.statusBanner.rateLimited.resumesLater;
       return {
         symbol: "clock",
-        title: "API レート制限中",
+        title: t.statusBanner.rateLimited.title,
         detail,
         tone: "caution",
       };
@@ -41,9 +47,9 @@ const bannerFor = (status: StatusView): BannerConfig | null => {
     case "networkError": {
       return {
         symbol: "wifi.slash",
-        title: "オフライン",
-        detail: "前回の取得結果を表示しています",
-        actionLabel: "再試行",
+        title: t.statusBanner.networkError.title,
+        detail: t.statusBanner.networkError.detail,
+        actionLabel: t.common.retry,
         tone: "quiet",
       };
     }
@@ -86,8 +92,10 @@ interface StatusBannerProps {
  */
 export const StatusBanner = ({ status, onRefresh }: StatusBannerProps) => {
   const { copied, copy } = useCopyFeedback();
+  const t = useMessages();
+  const locale = useLocale();
 
-  const banner = bannerFor(status);
+  const banner = bannerFor(status, t, locale);
   if (!banner) {
     return null;
   }
@@ -125,7 +133,7 @@ export const StatusBanner = ({ status, onRefresh }: StatusBannerProps) => {
         {banner.command && (
           <SmallButton
             onClick={copyCommand}
-            title="クリックしてコマンドをコピー"
+            title={t.statusBanner.copyCommand}
             variant="content"
           >
             <span className="text-micro font-mono">

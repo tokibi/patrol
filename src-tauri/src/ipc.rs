@@ -62,6 +62,7 @@ pub fn run_effects(app: &AppHandle, effects: Vec<Effect>) {
             Effect::RegisterShortcut(shortcut) => shortcut::register(app, shortcut),
             Effect::ExportSettings { text } => settings_dialog::export(app, text),
             Effect::ImportSettingsRequested => settings_dialog::import(app),
+            Effect::ApplyLocale(locale) => tray::apply_locale(app, locale),
             Effect::Quit => app.exit(0),
         }
     }

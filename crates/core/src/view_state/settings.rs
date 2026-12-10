@@ -5,6 +5,7 @@ use ts_rs::TS;
 
 use crate::hosts::GitHubHost;
 use crate::ids::HostId;
+use crate::locale::Language;
 use crate::shortcut_keys;
 
 use super::ViewContext;
@@ -16,6 +17,8 @@ pub const POLL_INTERVAL_CHOICES: [f64; 3] = [30.0, 60.0, 300.0];
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct SettingsView {
+    /// 設定画面で選んだ言語。`system` のときの実際の言語は `ViewState.locale`
+    pub language: Language,
     pub launch_at_login: bool,
     /// グローバルショートカット。未設定ならnull
     pub shortcut: Option<ShortcutView>,
@@ -79,6 +82,7 @@ impl SettingsView {
     ) -> Self {
         let hosts = &ctx.state.hosts;
         Self {
+            language: ctx.language,
             launch_at_login: ctx.shell_settings.launch_at_login,
             shortcut: ctx.shell_settings.shortcut.map(|shortcut| ShortcutView {
                 keys: shortcut_keys::keys(shortcut),

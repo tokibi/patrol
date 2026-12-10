@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { useMessages } from "../i18n";
 import { SymbolIcon } from "./symbol-icon";
 
 /** 確認の状態を、押されないまま保つ時間(ms) */
@@ -45,6 +46,7 @@ export const DeleteConfirmButton = ({
   help: string;
   onConfirm: () => void;
 }) => {
+  const t = useMessages().deleteButton;
   const [confirming, setConfirming] = useState(false);
   useEffect(() => {
     if (!confirming) {
@@ -57,7 +59,7 @@ export const DeleteConfirmButton = ({
   return (
     <DestructiveButton
       emphasized={confirming}
-      help={confirming ? "もう一度クリックで確定" : help}
+      help={confirming ? t.confirmHint : help}
       onClick={() => {
         if (confirming) {
           onConfirm();
@@ -65,7 +67,7 @@ export const DeleteConfirmButton = ({
           setConfirming(true);
         }
       }}
-      title={confirming ? "本当に削除する" : "削除..."}
+      title={confirming ? t.confirm : t.delete}
     />
   );
 };

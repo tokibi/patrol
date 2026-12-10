@@ -14,6 +14,7 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: tauri.listen }));
 type Handler = (event: { payload: ViewStateUpdate }) => void;
 
 const view = (name: string): ViewState => ({
+  locale: "ja",
   dialog: null,
   lastUpdated: null,
   layout: {

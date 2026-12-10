@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ids::ChannelId;
 use crate::kv_store::KeyValueStore;
+use crate::locale::InitialNames;
 
 /// メニューバー表示とmacOS通知の出口となる単位。
 /// クエリにマッチしたアイテム・差分イベントは所属チャンネルへルーティングされる。
@@ -86,20 +87,20 @@ impl ChannelConfig {
     /// 初回起動時にシードされる規定チャンネル。シード後は通常のチャンネルとして扱い、
     /// 削除した場合は復活しない(チャンネル0件も許容する。選択の読み替え先が存在しない場合の
     /// 番兵idとしても使う。AppState.effectiveSelectedChannelIDを参照)
-    pub fn default_channel() -> Self {
+    pub fn default_channel(names: &InitialNames) -> Self {
         Self {
             notify_on_new_match: true,
-            ..Self::new(Self::DEFAULT_CHANNEL_ID, "デフォルト")
+            ..Self::new(Self::DEFAULT_CHANNEL_ID, &names.default_channel)
         }
     }
 
     /// 「通知なし」規定チャンネル。アプリ内で確認するのみで通知が不要なクエリの受け皿
     /// (旧「未所属」の移行先)。補完は初回シードの一度だけで、ユーザーが削除した場合は復活しない。
-    pub fn muted_channel() -> Self {
+    pub fn muted_channel(names: &InitialNames) -> Self {
         Self {
             symbol_name: "bell.slash".to_owned(),
             shows_in_menu_bar: false,
-            ..Self::new(Self::MUTED_CHANNEL_ID, "通知なし")
+            ..Self::new(Self::MUTED_CHANNEL_ID, &names.muted_channel)
         }
     }
 }
@@ -122,7 +123,9 @@ impl ChannelConfigStore {
     /// 「通知なし」チャンネルは初回シードフラグに基づいて末尾に追加する。以後はどちらも削除を尊重し、
     /// チャンネル0件・全チャンネル非表示も許容する(メニューバーでは、バッジ対象が存在しない場合の
     /// フォールバックアイコンが到達性を守る。MenuBarLabel.renderを参照)。
-    pub fn load(&self) -> Vec<ChannelConfig> {
+    ///
+    /// シードしたチャンネルは保存するため、名前はシードした時点の言語のまま残る(言語を変えても変わらない)
+    pub fn load(&self, names: &InitialNames) -> Vec<ChannelConfig> {
         let mut channels: Vec<ChannelConfig> = Vec::new();
         let stored = self.store.get(Self::KEY);
         if let Some(decoded) = stored
@@ -132,14 +135,14 @@ impl ChannelConfigStore {
             channels = decoded;
         }
         if stored.is_none() {
-            channels = vec![ChannelConfig::default_channel()];
+            channels = vec![ChannelConfig::default_channel(names)];
         }
         if self.store.get(Self::MUTED_SEEDED_KEY).as_deref() != Some("true") {
             if !channels
                 .iter()
                 .any(|channel| channel.id == ChannelConfig::MUTED_CHANNEL_ID)
             {
-                channels.push(ChannelConfig::muted_channel());
+                channels.push(ChannelConfig::muted_channel(names));
             }
             // シードを保存しないと次回のloadで失われる(フラグのみ立ち、補完もされない)ため、
             // この場で永続化する
@@ -172,24 +175,27 @@ mod tests {
     fn load_returns_default_and_muted_channels_when_nothing_saved() {
         let (memory, store) = new_store();
 
-        let channels = store.load();
+        let channels = store.load(&crate::test_support::ja_names());
 
         assert_eq!(
             channels,
             vec![
-                ChannelConfig::default_channel(),
-                ChannelConfig::muted_channel()
+                ChannelConfig::default_channel(&crate::test_support::ja_names()),
+                ChannelConfig::muted_channel(&crate::test_support::ja_names())
             ]
         );
         // idは呼び出しごとに変わらない
-        assert_eq!(channels, store.load());
+        assert_eq!(channels, store.load(&crate::test_support::ja_names()));
         // シードは永続化され、別インスタンスのloadでも維持される
-        assert_eq!(ChannelConfigStore::new(memory).load(), channels);
+        assert_eq!(
+            ChannelConfigStore::new(memory).load(&crate::test_support::ja_names()),
+            channels
+        );
     }
 
     #[test]
     fn default_channel_initial_values() {
-        let channel = ChannelConfig::default_channel();
+        let channel = ChannelConfig::default_channel(&crate::test_support::ja_names());
 
         assert_eq!(channel.name, "デフォルト");
         assert_eq!(channel.symbol_name, "tray.full");
@@ -201,7 +207,7 @@ mod tests {
 
     #[test]
     fn muted_channel_initial_values() {
-        let channel = ChannelConfig::muted_channel();
+        let channel = ChannelConfig::muted_channel(&crate::test_support::ja_names());
 
         assert_eq!(channel.name, "通知なし");
         assert_eq!(channel.symbol_name, "bell.slash");
@@ -216,17 +222,20 @@ mod tests {
         let (_, store) = new_store();
         let custom = test_data::channel();
         // Phase 17以前の保存データ: mutedChannel が存在しない
-        store.save(&[ChannelConfig::default_channel(), custom.clone()]);
+        store.save(&[
+            ChannelConfig::default_channel(&crate::test_support::ja_names()),
+            custom.clone(),
+        ]);
 
-        let loaded = store.load();
+        let loaded = store.load(&crate::test_support::ja_names());
 
         // mutedChannelは末尾に補完される
         assert_eq!(
             loaded,
             vec![
-                ChannelConfig::default_channel(),
+                ChannelConfig::default_channel(&crate::test_support::ja_names()),
                 custom,
-                ChannelConfig::muted_channel()
+                ChannelConfig::muted_channel(&crate::test_support::ja_names())
             ]
         );
     }
@@ -235,13 +244,19 @@ mod tests {
     fn deleted_muted_channel_is_not_resurrected() {
         let (_, store) = new_store();
         let custom = test_data::channel();
-        let _ = store.load(); // シード(フラグが立つ)
+        let _ = store.load(&crate::test_support::ja_names()); // シード(フラグが立つ)
 
-        store.save(&[ChannelConfig::default_channel(), custom.clone()]); // ユーザーがmutedChannelを削除
+        store.save(&[
+            ChannelConfig::default_channel(&crate::test_support::ja_names()),
+            custom.clone(),
+        ]); // ユーザーがmutedChannelを削除
 
         assert_eq!(
-            store.load(),
-            vec![ChannelConfig::default_channel(), custom],
+            store.load(&crate::test_support::ja_names()),
+            vec![
+                ChannelConfig::default_channel(&crate::test_support::ja_names()),
+                custom
+            ],
             "削除されたmutedChannelは復活しない"
         );
     }
@@ -254,14 +269,14 @@ mod tests {
                 name: "CI監視".to_owned(),
                 ..test_data::channel()
             },
-            ChannelConfig::muted_channel(),
-            ChannelConfig::default_channel(),
+            ChannelConfig::muted_channel(&crate::test_support::ja_names()),
+            ChannelConfig::default_channel(&crate::test_support::ja_names()),
         ];
 
         store.save(&channels);
 
         // 並び順(=メニューバーのセグメント順)が保存される。シードは既存のmutedChannelを動かさない
-        assert_eq!(store.load(), channels);
+        assert_eq!(store.load(&crate::test_support::ja_names()), channels);
     }
 
     #[test]
@@ -272,8 +287,11 @@ mod tests {
         store.save(std::slice::from_ref(&custom)); // デフォルトチャンネルが削除済みの保存データ
 
         assert_eq!(
-            store.load(),
-            vec![custom, ChannelConfig::muted_channel()],
+            store.load(&crate::test_support::ja_names()),
+            vec![
+                custom,
+                ChannelConfig::muted_channel(&crate::test_support::ja_names())
+            ],
             "削除されたデフォルトチャンネルは復活しない"
         );
     }
@@ -281,12 +299,12 @@ mod tests {
     #[test]
     fn load_allows_empty_channels() {
         let (_, store) = new_store();
-        let _ = store.load(); // シード(フラグが立つ)
+        let _ = store.load(&crate::test_support::ja_names()); // シード(フラグが立つ)
 
         store.save(&[]); // ユーザーが全チャンネルを削除
 
         assert_eq!(
-            store.load(),
+            store.load(&crate::test_support::ja_names()),
             Vec::<ChannelConfig>::new(),
             "チャンネル0件は許容され、規定チャンネルは復活しない"
         );
@@ -297,7 +315,7 @@ mod tests {
         let (_, store) = new_store();
         let default_channel = ChannelConfig {
             shows_in_menu_bar: false,
-            ..ChannelConfig::default_channel()
+            ..ChannelConfig::default_channel(&crate::test_support::ja_names())
         };
         let custom = ChannelConfig {
             shows_in_menu_bar: false,
@@ -305,7 +323,7 @@ mod tests {
         };
 
         store.save(&[default_channel, custom]);
-        let loaded = store.load();
+        let loaded = store.load(&crate::test_support::ja_names());
 
         // 全チャンネル非表示も保存どおり(メニューバーはフォールバックアイコンが守る)
         assert!(!loaded[0].shows_in_menu_bar);
@@ -348,7 +366,11 @@ mod tests {
 
     #[test]
     fn built_in_channels_default_new_comment_off() {
-        assert!(!ChannelConfig::default_channel().notify_on_new_comment);
-        assert!(!ChannelConfig::muted_channel().notify_on_new_comment);
+        assert!(
+            !ChannelConfig::default_channel(&crate::test_support::ja_names()).notify_on_new_comment
+        );
+        assert!(
+            !ChannelConfig::muted_channel(&crate::test_support::ja_names()).notify_on_new_comment
+        );
     }
 }

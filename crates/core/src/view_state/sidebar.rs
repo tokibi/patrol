@@ -7,7 +7,7 @@ use ts_rs::TS;
 
 use crate::hosts::GitHubHost;
 use crate::ids::{ChannelId, QueryId};
-use crate::models::{QuerySnapshot, WorkItem};
+use crate::models::{HostErrorKind, QuerySnapshot, WorkItem};
 use crate::panel_state::Screen;
 use crate::queries::QueryConfig;
 use crate::sidebar_tree::{channel_groups, SidebarGroup};
@@ -66,7 +66,7 @@ pub struct SidebarQueryView {
     /// 取得済みのアイテム数(行の右端に出す。0なら出さない)
     pub count: usize,
     /// 取得元ホストの障害の注記。あれば控えめなアイコンを出す
-    pub host_issue_message: Option<String>,
+    pub host_issue: Option<HostErrorKind>,
 }
 
 impl SidebarView {
@@ -84,7 +84,7 @@ impl SidebarView {
                         id: config.id,
                         name: config.name.clone(),
                         count: query_item_count(ctx, config),
-                        host_issue_message: host_issue_message(ctx, config),
+                        host_issue: host_issue(ctx, config),
                     })
                     .collect();
                 let item_count = unique_item_count(ctx, &group.configs);
@@ -137,7 +137,7 @@ fn unique_item_count(ctx: &ViewContext<'_>, configs: &[QueryConfig]) -> usize {
 }
 
 /// クエリの取得元ホスト(未設定ならgithub.com)に障害があれば、その注記
-pub(super) fn host_issue_message(ctx: &ViewContext<'_>, config: &QueryConfig) -> Option<String> {
+fn host_issue(ctx: &ViewContext<'_>, config: &QueryConfig) -> Option<HostErrorKind> {
     let host_id = config.host_id.unwrap_or(GitHubHost::DOT_COM_ID);
     ctx.state
         .snapshot
@@ -145,5 +145,5 @@ pub(super) fn host_issue_message(ctx: &ViewContext<'_>, config: &QueryConfig) ->
         .host_issues
         .iter()
         .find(|issue| issue.host_id == host_id)
-        .map(|issue| issue.message.clone())
+        .map(|issue| issue.kind)
 }

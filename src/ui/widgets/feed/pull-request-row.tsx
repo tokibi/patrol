@@ -2,6 +2,7 @@ import type {
   CiGlyph,
   PullRequestRow as PullRequestRowView,
 } from "../../shared/core";
+import { useMessages } from "../../shared/i18n";
 import { cx } from "../../shared/ui/cx";
 import { TitleLink } from "../../shared/ui/title-link";
 import { CheckList } from "./check-list";
@@ -34,6 +35,7 @@ interface PullRequestRowProps {
  * - 3行目(該当時のみ): 破線Draftバッジ + 透明枠線ラベルチップ
  */
 export const PullRequestRow = ({ pr, onToggleChecks }: PullRequestRowProps) => {
+  const t = useMessages();
   const hasChecks = pr.checks.type !== "none";
   const isExpanded = pr.checks.type === "expanded";
   const glyph = CI_GLYPH[pr.ciGlyph];
@@ -46,7 +48,7 @@ export const PullRequestRow = ({ pr, onToggleChecks }: PullRequestRowProps) => {
         {hasChecks && (
           <button
             aria-expanded={isExpanded}
-            aria-label="checkの一覧を開閉"
+            aria-label={t.feed.toggleChecks}
             className="absolute inset-0"
             onClick={() => onToggleChecks(pr.id)}
             type="button"
@@ -84,7 +86,7 @@ export const PullRequestRow = ({ pr, onToggleChecks }: PullRequestRowProps) => {
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               {pr.isDraft && (
                 <span className="border-draft-border text-ink-tertiary text-micro rounded-nested border border-dashed px-1.5 py-px font-medium">
-                  Draft
+                  {t.common.draft}
                 </span>
               )}
               <LabelChips labels={pr.labels} />

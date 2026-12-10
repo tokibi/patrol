@@ -5,5 +5,11 @@
 	<!-- Dockに表示しない。起動直後からDockに出ないよう、実行時の設定(ActivationPolicy::Accessory)とは別にバンドルでも指定する -->
 	<key>LSUIElement</key>
 	<true/>
+	<!-- アプリに.lprojはないが、このキーでAppKit自身のUI(開く・保存のパネルなど)が、英語と日本語のうちユーザーの言語に従う。アプリの画面の言語は設定で選び、コアが決める -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>ja</string>
+	</array>
 </dict>
 </plist>

@@ -100,7 +100,7 @@ pub fn query_snapshot() -> QuerySnapshot {
     QuerySnapshot {
         id: FIRST_QUERY_ID,
         items: Vec::new(),
-        error_message: None,
+        error: None,
     }
 }
 

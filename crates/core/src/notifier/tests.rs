@@ -35,10 +35,21 @@ fn pr_for(id: &str, title: &str, repository: &str, number: i64) -> PullRequest {
     }
 }
 
-fn titles(contents: &[NotificationContent]) -> Vec<&str> {
+fn label(title: &NotificationTitle) -> String {
+    match title {
+        NotificationTitle::NewMatch { channel } => format!("{channel}に追加"),
+        NotificationTitle::CiFailed => "チェック失敗".to_owned(),
+        NotificationTitle::CiRecovered => "チェック回復".to_owned(),
+        NotificationTitle::ReviewApproved => "承認".to_owned(),
+        NotificationTitle::ChangesRequested => "修正リクエスト".to_owned(),
+        NotificationTitle::NewComment => "新しいコメント".to_owned(),
+    }
+}
+
+fn titles(contents: &[NotificationContent]) -> Vec<String> {
     contents
         .iter()
-        .map(|content| content.title.as_str())
+        .map(|content| label(&content.title))
         .collect()
 }
 
@@ -54,6 +65,51 @@ fn new_match(query: &QueryConfig, item: WorkItem) -> Event {
         query: query.clone(),
         item,
     }
+}
+
+#[test]
+fn every_event_kind_has_its_title_kind() {
+    let pr = pr_for("A", "Fix bug", "o/r", 12);
+    let all_on = ChannelConfig {
+        notify_on_new_match: true,
+        notify_on_ci_change: true,
+        notify_on_review_decision: true,
+        notify_on_new_comment: true,
+        ..channel()
+    };
+    let pr_event =
+        |make: fn(QueryConfig, Box<PullRequest>) -> Event| make(sec(), Box::new(pr.clone()));
+    let events = vec![
+        new_match(&sec(), pr_item(pr.clone())),
+        pr_event(|query, pr| Event::CiFailed { query, pr }),
+        pr_event(|query, pr| Event::CiRecovered { query, pr }),
+        pr_event(|query, pr| Event::ReviewApproved { query, pr }),
+        pr_event(|query, pr| Event::ChangesRequested { query, pr }),
+        Event::NewComment {
+            query: sec(),
+            item: pr_item(pr.clone()),
+            comment: td::comment("C1"),
+        },
+    ];
+
+    let result = contents(&events, std::slice::from_ref(&all_on));
+
+    let kinds: Vec<NotificationTitle> =
+        result.iter().map(|content| content.title.clone()).collect();
+    assert_eq!(
+        kinds,
+        [
+            NotificationTitle::NewMatch {
+                channel: all_on.name
+            },
+            NotificationTitle::CiFailed,
+            NotificationTitle::CiRecovered,
+            NotificationTitle::ReviewApproved,
+            NotificationTitle::ChangesRequested,
+            NotificationTitle::NewComment,
+        ]
+    );
+    assert_eq!(result[0].body, "o/r#12 Fix bug");
 }
 
 #[test]
@@ -76,14 +132,15 @@ fn maps_events_to_notification_contents() {
 
     assert_eq!(result.len(), 3);
     assert_eq!(
-        result[0].title, "レビューに追加",
+        label(&result[0].title),
+        "レビューに追加",
         "newMatchのタイトルはチャンネル名"
     );
     assert_eq!(result[0].body, "o/r#12 Fix bug");
     assert_eq!(result[0].url.as_ref(), Some(&pr.url));
     assert_eq!(result[1].body, "o/r#34 Broken");
     assert_eq!(result[1].url.as_ref(), Some(&issue.url));
-    assert_eq!(result[2].title, "チェック失敗");
+    assert_eq!(label(&result[2].title), "チェック失敗");
     assert_eq!(result[2].body, "o/r#12 Fix bug");
     assert_eq!(result[2].url.as_ref(), Some(&pr.url));
 }
@@ -119,7 +176,7 @@ fn new_comment_routed_by_channel_toggle() {
     let result = contents(&events, &[channel(), comment_channel]);
 
     assert_eq!(result.len(), 1);
-    assert_eq!(result[0].title, "新しいコメント");
+    assert_eq!(label(&result[0].title), "新しいコメント");
     assert_eq!(result[0].body, "o/r#12 alice: nice work");
     assert_eq!(result[0].url, comment.url, "開き先はコメント位置");
 }

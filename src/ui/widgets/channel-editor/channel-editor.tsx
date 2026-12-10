@@ -1,4 +1,5 @@
 import type { Action, ChannelEdit, ChannelEditorView } from "../../shared/core";
+import { useMessages } from "../../shared/i18n";
 import {
   DeleteConfirmButton,
   DestructiveButton,
@@ -15,42 +16,21 @@ interface ChannelEditorProps {
   onAction: (action: Action) => void;
 }
 
-const NOTIFY_ITEMS: {
-  key:
-    | "notifyOnNewMatch"
-    | "notifyOnCiChange"
-    | "notifyOnReviewDecision"
-    | "notifyOnNewComment";
-  label: string;
-  description: string;
-}[] = [
-  {
-    key: "notifyOnNewMatch",
-    label: "新しくマッチしたら通知",
-    description: "クエリに新しい PR / Issue が追加されたとき",
-  },
-  {
-    key: "notifyOnCiChange",
-    label: "チェック失敗・回復で通知",
-    description: "CI の結果が失敗または回復に変わったとき",
-  },
-  {
-    key: "notifyOnReviewDecision",
-    label: "承認・要修正で通知",
-    description: "レビュー結果が更新されたとき",
-  },
-  {
-    key: "notifyOnNewComment",
-    label: "新しいコメントで通知",
-    description: "新しいコメントが投稿されたとき",
-  },
-];
+/** 通知のトグルの並び。文言はカタログの同名のキー */
+const NOTIFY_KEYS = [
+  "notifyOnNewMatch",
+  "notifyOnCiChange",
+  "notifyOnReviewDecision",
+  "notifyOnNewComment",
+] as const;
 
 /**
  * チャンネル設定ダイアログの中身。名前＋メニューバー表示、全幅8列のアイコンパレット、
  * 補足付きの通知トグル群の3ブロックで構成する
  */
 export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
+  const messages = useMessages();
+  const t = messages.channelEditor;
   const edit = (change: ChannelEdit) =>
     onAction({ type: "editChannel", edit: change });
 
@@ -62,22 +42,22 @@ export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
           <div className="grid grid-cols-[1fr_auto] items-end gap-3">
             <div className="space-y-1">
               <span className="text-micro text-ink-secondary block px-0.5 font-medium">
-                チャンネル名
+                {t.channelName}
               </span>
               <TextField
-                label="名前"
+                label={t.name}
                 onChange={(name) => edit({ type: "name", name })}
-                placeholder="例: プロダクト開発"
+                placeholder={t.namePlaceholder}
                 value={view.name}
               />
             </div>
             <div className="bg-tint border-separator rounded-button flex h-8 items-center gap-2.5 border px-3">
               <span className="text-meta text-ink font-medium whitespace-nowrap">
-                メニューバーに表示
+                {t.showInMenuBar}
               </span>
               <Switch
                 checked={view.showsInMenuBar}
-                label="メニューバーに表示"
+                label={t.showInMenuBar}
                 onChange={(enabled) =>
                   edit({ type: "showsInMenuBar", enabled })
                 }
@@ -88,7 +68,7 @@ export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
           {/* 全幅アイコンパレット */}
           <div className="space-y-1">
             <span className="text-micro text-ink-secondary block px-0.5 font-medium">
-              アイコン
+              {t.icon}
             </span>
             <SymbolPalette
               onSelect={(symbol) => edit({ type: "symbol", symbol })}
@@ -100,25 +80,25 @@ export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
           {/* 通知設定 */}
           <div className="space-y-1">
             <span className="text-micro text-ink-secondary block px-0.5 font-medium">
-              通知
+              {t.notifications}
             </span>
             <div className="bg-tint border-separator divide-separator rounded-surface divide-y border px-3.5">
-              {NOTIFY_ITEMS.map(({ key, label, description }) => (
+              {NOTIFY_KEYS.map((key) => (
                 <div
                   className="flex items-center justify-between gap-3 py-1.5"
                   key={key}
                 >
                   <div className="min-w-0">
                     <div className="text-meta text-ink font-medium">
-                      {label}
+                      {t[key].label}
                     </div>
                     <div className="text-micro text-ink-tertiary">
-                      {description}
+                      {t[key].description}
                     </div>
                   </div>
                   <Switch
                     checked={view[key]}
-                    label={label}
+                    label={t[key].label}
                     onChange={(enabled) => edit({ type: key, enabled })}
                   />
                 </div>
@@ -144,21 +124,23 @@ const Footer = ({
   view: ChannelEditorView;
   onAction: (action: Action) => void;
 }) => {
+  const messages = useMessages();
+  const t = messages.channelEditor;
   const { delete: stage } = view;
   if (stage.type === "choosingDestination") {
     return (
       <>
         <span className="text-ink-secondary whitespace-nowrap">
-          クエリ{view.memberCount}件の移動先
+          {t.moveQueriesTo(view.memberCount)}
         </span>
         <PopupButton
           bordered
-          label="移動先"
+          label={t.destination}
           onChange={(channelId) =>
             onAction({ type: "chooseDeleteDestination", channelId })
           }
           options={[
-            { value: null, label: "選択してください" },
+            { value: null, label: t.chooseDestination },
             ...stage.destinations.map((channel) => ({
               value: channel.id,
               label: channel.name,
@@ -168,18 +150,16 @@ const Footer = ({
         />
         <span className="min-w-0 flex-1" />
         <PushButton onClick={() => onAction({ type: "cancelChannelDelete" })}>
-          キャンセル
+          {messages.common.cancel}
         </PushButton>
         <DestructiveButton
           disabled={!stage.canConfirm}
           emphasized
           help={
-            stage.canConfirm
-              ? "所属クエリを移動してから、このチャンネルを削除"
-              : "移動先を選択すると削除できます"
+            stage.canConfirm ? t.moveAndDeleteHint : t.chooseDestinationHint
           }
           onClick={() => onAction({ type: "deleteChannel" })}
-          title="移動して削除"
+          title={t.moveAndDelete}
         />
       </>
     );
@@ -188,24 +168,20 @@ const Footer = ({
     <>
       {stage.type === "direct" ? (
         <DeleteConfirmButton
-          help="このチャンネルを削除"
+          help={t.deleteChannel}
           onConfirm={() => onAction({ type: "deleteChannel" })}
         />
       ) : (
         <DestructiveButton
           disabled={!stage.canBegin}
-          help={
-            stage.canBegin
-              ? "このチャンネルを削除(所属クエリは移動先を選択して移動します)"
-              : "所属クエリの移動先にできるチャンネルがないため削除できません"
-          }
+          help={stage.canBegin ? t.beginDeleteHint : t.noDestinationHint}
           onClick={() => onAction({ type: "beginChannelDelete" })}
-          title="削除..."
+          title={messages.deleteButton.delete}
         />
       )}
       <span className="min-w-0 flex-1" />
       <PushButton isDefault onClick={() => onAction({ type: "closeDialog" })}>
-        完了
+        {messages.common.done}
       </PushButton>
     </>
   );
