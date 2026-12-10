@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import type { Action } from "../src/ui/shared/core/generated/Action.ts";
 import { coreViewState } from "./core-state.ts";
 import { dispatched, openedUrls, showPanel } from "./panel.ts";
 import { STORY_STATES } from "./story-states.ts";
@@ -44,14 +45,14 @@ const first = async <T>(page: Page, read: () => Promise<T[]>) => {
 };
 
 /** `story-states.ts` の状態を、コアに作らせて表示する */
-const showStatus = (page: Page, name: string) => {
+const showStatus = (page: Page, name: string, then: Action[] = []) => {
   const state = STORY_STATES.find((candidate) => candidate.name === name);
   if (!state) {
     throw new Error(`no state ${name}`);
   }
   return showPanel(
     page,
-    coreViewState(FIXTURE, state.actions, state.patch),
+    coreViewState(FIXTURE, [...state.actions, ...then], state.patch),
     NOW_MS
   );
 };
@@ -69,6 +70,14 @@ test.describe("the status banner", () => {
     await showStatus(page, "panel-rate-limited");
     await expect(page.getByRole("status")).toContainText("API レート制限中");
     await expect(page.getByRole("button", { name: "再試行" })).toHaveCount(0);
+  });
+
+  test("stays in view on the settings screen", async ({ page }) => {
+    await showStatus(page, "panel-auth-error", [{ type: "openSettings" }]);
+    await expect(page.getByText("ログイン時に自動起動")).toBeVisible();
+    await expect(page.getByRole("status")).toContainText(
+      "GitHub の認証が切れています"
+    );
   });
 });
 
