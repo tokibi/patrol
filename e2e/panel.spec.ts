@@ -152,6 +152,53 @@ test.describe("operations", () => {
     ]);
   });
 
+  for (const [name, locate] of [
+    [
+      "activity",
+      (page: Page) =>
+        page
+          .getByRole("region", { name: "アクティビティ" })
+          .locator("[data-scroll-area]"),
+    ],
+    [
+      "feed",
+      (page: Page) =>
+        page.locator("[data-scroll-area]", {
+          has: page.locator("[data-jump]"),
+        }),
+    ],
+  ] as const) {
+    test(`the scroll thumb of the ${name} appears near the edge and can be dragged`, async ({
+      page,
+    }) => {
+      await showPanel(page, coreViewState(FIXTURE), NOW_MS);
+      const area = locate(page);
+      const box = await area.boundingBox();
+      if (!box) {
+        throw new Error("the scroll area is on the screen");
+      }
+      const thumb = area.locator("[data-scroll-thumb]");
+      // 右端にポインタが来ると、つまみが出る。フィードの右端の8pxはペイン幅のハンドルが覆うので、その内側
+      await page.mouse.move(box.x + box.width - 12, box.y + box.height / 2);
+      await expect(thumb).toHaveAttribute("data-on", "true");
+      const thumbBox = await thumb.boundingBox();
+      if (!thumbBox) {
+        throw new Error("the thumb is on the screen");
+      }
+      const x = thumbBox.x + thumbBox.width / 2;
+      const y = thumbBox.y + thumbBox.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + 60, { steps: 4 });
+      await page.mouse.up();
+      const scrollTop = await area
+        .locator(":scope > div")
+        .first()
+        .evaluate((element) => element.scrollTop);
+      expect(scrollTop).toBeGreaterThan(0);
+    });
+  }
+
   test("tabs and the hide button reach the core", async ({ page }) => {
     await showPanel(page, coreViewState(FIXTURE), NOW_MS);
     await page.getByRole("button", { name: /^アーカイブ/u }).click();
