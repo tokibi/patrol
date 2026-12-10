@@ -28,7 +28,7 @@ const RecorderLabel = ({
   if (shortcut) {
     return (
       <>
-        {[...shortcut.label].map((key, index) => (
+        {shortcut.keys.map((key, index) => (
           <kbd
             className="bg-chip text-ink text-micro rounded-nested inline-flex h-[18px] min-w-[18px] items-center justify-center px-1 font-medium"
             key={`${key}:${index}`}
