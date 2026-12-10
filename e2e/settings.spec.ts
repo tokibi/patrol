@@ -241,6 +241,7 @@ test.describe("the shortcut recorder", () => {
       page,
       coreViewState(FIXTURE, stateActions("settings-recording"))
     );
+    await expect(page.getByText("キーを入力…")).toBeVisible();
     await page.keyboard.press("Escape");
     const actions = await dispatched(page);
     expect(actions.some((action) => action.type === "closeSettings")).toBe(
