@@ -20,10 +20,10 @@ export const ActivityRow = ({ row }: { row: ActivityRowView }) => {
 
   return (
     <div className="group/row rounded-row hover:bg-hover relative -mx-1.5 flex items-start gap-2.5 px-1.5 py-1.5 transition-colors duration-150">
-      {/* タイムライン上のアイコンノード */}
+      {/* タイムライン上のアイコンノード。20pxのノードの中心を、1行目(行の高さ16px)の中心に合わせる */}
       <span
         className={cx(
-          "relative z-[1] mt-px flex size-5 shrink-0 items-center justify-center rounded-full",
+          "relative z-[1] -mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full",
           style.nodeBg,
           style.tone
         )}
