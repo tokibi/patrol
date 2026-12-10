@@ -5,6 +5,8 @@ English | [日本語](README.ja.md)
 Patrol is a macOS menu bar app for monitoring GitHub Pull Requests and Issues.
 It organizes items by user-defined search queries and surfaces CI, review, and comment changes through macOS notifications and an in-app activity history.
 
+![The Patrol panel: channels and queries in the sidebar, the matching pull requests in the middle, and the activity history on the right](docs/images/panel-en.png)
+
 ## Features
 
 - **Custom Queries**: Define what to watch using GitHub search syntax, via either a structured form or raw query input.
@@ -13,6 +15,7 @@ It organizes items by user-defined search queries and surfaces CI, review, and c
 - **Diff Events & Activity History**: Automatically detects new matches, CI failures/recoveries, review approvals/change requests, and new comments, recording them in an unread/archived history alongside notifications.
 - **GitHub Enterprise Server Support**: Monitor any number of GHES hosts alongside `github.com` in parallel, each with its own polling interval.
 - **Read-Only**: Never performs write operations. Authentication tokens are obtained from GitHub CLI and kept in memory only.
+- **English and Japanese**: The panel and notifications follow your macOS language, or the language you choose in Settings.
 
 ## How It Works (Queries & Channels)
 

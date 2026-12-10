@@ -279,3 +279,21 @@ test.describe("operations", () => {
       .toContainEqual({ type: "clearJumpTarget" });
   });
 });
+
+test.describe("README screenshots", () => {
+  test.skip(!process.env.PATROL_README_SCREENSHOTS, "pnpm screenshots で撮る");
+
+  for (const locale of ["en", "ja"] as const) {
+    test(`the panel in ${locale}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "light" });
+      await showPanel(
+        page,
+        coreViewState(`e2e/fixtures/readme-${locale}.json`),
+        NOW_MS
+      );
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `docs/images/panel-${locale}.png` });
+    });
+  }
+});
