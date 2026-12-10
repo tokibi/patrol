@@ -1,6 +1,7 @@
 import type { QueryGroupView } from "../../shared/core";
 import { cx } from "../../shared/ui/cx";
 import { IconButton } from "../../shared/ui/icon-button";
+import { SmallButton } from "../../shared/ui/small-button";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
 import { IssueRow } from "./issue-row";
 import { PullRequestRow } from "./pull-request-row";
@@ -35,13 +36,7 @@ const QueryErrorStrip = ({
         </span>
       </div>
     </div>
-    <button
-      className="bg-panel text-ink shadow-button rounded-control hover:bg-hover text-micro inline-flex h-6 shrink-0 items-center px-2.5 font-medium transition-colors duration-150"
-      onClick={onFix}
-      type="button"
-    >
-      修正
-    </button>
+    <SmallButton onClick={onFix}>修正</SmallButton>
   </div>
 );
 

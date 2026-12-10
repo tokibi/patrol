@@ -1,6 +1,7 @@
 import type { StatusView } from "../../shared/core";
 import { cx } from "../../shared/ui/cx";
 import { shortTime } from "../../shared/ui/format";
+import { SmallButton } from "../../shared/ui/small-button";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
 import { useCopyFeedback } from "../../shared/ui/use-copy";
 
@@ -122,11 +123,10 @@ export const StatusBanner = ({ status, onRefresh }: StatusBannerProps) => {
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         {banner.command && (
-          <button
-            className="bg-panel text-ink shadow-button rounded-control hover:bg-hover inline-flex h-6 items-center gap-1.5 px-2 transition-colors duration-150"
+          <SmallButton
             onClick={copyCommand}
             title="クリックしてコマンドをコピー"
-            type="button"
+            variant="content"
           >
             <span className="text-micro font-mono">
               <span className="text-ink-tertiary">$ </span>
@@ -143,16 +143,10 @@ export const StatusBanner = ({ status, onRefresh }: StatusBannerProps) => {
                 size={10}
               />
             </span>
-          </button>
+          </SmallButton>
         )}
         {banner.actionLabel && onRefresh && (
-          <button
-            className="bg-panel text-ink shadow-button rounded-control hover:bg-hover text-micro inline-flex h-6 items-center px-2.5 font-medium transition-colors duration-150"
-            onClick={onRefresh}
-            type="button"
-          >
-            {banner.actionLabel}
-          </button>
+          <SmallButton onClick={onRefresh}>{banner.actionLabel}</SmallButton>
         )}
       </div>
     </output>

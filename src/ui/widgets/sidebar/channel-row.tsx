@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { ChannelSummary } from "../../shared/core/generated/ChannelSummary";
 import { cx } from "../../shared/ui/cx";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
+import { CountBadge } from "./count-badge";
 
 interface ChannelRowProps {
   /** 未所属グループ（削除済みチャンネルを参照するクエリの受け皿）は null。選択・追加・設定はできない */
@@ -91,34 +92,6 @@ const ChannelActions = ({
   </>
 );
 
-/** 折り畳み時に右端へ表示する失敗赤丸＋件数 */
-const CollapsedBadge = ({
-  itemCount,
-  hasFailure,
-}: {
-  itemCount: number;
-  hasFailure: boolean;
-}) => {
-  if (itemCount === 0 && !hasFailure) {
-    return null;
-  }
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 group-hover/row:hidden">
-      {hasFailure && (
-        <span
-          className="bg-critical size-[5.5px] shrink-0 rounded-full"
-          title="チェック失敗あり"
-        />
-      )}
-      {itemCount > 0 && (
-        <span className="text-micro text-ink-tertiary tabular-nums" data-snap>
-          {itemCount}
-        </span>
-      )}
-    </span>
-  );
-};
-
 /**
  * チャンネル行。選択中は浮き上がる白いピルで示し、折り畳み時のみ右端に
  * クエリ行と同じ「赤丸（失敗あり）＋控えめな件数」を揃えて表示する
@@ -175,9 +148,7 @@ export const ChannelRow = ({
       >
         {name}
       </span>
-      {collapsed && (
-        <CollapsedBadge hasFailure={hasFailure} itemCount={itemCount} />
-      )}
+      {collapsed && <CountBadge count={itemCount} hasFailure={hasFailure} />}
       <ChannelActions
         canAddQuery={canAddQuery}
         canEdit={channel !== null}

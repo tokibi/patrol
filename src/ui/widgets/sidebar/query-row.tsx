@@ -1,6 +1,7 @@
 import type { SidebarQueryView } from "../../shared/core/generated/SidebarQueryView";
 import { cx } from "../../shared/ui/cx";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
+import { CountBadge } from "./count-badge";
 
 interface QueryRowProps {
   query: SidebarQueryView;
@@ -45,21 +46,7 @@ export const QueryRow = ({
         <SymbolIcon name="exclamationmark.triangle" size={10} />
       </span>
     )}
-    {(query.count > 0 || query.hasFailure) && (
-      <span className="inline-flex shrink-0 items-center gap-1.5 group-hover/row:hidden">
-        {query.hasFailure && (
-          <span
-            className="bg-critical size-[5.5px] shrink-0 rounded-full"
-            title="チェック失敗あり"
-          />
-        )}
-        {query.count > 0 && (
-          <span className="text-micro text-ink-tertiary tabular-nums" data-snap>
-            {query.count}
-          </span>
-        )}
-      </span>
-    )}
+    <CountBadge count={query.count} hasFailure={query.hasFailure} />
     <button
       aria-label="クエリ設定"
       className="text-ink-tertiary hover:text-ink relative hidden items-center justify-center group-hover/row:flex"

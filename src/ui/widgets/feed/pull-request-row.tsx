@@ -3,13 +3,11 @@ import type {
   PullRequestRow as PullRequestRowView,
 } from "../../shared/core";
 import { cx } from "../../shared/ui/cx";
-import { relativeTime } from "../../shared/ui/format";
-import { LinkText } from "../../shared/ui/link-text";
 import { TitleLink } from "../../shared/ui/title-link";
-import { useNow } from "../../shared/ui/use-now";
 import { CheckList } from "./check-list";
 import { CheckSummary } from "./check-summary";
 import { ItemGlyph, RowSymbol } from "./item-glyph";
+import { ItemMetaLine } from "./item-meta-line";
 import { LabelChips } from "./label-chips";
 import { ReviewerStack } from "./reviewer-stack";
 
@@ -36,7 +34,6 @@ interface PullRequestRowProps {
  * - 3行目(該当時のみ): 破線Draftバッジ + 透明枠線ラベルチップ
  */
 export const PullRequestRow = ({ pr, onToggleChecks }: PullRequestRowProps) => {
-  const now = useNow();
   const hasChecks = pr.checks.type !== "none";
   const isExpanded = pr.checks.type === "expanded";
   const glyph = CI_GLYPH[pr.ciGlyph];
@@ -68,29 +65,20 @@ export const PullRequestRow = ({ pr, onToggleChecks }: PullRequestRowProps) => {
             )}
           </div>
           {/* 2行目: repo#番号 ←→ 更新時刻とCIバー（ラベル数で位置がずれない） */}
-          <div className="mt-1 flex min-w-0 items-center justify-between gap-3">
-            <LinkText
-              className="text-meta text-ink-tertiary hover:text-ink relative min-w-0 truncate"
-              url={pr.url}
-            >
-              <span data-snap>{`${pr.repository}#${pr.number}`}</span>
-            </LinkText>
-            <div className="flex shrink-0 items-center gap-2.5">
-              <span
-                className="text-micro text-ink-tertiary whitespace-nowrap tabular-nums"
-                data-snap
-              >
-                {relativeTime(Date.parse(pr.updatedAt), now)}
-              </span>
-              {pr.checkSummary.length > 0 && (
-                <CheckSummary
-                  expanded={isExpanded}
-                  hasChecks={hasChecks}
-                  segments={pr.checkSummary}
-                />
-              )}
-            </div>
-          </div>
+          <ItemMetaLine
+            number={pr.number}
+            repository={pr.repository}
+            updatedAt={pr.updatedAt}
+            url={pr.url}
+          >
+            {pr.checkSummary.length > 0 && (
+              <CheckSummary
+                expanded={isExpanded}
+                hasChecks={hasChecks}
+                segments={pr.checkSummary}
+              />
+            )}
+          </ItemMetaLine>
           {/* 3行目: Draftバッジ（破線）＋ラベル（透明枠線） */}
           {hasBadges && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
