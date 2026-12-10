@@ -5,6 +5,8 @@
 //! 「どのチャンネルのセグメントをクリックしたか」はこの範囲へのヒットテストで解決する。
 //!
 //! このファイルは並べ方とクリックの解釈だけを持つ(OSに依存しない)。AppKitでの描画は `appkit`。
+// 描画する `appkit` がmacOS専用で、この中の関数はそこからしか呼ばれない。
+// macOS以外のビルドでは、未使用の警告になるので許可する
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 use std::ops::Range;
