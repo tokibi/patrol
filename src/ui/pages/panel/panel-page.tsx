@@ -119,10 +119,14 @@ export const Panel = ({ view }: { view: ViewState }) => {
               />
               {screen.activity && (
                 <>
-                  {/* 見た目は1pxの罫線のまま、±5pxの見えないハンドルを重ねる */}
+                  {/*
+                    見た目は1pxの罫線のまま、±8pxの見えないハンドルを重ねる。
+                    ±5pxでは等倍のディスプレイで狭すぎた。8pxは、フィードのカード(罫線から12px)と
+                    アクティビティの行のホバー(罫線から10px)にかからない幅
+                  */}
                   <div className="bg-separator relative w-px shrink-0">
                     <PaneResizeHandle
-                      className="absolute inset-y-0 -left-[5px] z-[3] w-[11px]"
+                      className="absolute inset-y-0 -left-2 z-[3] w-[17px]"
                       {...paneDrag("feedActivity")}
                     />
                   </div>
