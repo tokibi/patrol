@@ -479,7 +479,7 @@ test.describe("the confirmation and the notices", () => {
   test("replace, with Return as the default", async ({ page }) => {
     await open(page, only("import-confirm"));
     await expect(dialog(page)).toContainText(
-      "ファイル内のチャンネル1件とクエリ2件で置き換えます"
+      "チャンネル1件とクエリ2件で置き換えます"
     );
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "置き換える" }).click();

@@ -6,7 +6,7 @@ const plural = (count: number, one: string, other: string) =>
   `${count} ${count === 1 ? one : other}`;
 
 const settingsFileContexts: Record<SettingsFileContext, string> = {
-  root: "the top level of the file",
+  root: "the top level of the YAML",
   channel: "a channel",
   notify: "notify",
   query: "a query",
@@ -196,7 +196,7 @@ export const en: Messages = {
       title: "Replace Settings?",
       replace: "Replace",
       message: (channelCount, queryCount) =>
-        `This replaces your current channels and queries with the ${plural(channelCount, "channel", "channels")} and ${plural(queryCount, "query", "queries")} in the file. This can't be undone.`,
+        `This replaces your current channels and queries with ${plural(channelCount, "channel", "channels")} and ${plural(queryCount, "query", "queries")}. This can't be undone.`,
       addedHosts: (hostnames) =>
         `These hosts will be added: ${hostnames.join(", ")}\nTo use an added host, get a token with gh auth login --hostname <hostname>.`,
     },
@@ -264,8 +264,8 @@ export const en: Messages = {
     notUtf8: "Couldn't generate the YAML (it isn't valid UTF-8)",
     queryHostMissing: (query) =>
       `The host of the query “${query}” isn't in the host list`,
-    empty: "The file is empty",
-    syntax: (problem) => `Couldn't parse the file as YAML (${problem})`,
+    empty: "The content is empty",
+    syntax: (problem) => `Couldn't parse it as YAML (${problem})`,
     duplicateKeys: (keys) =>
       `Duplicate ${keys.length === 1 ? "key" : "keys"}: ${keys.map((key) => `“${key}”`).join(", ")}`,
     notMapping: (context) =>

@@ -8,7 +8,7 @@ import type {
 import type { ActivityKind } from "../../core/generated/ActivityKind";
 
 const settingsFileContexts: Record<SettingsFileContext, string> = {
-  root: "ファイルの最上位",
+  root: "YAMLの最上位",
   channel: "チャンネル",
   notify: "notify",
   query: "クエリ",
@@ -216,7 +216,7 @@ export const ja = {
       title: "設定を置き換えますか?",
       replace: "置き換える",
       message: (channelCount: number, queryCount: number) =>
-        `現在のチャンネルとクエリを、ファイル内のチャンネル${channelCount}件とクエリ${queryCount}件で置き換えます。この操作は取り消せません。`,
+        `現在のチャンネルとクエリを、チャンネル${channelCount}件とクエリ${queryCount}件で置き換えます。この操作は取り消せません。`,
       addedHosts: (hostnames: string[]) =>
         `次のホストが追加されます: ${hostnames.join("、")}\n追加されたホストを利用するには、gh auth login --hostname <ホスト名> でトークンを取得してください。`,
     },
@@ -279,7 +279,7 @@ export const ja = {
     notUtf8: "YAMLの生成に失敗しました(UTF-8ではありません)",
     queryHostMissing: (query: string) =>
       `クエリ「${query}」の取得先ホストが、ホスト一覧に登録されていません`,
-    empty: "ファイルが空です",
+    empty: "内容が空です",
     syntax: (problem: string) => `YAMLとして解析できません(${problem})`,
     duplicateKeys: (keys: string[]) =>
       `キー${keys.map((key) => `「${key}」`).join("")}が重複しています`,
