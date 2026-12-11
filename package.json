@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build && node scripts/check-dist.mjs",
     "preview": "vite preview",
     "test": "vitest run && cargo test --workspace",
-    "check": "ultracite check && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && scripts/check-bindings.sh && scripts/check-core-deps.sh && node scripts/check-stories.mjs && node scripts/check-hooks.mjs",
+    "check": "ultracite check && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && scripts/check-bindings.sh && scripts/check-core-deps.sh && node scripts/check-stories.mjs && node scripts/check-hooks.mjs && node scripts/check-view-bools.mjs",
     "fix": "ultracite fix && cargo fmt --all",
     "fallow": "fallow",
     "bindings": "scripts/bindings.sh",
