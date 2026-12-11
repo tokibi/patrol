@@ -3,30 +3,30 @@
 [English](README.md) | 日本語
 
 Patrolは、設定した検索式でGitHubのPull RequestとIssueを監視し、変化を記録するmacOSアプリです。
-一致件数はメニューバーに表示し、指定した変化だけを通知します。
+一致する件数をメニューバーに表示し、指定した種類の変化だけを通知します。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-ja-dark.webp" />
   <source media="(prefers-color-scheme: light)" srcset="docs/images/panel-ja-light.webp" />
-  <img alt="メニューバーと、Patrolの画面。左のサイドバーにチャンネルとクエリ、中央に検索式にマッチしたPull Request、右にアクティビティが並ぶ" src="docs/images/panel-ja-light.webp" />
+  <img alt="メニューバーと、Patrolの画面。左のサイドバーにチャンネルとクエリ、中央に検索式に一致したPull Request、右にアクティビティが並ぶ" src="docs/images/panel-ja-light.webp" />
 </picture>
 
 ## 主な特徴
 
 - **カスタムクエリ**：GitHubの検索式(フォーム入力 / 直接記述の両対応)で監視対象を自由に定義できます
 - **チャンネルごとの表示と通知**：複数のクエリをチャンネルにまとめ、メニューバーへの表示やmacOS通知の条件をチャンネル単位で設定できます
-- **設定のYAML書き出し / 読み込み**：チャンネルとクエリの設定をYAMLファイルに書き出し、バックアップや別のMacへの移行に利用できます
-- **差分イベントとアクティビティ**：新規マッチ、CI失敗 / 回復、承認 / 修正リクエスト、新規コメントを自動検知し、通知と未読 / アーカイブ管理付きの履歴へ記録します
-- **GitHub Enterprise Server対応**：`github.com` に加え、任意のGHESホストをホスト別のポーリング間隔で並列監視できます
-- **監視専用**：書き込み操作は行いません。認証トークンはGitHub CLIから取得し、メモリ内でのみ保持します
+- **設定のYAML書き出し / 読み込み**：チャンネルとクエリの設定をYAMLファイルに書き出したり、読み込んだりできます。バックアップや別のMacへの移行に使えます
+- **差分イベントとアクティビティ**：新規マッチ、CI失敗 / 回復、承認 / 修正リクエスト、新規コメントを自動検知して履歴に記録し、指定した種類は通知します。履歴は未読 / アーカイブで管理できます
+- **GitHub Enterprise Server対応**：`github.com` に加えて複数のGHESホストを、各ホストのポーリング間隔で並行して監視できます
+- **監視専用**：GitHubへの書き込みは行いません。認証トークンはGitHub CLIから取得し、メモリ内でのみ保持します
 
 ## 仕組み
 
-Patrolでは、監視対象を決める**クエリ**と、表示や通知の出し方を決める**チャンネル**の2つに分けて管理します。
+Patrolの設定は、監視対象を決める**クエリ**と、表示や通知の出し方を決める**チャンネル**の2つに分かれています。
 
 ### クエリとチャンネルの関係
 
-すべてのクエリは必ず1つのチャンネルに所属します。複数のクエリを1つのチャンネルにまとめることで、同じアイコンや通知ルールでまとめて扱えます。メニューバーにも通知にも出さずアプリ内だけで確認したいクエリは、「通知なし」のようなチャンネルに置きます。
+すべてのクエリは必ず1つのチャンネルに所属します。複数のクエリを1つのチャンネルにまとめると、アイコン、メニューバーの件数、通知ルールを共有できます。メニューバーにも通知にも出さずアプリ内だけで確認したいクエリは、「通知なし」のようなチャンネルに置きます。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/queries-and-channels-ja-dark.svg" />
@@ -36,7 +36,7 @@ Patrolでは、監視対象を決める**クエリ**と、表示や通知の出�
 
 ### メニューバー表示と通知の違い
 
-クエリの取得結果から、**一致中のPR / Issue(現在の状態)**は一覧とメニューバーに、**前回からの変化(差分)**はアクティビティと通知に使われます。
+クエリの取得結果のうち、**検索式に一致するPull RequestとIssue(現在の状態)**は一覧とメニューバーに、**前回からの変化(差分)**はアクティビティと通知に反映されます。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/state-and-diff-ja-dark.svg" />
@@ -51,7 +51,7 @@ Patrolでは、監視対象を決める**クエリ**と、表示や通知の出�
 - **通知されるのは「アクティビティに記録された差分」**
   - 前回からの変化(新規マッチ、CI失敗 / 回復、承認 / 修正リクエスト、新規コメント)は、通知設定にかかわらずすべてアクティビティ履歴に記録されます
   - そのうち、所属チャンネルで通知をオンにしている種類だけをmacOS通知で知らせます
-  - 同じチャンネル内の複数クエリで同じ項目の同じ変化が重なった場合も、通知は1回にまとまります
+  - 同じチャンネル内の複数クエリで重複して検知された変化も、通知は1回にまとまります
 
 ## 必要環境
 
@@ -65,13 +65,13 @@ brew install gh
 gh auth login
 ```
 
-GitHub Enterprise Serverを使う場合は、対象ホストも認証します。
+GitHub Enterprise Serverを使う場合は、対象ホストもあらかじめ認証済みにしておく必要があります。
 
 ```sh
 gh auth login --hostname github.example.com
 ```
 
-PatrolはGitHub CLIから取得したトークンをメモリ内でのみ保持し、取得元以外のホストへは送信しません。
+PatrolはGitHub CLIから取得したトークンをメモリ内でのみ保持し、各トークンは発行元のホストにだけ送信します。
 
 ## インストール
 
@@ -79,7 +79,7 @@ PatrolはApp Storeでは配布していないため、GitHub Releaseからビル
 
 ### ビルド済みのアプリを使う
 
-1. [最新のGitHub Release](../../releases/latest)から `Patrol-VERSION-macOS.zip` と同名の `.sha256` ファイルをダウンロードします。
+1. [最新のGitHub Release](../../releases/latest)から `Patrol-VERSION-macOS.zip` と対応する `.sha256` ファイルをダウンロードします。
 2. ターミナルでダウンロード先を開き、チェックサムを検証します。
 
    ```sh
@@ -98,7 +98,7 @@ PatrolはApp Storeでは配布していないため、GitHub Releaseからビル
 - [rustup](https://rustup.rs/)(必要なツールチェーンは初回ビルド時に自動でインストールされます)
 - Xcode Command Line Tools(`xcode-select --install`)
 
-ビルドして `/Applications/Patrol.app` に配置して起動します(起動中のPatrolがあれば終了して置き換えます)：
+次のコマンドでビルドし、`/Applications/Patrol.app` に配置して起動します。起動中のPatrolがあれば、終了してから置き換えます。
 
 ```sh
 git clone https://github.com/tokibi/patrol.git
