@@ -86,7 +86,12 @@ fn pick_save_path() -> Option<PathBuf> {
     panel.setAllowedContentTypes(&yaml_types());
     panel.setNameFieldStringValue(&NSString::from_str(DEFAULT_FILE_NAME));
     panel.setCanCreateDirectories(true);
-    if panel.runModal() != NSModalResponseOK {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "この関数は `export` が `panel::run_modal` に渡しており、モーダルはその中で表示される"
+    )]
+    let response = panel.runModal();
+    if response != NSModalResponseOK {
         return None;
     }
     panel
@@ -105,7 +110,12 @@ fn pick_open_path() -> Option<PathBuf> {
     panel.setAllowedContentTypes(&yaml_types());
     panel.setAllowsMultipleSelection(false);
     panel.setCanChooseDirectories(false);
-    if panel.runModal() != NSModalResponseOK {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "この関数は `import` が `panel::run_modal` に渡しており、モーダルはその中で表示される"
+    )]
+    let response = panel.runModal();
+    if response != NSModalResponseOK {
         return None;
     }
     panel

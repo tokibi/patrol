@@ -181,6 +181,10 @@ mod tests {
     }
 
     #[tokio::test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "テストでコアの状態を直接検証する。画面には出さない"
+    )]
     async fn the_first_tick_updates_the_core_and_logs_the_counts_without_notifying() {
         let (core, mut service) = fixture();
 
@@ -192,6 +196,10 @@ mod tests {
     }
 
     #[tokio::test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "テストでコアの状態を直接検証する。画面には出さない"
+    )]
     async fn a_new_match_comes_back_as_the_notification_that_finish_tick_returned() {
         let (core, mut service) = fixture();
         tick_once(&core, &mut service).await;
