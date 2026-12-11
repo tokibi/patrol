@@ -18,6 +18,7 @@ pub mod hosts;
 pub mod ids;
 pub mod kv_store;
 pub mod layout;
+pub mod locale;
 pub mod models;
 pub mod notifier;
 pub mod panel_state;

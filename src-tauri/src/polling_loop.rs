@@ -5,6 +5,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use crate::copy;
+use patrol_core::locale::Locale;
 use patrol_core::notifier::NotificationContent;
 use patrol_core::polling::{PollingService, TickOutcome};
 use patrol_core::Core;
@@ -38,6 +40,8 @@ impl Refresher {
 #[derive(Debug, PartialEq)]
 pub struct TickReport {
     pub notifications: Vec<NotificationContent>,
+    /// 通知の件名の言語。`finish_tick` と同じロックの中で読む
+    pub locale: Locale,
     /// Swift版の `print("polled: ...")` / `print("tick failed: ...")` と同じ内容
     pub log: String,
 }
@@ -47,8 +51,15 @@ pub async fn tick_once(core: &Mutex<Core>, service: &mut PollingService) -> Tick
     let input = core.lock().unwrap().begin_tick();
     let outcome = service.tick(&input.configs, &input.hosts).await;
     let log = describe(&outcome);
-    let notifications = core.lock().unwrap().finish_tick(outcome);
-    TickReport { notifications, log }
+    let (notifications, locale) = {
+        let mut core = core.lock().unwrap();
+        (core.finish_tick(outcome), core.locale())
+    };
+    TickReport {
+        notifications,
+        locale,
+        log,
+    }
 }
 
 fn describe(outcome: &TickOutcome) -> String {
@@ -82,11 +93,9 @@ pub async fn run(app: AppHandle, mut service: PollingService, presenter: Notific
             eprintln!("[patrol] 状態を流せない: {error}");
         }
         for content in &report.notifications {
-            eprintln!(
-                "[patrol] notification: [{}] {}",
-                content.title, content.body
-            );
-            presenter.present(content).await;
+            let title = copy::notification_title(report.locale, &content.title);
+            eprintln!("[patrol] notification: [{title}] {}", content.body);
+            presenter.present(content, report.locale).await;
         }
         let delay = Duration::from_secs_f64(service.next_tick_delay());
         tokio::select! {
@@ -158,6 +167,8 @@ mod tests {
             Arc::new(MemoryStore::new()),
             Box::new(|| Utc.timestamp_opt(1_000, 0).unwrap()),
             Box::new(SequentialIdGenerator::new()),
+            Locale::Ja,
+            crate::copy::initial_names,
         );
         let service = PollingService::single_host(
             Arc::new(GrowingFetcher {

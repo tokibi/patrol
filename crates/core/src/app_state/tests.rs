@@ -90,7 +90,11 @@ fn initial_state_is_setting_up_with_zero_counts() {
 #[test]
 fn badge_segments_count_unique_items_across_channel_filters() {
     let mut state = new_state();
-    state.channels = vec![visible(), hidden(), ChannelConfig::muted_channel()];
+    state.channels = vec![
+        visible(),
+        hidden(),
+        ChannelConfig::muted_channel(&crate::test_support::ja_names()),
+    ];
     state.configs = vec![sec_a(), sec_b(), sec_c(), muted_query()];
     state.snapshot = Some(td::snapshot(vec![
         td::query_snapshot(sec_a().id, vec![td::pr_item("A"), td::issue_item("B")]),
@@ -146,7 +150,10 @@ fn badge_segments_show_visible_channels_with_zero_count() {
 fn set_selected_channel_persists_and_restores_across_instances() {
     let store = shared_store();
     let mut state = AppState::new(store.clone());
-    state.channels = vec![visible(), ChannelConfig::default_channel()];
+    state.channels = vec![
+        visible(),
+        ChannelConfig::default_channel(&crate::test_support::ja_names()),
+    ];
 
     state.set_selected_channel(Some(visible().id));
 
@@ -202,7 +209,10 @@ fn query_collapse_state_persists_and_restores_across_instances() {
 #[test]
 fn set_selected_channel_falls_back_to_first_for_unknown_or_nil_id() {
     let mut state = new_state();
-    state.channels = vec![visible(), ChannelConfig::default_channel()];
+    state.channels = vec![
+        visible(),
+        ChannelConfig::default_channel(&crate::test_support::ja_names()),
+    ];
 
     state.set_selected_channel(Some(td::channel(0x99, "存在しない").id));
     assert_eq!(
@@ -211,7 +221,9 @@ fn set_selected_channel_falls_back_to_first_for_unknown_or_nil_id() {
         "存在しないIDは先頭チャンネルへ寄せる"
     );
 
-    state.set_selected_channel(Some(ChannelConfig::default_channel().id));
+    state.set_selected_channel(Some(
+        ChannelConfig::default_channel(&crate::test_support::ja_names()).id,
+    ));
     state.set_selected_channel(None);
     assert_eq!(
         state.selected_channel_id(),
@@ -245,10 +257,15 @@ fn set_selected_channel_clears_selection_when_no_channels() {
 #[test]
 fn effective_selected_channel_id_falls_back_when_selection_was_deleted() {
     let mut state = new_state();
-    state.channels = vec![visible(), ChannelConfig::default_channel()];
+    state.channels = vec![
+        visible(),
+        ChannelConfig::default_channel(&crate::test_support::ja_names()),
+    ];
     state.set_selected_channel(Some(visible().id));
 
-    state.channels = vec![ChannelConfig::default_channel()]; // 選択中チャンネルが削除された
+    state.channels = vec![ChannelConfig::default_channel(
+        &crate::test_support::ja_names(),
+    )]; // 選択中チャンネルが削除された
 
     assert_eq!(
         state.effective_selected_channel_id(),
@@ -259,7 +276,10 @@ fn effective_selected_channel_id_falls_back_when_selection_was_deleted() {
 #[test]
 fn effective_selected_channel_id_is_first_when_nothing_selected() {
     let mut state = new_state();
-    state.channels = vec![visible(), ChannelConfig::default_channel()];
+    state.channels = vec![
+        visible(),
+        ChannelConfig::default_channel(&crate::test_support::ja_names()),
+    ];
 
     assert_eq!(
         state.effective_selected_channel_id(),

@@ -7,7 +7,7 @@ use proptest::prelude::*;
 use super::*;
 use crate::channels::ChannelConfig;
 use crate::github::TokenError;
-use crate::models::{Snapshot, WorkItem};
+use crate::models::{HostErrorKind, QueryError, Snapshot, WorkItem};
 use crate::test_data::{self, at};
 use crate::test_support as td;
 
@@ -222,8 +222,10 @@ fn query_fetch_failure_is_compensated_from_previous_snapshot() {
         "取得失敗は前回値で補完"
     );
     assert_eq!(
-        snapshot.queries[0].error_message.as_deref(),
-        Some("timeout")
+        snapshot.queries[0].error.as_ref(),
+        Some(&QueryError::Search {
+            message: "timeout".to_owned()
+        })
     );
     assert_eq!(events, vec![]);
 }
@@ -280,8 +282,10 @@ fn failed_first_fetch_of_new_query_does_not_become_baseline() {
     let (first_snapshot, first_events) = updated(first);
     assert_eq!(first_snapshot.queries[0].items, vec![]);
     assert_eq!(
-        first_snapshot.queries[0].error_message.as_deref(),
-        Some("invalid query")
+        first_snapshot.queries[0].error.as_ref(),
+        Some(&QueryError::Search {
+            message: "invalid query".to_owned()
+        })
     );
     assert_eq!(first_events, vec![]);
 
@@ -536,8 +540,11 @@ fn host_failure_is_isolated_to_its_queries() {
         "失敗ホストは前回値で補完"
     );
     assert_eq!(
-        snapshot.queries[1].error_message.as_deref(),
-        Some("接続エラー(ghes.example.com)")
+        snapshot.queries[1].error.as_ref(),
+        Some(&QueryError::Host {
+            kind: HostErrorKind::Network,
+            hostname: "ghes.example.com".to_owned()
+        })
     );
     assert_eq!(
         events,
@@ -614,8 +621,11 @@ fn host_change_does_not_show_old_host_items_while_new_host_fails() {
         "旧ホストのアイテムを新ホストの前回値として見せない"
     );
     assert_eq!(
-        snapshot.queries[0].error_message.as_deref(),
-        Some("接続エラー(ghes.example.com)")
+        snapshot.queries[0].error.as_ref(),
+        Some(&QueryError::Host {
+            kind: HostErrorKind::Network,
+            hostname: "ghes.example.com".to_owned()
+        })
     );
     assert_eq!(events, vec![]);
 }
@@ -668,8 +678,11 @@ fn rate_limited_host_is_skipped_until_reset_while_others_continue() {
 
     let (first_snapshot, _) = updated(run(service.tick(&configs(), &hosts())));
     assert_eq!(
-        first_snapshot.queries[1].error_message.as_deref(),
-        Some("レート制限中(ghes.example.com)")
+        first_snapshot.queries[1].error.as_ref(),
+        Some(&QueryError::Host {
+            kind: HostErrorKind::RateLimited,
+            hostname: "ghes.example.com".to_owned()
+        })
     );
 
     clock.advance_to(t0 + Duration::seconds(10));
@@ -684,7 +697,7 @@ fn rate_limited_host_is_skipped_until_reset_while_others_continue() {
     clock.advance_to(t0 + Duration::seconds(200));
     let (snapshot, _) = updated(run(service.tick(&configs(), &hosts())));
     assert_eq!(snapshot.queries[1].items, vec![pr_g], "reset後は再取得する");
-    assert_eq!(snapshot.queries[1].error_message, None);
+    assert_eq!(snapshot.queries[1].error, None);
 }
 
 #[test]
@@ -702,8 +715,11 @@ fn token_error_is_treated_as_host_auth_error() {
     let (snapshot, _) = updated(run(service.tick(&configs(), &hosts())));
 
     assert_eq!(
-        snapshot.queries[1].error_message.as_deref(),
-        Some("認証エラー(ghes.example.com)"),
+        snapshot.queries[1].error.as_ref(),
+        Some(&QueryError::Host {
+            kind: HostErrorKind::Auth,
+            hostname: "ghes.example.com".to_owned()
+        }),
         "トークン取得失敗は認証エラーとして表示する"
     );
     assert_eq!(snapshot.queries[0].items, vec![pr_a], "他ホストは無傷");
@@ -847,7 +863,7 @@ fn host_failure_is_reported_as_host_issue() {
         vec![HostIssue {
             host_id: ghes_host().id,
             hostname: "ghes.example.com".to_owned(),
-            message: "接続エラー".to_owned(),
+            kind: HostErrorKind::Network,
         }],
         "失敗中のホストがスナップショットから分かる(サイドバー等の表示に使う。表示側がhostnameと合成する)"
     );
@@ -868,14 +884,14 @@ fn rate_limit_deferral_is_also_reported_as_host_issue() {
     clock.advance_to(t0 + Duration::seconds(10));
     let (snapshot, _) = updated(run(service.tick(&[], &hosts())));
 
-    let messages: Vec<&str> = snapshot
+    let kinds: Vec<HostErrorKind> = snapshot
         .host_issues
         .iter()
-        .map(|issue| issue.message.as_str())
+        .map(|issue| issue.kind)
         .collect();
     assert_eq!(
-        messages,
-        vec!["レート制限中"],
+        kinds,
+        vec![HostErrorKind::RateLimited],
         "API呼び出しをスキップしている間も障害として見える"
     );
 }
@@ -941,10 +957,7 @@ fn per_host_interval_skips_hosts_before_their_due() {
         vec![pr_g],
         "期限前のホストは前回値を保持する"
     );
-    assert_eq!(
-        snapshot.queries[1].error_message, None,
-        "スキップはエラーではない"
-    );
+    assert_eq!(snapshot.queries[1].error, None, "スキップはエラーではない");
     assert_eq!(snapshot.host_issues, vec![], "スキップは障害ではない");
     assert_eq!(events, vec![], "スキップからイベントは出ない");
     assert_eq!(mock.ghes.call_count(), 1, "期限前のホストはAPIを呼ばない");
@@ -1005,8 +1018,11 @@ fn due_host_failure_with_healthy_skipped_host_stays_updated() {
         "失敗ホストは前回値で補完"
     );
     assert_eq!(
-        snapshot.queries[0].error_message.as_deref(),
-        Some("接続エラー(github.com)")
+        snapshot.queries[0].error.as_ref(),
+        Some(&QueryError::Host {
+            kind: HostErrorKind::Network,
+            hostname: "github.com".to_owned()
+        })
     );
     assert_eq!(
         snapshot.queries[1].items,
@@ -1018,7 +1034,7 @@ fn due_host_failure_with_healthy_skipped_host_stays_updated() {
         vec![HostIssue {
             host_id: GitHubHost::DOT_COM_ID,
             hostname: "github.com".to_owned(),
-            message: "接続エラー".to_owned(),
+            kind: HostErrorKind::Network,
         }]
     );
     assert_eq!(events, vec![]);
@@ -1043,13 +1059,16 @@ fn skipped_failing_host_keeps_issue_visible() {
         vec![HostIssue {
             host_id: slow_ghes().id,
             hostname: "ghes.example.com".to_owned(),
-            message: "接続エラー".to_owned(),
+            kind: HostErrorKind::Network,
         }],
         "期限待ちでスキップ中も直近の障害は見え続ける"
     );
     assert_eq!(
-        snapshot.queries[1].error_message.as_deref(),
-        Some("接続エラー(ghes.example.com)")
+        snapshot.queries[1].error.as_ref(),
+        Some(&QueryError::Host {
+            kind: HostErrorKind::Network,
+            hostname: "ghes.example.com".to_owned()
+        })
     );
 }
 
@@ -1116,8 +1135,8 @@ fn query_with_unknown_host_shows_error_without_breaking_others() {
     assert_eq!(snapshot.queries[0].items, vec![pr_a]);
     assert_eq!(snapshot.queries[1].items, vec![]);
     assert_eq!(
-        snapshot.queries[1].error_message.as_deref(),
-        Some("ホストが見つかりません")
+        snapshot.queries[1].error.as_ref(),
+        Some(&QueryError::HostNotFound)
     );
 }
 
@@ -1303,8 +1322,11 @@ fn refresh_token_failure_after401_is_host_auth_error() {
     let (snapshot, _) = updated(run(service.tick(&configs(), &hosts())));
 
     assert_eq!(
-        snapshot.queries[1].error_message.as_deref(),
-        Some("認証エラー(ghes.example.com)"),
+        snapshot.queries[1].error.as_ref(),
+        Some(&QueryError::Host {
+            kind: HostErrorKind::Auth,
+            hostname: "ghes.example.com".to_owned()
+        }),
         "リフレッシュ自体の失敗も該当ホストの認証エラーに閉じる"
     );
     assert_eq!(snapshot.queries[0].items, vec![pr_a], "他ホストは無傷");
@@ -1325,8 +1347,8 @@ fn empty_host_list_shows_query_errors_without_crashing() {
     let (snapshot, events) = updated(outcome);
     assert_eq!(snapshot.queries[0].items, vec![]);
     assert_eq!(
-        snapshot.queries[0].error_message.as_deref(),
-        Some("ホストが見つかりません")
+        snapshot.queries[0].error.as_ref(),
+        Some(&QueryError::HostNotFound)
     );
     assert_eq!(events, vec![]);
 }

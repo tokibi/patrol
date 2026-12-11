@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
 import type { Action, DialogView } from "../../shared/core";
+import { useMessages } from "../../shared/i18n";
+import type { Messages } from "../../shared/i18n";
 import { DialogFrame } from "../../shared/ui/dialog-frame";
 import { ImportConfirm } from "../../widgets/alerts/import-confirm";
 import { Notice } from "../../widgets/alerts/notice";
@@ -12,14 +14,19 @@ const CLOSE_DURATION = 150;
 
 /** ダイアログの種類ごとの見出し・アイコン・幅 */
 const frameProps = (
-  dialog: DialogView
+  dialog: DialogView,
+  t: Messages
 ): { title?: string; symbol?: string; width: number } => {
   switch (dialog.type) {
     case "queryEditor": {
-      return { title: "クエリ設定", symbol: "gearshape", width: 500 };
+      return { title: t.queryEditor.title, symbol: "gearshape", width: 500 };
     }
     case "channelEditor": {
-      return { title: "チャンネル設定", symbol: dialog.symbol, width: 500 };
+      return {
+        title: t.channelEditor.title,
+        symbol: dialog.symbol,
+        width: 500,
+      };
     }
     case "importConfirm":
     case "notice": {
@@ -49,7 +56,7 @@ const Content = ({
       return <ImportConfirm onAction={onAction} view={dialog} />;
     }
     case "notice": {
-      return <Notice onAction={onAction} view={dialog} />;
+      return <Notice onAction={onAction} view={dialog.notice} />;
     }
     default: {
       return null;
@@ -68,6 +75,7 @@ export const DialogHost = ({
   dialog: DialogView | null;
   onAction: (action: Action) => void;
 }) => {
+  const t = useMessages();
   const [retained, setRetained] = useState(dialog);
   if (dialog && dialog !== retained) {
     setRetained(dialog);
@@ -89,7 +97,7 @@ export const DialogHost = ({
       closing={dialog === null}
       key={shown.type}
       onClose={() => onAction({ type: "closeDialog" })}
-      {...frameProps(shown)}
+      {...frameProps(shown, t)}
     >
       <Content dialog={shown} onAction={onAction} />
     </DialogFrame>

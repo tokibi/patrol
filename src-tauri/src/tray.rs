@@ -5,14 +5,16 @@
 use std::sync::Mutex;
 
 use patrol_core::ids::ChannelId;
+use patrol_core::locale::Locale;
 use patrol_core::{Action, MenuBarState};
 use tauri::{
     image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    App, AppHandle, Manager, PhysicalPosition, Rect,
+    App, AppHandle, Manager, PhysicalPosition, Rect, Wry,
 };
 
+use crate::copy::MenuText;
 use crate::menu_bar_label::{self, SegmentHit};
 use crate::revision::{LatestRevision, Revisions};
 use crate::{ipc, panel, CoreState};
@@ -67,26 +69,33 @@ struct Geometry {
 
 struct StatusItem {
     callbacks: StatusItemCallbacks,
+    refresh_item: MenuItem<Wry>,
+    quit_item: MenuItem<Wry>,
     geometry: Mutex<Geometry>,
     /// 最後にラベルへ反映した版。メインスレッドの上で確認するので、古い版は新しい版のラベルを上書きしない
     applied: LatestRevision,
 }
 
 pub fn build(app: &App, callbacks: StatusItemCallbacks) -> tauri::Result<()> {
-    app.manage(StatusItem {
-        callbacks,
-        geometry: Mutex::default(),
-        applied: LatestRevision::default(),
-    });
+    let text = MenuText::of(app.state::<CoreState>().0.lock().unwrap().locale());
+    let refresh_item = MenuItem::with_id(app, MENU_REFRESH, text.refresh, true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, MENU_QUIT, text.quit, true, Some("CmdOrCtrl+Q"))?;
     // statusItem.menuを常設すると左クリックまでメニュー表示になるため、左クリックでは出さない。右クリックでメニューが出る
     let menu = Menu::with_items(
         app,
         &[
-            &MenuItem::with_id(app, MENU_REFRESH, "今すぐ同期", true, None::<&str>)?,
+            &refresh_item,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, MENU_QUIT, "Patrolを終了", true, Some("CmdOrCtrl+Q"))?,
+            &quit_item,
         ],
     )?;
+    app.manage(StatusItem {
+        callbacks,
+        refresh_item,
+        quit_item,
+        geometry: Mutex::default(),
+        applied: LatestRevision::default(),
+    });
     let icon = Image::from_bytes(include_bytes!("../icons/tray.png"))?;
     TrayIconBuilder::with_id(TRAY_ID)
         .icon_templated(icon)
@@ -117,6 +126,19 @@ pub fn build(app: &App, callbacks: StatusItemCallbacks) -> tauri::Result<()> {
         .snapshot(&app.state::<CoreState>().0);
     set_label(app.handle(), initial.revision, initial.menu_bar);
     Ok(())
+}
+
+/// 右クリックメニューの文言を、言語に合わせて差し替える(`Effect::ApplyLocale`)
+pub fn apply_locale(app: &AppHandle, locale: Locale) {
+    let item = app.state::<StatusItem>();
+    let text = MenuText::of(locale);
+    if let Err(error) = item
+        .refresh_item
+        .set_text(text.refresh)
+        .and_then(|()| item.quit_item.set_text(text.quit))
+    {
+        eprintln!("[patrol] メニューの文言を切り替えられない: {error}");
+    }
 }
 
 /// ラベルを描き直してステータスアイテムに設定する。どのスレッドからでも呼べる。

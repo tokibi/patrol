@@ -14,6 +14,7 @@ use crate::view_state::{
 mod activity;
 mod dialogs;
 mod feed;
+mod language;
 mod panes;
 mod settings;
 mod sidebar;
@@ -56,7 +57,7 @@ fn settings(fixture: &Fixture) -> SettingsView {
 /// 保存先から読み直したクエリ定義の名前
 fn stored_query_names(fixture: &Fixture) -> Vec<String> {
     QueryConfigStore::new(fixture.store.clone())
-        .load()
+        .load(&crate::test_support::ja_names())
         .into_iter()
         .map(|query| query.name)
         .collect()

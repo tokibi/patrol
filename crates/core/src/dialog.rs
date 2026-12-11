@@ -10,7 +10,7 @@ use ts_rs::TS;
 use crate::ids::{ChannelId, HostId};
 use crate::queries::QueryConfig;
 use crate::query_form::{Involvement, Kind, QueryForm};
-use crate::settings_file::ImportedSettings;
+use crate::settings_file::{ImportedSettings, SettingsFileError};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Dialog {
@@ -22,26 +22,17 @@ pub enum Dialog {
     Notice(Notice),
 }
 
+/// 設定ファイルの書き出し・読み込みの失敗の通知。文言はUIが持つ
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Notice {
-    pub kind: NoticeKind,
-    /// エラーの説明(行番号つきの検証エラーなど)。文言のうち固定の部分はUIが持つ
-    pub message: String,
-}
-
-/// 失敗の種類。見出しの文言はUIが決める
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, rename_all = "camelCase")]
-pub enum NoticeKind {
+pub enum Notice {
     /// 現在の設定をYAMLにできなかった
-    ExportFailed,
-    /// 書き出したYAMLをファイルに保存できなかった
-    FileWriteFailed,
-    /// 選んだファイルを読めなかった
-    FileReadFailed,
+    ExportFailed { error: SettingsFileError },
+    /// 書き出したYAMLをファイルに保存できなかった。文言はOSが返したもの
+    FileWriteFailed { message: String },
+    /// 選んだファイルを読めなかった。文言はOSが返したもの
+    FileReadFailed { message: String },
     /// ファイルの内容が設定ファイルとして不正だった
-    ImportInvalid,
+    ImportInvalid { error: SettingsFileError },
 }
 
 // MARK: - チャンネルエディタ

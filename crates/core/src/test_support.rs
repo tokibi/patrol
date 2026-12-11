@@ -5,6 +5,7 @@ use chrono::{DateTime, Utc};
 
 use crate::channels::ChannelConfig;
 use crate::ids::{ChannelId, QueryId};
+use crate::locale::{InitialNames, Locale};
 use crate::models::{
     CiState, Issue, LatestComment, PullRequest, QuerySnapshot, ReviewDecision, Snapshot, WorkItem,
 };
@@ -87,6 +88,36 @@ pub fn query_snapshot(id: QueryId, items: Vec<WorkItem>) -> QuerySnapshot {
     QuerySnapshot {
         id,
         items,
-        error_message: None,
+        error: None,
     }
+}
+
+pub fn initial_names(locale: Locale) -> InitialNames {
+    let names = match locale {
+        Locale::Ja => [
+            "デフォルト",
+            "通知なし",
+            "レビュー依頼",
+            "自分のPR",
+            "アサインissue",
+        ],
+        Locale::En => [
+            "Default",
+            "Muted",
+            "Review requests",
+            "My pull requests",
+            "Assigned issues",
+        ],
+    };
+    InitialNames {
+        default_channel: names[0].to_owned(),
+        muted_channel: names[1].to_owned(),
+        review_requests: names[2].to_owned(),
+        my_pull_requests: names[3].to_owned(),
+        assigned_issues: names[4].to_owned(),
+    }
+}
+
+pub fn ja_names() -> InitialNames {
+    initial_names(Locale::Ja)
 }

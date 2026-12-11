@@ -1,4 +1,5 @@
 import type { ActivityTab, ActivityView } from "../../shared/core";
+import { useLocale, useMessages } from "../../shared/i18n";
 import { cx } from "../../shared/ui/cx";
 import { dayBucketLabel } from "../../shared/ui/format";
 import { ScrollArea } from "../../shared/ui/scroll-area";
@@ -60,82 +61,84 @@ export const Activity = ({
   onSetTab,
   onArchive,
   onArchiveRow,
-}: ActivityProps) => (
-  <section
-    aria-label="アクティビティ"
-    className="@container flex min-h-0 shrink-0 flex-col"
-    style={{ width }}
-  >
-    <div className="flex shrink-0 items-center gap-2 px-4 pt-3 pb-2">
-      <div className="bg-chip rounded-row grid min-w-0 flex-1 grid-cols-2 p-[2.5px]">
-        <TabButton
-          count={activity.unreadCount}
-          onClick={() => onSetTab("unread")}
-          selected={activity.tab === "unread"}
-          title="未読"
-        />
-        <TabButton
-          count={activity.archivedCount}
-          onClick={() => onSetTab("archived")}
-          selected={activity.tab === "archived"}
-          title="アーカイブ"
-        />
-      </div>
-      {activity.canArchive && (
-        <button
-          aria-label="すべてアーカイブ"
-          className="rounded-control text-meta text-ink-tertiary hover:bg-hover hover:text-ink inline-flex shrink-0 items-center gap-1 px-1.5 py-1 transition-colors duration-150"
-          onClick={onArchive}
-          title="このチャンネルの未読をすべてアーカイブ"
-          type="button"
-        >
-          <SymbolIcon name="archivebox" size={11} />
-          <span className="hidden @min-[380px]:inline">すべてアーカイブ</span>
-        </button>
-      )}
-    </div>
-    <ScrollArea>
-      <div className="px-4 pt-1 pb-4">
-        {activity.groups.length === 0 ? (
-          <div className="text-meta text-ink-tertiary py-10 text-center">
-            {activity.tab === "unread"
-              ? "未読のアクティビティはありません"
-              : "アーカイブ済みの履歴はありません"}
-          </div>
-        ) : (
-          activity.groups.map((group, groupIndex) => (
-            <div
-              className={groupIndex > 0 ? "mt-4" : undefined}
-              key={group.key}
-            >
-              <div className="mb-1.5 flex items-center gap-2">
-                <span
-                  className="text-micro text-ink-tertiary shrink-0 font-semibold whitespace-nowrap"
-                  data-snap
-                >
-                  {dayBucketLabel(group.day)}
-                </span>
-                <span className="bg-separator h-px min-w-0 flex-1" />
-              </div>
-              <div className="relative flex flex-col gap-1">
-                {/* 最初のノードの中心から、最後の行の中身の下端まで(ホバーで太くなる線と同じ終わり) */}
-                <span className="bg-separator pointer-events-none absolute top-3.5 bottom-1.5 left-[9.5px] w-px" />
-                {group.entries.map((row) => (
-                  <ActivityRow
-                    key={row.id}
-                    onArchive={
-                      activity.canArchive
-                        ? () => onArchiveRow(row.id)
-                        : undefined
-                    }
-                    row={row}
-                  />
-                ))}
-              </div>
-            </div>
-          ))
+}: ActivityProps) => {
+  const locale = useLocale();
+  const t = useMessages().activity;
+  return (
+    <section
+      aria-label={t.label}
+      className="@container flex min-h-0 shrink-0 flex-col"
+      style={{ width }}
+    >
+      <div className="flex shrink-0 items-center gap-2 px-4 pt-3 pb-2">
+        <div className="bg-chip rounded-row grid min-w-0 flex-1 grid-cols-2 p-[2.5px]">
+          <TabButton
+            count={activity.unreadCount}
+            onClick={() => onSetTab("unread")}
+            selected={activity.tab === "unread"}
+            title={t.unread}
+          />
+          <TabButton
+            count={activity.archivedCount}
+            onClick={() => onSetTab("archived")}
+            selected={activity.tab === "archived"}
+            title={t.archive}
+          />
+        </div>
+        {activity.canArchive && (
+          <button
+            aria-label={t.archiveAll}
+            className="rounded-control text-meta text-ink-tertiary hover:bg-hover hover:text-ink inline-flex shrink-0 items-center gap-1 px-1.5 py-1 transition-colors duration-150"
+            onClick={onArchive}
+            title={t.archiveAllTitle}
+            type="button"
+          >
+            <SymbolIcon name="archivebox" size={11} />
+            <span className="hidden @min-[380px]:inline">{t.archiveAll}</span>
+          </button>
         )}
       </div>
-    </ScrollArea>
-  </section>
-);
+      <ScrollArea>
+        <div className="px-4 pt-1 pb-4">
+          {activity.groups.length === 0 ? (
+            <div className="text-meta text-ink-tertiary py-10 text-center">
+              {activity.tab === "unread" ? t.emptyUnread : t.emptyArchived}
+            </div>
+          ) : (
+            activity.groups.map((group, groupIndex) => (
+              <div
+                className={groupIndex > 0 ? "mt-4" : undefined}
+                key={group.key}
+              >
+                <div className="mb-1.5 flex items-center gap-2">
+                  <span
+                    className="text-micro text-ink-tertiary shrink-0 font-semibold whitespace-nowrap"
+                    data-snap
+                  >
+                    {dayBucketLabel(group.day, locale)}
+                  </span>
+                  <span className="bg-separator h-px min-w-0 flex-1" />
+                </div>
+                <div className="relative flex flex-col gap-1">
+                  {/* 最初のノードの中心から、最後の行の中身の下端まで(ホバーで太くなる線と同じ終わり) */}
+                  <span className="bg-separator pointer-events-none absolute top-3.5 bottom-1.5 left-[9.5px] w-px" />
+                  {group.entries.map((row) => (
+                    <ActivityRow
+                      key={row.id}
+                      onArchive={
+                        activity.canArchive
+                          ? () => onArchiveRow(row.id)
+                          : undefined
+                      }
+                      row={row}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </ScrollArea>
+    </section>
+  );
+};

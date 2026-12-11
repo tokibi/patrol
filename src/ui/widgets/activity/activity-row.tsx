@@ -1,4 +1,5 @@
 import type { ActivityRow as ActivityRowView } from "../../shared/core";
+import { useLocale, useMessages } from "../../shared/i18n";
 import { cx } from "../../shared/ui/cx";
 import { firstLine, relativeTime } from "../../shared/ui/format";
 import { LinkText } from "../../shared/ui/link-text";
@@ -21,8 +22,10 @@ interface ActivityRowProps {
  */
 export const ActivityRow = ({ row, onArchive }: ActivityRowProps) => {
   const now = useNow();
+  const locale = useLocale();
+  const t = useMessages().activity;
   const style = EVENT_KIND[row.kind];
-  const detail = detailText(row.detail);
+  const detail = detailText(row.detail, t);
   const repoLabel =
     row.number === null ? row.repository : `${row.repository}#${row.number}`;
 
@@ -58,7 +61,7 @@ export const ActivityRow = ({ row, onArchive }: ActivityRowProps) => {
               )}
               data-snap
             >
-              {style.label}
+              {t.eventKinds[row.kind]}
             </span>
             {detail && (
               <span className="text-meta text-ink-secondary min-w-0 truncate font-medium tabular-nums">
@@ -74,14 +77,14 @@ export const ActivityRow = ({ row, onArchive }: ActivityRowProps) => {
             )}
             data-snap
           >
-            {relativeTime(Date.parse(row.occurredAt), now)}
+            {relativeTime(Date.parse(row.occurredAt), now, locale)}
           </span>
           {onArchive && (
             <button
-              aria-label="アーカイブ"
+              aria-label={t.archive}
               className="text-ink-tertiary hover:text-ink hidden h-4 shrink-0 items-center self-center px-0.5 transition-colors duration-150 group-focus-within/row:flex group-hover/row:flex"
               onClick={onArchive}
-              title="アーカイブ"
+              title={t.archive}
               type="button"
             >
               <SymbolIcon name="archivebox" size={12} />

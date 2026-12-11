@@ -8,6 +8,8 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::hash::Hash;
 
+use serde::Serialize;
+use ts_rs::TS;
 use uuid::Uuid;
 
 use crate::channels::ChannelConfig;
@@ -16,29 +18,108 @@ use crate::ids::{parse_uuid_string, uuid_string, ChannelId, HostId, IdGenerator,
 use crate::queries::QueryConfig;
 use yaml::{Node, NodeRef, ReadError, YamlWriter};
 
-/// 設定ファイルの読み書きで発生したエラー。特定の行に起因するエラーは、`line` に行番号(1始まり)を保持する
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// 設定ファイルの読み書きのエラー。特定の行に起因するエラーは、`line` に行番号(1始まり)を保持する。
+/// 文言はUIが `kind` から作る
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
 pub struct SettingsFileError {
     pub line: Option<usize>,
-    pub message: String,
+    pub kind: SettingsFileErrorKind,
 }
 
 impl SettingsFileError {
-    pub fn new(line: Option<usize>, message: impl Into<String>) -> Self {
-        Self {
-            line,
-            message: message.into(),
-        }
+    pub fn new(line: Option<usize>, kind: SettingsFileErrorKind) -> Self {
+        Self { line, kind }
     }
 }
 
-/// ユーザーに見せる文言(行番号があれば「N行目: 」を付ける)
+/// エラーのキーと値は、ファイルに書かれたもの(キー名はファイルのキー名のまま)
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+#[ts(
+    export,
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum SettingsFileErrorKind {
+    /// 書き出し: YAMLの書き込みに失敗した。`detail` はYAMLライブラリのエラー文(英語)
+    WriteFailed { detail: String },
+    /// 書き出し: 生成したYAMLがUTF-8ではなかった
+    NotUtf8,
+    /// 書き出し: クエリの取得先ホストが、ホスト一覧に登録されていない
+    QueryHostMissing { query: String },
+    /// 読み込み: ファイルが空
+    Empty,
+    /// 読み込み: YAMLとして解析できない。`problem` はlibyamlのエラー文(英語)
+    Syntax { problem: String },
+    /// 読み込み: 同じキーが重複している
+    DuplicateKeys { keys: Vec<String> },
+    /// 読み込み: 「キー: 値」の形式(マッピング)ではない
+    NotMapping { context: SettingsFileContext },
+    /// 読み込み: 不明なキーがある。`allowed` は使用できるキー
+    UnknownKey {
+        context: SettingsFileContext,
+        key: String,
+        allowed: Vec<String>,
+    },
+    /// 読み込み: 必須のキーがない
+    MissingKey {
+        context: SettingsFileContext,
+        key: String,
+    },
+    /// 読み込み: リストでなければならない値が違う
+    NotList { key: String },
+    /// 読み込み: 文字列でなければならない値が違う
+    NotString { key: String },
+    /// 読み込み: 空にできない値が空
+    EmptyValue { key: String },
+    /// 読み込み: 真偽値でなければならない値が違う
+    NotBool { key: String },
+    /// 読み込み: UUID形式でなければならない値が違う
+    NotUuid { key: String },
+    /// 読み込み: idがファイル内で重複している
+    DuplicateId { key: String, id: String },
+    /// 読み込み: `version` が整数ではない
+    VersionNotInteger,
+    /// 読み込み: 対応していないバージョン
+    UnsupportedVersion {
+        #[ts(type = "number")]
+        version: i64,
+        #[ts(type = "number")]
+        supported: i64,
+    },
+    /// 読み込み: クエリが上限を超えている
+    TooManyQueries { max: usize },
+    /// 読み込み: ホスト名が無効
+    InvalidHostname { hostname: String },
+}
+
+/// エラーが指すマッピングの場所
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum SettingsFileContext {
+    /// ファイルの最上位
+    Root,
+    Channel,
+    /// チャンネルの `notify`
+    Notify,
+    Query,
+}
+
+/// ログ用の英語の説明。UIには使わない(UIは `kind` から文言を作る)
 impl fmt::Display for SettingsFileError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.line {
-            Some(line) => write!(formatter, "{line}行目: {}", self.message),
-            None => formatter.write_str(&self.message),
+        if let Some(line) = self.line {
+            write!(formatter, "line {line}: ")?;
         }
+        write!(formatter, "{:?}", self.kind)
     }
 }
 
@@ -97,7 +178,8 @@ field_keys!(NotifyKey {
 field_keys!(QueryKey { Id => "id", Name => "name", Query => "query", Host => "host" });
 
 const VERSION: i64 = 1;
-const HEADER: &str = "# Patrol チャンネル・クエリ設定\n";
+/// 先頭のコメント。言語によらず固定
+const HEADER: &str = "# Patrol channels and queries\n";
 
 // MARK: - Export
 
@@ -111,16 +193,15 @@ pub fn export(
 ) -> Result<String, SettingsFileError> {
     let mut output = Vec::new();
     {
-        let generation_failed = |error: String| {
-            SettingsFileError::new(None, format!("YAMLの生成に失敗しました({error})"))
+        let generation_failed = |detail: String| {
+            SettingsFileError::new(None, SettingsFileErrorKind::WriteFailed { detail })
         };
         let mut writer = YamlWriter::new(&mut output).map_err(generation_failed)?;
         write_root(&mut writer, channels, queries, hosts, generation_failed)?;
         writer.finish().map_err(generation_failed)?;
     }
-    let body = yaml::into_text(output).ok_or_else(|| {
-        SettingsFileError::new(None, "YAMLの生成に失敗しました(UTF-8ではありません)")
-    })?;
+    let body = yaml::into_text(output)
+        .ok_or_else(|| SettingsFileError::new(None, SettingsFileErrorKind::NotUtf8))?;
     Ok(format!("{HEADER}{body}"))
 }
 
@@ -176,10 +257,9 @@ fn write_root(
                 let Some(host) = hosts.iter().find(|host| host.id == host_id) else {
                     return Err(SettingsFileError::new(
                         None,
-                        format!(
-                            "クエリ「{}」の取得先ホストが、ホスト一覧に登録されていません",
-                            query.name
-                        ),
+                        SettingsFileErrorKind::QueryHostMissing {
+                            query: query.name.clone(),
+                        },
                     ));
                 };
                 if host.hostname != GitHubHost::DOT_COM_HOSTNAME {
@@ -208,21 +288,22 @@ pub fn decode(
     ids: &mut dyn IdGenerator,
 ) -> Result<ImportedSettings, SettingsFileError> {
     let root = compose(text)?;
-    let top = Fields::<RootKey>::new(&root, "ファイルの最上位")?;
+    let top = Fields::<RootKey>::new(&root, SettingsFileContext::Root)?;
 
     let version_entry = top.required(RootKey::Version)?;
     let Some(file_version) = version_entry.value.as_int() else {
         return Err(SettingsFileError::new(
             Some(version_entry.line),
-            "「version」には整数を指定してください",
+            SettingsFileErrorKind::VersionNotInteger,
         ));
     };
     if file_version != VERSION {
         return Err(SettingsFileError::new(
             Some(version_entry.line),
-            format!(
-                "version {file_version} には対応していません(対応しているバージョン: {VERSION})"
-            ),
+            SettingsFileErrorKind::UnsupportedVersion {
+                version: file_version,
+                supported: VERSION,
+            },
         ));
     }
 
@@ -240,7 +321,9 @@ pub fn decode(
             if queries.len() >= QueryConfig::MAX_QUERIES {
                 return Err(SettingsFileError::new(
                     None,
-                    format!("クエリは合計{}件まで登録できます", QueryConfig::MAX_QUERIES),
+                    SettingsFileErrorKind::TooManyQueries {
+                        max: QueryConfig::MAX_QUERIES,
+                    },
                 ));
             }
             queries.push(decode_query(
@@ -269,7 +352,7 @@ pub fn decode(
 fn compose(text: &str) -> Result<NodeRef, SettingsFileError> {
     match yaml::compose(text) {
         Ok(Some(root)) => Ok(root),
-        Ok(None) => Err(SettingsFileError::new(None, "ファイルが空です")),
+        Ok(None) => Err(SettingsFileError::new(None, SettingsFileErrorKind::Empty)),
         Err(error) => Err(read_error(error)),
     }
 }
@@ -278,11 +361,10 @@ fn compose(text: &str) -> Result<NodeRef, SettingsFileError> {
 fn read_error(error: ReadError) -> SettingsFileError {
     match error {
         ReadError::Syntax { line, problem } => {
-            SettingsFileError::new(line, format!("YAMLとして解析できません({problem})"))
+            SettingsFileError::new(line, SettingsFileErrorKind::Syntax { problem })
         }
         ReadError::DuplicateKeys { line, keys } => {
-            let keys: String = keys.iter().map(|key| format!("「{key}」")).collect();
-            SettingsFileError::new(Some(line), format!("キー{keys}が重複しています"))
+            SettingsFileError::new(Some(line), SettingsFileErrorKind::DuplicateKeys { keys })
         }
     }
 }
@@ -292,7 +374,7 @@ fn decode_channel(
     used_ids: &mut HashSet<Uuid>,
     ids: &mut dyn IdGenerator,
 ) -> Result<(ChannelConfig, Vec<NodeRef>), SettingsFileError> {
-    let fields = Fields::<ChannelKey>::new(node, "チャンネル")?;
+    let fields = Fields::<ChannelKey>::new(node, SettingsFileContext::Channel)?;
     let id = ChannelId::new(fields.uuid(ChannelKey::Id, used_ids, ids)?);
     let name = fields.required_string(ChannelKey::Name)?;
     let mut channel = ChannelConfig::new(id, name);
@@ -301,7 +383,7 @@ fn decode_channel(
     }
     channel.shows_in_menu_bar = fields.bool(ChannelKey::ShowInMenuBar)?.unwrap_or(true);
     if let Some(notify_entry) = fields.optional(ChannelKey::Notify) {
-        let notify = Fields::<NotifyKey>::new(&notify_entry.value, "notify")?;
+        let notify = Fields::<NotifyKey>::new(&notify_entry.value, SettingsFileContext::Notify)?;
         channel.notify_on_new_match = notify.bool(NotifyKey::NewMatch)?.unwrap_or(false);
         channel.notify_on_ci_change = notify.bool(NotifyKey::CiChange)?.unwrap_or(false);
         channel.notify_on_review_decision =
@@ -322,7 +404,7 @@ fn decode_query(
     resolver: &mut HostResolver<'_>,
     ids: &mut dyn IdGenerator,
 ) -> Result<QueryConfig, SettingsFileError> {
-    let fields = Fields::<QueryKey>::new(node, "クエリ")?;
+    let fields = Fields::<QueryKey>::new(node, SettingsFileContext::Query)?;
     let id = QueryId::new(fields.uuid(QueryKey::Id, used_ids, ids)?);
     let name = fields.required_string(QueryKey::Name)?;
     let search_query = fields.required_string(QueryKey::Query)?;
@@ -369,7 +451,9 @@ impl<'a> HostResolver<'a> {
         if !GitHubHost::is_valid_hostname(&hostname) {
             return Err(SettingsFileError::new(
                 Some(line),
-                format!("ホスト名「{raw_hostname}」は無効です(例: ghes.example.com)"),
+                SettingsFileErrorKind::InvalidHostname {
+                    hostname: raw_hostname.to_owned(),
+                },
             ));
         }
         if let Some(known) = self
@@ -391,7 +475,7 @@ impl<'a> HostResolver<'a> {
 /// 値が空(`key:` / `null` / `~`)のキーは、任意キーでは未指定、必須キーでは欠落として扱う。
 /// エラーの行番号は、エントリについてはキーの行、値の型が異なる場合は値の行を指す
 struct Fields<K: FieldKey> {
-    what: &'static str,
+    context: SettingsFileContext,
     line: usize,
     entries: HashMap<K, Entry<K>>,
 }
@@ -416,11 +500,11 @@ where
 }
 
 impl<K: FieldKey> Fields<K> {
-    fn new(node: &Node, what: &'static str) -> Result<Self, SettingsFileError> {
+    fn new(node: &Node, context: SettingsFileContext) -> Result<Self, SettingsFileError> {
         let Some(mapping) = node.as_mapping() else {
             return Err(SettingsFileError::new(
                 Some(node.line()),
-                format!("{what}は「キー: 値」の形式で記述してください"),
+                SettingsFileErrorKind::NotMapping { context },
             ));
         };
         let mut entries = HashMap::new();
@@ -429,16 +513,17 @@ impl<K: FieldKey> Fields<K> {
                 .as_scalar()
                 .and_then(|scalar| K::ALL.iter().copied().find(|key| key.raw() == scalar.value));
             let Some(key) = key else {
-                let allowed: Vec<&str> = K::ALL.iter().map(|key| key.raw()).collect();
+                let allowed = K::ALL.iter().map(|key| key.raw().to_owned()).collect();
                 let unknown = key_node
                     .as_scalar()
                     .map_or("?", |scalar| scalar.value.as_str());
                 return Err(SettingsFileError::new(
                     Some(key_node.line()),
-                    format!(
-                        "{what}に不明なキー「{unknown}」があります(使用できるキー: {})",
-                        allowed.join(" ")
-                    ),
+                    SettingsFileErrorKind::UnknownKey {
+                        context,
+                        key: unknown.to_owned(),
+                        allowed,
+                    },
                 ));
             };
             entries.insert(
@@ -451,7 +536,7 @@ impl<K: FieldKey> Fields<K> {
             );
         }
         Ok(Self {
-            what,
+            context,
             line: node.line(),
             entries,
         })
@@ -468,7 +553,10 @@ impl<K: FieldKey> Fields<K> {
         self.optional(key).ok_or_else(|| {
             SettingsFileError::new(
                 Some(self.entries.get(&key).map_or(self.line, |entry| entry.line)),
-                format!("{}に必須のキー「{}」がありません", self.what, key.raw()),
+                SettingsFileErrorKind::MissingKey {
+                    context: self.context,
+                    key: key.raw().to_owned(),
+                },
             )
         })
     }
@@ -481,7 +569,9 @@ impl<K: FieldKey> Fields<K> {
             .ok_or_else(|| {
                 SettingsFileError::new(
                     Some(entry.line),
-                    format!("「{}」にはリストを指定してください", entry.key.raw()),
+                    SettingsFileErrorKind::NotList {
+                        key: entry.key.raw().to_owned(),
+                    },
                 )
             })
     }
@@ -494,7 +584,9 @@ impl<K: FieldKey> Fields<K> {
             .ok_or_else(|| {
                 SettingsFileError::new(
                     Some(entry.line),
-                    format!("「{}」には文字列を指定してください", entry.key.raw()),
+                    SettingsFileErrorKind::NotString {
+                        key: entry.key.raw().to_owned(),
+                    },
                 )
             })
     }
@@ -515,7 +607,9 @@ impl<K: FieldKey> Fields<K> {
         if text.chars().all(is_whitespace_or_newline) {
             return Err(SettingsFileError::new(
                 Some(entry.line),
-                format!("「{}」は空にできません", entry.key.raw()),
+                SettingsFileErrorKind::EmptyValue {
+                    key: entry.key.raw().to_owned(),
+                },
             ));
         }
         Ok(text)
@@ -530,7 +624,9 @@ impl<K: FieldKey> Fields<K> {
         entry.value.as_bool().map(Some).ok_or_else(|| {
             SettingsFileError::new(
                 Some(entry.line),
-                format!("「{}」には true または false を指定してください", key.raw()),
+                SettingsFileErrorKind::NotBool {
+                    key: key.raw().to_owned(),
+                },
             )
         })
     }
@@ -549,13 +645,18 @@ impl<K: FieldKey> Fields<K> {
         let Some(id) = parse_uuid_string(&self.string(&entry)?) else {
             return Err(SettingsFileError::new(
                 Some(entry.line),
-                format!("「{}」にはUUID形式の値を指定してください", key.raw()),
+                SettingsFileErrorKind::NotUuid {
+                    key: key.raw().to_owned(),
+                },
             ));
         };
         if !used_ids.insert(id) {
             return Err(SettingsFileError::new(
                 Some(entry.line),
-                format!("{}「{}」が重複しています", key.raw(), uuid_string(id)),
+                SettingsFileErrorKind::DuplicateId {
+                    key: key.raw().to_owned(),
+                    id: uuid_string(id),
+                },
             ));
         }
         Ok(id)

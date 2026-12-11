@@ -129,6 +129,8 @@ objc2-foundation = { version = "0.3.2", features = [
   "NSURL",
   "NSError",
   "NSBundle",
+  # OSの優先言語(NSLocale.preferredLanguages)。起動時の言語を決めるのに使う
+  "NSLocale",
   "NSObject",
   "NSUserDefaults",
   "block2",

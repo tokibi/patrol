@@ -15,13 +15,13 @@ fn hosts_with_ghes() -> Vec<GitHubHost> {
 
 fn preset_channels() -> Vec<ChannelConfig> {
     vec![
-        ChannelConfig::default_channel(),
-        ChannelConfig::muted_channel(),
+        ChannelConfig::default_channel(&crate::test_support::ja_names()),
+        ChannelConfig::muted_channel(&crate::test_support::ja_names()),
     ]
 }
 
 fn preset_queries() -> Vec<QueryConfig> {
-    QueryConfigStore::presets()
+    QueryConfigStore::presets(&crate::test_support::ja_names())
 }
 
 /// 別の型に読める、構文として紛らわしい、または特殊な文字を含む文字列
@@ -114,7 +114,7 @@ fn exports_presets_as_exact_yaml() {
     assert_eq!(
         exported_presets(),
         "\
-# Patrol チャンネル・クエリ設定
+# Patrol channels and queries
 version: 1
 channels:
 - id: 5C7A11E1-0000-4000-8000-000000000001
@@ -154,10 +154,12 @@ channels:
 fn exports_empty_lists_explicitly() {
     assert_eq!(
         exported(&[], &[], &[GitHubHost::dot_com()]),
-        "# Patrol チャンネル・クエリ設定\nversion: 1\nchannels: []\n"
+        "# Patrol channels and queries\nversion: 1\nchannels: []\n"
     );
     assert!(exported(
-        &[ChannelConfig::muted_channel()],
+        &[ChannelConfig::muted_channel(
+            &crate::test_support::ja_names()
+        )],
         &[],
         &[GitHubHost::dot_com()]
     )
@@ -271,11 +273,15 @@ fn throws_for_query_whose_host_is_not_in_the_host_list() {
 
     let error = export(&preset_channels(), &[query], &[GitHubHost::dot_com()]).unwrap_err();
 
-    assert_eq!(error.line, None);
-    assert!(
-        error.message.contains("迷子"),
-        "クエリ名を示す: {}",
-        error.message
+    assert_eq!(
+        error,
+        SettingsFileError::new(
+            None,
+            SettingsFileErrorKind::QueryHostMissing {
+                query: "迷子".to_owned()
+            }
+        ),
+        "クエリ名を示す"
     );
 }
 
@@ -794,7 +800,13 @@ channels:
     ));
 
     assert_eq!(error.line, Some(7));
-    assert!(error.message.contains("重複"));
+    assert_eq!(
+        error.kind,
+        SettingsFileErrorKind::DuplicateId {
+            key: "id".to_owned(),
+            id: ID1.to_owned()
+        }
+    );
 }
 
 #[test]
@@ -864,9 +876,12 @@ fn too_many_queries_is_rejected_without_line() {
 
     let error = decode_error(&file(QueryConfig::MAX_QUERIES + 2));
     assert_eq!(error.line, None, "ファイル全体にかかる制限");
-    assert!(error
-        .message
-        .contains(&QueryConfig::MAX_QUERIES.to_string()));
+    assert_eq!(
+        error.kind,
+        SettingsFileErrorKind::TooManyQueries {
+            max: QueryConfig::MAX_QUERIES
+        }
+    );
 }
 
 #[test]
@@ -882,24 +897,20 @@ channels:
     ));
 
     assert_eq!(error.line, None);
-    assert!(error
-        .message
-        .contains(&QueryConfig::MAX_QUERIES.to_string()));
+    assert_eq!(
+        error.kind,
+        SettingsFileErrorKind::TooManyQueries {
+            max: QueryConfig::MAX_QUERIES
+        }
+    );
 }
 
 #[test]
-fn error_description_includes_the_line() {
-    assert_eq!(
-        SettingsFileError::new(Some(7), "壊れています").to_string(),
-        "7行目: 壊れています"
-    );
-    assert_eq!(
-        SettingsFileError::new(None, "壊れています").to_string(),
-        "壊れています"
-    );
-    assert!(decode_error("version: 2\nchannels: []\n")
-        .to_string()
-        .starts_with("1行目: "));
+fn the_developer_description_includes_the_line() {
+    let with_line = SettingsFileError::new(Some(7), SettingsFileErrorKind::Empty);
+    assert!(with_line.to_string().starts_with("line 7: "));
+    let without_line = SettingsFileError::new(None, SettingsFileErrorKind::Empty);
+    assert!(!without_line.to_string().contains("line"));
 }
 
 // MARK: - Properties

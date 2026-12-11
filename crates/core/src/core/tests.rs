@@ -1,3 +1,4 @@
+use crate::locale::Locale;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 
 use futures::executor::block_on;
@@ -265,6 +266,8 @@ fn finish_tick_success_records_the_timeline_with_one_timestamp_and_generated_ids
         store.clone(),
         ticking_clock(),
         Box::new(SequentialIdGenerator::new()),
+        Locale::Ja,
+        crate::test_support::initial_names,
     );
     let events = vec![
         new_match(&work_query(), "PR_1"),
@@ -481,7 +484,10 @@ fn archive_timeline_without_a_channel_targets_the_default_channel() {
     let default_query = td::query_with(0x21, "既定", ChannelConfig::DEFAULT_CHANNEL_ID);
     seed(
         &store,
-        &[ChannelConfig::default_channel(), quiet()],
+        &[
+            ChannelConfig::default_channel(&crate::test_support::ja_names()),
+            quiet(),
+        ],
         &[default_query.clone(), quiet_query()],
         &[],
     );
@@ -541,10 +547,15 @@ fn decode_settings_file_saves_nothing_and_takes_ids_from_the_generator() {
     assert_eq!(imported.added_hosts.len(), 1);
     assert_eq!(imported.added_hosts[0].hostname, "ghes.example.com");
     assert_eq!(
-        ChannelConfigStore::new(fixture.store.clone()).load(),
+        ChannelConfigStore::new(fixture.store.clone()).load(&crate::test_support::ja_names()),
         [work(), quiet()]
     );
-    assert_eq!(QueryConfigStore::new(fixture.store.clone()).load().len(), 2);
+    assert_eq!(
+        QueryConfigStore::new(fixture.store.clone())
+            .load(&crate::test_support::ja_names())
+            .len(),
+        2
+    );
     assert_eq!(
         HostStore::new(fixture.store.clone()).load(),
         [GitHubHost::dot_com()]
@@ -572,11 +583,11 @@ fn apply_imported_settings_replaces_channels_and_queries_and_adds_unknown_hosts(
 
     assert_eq!(effects, [Effect::RefreshNow]);
     assert_eq!(
-        ChannelConfigStore::new(fixture.store.clone()).load(),
+        ChannelConfigStore::new(fixture.store.clone()).load(&crate::test_support::ja_names()),
         imported.channels
     );
     assert_eq!(
-        QueryConfigStore::new(fixture.store.clone()).load(),
+        QueryConfigStore::new(fixture.store.clone()).load(&crate::test_support::ja_names()),
         imported.queries
     );
     let hosts = HostStore::new(fixture.store.clone()).load();

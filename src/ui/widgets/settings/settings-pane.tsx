@@ -1,4 +1,6 @@
-import type { Action, SettingsView } from "../../shared/core";
+import type { Action, Language, SettingsView } from "../../shared/core";
+import { useMessages } from "../../shared/i18n";
+import type { Messages } from "../../shared/i18n";
 import {
   FormBody,
   FormFooter,
@@ -6,6 +8,7 @@ import {
   FormRow,
   FormSection,
 } from "../../shared/ui/form";
+import { PopupButton } from "../../shared/ui/popup-button";
 import { PushButton } from "../../shared/ui/push-button";
 import { ScrollArea } from "../../shared/ui/scroll-area";
 import { Switch } from "../../shared/ui/switch";
@@ -14,6 +17,14 @@ import { ESCAPE_LAYER, useEscape } from "../../shared/ui/use-escape";
 import { AddHostRow } from "./add-host-row";
 import { HostRows } from "./host-rows";
 import { ShortcutRecorder } from "./shortcut-recorder";
+
+const languageOptions = (
+  t: Messages["settings"]
+): { value: Language; label: string }[] => [
+  { value: "system", label: t.language.system },
+  { value: "en", label: t.language.en },
+  { value: "ja", label: t.language.ja },
+];
 
 interface SettingsPaneProps {
   view: SettingsView;
@@ -25,6 +36,7 @@ interface SettingsPaneProps {
  * 設定の値とホスト追加の可否、ショートカットの記録はコアが決める。Escで監視画面に戻る
  */
 export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
+  const t = useMessages().settings;
   const close = () => onAction({ type: "closeSettings" });
   useEscape(close, ESCAPE_LAYER.screen);
 
@@ -34,51 +46,59 @@ export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
       <header className="border-border h-header flex shrink-0 items-center justify-between gap-3 border-b px-4">
         <div className="flex items-center gap-2">
           <button
-            aria-label="監視画面に戻る"
+            aria-label={t.backToMain}
             className="rounded-button text-meta text-ink-secondary hover:bg-hover hover:text-ink inline-flex h-7 items-center gap-1 pr-2.5 pl-1.5 font-medium transition-colors duration-150"
             onClick={close}
-            title="監視画面に戻る (Esc)"
+            title={t.backToMainWithKey}
             type="button"
           >
             <SymbolIcon name="chevron.left" size={12} weight="medium" />
-            <span>戻る</span>
+            <span>{t.back}</span>
           </button>
           <span className="bg-border h-4 w-px" />
           <span className="bg-chip text-ink rounded-control flex size-[26px] items-center justify-center">
             <SymbolIcon name="gearshape" size={13} />
           </span>
           <span className="text-heading text-ink tracking-heading font-bold">
-            設定
+            {t.title}
           </span>
         </div>
         <span className="text-micro text-ink-tertiary inline-flex items-center gap-1">
           <kbd className="bg-chip text-ink-secondary text-micro rounded-nested px-1.5 py-px font-medium">
             Esc
           </kbd>
-          <span>で閉じる</span>
+          <span>{t.toClose}</span>
         </span>
       </header>
 
       <ScrollArea>
         <div className="mx-auto w-full max-w-[600px]">
           <FormBody>
-            <FormSection header={<FormHeader title="一般" />}>
+            <FormSection header={<FormHeader title={t.general} />}>
+              <FormRow label={t.language.label}>
+                <PopupButton
+                  bordered
+                  label={t.language.label}
+                  onChange={(language) =>
+                    onAction({ type: "setLanguage", language })
+                  }
+                  options={languageOptions(t)}
+                  value={view.language}
+                />
+              </FormRow>
               <FormRow
-                description="macOS の起動時に Patrol を自動で立ち上げます"
-                label="ログイン時に自動起動"
+                description={t.launchAtLoginDescription}
+                label={t.launchAtLogin}
               >
                 <Switch
                   checked={view.launchAtLogin}
-                  label="ログイン時に自動起動"
+                  label={t.launchAtLogin}
                   onChange={(enabled) =>
                     onAction({ type: "setLaunchAtLogin", enabled })
                   }
                 />
               </FormRow>
-              <FormRow
-                description="どの画面からでもメニューバーパネルを開閉できます"
-                label="パネルの表示 / 非表示"
-              >
+              <FormRow description={t.shortcutDescription} label={t.shortcut}>
                 <ShortcutRecorder
                   onAction={onAction}
                   recording={view.recordingShortcut}
@@ -90,14 +110,14 @@ export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
             <FormSection
               footer={
                 <FormFooter>
-                  追加したホストはクエリ設定から選択できます。利用するには{" "}
+                  {t.hostsFooterBefore}
                   <code className="bg-chip text-ink-secondary rounded-nested px-1.5 py-px font-mono">
-                    gh auth login --hostname &lt;ホスト名&gt;
-                  </code>{" "}
-                  で認証してください。
+                    {t.hostsFooterCommand}
+                  </code>
+                  {t.hostsFooterAfter}
                 </FormFooter>
               }
-              header={<FormHeader title="API ホスト" />}
+              header={<FormHeader title={t.apiHosts} />}
             >
               {view.hosts.map((host) => (
                 <HostRows
@@ -111,30 +131,25 @@ export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
             </FormSection>
 
             <FormSection
-              footer={
-                <FormFooter>
-                  読み込むと現在のチャンネルとクエリは置き換えられます（登録済みの
-                  API ホストは保持されます）。
-                </FormFooter>
-              }
-              header={<FormHeader title="チャンネルとクエリ" />}
+              footer={<FormFooter>{t.importFooter}</FormFooter>}
+              header={<FormHeader title={t.channelsAndQueries} />}
             >
               <FormRow
-                description="バックアップや別の Mac への移行に利用できます"
-                label="設定ファイル (YAML)"
+                description={t.settingsFileDescription}
+                label={t.settingsFile}
               >
                 <div className="flex shrink-0 items-center gap-2">
                   <PushButton
                     onClick={() => onAction({ type: "exportSettings" })}
                   >
                     <SymbolIcon name="square.and.arrow.up" size={12} />
-                    <span>書き出す…</span>
+                    <span>{t.export}</span>
                   </PushButton>
                   <PushButton
                     onClick={() => onAction({ type: "importSettings" })}
                   >
                     <SymbolIcon name="square.and.arrow.down" size={12} />
-                    <span>読み込む…</span>
+                    <span>{t.import}</span>
                   </PushButton>
                 </div>
               </FormRow>

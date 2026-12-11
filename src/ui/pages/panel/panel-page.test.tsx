@@ -37,6 +37,7 @@ describe("Panel", () => {
     view.screen = {
       type: "settings",
       settings: {
+        language: "system",
         launchAtLogin: false,
         shortcut: null,
         recordingShortcut: false,
@@ -52,7 +53,10 @@ describe("Panel", () => {
 
   it("covers the panel with the dialog the core opened", () => {
     const view = sampleViewState();
-    view.dialog = { type: "notice", kind: "fileReadFailed", message: "x" };
+    view.dialog = {
+      type: "notice",
+      notice: { type: "fileReadFailed", message: "x" },
+    };
     expect(textOf(renderHtml(<Panel view={view} />))).toContain(
       "設定ファイルを読み込めません"
     );

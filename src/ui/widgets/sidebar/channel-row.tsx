@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { ChannelSummary } from "../../shared/core/generated/ChannelSummary";
+import { useMessages } from "../../shared/i18n";
 import { CountBadge } from "../../shared/ui/count-badge";
 import { cx } from "../../shared/ui/cx";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
@@ -59,37 +60,40 @@ const ChannelActions = ({
   onToggleCollapse: () => void;
   onAddQuery: () => void;
   onEdit: () => void;
-}) => (
-  <>
-    {canEdit && canAddQuery && (
+}) => {
+  const t = useMessages().sidebar;
+  return (
+    <>
+      {canEdit && canAddQuery && (
+        <InlineButton
+          className="text-ink-tertiary hidden group-hover/row:flex"
+          onClick={onAddQuery}
+          title={t.addQueryToChannel}
+        >
+          <SymbolIcon name="plus" size={12} weight="medium" />
+        </InlineButton>
+      )}
+      {canEdit && (
+        <InlineButton
+          className="text-ink-tertiary hidden group-hover/row:flex"
+          onClick={onEdit}
+          title={t.channelSettings}
+        >
+          <SymbolIcon name="gearshape" size={12} />
+        </InlineButton>
+      )}
       <InlineButton
         className="text-ink-tertiary hidden group-hover/row:flex"
-        onClick={onAddQuery}
-        title="このチャンネルにクエリを追加"
+        onClick={onToggleCollapse}
+        title={collapsed ? t.showQueries : t.hideQueries}
       >
-        <SymbolIcon name="plus" size={12} weight="medium" />
+        <span className={collapsed ? undefined : "-rotate-90"}>
+          <SymbolIcon name="chevron.left" size={10} weight="semibold" />
+        </span>
       </InlineButton>
-    )}
-    {canEdit && (
-      <InlineButton
-        className="text-ink-tertiary hidden group-hover/row:flex"
-        onClick={onEdit}
-        title="チャンネル設定"
-      >
-        <SymbolIcon name="gearshape" size={12} />
-      </InlineButton>
-    )}
-    <InlineButton
-      className="text-ink-tertiary hidden group-hover/row:flex"
-      onClick={onToggleCollapse}
-      title={collapsed ? "クエリを表示" : "クエリを隠す"}
-    >
-      <span className={collapsed ? undefined : "-rotate-90"}>
-        <SymbolIcon name="chevron.left" size={10} weight="semibold" />
-      </span>
-    </InlineButton>
-  </>
-);
+    </>
+  );
+};
 
 /**
  * チャンネル行。選択中は浮き上がる白いピルで示し、折り畳み時のみ右端に
@@ -107,7 +111,8 @@ export const ChannelRow = ({
   onAddQuery,
   onEdit,
 }: ChannelRowProps) => {
-  const name = channel?.name ?? "不明なチャンネル";
+  const t = useMessages().sidebar;
+  const name = channel?.name ?? t.unknownChannel;
   const symbol = channel?.symbol ?? "questionmark.circle.dashed";
 
   return (
@@ -123,7 +128,7 @@ export const ChannelRow = ({
       {channel && (
         <button
           aria-current={selected || undefined}
-          aria-label={`${channel.name}を選択`}
+          aria-label={t.selectChannel(channel.name)}
           className="rounded-row absolute inset-0"
           onClick={onSelect}
           type="button"

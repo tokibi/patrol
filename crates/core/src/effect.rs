@@ -3,6 +3,7 @@
 //! コアは判断だけを行い、OSに触れる処理(ポーリングの起動、ログイン項目、ショートカットの登録、
 //! ファイルダイアログ)はシェルが担う。`Core::dispatch` などが、実行する順に並べて返す。
 
+use crate::locale::Locale;
 use crate::shell_settings::Shortcut;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,6 +22,8 @@ pub enum Effect {
     /// 読み込む設定ファイルを開くダイアログで選ばせ、内容を `Action::SettingsFileRead` で渡す。
     /// 読めなければ `Action::SettingsFileFailed` で報告する。選ばずに閉じたら何も渡さない
     ImportSettingsRequested,
+    /// 言語が変わった。シェルが、ネイティブのメニューの表示を新しい言語にする
+    ApplyLocale(Locale),
     /// アプリを終了する
     Quit,
 }

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::channels::ChannelConfig;
 use crate::ids::{ChannelId, HostId, QueryId};
 use crate::kv_store::KeyValueStore;
+use crate::locale::InitialNames;
 
 /// ユーザー定義クエリ。検索条件とチャンネルへのルーティングの単位。
 /// 出口(メニューバー表示・macOS通知)の設定は所属チャンネル側が持つ。
@@ -122,11 +123,21 @@ impl QueryConfigStore {
         Self { store }
     }
 
-    pub fn load(&self) -> Vec<QueryConfig> {
-        self.store
-            .get(Self::KEY)
-            .and_then(|json| serde_json::from_str(&json).ok())
-            .unwrap_or_else(Self::presets)
+    /// 保存がない初回は、プリセットを保存して返す(チャンネルのシードと同じく、名前は初回の言語のまま残る)。
+    /// 読めない保存データは、上書きして失わないよう、保存せずにプリセットを返す
+    pub fn load(&self, names: &InitialNames) -> Vec<QueryConfig> {
+        let stored = self.store.get(Self::KEY);
+        if let Some(decoded) = stored
+            .as_deref()
+            .and_then(|json| serde_json::from_str(json).ok())
+        {
+            return decoded;
+        }
+        let presets = Self::presets(names);
+        if stored.is_none() {
+            self.save(&presets);
+        }
+        presets
     }
 
     pub fn save(&self, queries: &[QueryConfig]) {
@@ -137,8 +148,8 @@ impl QueryConfigStore {
 
     /// 初回起動時のプリセット(従来の固定3クエリ相当)。
     /// idを固定し、呼び出しごとに同じ値を返す(差分検出がid対応のため)。
-    pub fn presets() -> Vec<QueryConfig> {
-        let preset = |index: u128, name: &str, search_query: &str, channel_id: ChannelId| {
+    pub fn presets(names: &InitialNames) -> Vec<QueryConfig> {
+        let preset = |index: u128, name: &String, search_query: &str, channel_id: ChannelId| {
             QueryConfig::new(
                 QueryId::from_u128(0x9DA9DE28_0000_4000_8000_000000000000 + index),
                 name,
@@ -149,19 +160,19 @@ impl QueryConfigStore {
         vec![
             preset(
                 1,
-                "レビュー依頼",
+                &names.review_requests,
                 "is:open is:pr review-requested:@me",
                 ChannelConfig::DEFAULT_CHANNEL_ID,
             ),
             preset(
                 2,
-                "自分のPR",
+                &names.my_pull_requests,
                 "is:open is:pr author:@me",
                 ChannelConfig::MUTED_CHANNEL_ID,
             ),
             preset(
                 3,
-                "アサインissue",
+                &names.assigned_issues,
                 "is:open is:issue assignee:@me",
                 ChannelConfig::MUTED_CHANNEL_ID,
             ),
@@ -183,7 +194,7 @@ mod tests {
     fn load_returns_presets_when_nothing_saved() {
         let store = new_store();
 
-        let queries = store.load();
+        let queries = store.load(&crate::test_support::ja_names());
 
         let names: Vec<&str> = queries.iter().map(|query| query.name.as_str()).collect();
         assert_eq!(names, ["レビュー依頼", "自分のPR", "アサインissue"]);
@@ -194,7 +205,9 @@ mod tests {
         assert_eq!(queries[1].search_query, "is:open is:pr author:@me");
         assert_eq!(queries[2].search_query, "is:open is:issue assignee:@me");
         // プリセットのidは呼び出しごとに変わらない(差分検出が壊れるため)
-        assert_eq!(queries, store.load());
+        assert_eq!(queries, store.load(&crate::test_support::ja_names()));
+        let english = crate::test_support::initial_names(crate::locale::Locale::En);
+        assert_eq!(store.load(&english), queries);
     }
 
     #[test]
@@ -208,7 +221,7 @@ mod tests {
 
         store.save(&custom);
 
-        assert_eq!(store.load(), custom);
+        assert_eq!(store.load(&crate::test_support::ja_names()), custom);
     }
 
     #[test]
@@ -286,7 +299,7 @@ mod tests {
 
     #[test]
     fn presets_have_fixed_ids() {
-        let ids: Vec<String> = QueryConfigStore::presets()
+        let ids: Vec<String> = QueryConfigStore::presets(&crate::test_support::ja_names())
             .iter()
             .map(|query| query.id.to_string())
             .collect();
@@ -303,7 +316,7 @@ mod tests {
 
     #[test]
     fn presets_channel_affiliation() {
-        let presets = QueryConfigStore::presets();
+        let presets = QueryConfigStore::presets(&crate::test_support::ja_names());
 
         assert_eq!(
             presets[0].channel_id,
@@ -393,5 +406,23 @@ mod tests {
 
             assert_eq!(reassigning_channel(&queries, CHANNEL_B, CHANNEL_A), queries);
         }
+    }
+}
+
+#[cfg(test)]
+mod preset_saving_tests {
+    use super::*;
+    use crate::kv_store::MemoryStore;
+
+    #[test]
+    fn unreadable_saved_data_is_not_overwritten_by_the_presets() {
+        let memory = Arc::new(MemoryStore::new());
+        memory.set("sections.v1", "not json");
+        let store = QueryConfigStore::new(memory.clone());
+
+        let queries = store.load(&crate::test_support::ja_names());
+
+        assert_eq!(queries.len(), 3);
+        assert_eq!(memory.get("sections.v1").as_deref(), Some("not json"));
     }
 }

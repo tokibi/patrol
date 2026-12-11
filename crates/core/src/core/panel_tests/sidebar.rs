@@ -1,7 +1,7 @@
 use super::*;
 use crate::channels::ChannelConfig;
 use crate::ids::QueryId;
-use crate::models::HostIssue;
+use crate::models::{HostErrorKind, HostIssue};
 use crate::panel_state::JumpTarget;
 use crate::sidebar_tree::{QueryDropTarget, SidebarGroup};
 use crate::test_support as td;
@@ -69,7 +69,7 @@ fn sidebar_query_rows_carry_the_item_count_and_the_host_issue_of_their_host() {
     snapshot.host_issues = vec![HostIssue {
         host_id: GitHubHost::DOT_COM_ID,
         hostname: "github.com".to_owned(),
-        message: "接続エラー(github.com)".to_owned(),
+        kind: HostErrorKind::Network,
     }];
     fixture
         .core
@@ -79,10 +79,7 @@ fn sidebar_query_rows_carry_the_item_count_and_the_host_issue_of_their_host() {
 
     assert_eq!(rows[0].count, 2);
     assert_eq!(rows[1].count, 0, "スナップショットにないクエリは0件");
-    assert_eq!(
-        rows[0].host_issue_message.as_deref(),
-        Some("接続エラー(github.com)")
-    );
+    assert_eq!(rows[0].host_issue, Some(HostErrorKind::Network));
 }
 
 #[test]
@@ -92,13 +89,13 @@ fn a_host_issue_of_another_host_does_not_mark_the_row() {
     snapshot.host_issues = vec![HostIssue {
         host_id: HostId::from_u128(0xAB),
         hostname: "ghes.example.com".to_owned(),
-        message: "x".to_owned(),
+        kind: HostErrorKind::Auth,
     }];
     fixture
         .core
         .finish_tick(TickOutcome::Updated(snapshot, Vec::new()));
 
-    assert_eq!(group(&fixture, 0).queries[0].host_issue_message, None);
+    assert_eq!(group(&fixture, 0).queries[0].host_issue, None);
 }
 
 #[test]
@@ -149,11 +146,14 @@ fn can_add_query_turns_off_at_the_query_limit() {
         &mut fixture,
         Action::AddQuery {
             channel_id: work().id,
+            name: "新しいクエリ".to_owned(),
         },
     );
 
     assert_eq!(
-        QueryConfigStore::new(store).load().len(),
+        QueryConfigStore::new(store)
+            .load(&crate::test_support::ja_names())
+            .len(),
         QueryConfig::MAX_QUERIES
     );
 }
@@ -375,7 +375,8 @@ fn moving_a_query_onto_a_row_of_another_channel_reassigns_and_saves_in_display_o
 
     assert_eq!(query_ids(&fixture, 0), [0x13]);
     assert_eq!(query_ids(&fixture, 1), [0x12, 0x11]);
-    let stored = QueryConfigStore::new(fixture.store.clone()).load();
+    let stored =
+        QueryConfigStore::new(fixture.store.clone()).load(&crate::test_support::ja_names());
     assert_eq!(
         stored.iter().map(|q| q.channel_id).collect::<Vec<_>>(),
         [work().id, quiet().id, quiet().id]
@@ -464,7 +465,7 @@ fn moving_a_channel_reorders_the_sidebar_and_the_menu_bar_segments() {
         .collect();
     assert_eq!(segments, [quiet().id, work().id]);
     let stored: Vec<_> = ChannelConfigStore::new(fixture.store.clone())
-        .load()
+        .load(&crate::test_support::ja_names())
         .iter()
         .map(|c| c.id)
         .collect();
@@ -494,7 +495,12 @@ fn moving_a_channel_onto_itself_does_nothing() {
 fn adding_a_channel_creates_it_with_a_generated_id_and_opens_its_editor() {
     let mut fixture = three_query_fixture();
 
-    act(&mut fixture, Action::AddChannel);
+    act(
+        &mut fixture,
+        Action::AddChannel {
+            name: "新しいチャンネル".to_owned(),
+        },
+    );
 
     let sidebar = sidebar(&fixture);
     assert_eq!(sidebar.groups.len(), 3);
@@ -502,7 +508,9 @@ fn adding_a_channel_creates_it_with_a_generated_id_and_opens_its_editor() {
     assert_eq!(new.name, "新しいチャンネル");
     assert_eq!(new.symbol, "tray.full");
     assert_eq!(
-        ChannelConfigStore::new(fixture.store.clone()).load().len(),
+        ChannelConfigStore::new(fixture.store.clone())
+            .load(&crate::test_support::ja_names())
+            .len(),
         3,
         "保存される"
     );
@@ -520,13 +528,15 @@ fn adding_a_query_creates_it_in_the_channel_and_opens_its_editor() {
         &mut fixture,
         Action::AddQuery {
             channel_id: quiet().id,
+            name: "新しいクエリ".to_owned(),
         },
     );
 
     let rows = group(&fixture, 1).queries;
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[1].name, "新しいクエリ");
-    let stored = QueryConfigStore::new(fixture.store.clone()).load();
+    let stored =
+        QueryConfigStore::new(fixture.store.clone()).load(&crate::test_support::ja_names());
     assert_eq!(stored[3].search_query, "is:open is:pr review-requested:@me");
     assert_eq!(stored[3].channel_id, quiet().id);
     assert!(matches!(

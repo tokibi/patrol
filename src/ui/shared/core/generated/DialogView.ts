@@ -4,4 +4,4 @@ import type { ImportConfirmView } from "./ImportConfirmView";
 import type { NoticeView } from "./NoticeView";
 import type { QueryEditorView } from "./QueryEditorView";
 
-export type DialogView = { "type": "queryEditor" } & QueryEditorView | { "type": "channelEditor" } & ChannelEditorView | { "type": "importConfirm" } & ImportConfirmView | { "type": "notice" } & NoticeView;
+export type DialogView = { "type": "queryEditor" } & QueryEditorView | { "type": "channelEditor" } & ChannelEditorView | { "type": "importConfirm" } & ImportConfirmView | { "type": "notice", notice: NoticeView, };

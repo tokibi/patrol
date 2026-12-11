@@ -2,8 +2,9 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import type { Action } from "../src/ui/shared/core/generated/Action.ts";
-import { coreViewState } from "./core-state.ts";
+import { coreMenuBar, coreViewState } from "./core-state.ts";
 import { dispatched, openedUrls, showPanel } from "./panel.ts";
+import { writeFramedPanel } from "./readme-frame.ts";
 import { STORY_STATES } from "./story-states.ts";
 
 /** 6b0 のフィクスチャが入るまでは、スパイクの合成データを使う */
@@ -278,4 +279,28 @@ test.describe("operations", () => {
       .poll(() => dispatched(page))
       .toContainEqual({ type: "clearJumpTarget" });
   });
+});
+
+test.describe("README screenshots", () => {
+  test.skip(!process.env.PATROL_README_SCREENSHOTS, "pnpm screenshots で撮る");
+
+  for (const locale of ["en", "ja"] as const) {
+    for (const scheme of ["light", "dark"] as const) {
+      test(`the panel in ${locale}, ${scheme}`, async ({ page }) => {
+        const fixture = `e2e/fixtures/readme-${locale}.json`;
+        await page.emulateMedia({ colorScheme: scheme });
+        await showPanel(page, coreViewState(fixture), NOW_MS);
+        await page.waitForLoadState("networkidle");
+        await page.evaluate(() => document.fonts.ready);
+        // 図の名前(`queries-and-channels-light.svg`、`...-ja-light.svg`)にそろえる
+        const name = locale === "en" ? scheme : `ja-${scheme}`;
+        await writeFramedPanel(page, {
+          panel: await page.screenshot(),
+          scheme,
+          segments: coreMenuBar(fixture),
+          path: `docs/images/panel-${name}.webp`,
+        });
+      });
+    }
+  }
 });

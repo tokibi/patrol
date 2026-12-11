@@ -76,7 +76,7 @@ const feed = (): FeedView => ({
         searchQuery: "is:open is:pr author:@me",
         itemCount: 1,
         collapsed: true,
-        error: { message: "検索式を解釈できません", cause: "query" },
+        error: { type: "search", message: "検索式を解釈できません" },
         items: [],
       },
     ],
@@ -125,6 +125,7 @@ const activity = (): ActivityView => ({
 
 /** 2チャンネル（要確認が選択中）、アクティビティ表示中のパネル */
 export const sampleViewState = (): ViewState => ({
+  locale: "ja",
   status: { kind: "ok" },
   lastUpdated: "2026-12-09T10:00:00Z",
   layout: {
@@ -150,13 +151,13 @@ export const sampleViewState = (): ViewState => ({
             id: QUERY_REVIEW,
             name: "レビュー依頼",
             count: 2,
-            hostIssueMessage: null,
+            hostIssue: null,
           },
           {
             id: QUERY_MINE,
             name: "自分のPR",
             count: 0,
-            hostIssueMessage: "接続エラー",
+            hostIssue: "network",
           },
         ],
       },

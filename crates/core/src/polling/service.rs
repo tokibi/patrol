@@ -12,7 +12,7 @@ use crate::collections::first_by_key;
 use crate::github::{GitHubClientError, GitHubFetching, QueryFetchResult};
 use crate::hosts::GitHubHost;
 use crate::ids::{HostId, QueryId};
-use crate::models::{HostIssue, QuerySnapshot, Snapshot};
+use crate::models::{HostErrorKind, HostIssue, QueryError, QuerySnapshot, Snapshot};
 use crate::queries::QueryConfig;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -367,7 +367,7 @@ impl PollingService {
                 queries.push(QuerySnapshot {
                     id: config.id,
                     items: Vec::new(),
-                    error_message: Some("ホストが見つかりません".to_owned()),
+                    error: Some(QueryError::HostNotFound),
                 });
                 self.snapshot_baselines.remove(&config.id);
                 continue;
@@ -397,14 +397,18 @@ impl PollingService {
                 queries.push(QuerySnapshot {
                     id: config.id,
                     items,
-                    error_message: result.error_message.clone(),
+                    error: result
+                        .error_message
+                        .clone()
+                        .map(|message| QueryError::Search { message }),
                 });
             } else {
                 // ホスト単位の失敗・期限待ちスキップ。前回値で補完し、失敗中はホスト名入りのエラーを表示する
                 // (スキップ中も直近エラーが残っていれば表示を維持する。健全なスキップはエラーなし)
-                let message = host_errors
-                    .get(&host_id)
-                    .map(|error| host_error_message(error, &host.hostname));
+                let error = host_errors.get(&host_id).map(|error| QueryError::Host {
+                    kind: host_error_kind(error),
+                    hostname: host.hostname.clone(),
+                });
                 if !is_known {
                     self.snapshot_baselines.remove(&config.id);
                 }
@@ -415,7 +419,7 @@ impl PollingService {
                     } else {
                         Vec::new()
                     },
-                    error_message: message,
+                    error,
                 });
             }
         }
@@ -427,7 +431,6 @@ impl PollingService {
 
         // 失敗中のホストをUI向けに可視化する(該当ホストの表示が前回値であることを示す)。
         // 期限待ちでスキップ中のホストも、直近エラーが未解消の場合は含める。
-        // 表示側がhostnameと自由に合成できるよう、messageはホスト名を含まない短形にする
         let mut host_issues: Vec<HostIssue> = hosts
             .iter()
             .filter_map(|host| {
@@ -435,7 +438,7 @@ impl PollingService {
                 Some(HostIssue {
                     host_id: host.id,
                     hostname: host.hostname.clone(),
-                    message: host_error_label(error).to_owned(),
+                    kind: host_error_kind(error),
                 })
             })
             .collect();
@@ -543,16 +546,12 @@ fn baseline_key(config: &QueryConfig) -> String {
     )
 }
 
-fn host_error_label(error: &TickError) -> &'static str {
+fn host_error_kind(error: &TickError) -> HostErrorKind {
     match error {
-        TickError::Auth => "認証エラー",
-        TickError::RateLimited { .. } => "レート制限中",
-        TickError::Network => "接続エラー",
+        TickError::Auth => HostErrorKind::Auth,
+        TickError::RateLimited { .. } => HostErrorKind::RateLimited,
+        TickError::Network => HostErrorKind::Network,
     }
-}
-
-fn host_error_message(error: &TickError, hostname: &str) -> String {
-    format!("{}({hostname})", host_error_label(error))
 }
 
 /// 日時に秒数を足す(Swiftの `addingTimeInterval`)。範囲外はchronoの端に丸める

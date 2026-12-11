@@ -6,8 +6,10 @@
 //! macOS以外では、通知を出さずに何もしない。
 use std::collections::HashMap;
 
+use patrol_core::locale::Locale;
 use patrol_core::notifier::NotificationContent;
 
+use crate::copy;
 use crate::ipc::is_openable;
 
 #[cfg(target_os = "macos")]
@@ -36,14 +38,15 @@ impl NotificationPresenter {
         Self { enabled }
     }
 
-    pub async fn present(&self, content: &NotificationContent) {
+    /// 件名は `locale` の言語で文言にする(コアは件名の種類だけを渡す)
+    pub async fn present(&self, content: &NotificationContent, locale: Locale) {
         if !self.enabled {
             return;
         }
         #[cfg(target_os = "macos")]
-        user_notifications::present(&Notification::from(content));
+        user_notifications::present(&Notification::new(content, locale));
         #[cfg(not(target_os = "macos"))]
-        let _ = content;
+        let _ = (content, locale);
     }
 }
 
@@ -55,11 +58,10 @@ struct Notification {
     user_info: HashMap<String, String>,
 }
 
-impl From<&NotificationContent> for Notification {
-    /// タイトルと本文をそのまま渡し、URLがあればuserInfoの `url` に入れる
-    fn from(content: &NotificationContent) -> Self {
+impl Notification {
+    fn new(content: &NotificationContent, locale: Locale) -> Self {
         Self {
-            title: content.title.clone(),
+            title: copy::notification_title(locale, &content.title),
             body: content.body.clone(),
             user_info: content
                 .url
@@ -81,13 +83,16 @@ fn url_to_open(is_default_action: bool, url: Option<&str>) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
+    use patrol_core::notifier::NotificationTitle;
     use url::Url;
 
     use super::*;
 
     fn content(url: Option<&str>) -> NotificationContent {
         NotificationContent {
-            title: "レビューに追加".to_owned(),
+            title: NotificationTitle::NewMatch {
+                channel: "レビュー".to_owned(),
+            },
             body: "owner/repo #12 fix the thing".to_owned(),
             url: url.map(|url| Url::parse(url).unwrap()),
         }
@@ -95,7 +100,8 @@ mod tests {
 
     #[test]
     fn the_url_travels_in_the_user_info() {
-        let notification = Notification::from(&content(Some("https://github.com/o/r/pull/12")));
+        let notification =
+            Notification::new(&content(Some("https://github.com/o/r/pull/12")), Locale::Ja);
         assert_eq!(notification.title, "レビューに追加");
         assert_eq!(notification.body, "owner/repo #12 fix the thing");
         assert_eq!(
@@ -109,7 +115,9 @@ mod tests {
 
     #[test]
     fn a_notification_without_a_url_has_no_user_info() {
-        assert!(Notification::from(&content(None)).user_info.is_empty());
+        assert!(Notification::new(&content(None), Locale::Ja)
+            .user_info
+            .is_empty());
     }
 
     #[test]

@@ -7,7 +7,7 @@ use ts_rs::TS;
 use crate::hosts::GitHubHost;
 use crate::ids::QueryId;
 use crate::models::{
-    Check, CheckState, CiState, Issue, LabelTag, PullRequest, QuerySnapshot, Reviewer,
+    Check, CheckState, CiState, Issue, LabelTag, PullRequest, QueryError, QuerySnapshot, Reviewer,
     ReviewerState, WorkItem,
 };
 use crate::panel_state::JumpTarget;
@@ -91,27 +91,10 @@ pub struct QueryGroupView {
     /// 取得したアイテム数(畳んでいても出す)
     pub item_count: usize,
     pub collapsed: bool,
-    pub error: Option<QueryErrorView>,
+    /// 取得のエラー。文言はUIが決める
+    pub error: Option<QueryError>,
     /// 畳んでいるときは空
     pub items: Vec<ItemView>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, rename_all = "camelCase")]
-pub struct QueryErrorView {
-    pub message: String,
-    pub cause: QueryErrorCause,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, rename_all = "camelCase")]
-pub enum QueryErrorCause {
-    /// 取得元ホストの障害。行動できない継続状態のため、目立たせない
-    Host,
-    /// 検索式の不正など。ユーザーが直すものなので、目立たせる
-    Query,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -330,12 +313,6 @@ fn query_group(ctx: &ViewContext<'_>, config: &QueryConfig) -> QueryGroupView {
                 .map(|host| host.hostname.clone())
         })
         .flatten();
-    let is_host_issue = snapshot.is_some_and(|snapshot| {
-        snapshot
-            .host_issues
-            .iter()
-            .any(|issue| issue.host_id == host_id)
-    });
     let collapsed = ctx.state.is_query_collapsed(config.id);
     QueryGroupView {
         id: config.id,
@@ -344,16 +321,7 @@ fn query_group(ctx: &ViewContext<'_>, config: &QueryConfig) -> QueryGroupView {
         search_query: config.search_query.clone(),
         item_count: items.len(),
         collapsed,
-        error: query_snapshot
-            .and_then(|query| query.error_message.clone())
-            .map(|message| QueryErrorView {
-                message,
-                cause: if is_host_issue {
-                    QueryErrorCause::Host
-                } else {
-                    QueryErrorCause::Query
-                },
-            }),
+        error: query_snapshot.and_then(|query| query.error.clone()),
         items: if collapsed {
             Vec::new()
         } else {

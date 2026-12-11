@@ -224,25 +224,152 @@ impl WorkItem {
     }
 }
 
-/// あるtickでの1クエリの状態。idは `QueryConfig.id` に対応する。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// 取得先ホストの障害の種類。文言はUIが決める
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum HostErrorKind {
+    Auth,
+    RateLimited,
+    Network,
+}
+
+impl HostErrorKind {
+    /// Swift版と、移行前のRust版が `snapshot.v1` に書いた、日本語の短い文言との対応
+    const LEGACY_LABELS: [(&'static str, Self); 3] = [
+        ("認証エラー", Self::Auth),
+        ("レート制限中", Self::RateLimited),
+        ("接続エラー", Self::Network),
+    ];
+
+    /// 旧形式の文言から種類を決める。どれでもなければ `Network`
+    fn from_legacy_label(label: &str) -> Self {
+        Self::LEGACY_LABELS
+            .iter()
+            .find_map(|(text, kind)| (*text == label).then_some(*kind))
+            .unwrap_or(Self::Network)
+    }
+}
+
+/// クエリの取得のエラー
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+#[ts(
+    export,
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum QueryError {
+    /// GitHubが返した、このクエリの検索のエラー。文言はGitHubのもの
+    Search { message: String },
+    /// 取得先ホストの障害。前回の結果を表示している
+    Host {
+        kind: HostErrorKind,
+        hostname: String,
+    },
+    /// 取得先ホストがホスト一覧にない
+    HostNotFound,
+}
+
+impl QueryError {
+    /// 旧形式(`errorMessage`)の文言から読み替える。
+    /// `ホストが見つかりません` は `HostNotFound`、`<短い文言>(<ホスト名>)` は `Host`、それ以外はGitHubの文言
+    fn from_legacy_message(message: String) -> Self {
+        if message == "ホストが見つかりません" {
+            return Self::HostNotFound;
+        }
+        for (label, kind) in HostErrorKind::LEGACY_LABELS {
+            let hostname = message
+                .strip_prefix(label)
+                .and_then(|rest| rest.strip_prefix('('))
+                .and_then(|rest| rest.strip_suffix(')'));
+            if let Some(hostname) = hostname {
+                return Self::Host {
+                    kind,
+                    hostname: hostname.to_owned(),
+                };
+            }
+        }
+        Self::Search { message }
+    }
+}
+
+/// あるtickでの1クエリの状態。idは `QueryConfig.id` に対応する。
+///
+/// 書き出しは新形式(`error`)。読み込みは、Swift版と移行前のRust版が書いた旧形式(`errorMessage`)も受け付ける
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", from = "QuerySnapshotWire")]
 pub struct QuerySnapshot {
     pub id: QueryId,
     pub items: Vec<WorkItem>,
     /// 検索式不正等、このクエリのみの取得エラー(他クエリは動作継続)
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error_message: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<QueryError>,
+}
+
+/// `QuerySnapshot` の読み込み用。旧形式のキーをここで読み替える
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct QuerySnapshotWire {
+    id: QueryId,
+    items: Vec<WorkItem>,
+    #[serde(default)]
+    error: Option<QueryError>,
+    #[serde(default)]
+    error_message: Option<String>,
+}
+
+impl From<QuerySnapshotWire> for QuerySnapshot {
+    fn from(wire: QuerySnapshotWire) -> Self {
+        Self {
+            id: wire.id,
+            items: wire.items,
+            error: wire
+                .error
+                .or_else(|| wire.error_message.map(QueryError::from_legacy_message)),
+        }
+    }
 }
 
 /// 取得に失敗しているホスト。UIが「前回の内容を表示中」であることを示すのに使う。
+///
+/// 書き出しは新形式(`kind`)。読み込みは、旧形式(`message`: 日本語の短い文言)も受け付ける
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "HostIssueWire")]
 pub struct HostIssue {
     #[serde(rename = "hostID")]
     pub host_id: HostId,
     pub hostname: String,
-    /// 例: "接続エラー"
-    pub message: String,
+    pub kind: HostErrorKind,
+}
+
+/// `HostIssue` の読み込み用。旧形式のキーをここで読み替える
+#[derive(Deserialize)]
+struct HostIssueWire {
+    #[serde(rename = "hostID")]
+    host_id: HostId,
+    hostname: String,
+    #[serde(default)]
+    kind: Option<HostErrorKind>,
+    #[serde(default)]
+    message: Option<String>,
+}
+
+impl From<HostIssueWire> for HostIssue {
+    fn from(wire: HostIssueWire) -> Self {
+        Self {
+            host_id: wire.host_id,
+            hostname: wire.hostname,
+            kind: wire.kind.unwrap_or_else(|| {
+                HostErrorKind::from_legacy_label(wire.message.as_deref().unwrap_or_default())
+            }),
+        }
+    }
 }
 
 /// 1回のポーリングで取得した監視対象の完全な状態。差分検出の入力になる。
@@ -436,13 +563,15 @@ mod tests {
                 QuerySnapshot {
                     id: QueryId::from_u128(0xABCDEF),
                     items: Vec::new(),
-                    error_message: Some("検索式が不正です".to_owned()),
+                    error: Some(QueryError::Search {
+                        message: "invalid query".to_owned(),
+                    }),
                 },
             ],
             host_issues: vec![HostIssue {
                 host_id: HostId::from_u128(0x9DA9DE28_0001_4000_8000_000000000001),
                 hostname: "github.com".to_owned(),
-                message: "接続エラー".to_owned(),
+                kind: HostErrorKind::Network,
             }],
         };
 
@@ -456,8 +585,14 @@ mod tests {
             json["queries"][1]["id"],
             "00000000-0000-0000-0000-000000ABCDEF"
         );
-        assert_eq!(json["queries"][1]["errorMessage"], "検索式が不正です");
-        assert!(json["queries"][0].get("errorMessage").is_none());
+        assert_eq!(
+            json["queries"][1]["error"],
+            serde_json::json!({"type": "search", "message": "invalid query"})
+        );
+        assert!(json["queries"][0].get("error").is_none());
+        assert!(json["queries"][1].get("errorMessage").is_none());
+        assert_eq!(json["hostIssues"][0]["kind"], "network");
+        assert!(json["hostIssues"][0].get("message").is_none());
         assert_eq!(
             json["hostIssues"][0]["hostID"],
             "9DA9DE28-0001-4000-8000-000000000001"
@@ -465,6 +600,93 @@ mod tests {
         let decoded: Snapshot = serde_json::from_value(json).unwrap();
         assert_eq!(decoded, snapshot);
         assert_eq!(Snapshot::default().queries, Vec::<QuerySnapshot>::new());
+    }
+
+    #[test]
+    fn reads_the_legacy_host_issue_message() {
+        let read = |message: &str| -> HostErrorKind {
+            let json = format!(
+                r#"{{"hostID": "9DA9DE28-0001-4000-8000-000000000001", "hostname": "h", "message": "{message}"}}"#
+            );
+            serde_json::from_str::<HostIssue>(&json).unwrap().kind
+        };
+        assert_eq!(read("認証エラー"), HostErrorKind::Auth);
+        assert_eq!(read("レート制限中"), HostErrorKind::RateLimited);
+        assert_eq!(read("接続エラー"), HostErrorKind::Network);
+        assert_eq!(read("想定外の文言"), HostErrorKind::Network);
+    }
+
+    #[test]
+    fn reads_the_new_host_issue_kind() {
+        let json = r#"{"hostID": "9DA9DE28-0001-4000-8000-000000000001", "hostname": "h", "kind": "rateLimited"}"#;
+        let issue: HostIssue = serde_json::from_str(json).unwrap();
+        assert_eq!(issue.kind, HostErrorKind::RateLimited);
+    }
+
+    #[test]
+    fn reads_the_legacy_query_error_message() {
+        let read = |message: &str| -> Option<QueryError> {
+            let json = format!(
+                r#"{{"id": "00000000-0000-0000-0000-000000000001", "items": [], "errorMessage": "{message}"}}"#
+            );
+            serde_json::from_str::<QuerySnapshot>(&json).unwrap().error
+        };
+        assert_eq!(
+            read("ホストが見つかりません"),
+            Some(QueryError::HostNotFound)
+        );
+        for (label, kind) in [
+            ("認証エラー", HostErrorKind::Auth),
+            ("レート制限中", HostErrorKind::RateLimited),
+            ("接続エラー", HostErrorKind::Network),
+        ] {
+            assert_eq!(
+                read(&format!("{label}(ghes.example.com)")),
+                Some(QueryError::Host {
+                    kind,
+                    hostname: "ghes.example.com".to_owned()
+                })
+            );
+        }
+        assert_eq!(
+            read("検索式が不正です"),
+            Some(QueryError::Search {
+                message: "検索式が不正です".to_owned()
+            })
+        );
+        assert_eq!(
+            read("接続エラー(x"),
+            Some(QueryError::Search {
+                message: "接続エラー(x".to_owned()
+            })
+        );
+    }
+
+    #[test]
+    fn reads_the_new_query_error_shapes() {
+        let read = |error: &str| -> Option<QueryError> {
+            let json = format!(
+                r#"{{"id": "00000000-0000-0000-0000-000000000001", "items": [], "error": {error}}}"#
+            );
+            serde_json::from_str::<QuerySnapshot>(&json).unwrap().error
+        };
+        assert_eq!(
+            read(r#"{"type": "hostNotFound"}"#),
+            Some(QueryError::HostNotFound)
+        );
+        assert_eq!(
+            read(r#"{"type": "host", "kind": "auth", "hostname": "h"}"#),
+            Some(QueryError::Host {
+                kind: HostErrorKind::Auth,
+                hostname: "h".to_owned()
+            })
+        );
+        assert_eq!(
+            read(r#"{"type": "search", "message": "m"}"#),
+            Some(QueryError::Search {
+                message: "m".to_owned()
+            })
+        );
     }
 
     /// Swiftが書いたJSON(日時は参照日からの秒数のDouble、UUIDは大文字)をそのまま読める

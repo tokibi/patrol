@@ -11,9 +11,20 @@ use crate::models::{PullRequest, WorkItem};
 use crate::polling::Event;
 use crate::queries::QueryConfig;
 
+/// 通知の件名の種類。文言はシェルが言語ごとに決める
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NotificationTitle {
+    NewMatch { channel: String },
+    CiFailed,
+    CiRecovered,
+    ReviewApproved,
+    ChangesRequested,
+    NewComment,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotificationContent {
-    pub title: String,
+    pub title: NotificationTitle,
     pub body: String,
     pub url: Option<Url>,
 }
@@ -60,7 +71,9 @@ pub fn contents(events: &[Event], channels: &[ChannelConfig]) -> Vec<Notificatio
                     channel.notify_on_new_match
                 })?;
                 Some(NotificationContent {
-                    title: format!("{}に追加", channel.name),
+                    title: NotificationTitle::NewMatch {
+                        channel: channel.name.clone(),
+                    },
                     body: body_of(item),
                     url: Some(url_of(item).clone()),
                 })
@@ -69,25 +82,25 @@ pub fn contents(events: &[Event], channels: &[ChannelConfig]) -> Vec<Notificatio
                 route(query, EmissionKind::CiFailed, &pr.id, |channel| {
                     channel.notify_on_ci_change
                 })?;
-                Some(pr_content("チェック失敗", pr))
+                Some(pr_content(NotificationTitle::CiFailed, pr))
             }
             Event::CiRecovered { query, pr } => {
                 route(query, EmissionKind::CiRecovered, &pr.id, |channel| {
                     channel.notify_on_ci_change
                 })?;
-                Some(pr_content("チェック回復", pr))
+                Some(pr_content(NotificationTitle::CiRecovered, pr))
             }
             Event::ReviewApproved { query, pr } => {
                 route(query, EmissionKind::ReviewApproved, &pr.id, |channel| {
                     channel.notify_on_review_decision
                 })?;
-                Some(pr_content("承認", pr))
+                Some(pr_content(NotificationTitle::ReviewApproved, pr))
             }
             Event::ChangesRequested { query, pr } => {
                 route(query, EmissionKind::ChangesRequested, &pr.id, |channel| {
                     channel.notify_on_review_decision
                 })?;
-                Some(pr_content("修正リクエスト", pr))
+                Some(pr_content(NotificationTitle::ChangesRequested, pr))
             }
             Event::NewComment {
                 query,
@@ -98,7 +111,7 @@ pub fn contents(events: &[Event], channels: &[ChannelConfig]) -> Vec<Notificatio
                     channel.notify_on_new_comment
                 })?;
                 Some(NotificationContent {
-                    title: "新しいコメント".to_owned(),
+                    title: NotificationTitle::NewComment,
                     body: format!(
                         "{} {}: {}",
                         reference_of(item),
@@ -112,9 +125,9 @@ pub fn contents(events: &[Event], channels: &[ChannelConfig]) -> Vec<Notificatio
         .collect()
 }
 
-fn pr_content(title: &str, pr: &PullRequest) -> NotificationContent {
+fn pr_content(title: NotificationTitle, pr: &PullRequest) -> NotificationContent {
     NotificationContent {
-        title: title.to_owned(),
+        title,
         body: format!("{}#{} {}", pr.repository, pr.number, pr.title),
         url: Some(pr.url.clone()),
     }

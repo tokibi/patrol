@@ -156,6 +156,8 @@ fn imports_into_a_file_store_that_the_core_reads_and_is_a_no_op_the_second_time(
         store.clone(),
         Box::new(chrono::Utc::now),
         Box::new(SequentialIdGenerator::new()),
+        patrol_core::locale::Locale::Ja,
+        crate::copy::initial_names,
     );
     let view = core.view();
     // チャンネルに属さないクエリは末尾の未所属グループになるため、チャンネルのグループだけを見る

@@ -1,4 +1,5 @@
 import type { Action, AddHostView } from "../../shared/core";
+import { useMessages } from "../../shared/i18n";
 import { FormRow } from "../../shared/ui/form";
 import { PushButton } from "../../shared/ui/push-button";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
@@ -15,8 +16,9 @@ export const AddHostRow = ({
 }: {
   view: AddHostView;
   onAction: (action: Action) => void;
-}) =>
-  view.type === "closed" ? (
+}) => {
+  const t = useMessages().settings;
+  return view.type === "closed" ? (
     <FormRow>
       <button
         className="text-meta text-accent flex w-full items-center gap-1.5 font-medium"
@@ -24,12 +26,13 @@ export const AddHostRow = ({
         type="button"
       >
         <SymbolIcon name="plus" size={12} weight="medium" />
-        <span>ホストを追加</span>
+        <span>{t.addHost}</span>
       </button>
     </FormRow>
   ) : (
     <OpenAddHostRow onAction={onAction} view={view} />
   );
+};
 
 const OpenAddHostRow = ({
   view,
@@ -38,6 +41,8 @@ const OpenAddHostRow = ({
   view: Extract<AddHostView, { type: "open" }>;
   onAction: (action: Action) => void;
 }) => {
+  const messages = useMessages();
+  const t = messages.settings;
   const cancel = () => onAction({ type: "cancelAddingHost" });
   const add = () => onAction({ type: "addHost" });
   useEscape(cancel, ESCAPE_LAYER.field);
@@ -47,17 +52,17 @@ const OpenAddHostRow = ({
         <TextField
           align="left"
           autoFocus
-          label="ホスト名"
+          label={t.hostname}
           onChange={(text) => onAction({ type: "editNewHostname", text })}
           onSubmit={add}
-          placeholder="ホスト名（例: ghes.example.com）"
+          placeholder={t.hostnamePlaceholder}
           value={view.text}
         />
       </div>
       <PushButton disabled={view.hostname === null} isDefault onClick={add}>
-        追加
+        {t.add}
       </PushButton>
-      <PushButton onClick={cancel}>キャンセル</PushButton>
+      <PushButton onClick={cancel}>{messages.common.cancel}</PushButton>
     </FormRow>
   );
 };

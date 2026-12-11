@@ -5,6 +5,8 @@ import type {
   QueryEdit,
   QueryEditorView,
 } from "../../shared/core";
+import type { Messages } from "../../shared/i18n";
+import { useMessages } from "../../shared/i18n";
 import { cx } from "../../shared/ui/cx";
 import { DeleteConfirmButton } from "../../shared/ui/destructive-button";
 import { PopupButton } from "../../shared/ui/popup-button";
@@ -19,18 +21,23 @@ interface QueryEditorProps {
   onAction: (action: Action) => void;
 }
 
-const KINDS = [
-  { value: "pullRequest", label: "Pull Request" },
-  { value: "issue", label: "Issue" },
-] satisfies { value: Kind; label: string }[];
+const kindOptions = (t: Messages): { value: Kind; label: string }[] => [
+  { value: "pullRequest", label: t.common.pullRequest },
+  { value: "issue", label: t.common.issue },
+];
 
-const INVOLVEMENTS = [
-  { value: "reviewRequested", label: "レビュー依頼されている" },
-  { value: "authored", label: "自分が作成した" },
-  { value: "assigned", label: "アサインされている" },
-  { value: "mentioned", label: "メンションされている" },
-  { value: null, label: "指定なし" },
-] satisfies { value: Involvement | null; label: string }[];
+const involvementOptions = (
+  t: Messages
+): { value: Involvement | null; label: string }[] => [
+  {
+    value: "reviewRequested",
+    label: t.queryEditor.involvements.reviewRequested,
+  },
+  { value: "authored", label: t.queryEditor.involvements.authored },
+  { value: "assigned", label: t.queryEditor.involvements.assigned },
+  { value: "mentioned", label: t.queryEditor.involvements.mentioned },
+  { value: null, label: t.queryEditor.involvements.none },
+];
 
 const FieldLabel = ({ children }: { children: string }) => (
   <span className="text-micro text-ink-secondary block px-0.5 font-medium">
@@ -44,6 +51,8 @@ const FieldLabel = ({ children }: { children: string }) => (
  */
 export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
   const { copied, copy } = useCopyFeedback();
+  const messages = useMessages();
+  const t = messages.queryEditor;
 
   const edit = (change: QueryEdit) =>
     onAction({ type: "editQuery", edit: change });
@@ -63,11 +72,11 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
           {/* 基本情報: 名前＋(ホスト・チャンネル) */}
           <div className="space-y-3">
             <div className="space-y-1">
-              <FieldLabel>名前</FieldLabel>
+              <FieldLabel>{t.name}</FieldLabel>
               <TextField
-                label="名前"
+                label={t.name}
                 onChange={(name) => edit({ type: "name", name })}
-                placeholder="例: レビュー待ち・障害対応"
+                placeholder={t.namePlaceholder}
                 value={view.name}
               />
             </div>
@@ -79,10 +88,10 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
             >
               {view.hosts && (
                 <div className="space-y-1">
-                  <FieldLabel>ホスト</FieldLabel>
+                  <FieldLabel>{t.host}</FieldLabel>
                   <PopupButton
                     fullWidth
-                    label="ホスト"
+                    label={t.host}
                     onChange={(hostId) => edit({ type: "host", hostId })}
                     options={view.hosts.map((host) => ({
                       value: host.value,
@@ -93,10 +102,10 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
                 </div>
               )}
               <div className="space-y-1">
-                <FieldLabel>チャンネル</FieldLabel>
+                <FieldLabel>{t.channel}</FieldLabel>
                 <PopupButton
                   fullWidth
-                  label="チャンネル"
+                  label={t.channel}
                   onChange={(channelId) => edit({ type: "channel", channelId })}
                   options={view.channels.map((channel) => ({
                     value: channel.id,
@@ -113,7 +122,9 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
           {/* 検索条件＋モード切替セグメント */}
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-meta text-ink font-semibold">検索条件</span>
+              <span className="text-meta text-ink font-semibold">
+                {t.searchCriteria}
+              </span>
               <div className="bg-chip rounded-button inline-flex p-0.5">
                 <button
                   aria-pressed={isForm}
@@ -130,7 +141,7 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
                   }}
                   type="button"
                 >
-                  フォームで編集
+                  {t.modeForm}
                 </button>
                 <button
                   aria-pressed={!isForm}
@@ -147,7 +158,7 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
                   }}
                   type="button"
                 >
-                  検索式を直接編集
+                  {t.modeRaw}
                 </button>
               </div>
             </div>
@@ -156,53 +167,53 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
               <div className="space-y-2.5">
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1">
-                    <FieldLabel>種別</FieldLabel>
+                    <FieldLabel>{t.kind}</FieldLabel>
                     <PopupButton
                       fullWidth
-                      label="種別"
+                      label={t.kind}
                       onChange={(kind) => edit({ type: "kind", kind })}
-                      options={KINDS}
+                      options={kindOptions(messages)}
                       value={condition.kind}
                     />
                   </div>
                   <div className="space-y-1">
-                    <FieldLabel>対象</FieldLabel>
+                    <FieldLabel>{t.involvement}</FieldLabel>
                     <PopupButton
                       fullWidth
-                      label="対象"
+                      label={t.involvement}
                       onChange={(involvement) =>
                         edit({ type: "involvement", involvement })
                       }
-                      options={INVOLVEMENTS}
+                      options={involvementOptions(messages)}
                       value={condition.involvement}
                     />
                   </div>
                 </div>
                 <div className="space-y-1">
-                  <FieldLabel>リポジトリ</FieldLabel>
+                  <FieldLabel>{t.repository}</FieldLabel>
                   <TextField
-                    label="リポジトリ"
+                    label={t.repository}
                     onChange={(repo) => edit({ type: "repo", repo })}
-                    placeholder="owner/name または org:name"
+                    placeholder={t.repositoryPlaceholder}
                     value={condition.repo}
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1">
-                    <FieldLabel>ラベル</FieldLabel>
+                    <FieldLabel>{t.labels}</FieldLabel>
                     <TextField
-                      label="ラベル"
+                      label={t.labels}
                       onChange={(text) => edit({ type: "includeLabels", text })}
-                      placeholder="カンマ区切り(例: bug, urgent)"
+                      placeholder={t.labelsPlaceholder}
                       value={condition.includeLabelsText}
                     />
                   </div>
                   <div className="space-y-1">
-                    <FieldLabel>除外ラベル</FieldLabel>
+                    <FieldLabel>{t.excludeLabels}</FieldLabel>
                     <TextField
-                      label="除外ラベル"
+                      label={t.excludeLabels}
                       onChange={(text) => edit({ type: "excludeLabels", text })}
-                      placeholder="カンマ区切り"
+                      placeholder={t.excludeLabelsPlaceholder}
                       value={condition.excludeLabelsText}
                     />
                   </div>
@@ -221,21 +232,21 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
                       copied ? "text-positive" : "text-ink-secondary"
                     )}
                     onClick={copyQuery}
-                    title="検索式をコピー"
+                    title={t.copySearchQuery}
                     type="button"
                   >
                     <SymbolIcon
                       name={copied ? "checkmark" : "doc.on.doc"}
                       size={10}
                     />
-                    <span>{copied ? "済" : "コピー"}</span>
+                    <span>{copied ? t.copied : t.copy}</span>
                   </button>
                 </div>
               </div>
             ) : (
               <div className="space-y-1.5">
                 <TextField
-                  label="検索式"
+                  label={t.searchQuery}
                   monospace
                   multiline
                   onChange={(text) => edit({ type: "searchQuery", text })}
@@ -244,15 +255,15 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
                   value={condition.searchQuery}
                 />
                 <p className="text-micro text-ink-tertiary m-0 px-0.5">
-                  GitHubの検索構文を利用できます(例:{" "}
+                  {t.searchHintBefore}
                   <span className="font-mono">
                     is:open is:pr review-requested:@me label:need_review
                   </span>
-                  )
+                  {t.searchHintAfter}
                 </p>
                 {condition.formUnavailableHint && (
                   <p className="text-micro text-caution m-0 px-0.5">
-                    この検索式はフォームで表現できないため、詳細モードでのみ編集できます
+                    {t.formUnavailableHint}
                   </p>
                 )}
               </div>
@@ -264,11 +275,11 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
       {/* フッタ */}
       <div className="bg-tint border-separator flex shrink-0 items-center justify-between gap-2 border-t px-4 py-2.5">
         <DeleteConfirmButton
-          help="このクエリを削除"
+          help={t.deleteQuery}
           onConfirm={() => onAction({ type: "deleteQuery" })}
         />
         <PushButton isDefault onClick={() => onAction({ type: "closeDialog" })}>
-          完了
+          {messages.common.done}
         </PushButton>
       </div>
     </div>

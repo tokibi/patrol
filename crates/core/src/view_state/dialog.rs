@@ -4,12 +4,13 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::dialog::{
-    ChannelEditorSession, DeleteStage, Dialog, EditorMode, NoticeKind, QueryEditorSession,
+    ChannelEditorSession, DeleteStage, Dialog, EditorMode, Notice, QueryEditorSession,
     SYMBOL_PALETTE,
 };
 use crate::hosts::GitHubHost;
 use crate::ids::{ChannelId, HostId, QueryId};
 use crate::query_form::{Involvement, Kind};
+use crate::settings_file::SettingsFileError;
 
 use super::ViewContext;
 
@@ -29,7 +30,10 @@ pub enum DialogView {
     QueryEditor(QueryEditorView),
     ChannelEditor(ChannelEditorView),
     ImportConfirm(ImportConfirmView),
-    Notice(NoticeView),
+    /// `NoticeView` も `type` で種類を表すため、中身はフィールドに入れる(同じキーが重ならないように)
+    Notice {
+        notice: NoticeView,
+    },
 }
 
 // MARK: - クエリエディタ
@@ -168,12 +172,35 @@ pub struct ImportConfirmView {
     pub added_hostnames: Vec<String>,
 }
 
+/// 設定ファイルの書き出し・読み込みの失敗。文言はUIが決める
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, rename_all = "camelCase")]
-pub struct NoticeView {
-    pub kind: NoticeKind,
-    pub message: String,
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+#[ts(
+    export,
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum NoticeView {
+    ExportFailed { error: SettingsFileError },
+    FileWriteFailed { message: String },
+    FileReadFailed { message: String },
+    ImportInvalid { error: SettingsFileError },
+}
+
+impl From<&Notice> for NoticeView {
+    fn from(notice: &Notice) -> Self {
+        match notice.clone() {
+            Notice::ExportFailed { error } => Self::ExportFailed { error },
+            Notice::FileWriteFailed { message } => Self::FileWriteFailed { message },
+            Notice::FileReadFailed { message } => Self::FileReadFailed { message },
+            Notice::ImportInvalid { error } => Self::ImportInvalid { error },
+        }
+    }
 }
 
 impl DialogView {
@@ -191,10 +218,9 @@ impl DialogView {
                     .map(|host| host.hostname.clone())
                     .collect(),
             }),
-            Dialog::Notice(notice) => Self::Notice(NoticeView {
-                kind: notice.kind,
-                message: notice.message.clone(),
-            }),
+            Dialog::Notice(notice) => Self::Notice {
+                notice: notice.into(),
+            },
         })
     }
 }

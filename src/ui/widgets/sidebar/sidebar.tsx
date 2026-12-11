@@ -4,6 +4,7 @@ import type {
   SidebarGroupView,
   SidebarView,
 } from "../../shared/core";
+import { useLocale, useMessages } from "../../shared/i18n";
 import { cx } from "../../shared/ui/cx";
 import { relativeTime } from "../../shared/ui/format";
 import { IconButton } from "../../shared/ui/icon-button";
@@ -22,11 +23,11 @@ interface SidebarProps {
   /** 幅(px)。ペイン幅はコアが決める */
   width: number;
   onRefresh: () => void;
-  onAddChannel: () => void;
+  onAddChannel: (name: string) => void;
   onToggleSettings: () => void;
   onSelectChannel: (channelId: string) => void;
   onToggleGroup: (group: SidebarGroup) => void;
-  onAddQuery: (channelId: string) => void;
+  onAddQuery: (channelId: string, name: string) => void;
   onEditChannel: (channelId: string) => void;
   onEditQuery: (queryId: string) => void;
   onJumpToQuery: (queryId: string) => void;
@@ -80,6 +81,7 @@ const GroupHeader = ({
   onAddQuery,
   onEditChannel,
 }: GroupProps) => {
+  const t = useMessages().sidebar;
   const { channel } = group;
   const rowId = headerRowId(groupKey(group.group));
   return (
@@ -89,7 +91,7 @@ const GroupHeader = ({
         channel={channel}
         collapsed={group.collapsed}
         itemCount={group.itemCount}
-        onAddQuery={() => channel && onAddQuery(channel.id)}
+        onAddQuery={() => channel && onAddQuery(channel.id, t.newQueryName)}
         onEdit={() => channel && onEditChannel(channel.id)}
         onSelect={() => channel && onSelectChannel(channel.id)}
         onToggleCollapse={() => onToggleGroup(group.group)}
@@ -170,10 +172,14 @@ export const Sidebar = ({
   ...rows
 }: SidebarProps) => {
   const now = useNow();
+  const locale = useLocale();
+  const t = useMessages().sidebar;
   const { reorder, handlers } = useReorder({ onMoveQuery, onMoveChannel });
   const refreshTitle = lastUpdated
-    ? `今すぐ同期 · 最終更新 ${relativeTime(Date.parse(lastUpdated), now)}`
-    : "今すぐ同期";
+    ? t.syncNowWithLastUpdated(
+        relativeTime(Date.parse(lastUpdated), now, locale)
+      )
+    : t.syncNow;
 
   return (
     <aside className="flex min-h-0 shrink-0 flex-col" style={{ width }}>
@@ -195,10 +201,10 @@ export const Sidebar = ({
           />
           <IconButton
             box={28}
-            onClick={onAddChannel}
+            onClick={() => onAddChannel(t.newChannelName)}
             symbol="plus"
             symbolSize={13}
-            title="チャンネルを追加"
+            title={t.addChannel}
             tone="raised"
           />
           <IconButton
@@ -207,7 +213,7 @@ export const Sidebar = ({
             onClick={onToggleSettings}
             symbol="gearshape"
             symbolSize={13}
-            title="設定"
+            title={t.settings}
             tone="raised"
           />
         </div>

@@ -5,6 +5,7 @@
 #[cfg(target_os = "macos")]
 mod appkit_symbol;
 mod command_runner;
+mod copy;
 #[cfg(debug_assertions)]
 mod debug;
 mod file_store;
@@ -23,6 +24,7 @@ mod shortcut;
 #[cfg(target_os = "macos")]
 mod swift_preferences;
 mod symbol_scheme;
+mod system_locale;
 mod tooltip;
 mod tray;
 
@@ -94,6 +96,8 @@ fn main() {
                 store,
                 system_clock(),
                 Box::new(random_ids::RandomIdGenerator),
+                system_locale::current(),
+                copy::initial_names,
             )
             .with_local_offset(local_offset());
             let startup_effects = core.startup_effects();

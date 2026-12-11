@@ -18,7 +18,7 @@ impl Core {
     pub(super) fn open_query_editor(&mut self, query_id: QueryId) {
         let Some(query) = self
             .query_store
-            .load()
+            .load(&self.initial_names())
             .into_iter()
             .find(|query| query.id == query_id)
         else {
@@ -35,7 +35,7 @@ impl Core {
     pub(super) fn open_channel_editor(&mut self, channel_id: ChannelId) {
         if !self
             .channel_store
-            .load()
+            .load(&self.initial_names())
             .iter()
             .any(|channel| channel.id == channel_id)
         {
@@ -56,11 +56,11 @@ impl Core {
         };
         match dialog {
             Dialog::QueryEditor(_) => {
-                self.state.configs = self.query_store.load();
+                self.state.configs = self.query_store.load(&self.initial_names());
                 vec![Effect::RefreshNow]
             }
             Dialog::ChannelEditor(_) => {
-                self.state.configs = self.query_store.load();
+                self.state.configs = self.query_store.load(&self.initial_names());
                 Vec::new()
             }
             Dialog::ImportConfirm(_) | Dialog::Notice(_) => Vec::new(),
@@ -81,7 +81,7 @@ impl Core {
 
     /// 編集中のクエリを、保存先の同じidのクエリへ書き込む
     fn save_edited_query(&mut self, session: &QueryEditorSession) {
-        let mut queries = self.query_store.load();
+        let mut queries = self.query_store.load(&self.initial_names());
         let Some(slot) = queries
             .iter_mut()
             .find(|query| query.id == session.query.id)
@@ -99,7 +99,7 @@ impl Core {
             return Vec::new();
         };
         let query_id = session.query.id;
-        let mut queries = self.query_store.load();
+        let mut queries = self.query_store.load(&self.initial_names());
         queries.retain(|query| query.id != query_id);
         self.query_store.save(&queries);
         self.close_dialog()
@@ -110,7 +110,7 @@ impl Core {
             return;
         };
         let channel_id = session.channel_id;
-        let mut channels = self.channel_store.load();
+        let mut channels = self.channel_store.load(&self.initial_names());
         let Some(channel) = channels.iter_mut().find(|channel| channel.id == channel_id) else {
             return;
         };
@@ -177,7 +177,7 @@ impl Core {
             return;
         };
         let (channel_id, stage) = (session.channel_id, session.delete);
-        let queries = self.query_store.load();
+        let queries = self.query_store.load(&self.initial_names());
         if queries.iter().any(|query| query.channel_id == channel_id) {
             let DeleteStage::ChoosingDestination {
                 destination: Some(destination),
@@ -188,7 +188,7 @@ impl Core {
             self.query_store
                 .save(&reassigning_channel(&queries, channel_id, destination));
         }
-        let mut channels = self.channel_store.load();
+        let mut channels = self.channel_store.load(&self.initial_names());
         channels.retain(|channel| channel.id != channel_id);
         self.channel_store.save(&channels);
         self.reload_channels();

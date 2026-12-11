@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use patrol_core::auth::CommandRunner as _;
 use patrol_core::ids::ChannelId;
-use patrol_core::notifier::NotificationContent;
+use patrol_core::notifier::{NotificationContent, NotificationTitle};
 use patrol_core::{Action, DialogView, ScreenView, ViewState};
 use tauri::{AppHandle, Manager};
 
@@ -36,15 +36,18 @@ pub fn run_launch_hooks(app: &AppHandle) {
     }
     if let Ok(url) = std::env::var("PATROL_NOTIFY_ON_LAUNCH") {
         let presenter = app.state::<NotificationPresenter>().inner().clone();
+        let locale = app.state::<crate::CoreState>().0.lock().unwrap().locale();
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(Duration::from_secs(3)).await;
             let content = NotificationContent {
-                title: "デフォルトに追加".to_owned(),
+                title: NotificationTitle::NewMatch {
+                    channel: "Default".to_owned(),
+                },
                 body: "owner/repo #1 通知の確認".to_owned(),
                 url: url::Url::parse(&url).ok(),
             };
             eprintln!("[patrol] PATROL_NOTIFY_ON_LAUNCH: 通知を出す");
-            presenter.present(&content).await;
+            presenter.present(&content, locale).await;
         });
     }
     if let Ok(command) = std::env::var("PATROL_PROBE_COMMAND") {
@@ -100,7 +103,7 @@ pub fn describe(view: &ViewState) -> String {
             "importConfirm(channels={}, queries={}, addedHosts={:?})",
             c.channel_count, c.query_count, c.added_hostnames
         ),
-        Some(DialogView::Notice(n)) => format!("notice({:?}: {})", n.kind, n.message),
+        Some(DialogView::Notice { notice: n }) => format!("notice({n:?})"),
         Some(DialogView::QueryEditor(_)) => "queryEditor".to_owned(),
         Some(DialogView::ChannelEditor(_)) => "channelEditor".to_owned(),
     };
