@@ -18,6 +18,12 @@ const WIDGET_CORE_PATTERN = {
   message:
     "ウィジェットは dispatch・useViewState・openUrl を import しない。ページが dispatch を呼び出し、コールバックを props で渡す。ダイアログと設定のウィジェットは onAction を受け取る",
 };
+// test-view-state.ts は vitest 専用。ストーリーの状態はコアが作る（e2e/story-states.ts と shared/storybook/core-states.ts）
+const STORY_PATTERN = {
+  group: ["**/test-view-state"],
+  message:
+    "ストーリーで ViewState を手で組み立てない。test-view-state は vitest 専用。e2e/story-states.ts に状態を足し、shared/storybook/core-states.ts から読む",
+};
 
 const restrictImports = (...patterns: object[]) => ({
   "no-restricted-imports": ["error", { patterns }] as [
@@ -48,6 +54,15 @@ export default defineConfig({
     {
       files: ["src/ui/widgets/**/*.{ts,tsx}"],
       rules: restrictImports(TAURI_PATTERN, WIDGET_CORE_PATTERN),
+    },
+    {
+      files: ["src/**/*.stories.tsx"],
+      rules: restrictImports(TAURI_PATTERN, STORY_PATTERN),
+    },
+    {
+      // 上の2つが重なるファイルは、後の override が前を置き換えるので、3つ全部を渡す
+      files: ["src/ui/widgets/**/*.stories.tsx"],
+      rules: restrictImports(TAURI_PATTERN, WIDGET_CORE_PATTERN, STORY_PATTERN),
     },
     {
       files: ["src/ui/shared/core/**"],
