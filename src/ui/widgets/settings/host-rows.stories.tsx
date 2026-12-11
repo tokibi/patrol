@@ -39,7 +39,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 既定のホストは、削除できない */
+/** The default host cannot be deleted */
 export const DefaultHost: Story = {};
 
 export const OtherHost: Story = { args: { host: otherHost } };

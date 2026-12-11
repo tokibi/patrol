@@ -5,7 +5,7 @@ import type { ReviewerView } from "../../shared/core/generated/ReviewerView";
 import { useMessages } from "../../shared/i18n";
 import { cx } from "../../shared/ui/cx";
 
-/** レビュー結果を示すリング。承認は緑、要修正は橙、コメントは灰。依頼中はなし */
+/** The ring that shows the review result. Approved is green, changes requested is orange, comment is gray. None while requested */
 const RING: Record<ReviewerView["state"], string> = {
   requested: "border-transparent",
   approved: "border-positive",
@@ -14,7 +14,7 @@ const RING: Record<ReviewerView["state"], string> = {
 };
 
 const Avatar = ({ reviewer }: { reviewer: ReviewerView }) => {
-  // 画像を読めなかったら、灰色の円のまま残す
+  // If the image cannot be loaded, the gray circle stays
   const [failed, setFailed] = useState(false);
   const t = useMessages().feed;
   return (
@@ -35,7 +35,7 @@ const Avatar = ({ reviewer }: { reviewer: ReviewerView }) => {
           src={reviewer.avatarUrl}
         />
       )}
-      {/* 重なりの縁取り。パネル背景色の輪で手前と奥のアバターを分ける */}
+      {/* The overlap outline. A ring in the panel background color separates the avatars in front and behind */}
       <span className="border-panel pointer-events-none absolute -inset-[1.5px] rounded-full border-[2.5px]" />
       <span
         className={cx(
@@ -48,8 +48,8 @@ const Avatar = ({ reviewer }: { reviewer: ReviewerView }) => {
 };
 
 /**
- * レビュワースタック。18pxのアバターを重ねて並べ、多い場合は +N で省略する。
- * タイトル行の余白を広げないよう高さを19pxに収める
+ * The reviewer stack. Overlaps 18px avatars in a row and abbreviates extra ones as +N.
+ * Keeps the height to 19px so that the title row's spacing does not grow
  */
 export const ReviewerStack = ({ reviewers }: { reviewers: ReviewersView }) => (
   <span className="flex h-[19px] shrink-0 items-center">

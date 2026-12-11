@@ -1,7 +1,7 @@
 /**
- * Storybook の、すべてのストーリーが、コンソールにエラーを出さずに描画できることの確認。
- * 開発サーバー(playwright.config.ts が起動する)の、プレビューのiframeを1つ開き、
- * Storybookのチャンネルでストーリーを切り替えて、描画の終わりを待つ。ストーリーごとにページを開くより速い
+ * Checks that every Storybook story renders without console errors.
+ * Opens one preview iframe of the dev server (started by playwright.config.ts),
+ * switches stories over Storybook's channel, and waits for rendering to finish. This is faster than opening a page per story
  */
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -14,16 +14,16 @@ interface IndexEntry {
 }
 
 /**
- * アプリの外の、ブラウザの既知の通知。`applyPushOut` がサイズ監視の中でレイアウトを変えるため、
- * Safariが出す。描画には影響せず、アプリでも出る
+ * A known browser notice from outside the app. Safari emits it because `applyPushOut` changes the layout inside a size observer.
+ * It does not affect rendering, and it appears in the app too
  */
 const BENIGN = ["ResizeObserver loop completed with undelivered notifications"];
 
-/** ストーリーを切り替え、描画が終わったら、その結果(`success` か `error`)を返す */
+/** Switches the story and, when rendering finishes, returns the result (`success` or `error`) */
 const renderStory = (page: Page, storyId: string): Promise<string> =>
   page.evaluate(
     (id) =>
-      // oxlint-disable-next-line promise/avoid-new -- チャンネルのイベントを、1度だけ結果にするため
+      // oxlint-disable-next-line promise/avoid-new -- to turn a channel event into a result exactly once
       new Promise<string>((resolve) => {
         const channel = (
           window as unknown as {
@@ -67,14 +67,14 @@ const renderStory = (page: Page, storyId: string): Promise<string> =>
     storyId
   );
 
-/** 描画された画像(SFシンボルなど)の読み込みが終わるまで待つ。失敗は、コンソールのエラーになる */
+/** Waits until the rendered images (SF symbols and so on) finish loading. A failure becomes a console error */
 const imagesLoaded = (page: Page) =>
   page.evaluate(() =>
     Promise.all(
       [...document.images].map((image) =>
         image.complete
           ? Promise.resolve()
-          : // oxlint-disable-next-line promise/avoid-new -- 画像のloadとerrorのイベントを待つため
+          : // oxlint-disable-next-line promise/avoid-new -- to wait for the image load and error events
             new Promise((resolve) => {
               image.addEventListener("load", resolve);
               image.addEventListener("error", resolve);
@@ -87,7 +87,7 @@ test("every story renders without a console error", async ({
   page,
   request,
 }) => {
-  // 最初のストーリーで、コアのexampleのビルドとSFシンボルの描画が走る
+  // The first story triggers the build of the core example and the rendering of the SF symbols
   test.setTimeout(300_000);
 
   const response = await request.get(`${STORYBOOK}/index.json`);
@@ -120,15 +120,15 @@ test("every story renders without a console error", async ({
       document.querySelector("#storybook-root")?.childElementCount !== 0
   );
 
-  // 1つのiframeで、1つずつ描画する(同時に切り替えられない)
+  // Renders one at a time in one iframe (stories cannot be switched concurrently)
   for (const id of ids) {
     current = id;
-    // oxlint-disable-next-line no-await-in-loop -- ストーリーの切り替えは、描画の終わりを待ってから
+    // oxlint-disable-next-line no-await-in-loop -- switch stories only after the previous render finishes
     const result = await renderStory(page, id);
     if (result !== "success") {
       problems.push(`${id}: the story did not render (${result})`);
     }
-    // oxlint-disable-next-line no-await-in-loop -- 同じ
+    // oxlint-disable-next-line no-await-in-loop -- same
     await imagesLoaded(page);
   }
 

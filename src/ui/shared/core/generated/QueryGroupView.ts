@@ -3,26 +3,26 @@ import type { ItemView } from "./ItemView";
 import type { QueryError } from "./QueryError";
 
 /**
- * フィード内の1クエリ分のまとまり
+ * One query's group in the feed
  */
 export type QueryGroupView = { id: string, name: string, 
 /**
- * 既定(github.com)以外の取得元ホスト名。ツールチップや見出しのタグに使う
+ * The host name of a host other than the default (github.com). Used for tooltips and header tags
  */
 hostLabel: string | null, 
 /**
- * GitHubの検索式。見出しのツールチップで参照する
+ * The GitHub search expression. Referenced by the header tooltip
  */
 searchQuery: string, 
 /**
- * 取得したアイテム数(畳んでいても出す)
+ * The number of fetched items (shown even when collapsed)
  */
 itemCount: number, collapsed: boolean, 
 /**
- * 取得のエラー。文言はUIが決める
+ * The fetch error. The UI decides the wording
  */
 error: QueryError | null, 
 /**
- * 畳んでいるときは空
+ * Empty when collapsed
  */
 items: Array<ItemView>, };

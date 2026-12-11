@@ -78,7 +78,7 @@ pub fn run_launch_hooks(app: &AppHandle) {
     }
 }
 
-/// 待ってからメインスレッドで実行する
+/// Waits, then runs on the main thread
 fn after(app: &AppHandle, millis: u64, f: impl FnOnce(&AppHandle) + Send + 'static) {
     let app = app.clone();
     std::thread::spawn(move || {
@@ -88,7 +88,7 @@ fn after(app: &AppHandle, millis: u64, f: impl FnOnce(&AppHandle) + Send + 'stat
     });
 }
 
-/// 状態のログに足す、設定とダイアログの要約
+/// A summary of the settings and the dialog, added to the state log
 pub fn describe(view: &ViewState) -> String {
     let settings = match &view.screen {
         ScreenView::Settings { settings } => format!(
@@ -112,7 +112,7 @@ pub fn describe(view: &ViewState) -> String {
     format!("screen={settings} dialog={dialog}")
 }
 
-/// ファイルが現れたら、中の `Action` のJSONを dispatch して消す
+/// When the file appears, dispatches the `Action` JSON inside it and deletes the file
 fn watch_action_file(app: &AppHandle, path: std::path::PathBuf) {
     let app = app.clone();
     std::thread::spawn(move || loop {

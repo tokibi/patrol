@@ -6,10 +6,10 @@ import { dayBucketLabel, firstLine, relativeTime, shortTime } from "./format";
 import type { DateParts } from "./format";
 
 /**
- * Apple の `Date.RelativeFormatStyle(presentation: .named, unitsStyle: .wide)` の実際の出力。
- * 列は「タイムゾーンのオフセット(秒) / 現在(UNIX秒) / 現在からの遅れ(秒) / 出力」。
- * ja_JP は Tauri移行時の調査で集めた約4万件から、時間幅と時差が偏らないよう等間隔に抜き出した570件。
- * en_US は同じ570件の条件で、`Date.AnchoredRelativeFormatStyle`（ja_JP の出力を570件すべて再現できるAPI）に作らせた
+ * The actual output of Apple's `Date.RelativeFormatStyle(presentation: .named, unitsStyle: .wide)`.
+ * The columns are: time zone offset (seconds) / now (UNIX seconds) / lag from now (seconds) / output.
+ * ja_JP has 570 samples, taken at even intervals from the roughly 40,000 collected in the investigation during the Tauri migration so that durations and time zone offsets are not skewed.
+ * en_US uses the same 570 conditions, produced by `Date.AnchoredRelativeFormatStyle` (an API that can reproduce all 570 ja_JP outputs)
  */
 const readSamples = (file: string) =>
   readFileSync(new URL(file, import.meta.url), "utf-8")
@@ -111,7 +111,7 @@ describe("shortTime", () => {
   it("writes the time of day for the locale", () => {
     const iso = "2026-12-09T14:30:00";
     expect(shortTime(iso, "ja")).toBe("14:30");
-    // 新しいICUは、午前・午後の前に幅の狭い空白を使う
+    // Newer ICU uses a narrow space before "午前" and "午後"
     expect(shortTime(iso, "en").replaceAll(/\s/gu, " ")).toBe("2:30 PM");
   });
 });

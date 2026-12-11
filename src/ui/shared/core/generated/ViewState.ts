@@ -8,14 +8,14 @@ import type { StatusView } from "./StatusView";
 
 export type ViewState = { 
 /**
- * 画面の言語。UIはこれで文言を選ぶ
+ * The display language. The UI chooses the wording with it
  */
 locale: Locale, status: StatusView, 
 /**
- * 最後に取得へ成功した時刻。まだ成功していなければnull
+ * The time of the last successful fetch. null if none has succeeded yet
  */
 lastUpdated: string | null, layout: LayoutView, sidebar: SidebarView, 
 /**
- * 右側全域に出す画面。ダイアログは画面の上に重なる
+ * The screen shown across the whole right side. A dialog overlays the screen
  */
 screen: ScreenView, dialog: DialogView | null, };

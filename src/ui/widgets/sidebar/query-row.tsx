@@ -6,16 +6,16 @@ import { SymbolIcon } from "../../shared/ui/symbol-icon";
 
 interface QueryRowProps {
   query: SidebarQueryView;
-  /** 選択中チャンネルの配下か。グループ全体の明暗で「今ここ」を示す */
+  /** Whether it is under the selected channel. The brightness of the whole group shows "you are here" */
   inSelectedChannel: boolean;
   onJump: () => void;
   onEdit: () => void;
 }
 
 /**
- * クエリ行。クリックでフィードの該当クエリへジャンプする。
- * 右端は折り畳み時のチャンネル行と揃え、件数のバッジを表示し、ホバーで設定（⚙）に替わる。
- * ホバーは背景ではなく、行の左にあるチャンネルの縦線を、その行の高さだけ太くして示す
+ * A query row. A click jumps to that query in the feed.
+ * The right end lines up with the collapsed channel row, shows a count badge, and on hover is replaced by settings (⚙).
+ * Hover is shown not with a background but by thickening the channel's vertical line, to the left of the row, by the height of that row
  */
 export const QueryRow = ({
   query,
@@ -28,14 +28,14 @@ export const QueryRow = ({
   return (
     <div className="group/row rounded-control relative flex items-center gap-2 py-[5.5px] pr-2.5 pl-2">
       {/*
-      縦線(1px)は親のクエリ一覧の左の罫線で、この行の左端から7px左にある。
-      3pxの線を罫線の中心に重ねる
+      The vertical line (1px) is the left rule of the parent query list, and sits 7px left of this row's left edge.
+      A 3px line is overlaid on the center of the rule
     */}
       <span
         aria-hidden="true"
         className="group-hover/row:bg-ink-tertiary pointer-events-none absolute inset-y-0 -left-2 w-[3px] rounded-full transition-colors duration-150"
       />
-      {/* 行全体を覆うジャンプのボタン。入れ子のボタンは作れないので、設定のボタンはこの手前に重ねる */}
+      {/* The jump button that covers the whole row. Nested buttons cannot be made, so the settings button is layered in front of it */}
       <button
         aria-label={t.goToQuery(query.name)}
         className="rounded-control absolute inset-0"

@@ -10,15 +10,15 @@ import { detailText, EVENT_KIND } from "./event-kind";
 
 interface ActivityRowProps {
   row: ActivityRowView;
-  /** この行をアーカイブする。アーカイブできない行(アーカイブ済みのタブ)では渡さない */
+  /** Archives this row. Not passed for rows that cannot be archived (rows in the archived tab) */
   onArchive?: () => void;
 }
 
 /**
- * アクティビティ行。左の20pxアイコンノードと右の3層構造で、
- * 「何が起きたか(イベント種別・実行者・時刻)」「どのPRか(タイトル・repo#番号)」「コメント本文」を明確に分ける。
- * ホバーは背景ではなく、タイムラインの縦線をこの行の分だけ太くして示す。
- * アーカイブのボタンは、ホバー中とフォーカスが行の中にある間だけ、時刻の位置に出す
+ * An activity row. A 20px icon node on the left and a three-layer structure on the right
+ * clearly separate "what happened (event kind, actor, time)", "which PR (title, repo#number)" and "the comment body".
+ * Hover is shown not with a background but by thickening the timeline's vertical line for this row.
+ * The archive button appears in the time position only while hovering or while focus is inside the row
  */
 export const ActivityRow = ({ row, onArchive }: ActivityRowProps) => {
   const now = useNow();
@@ -32,14 +32,14 @@ export const ActivityRow = ({ row, onArchive }: ActivityRowProps) => {
   return (
     <div className="group/row relative -mx-1.5 flex items-start gap-2.5 px-1.5 py-1.5">
       {/*
-        タイムラインの縦線(1px)は親の一覧の左から10pxが中心で、この行は一覧より6px左から始まる。
-        3pxの線を同じ中心に重ね、長さは右の中身(上下の余白6pxを除いた部分)に揃える。上の端はノードに隠れる
+        The timeline's vertical line (1px) is centered 10px from the left of the parent list, and this row starts 6px left of the list.
+        A 3px line is overlaid on the same center, and its length matches the content on the right (excluding the 6px vertical padding). The top end is hidden by the node
       */}
       <span
         aria-hidden="true"
         className="group-hover/row:bg-ink-tertiary pointer-events-none absolute top-1.5 bottom-1.5 left-[14.5px] w-[3px] rounded-full transition-colors duration-150"
       />
-      {/* タイムライン上のアイコンノード。20pxのノードの中心を、1行目(行の高さ16px)の中心に合わせる */}
+      {/* The icon node on the timeline. Aligns the center of the 20px node with the center of the first line (line height 16px) */}
       <span
         className={cx(
           "relative z-[1] -mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full",
@@ -50,7 +50,7 @@ export const ActivityRow = ({ row, onArchive }: ActivityRowProps) => {
         <SymbolIcon name={style.symbol} size={10} weight="semibold" />
       </span>
 
-      {/* 1) イベント種別＋補足＋時刻 / 2) PRタイトル＋repo#番号 / 3) コメント引用枠 */}
+      {/* 1) event kind + supplement + time / 2) PR title + repo#number / 3) comment quote box */}
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <div className="flex min-w-0 items-baseline gap-1.5">

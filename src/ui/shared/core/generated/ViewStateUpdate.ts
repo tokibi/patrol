@@ -2,12 +2,12 @@
 import type { ViewState } from "./ViewState";
 
 /**
- * UIへ流す1回分の状態。`revision` はシェルが、コアのロックを持ったまま採番する(コアは値を解釈しない)。
- * 複数のスレッドが `ViewState` を流すと、古い状態が新しい状態の後に届くことがあるため、
- * UIは持っている版より古い更新を捨てる。`view_state` の応答も同じ番号の列に属する
+ * One state sent to the UI. The shell assigns `revision` while holding the core's lock (the core does not interpret the value).
+ * When several threads send `ViewState`, an old state can arrive after a new one,
+ * so the UI discards updates older than the version it holds. The `view_state` response belongs to the same number sequence
  */
 export type ViewStateUpdate = { 
 /**
- * 状態の変更の順に増える番号。1から始まる
+ * A number that increases in the order of state changes. Starts at 1
  */
 revision: number, view: ViewState, };

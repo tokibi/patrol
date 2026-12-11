@@ -1,4 +1,4 @@
-//! フィード(`FeedView`)。選択中チャンネルの見出しと、クエリグループの列
+//! The feed (`FeedView`). The selected channel's header and the list of query groups
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;
@@ -17,9 +17,9 @@ use super::activity;
 use super::sidebar::ChannelSummary;
 use super::ViewContext;
 
-/// ラベルチップを出す最大数。超えた分は件数だけ出す
+/// The maximum number of label chips to show. Beyond that, only the count is shown
 const MAX_LABEL_CHIPS: usize = 4;
-/// レビュワーのアバターを出す最大数。超えた分は件数だけ出す
+/// The maximum number of reviewer avatars to show. Beyond that, only the count is shown
 const MAX_REVIEWER_AVATARS: usize = 4;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -28,19 +28,19 @@ const MAX_REVIEWER_AVATARS: usize = 4;
 pub struct FeedView {
     pub header: FeedHeader,
     pub body: FeedBody,
-    /// スクロール先。UIは該当位置へスクロールし終えたら `ClearJumpTarget` を送る
+    /// The scroll target. When the UI finishes scrolling to the position, it sends `ClearJumpTarget`
     pub jump_target: Option<JumpTarget>,
 }
 
-/// フィード列の固定見出し(チャンネル名見出し)
+/// The feed column's fixed header (the channel name header)
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct FeedHeader {
-    /// チャンネルが1つもなければnull
+    /// null if there are no channels
     pub channel: Option<ChannelSummary>,
-    /// アクティビティの未読タブに出る件数。アクティビティが閉じているときも数える
-    /// (閉じているときの見出しのバッジ用で、`ScreenView::Main.activity` はnullになる)
+    /// The count shown on the activity's unread tab. It is counted even while the activity is closed
+    /// (it is for the header badge while closed, and `ScreenView::Main.activity` is null then)
     pub unread_activity_count: usize,
 }
 
@@ -60,7 +60,7 @@ pub enum FeedBody {
     Empty {
         reason: FeedEmpty,
     },
-    /// クエリの設定順
+    /// The configured order of the queries
     Groups {
         groups: Vec<QueryGroupView>,
     },
@@ -70,13 +70,13 @@ pub enum FeedBody {
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub enum FeedEmpty {
-    /// チャンネルがない
+    /// There are no channels
     NoChannels,
-    /// 選択中のチャンネルにクエリがない
+    /// The selected channel has no queries
     NoQueries,
 }
 
-/// フィード内の1クエリ分のまとまり
+/// One query's group in the feed
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
@@ -84,16 +84,16 @@ pub struct QueryGroupView {
     #[ts(type = "string")]
     pub id: QueryId,
     pub name: String,
-    /// 既定(github.com)以外の取得元ホスト名。ツールチップや見出しのタグに使う
+    /// The host name of a host other than the default (github.com). Used for tooltips and header tags
     pub host_label: Option<String>,
-    /// GitHubの検索式。見出しのツールチップで参照する
+    /// The GitHub search expression. Referenced by the header tooltip
     pub search_query: String,
-    /// 取得したアイテム数(畳んでいても出す)
+    /// The number of fetched items (shown even when collapsed)
     pub item_count: usize,
     pub collapsed: bool,
-    /// 取得のエラー。文言はUIが決める
+    /// The fetch error. The UI decides the wording
     pub error: Option<QueryError>,
-    /// 畳んでいるときは空
+    /// Empty when collapsed
     pub items: Vec<ItemView>,
 }
 
@@ -118,7 +118,7 @@ pub enum ItemView {
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct PullRequestRow {
-    /// `WorkItem::id`。ジャンプ先・check一覧の開閉・行のキーに使う
+    /// `WorkItem::id`. Used for the jump target, check list expansion and the row key
     pub id: String,
     pub title: String,
     pub url: String,
@@ -131,7 +131,7 @@ pub struct PullRequestRow {
     pub ci_glyph: CiGlyph,
     pub labels: LabelsView,
     pub reviewers: ReviewersView,
-    /// check一覧と同じ並び(要行動が先)で、0件の状態は含まない
+    /// The same order as the check list (needing action first), and states with 0 items are not included
     pub check_summary: Vec<CheckSummarySegment>,
     pub checks: ChecksView,
 }
@@ -150,7 +150,7 @@ pub struct IssueRow {
     pub labels: LabelsView,
 }
 
-/// 行頭のCI状態グリフ。失敗だけ灯し、CI未実行は空円で示す
+/// The CI state glyph at the start of the row. Lights up only for a failure, and shows an empty circle when CI has not run
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
@@ -166,7 +166,7 @@ pub enum CiGlyph {
 #[ts(export, rename_all = "camelCase")]
 pub struct LabelsView {
     pub visible: Vec<LabelView>,
-    /// 表示しきれなかった数
+    /// The number that could not be shown
     pub overflow: usize,
 }
 
@@ -175,7 +175,7 @@ pub struct LabelsView {
 #[ts(export, rename_all = "camelCase")]
 pub struct LabelView {
     pub name: String,
-    /// GitHubのラベル色("d73a4a" 形式の6桁hex)
+    /// The GitHub label color (a 6-digit hex in the form "d73a4a")
     pub color_hex: String,
 }
 
@@ -204,7 +204,7 @@ pub struct CheckSummarySegment {
     pub count: usize,
 }
 
-/// PR行のcheck一覧の状態
+/// The state of the PR row's check list
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(
     tag = "type",
@@ -218,14 +218,14 @@ pub struct CheckSummarySegment {
     rename_all_fields = "camelCase"
 )]
 pub enum ChecksView {
-    /// checkがない(行をクリックしても展開しない)
+    /// There are no checks (clicking the row does not expand it)
     None,
-    /// checkがあり、閉じている
+    /// There are checks, and it is closed
     Collapsed,
     Expanded {
-        /// 同じ状態が続く範囲ごとの塊
+        /// Chunks, one for each run of the same state
         groups: Vec<CheckGroup>,
-        /// 取得上限で切れた分がある場合のGitHubへの入口
+        /// The entry to GitHub when part of the list was cut at the fetch limit
         more: Option<MoreChecks>,
     },
 }
@@ -243,7 +243,7 @@ pub struct CheckGroup {
 #[ts(export, rename_all = "camelCase")]
 pub struct CheckRowView {
     pub name: String,
-    /// ジョブの結果ページ。ないcheckは操作に見せない
+    /// The job result page. A check without one does not look actionable
     pub url: Option<String>,
 }
 
@@ -251,9 +251,9 @@ pub struct CheckRowView {
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct MoreChecks {
-    /// 取得できなかったcheckの数
+    /// The number of checks that could not be fetched
     pub count: usize,
-    /// PRのChecksタブ
+    /// The PR's Checks tab
     pub url: String,
 }
 
@@ -400,7 +400,7 @@ fn reviewers_view(reviewers: &[Reviewer]) -> ReviewersView {
     }
 }
 
-/// 要行動順(失敗・保留・キャンセル・成功・スキップ)の状態ごとの件数。0件の状態は含まない
+/// The count for each state, in order of needing action (failure, pending, cancelled, success, skipped). States with 0 items are not included
 fn check_summary(checks: &[Check]) -> Vec<CheckSummarySegment> {
     [
         CheckState::Failure,
@@ -424,7 +424,7 @@ fn checks_view(ctx: &ViewContext<'_>, pr: &PullRequest) -> ChecksView {
     if !ctx.panel.is_checks_expanded(&pr.id) {
         return ChecksView::Collapsed;
     }
-    // 取得時に要行動順へ整列済みのため、連続する同状態の並び=グループ
+    // The checks were already sorted by needing action when fetched, so a run of the same state = a group
     let mut groups: Vec<CheckGroup> = Vec::new();
     for check in &pr.checks {
         let row = CheckRowView {
@@ -451,7 +451,7 @@ fn checks_view(ctx: &ViewContext<'_>, pr: &PullRequest) -> ChecksView {
     }
 }
 
-/// PRのURLに `checks` を足したもの(Swiftの `appendingPathComponent("checks")`)
+/// The PR's URL with `checks` added (Swift's `appendingPathComponent("checks")`)
 fn checks_tab_url(pr: &PullRequest) -> String {
     let mut url = pr.url.clone();
     if let Ok(mut segments) = url.path_segments_mut() {

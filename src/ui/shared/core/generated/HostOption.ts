@@ -2,6 +2,6 @@
 
 export type HostOption = { 
 /**
- * `EditQuery` の `host` に渡す値。github.comはnull(クエリの `hostID` の未設定)
+ * The value passed to `host` of `EditQuery`. github.com is null (the query's `hostID` is unset)
  */
 value: string | null, hostname: string, };

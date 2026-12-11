@@ -8,7 +8,7 @@ use crate::github::client::TokenSource;
 use crate::github::{GitHubClientError, TokenError};
 use crate::polling::TokenRefresher;
 
-/// `gh auth token --hostname <host>` で取得したトークンをメモリにのみ保持する(hostname単位)。
+/// Holds the token from `gh auth token --hostname <host>` only in memory (per hostname).
 pub struct TokenProvider {
     runner: Arc<dyn CommandRunner>,
     cached: Mutex<HashMap<String, String>>,
@@ -22,8 +22,8 @@ impl TokenProvider {
         }
     }
 
-    /// `force_refresh` が偽でキャッシュがあれば、それを返す。
-    /// ロックは `await` をまたいで保持しない(Swift版のactorと同じく、同時に呼ばれた場合は両方がコマンドを実行しうる)
+    /// If `force_refresh` is false and there is a cache, returns it.
+    /// The lock is not held across an `await` (as with the Swift actor, two concurrent calls can both run the command)
     pub async fn token(&self, hostname: &str, force_refresh: bool) -> Result<String, TokenError> {
         if !force_refresh {
             if let Some(cached) = self.lock_cache().get(hostname) {
@@ -52,13 +52,13 @@ impl TokenProvider {
     }
 
     fn lock_cache(&self) -> std::sync::MutexGuard<'_, HashMap<String, String>> {
-        // キャッシュの更新は挿入1回のみで、途中で panic しても壊れた状態は残らない
+        // The cache update is a single insert, so a panic partway leaves no broken state
         self.cached.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
-/// 特定のホストのトークンを `TokenProvider` から取り出す `TokenSource`。
-/// Swift版の `token: { try await tokenProvider.token(hostname: host.hostname) }` に相当する
+/// A `TokenSource` that takes the token of one host from a `TokenProvider`.
+/// Corresponds to `token: { try await tokenProvider.token(hostname: host.hostname) }` in the Swift version
 pub struct HostTokenSource {
     provider: Arc<TokenProvider>,
     hostname: String,
@@ -80,8 +80,8 @@ impl TokenSource for HostTokenSource {
     }
 }
 
-/// 401を受けたホストのトークンを `gh auth token` から取り直す。
-/// Swift版の `refreshToken: { try await tokenProvider.token(hostname:, forceRefresh: true) }` に相当する
+/// Fetches the token of a host that returned 401 again from `gh auth token`.
+/// Corresponds to `refreshToken: { try await tokenProvider.token(hostname:, forceRefresh: true) }` in the Swift version
 #[async_trait]
 impl TokenRefresher for TokenProvider {
     async fn refresh_token(&self, hostname: &str) -> Result<(), GitHubClientError> {

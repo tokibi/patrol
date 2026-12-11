@@ -1,7 +1,7 @@
 /**
- * ストーリーの入力になる、実際のコアが作った `ViewState`。
- * 状態の一覧は `e2e/story-states.ts`。ストーリーが `ViewState` を手で組み立てると、コアが作らない値も型に通ってしまうため、
- * ウィジェットのストーリーは、ここから取り出した部分だけを渡す
+ * The `ViewState` that the real core built, used as story input.
+ * The list of states is `e2e/story-states.ts`. If a story built a `ViewState` by hand, values the core never makes would still pass the type check,
+ * so widget stories receive only the parts taken from here
  */
 import { states } from "virtual:patrol-view-states";
 
@@ -18,7 +18,7 @@ import type {
 } from "../core";
 import type { ItemView } from "../core/generated/ItemView";
 
-/** 名前の状態。一覧にない名前は、タイプミスなので投げる */
+/** The state with that name. A name not in the list is a typo, so it throws */
 export const viewState = (name: string): ViewState => {
   const state = states[name];
   if (!state) {
@@ -27,7 +27,7 @@ export const viewState = (name: string): ViewState => {
   return state;
 };
 
-/** 監視画面(フィードとアクティビティ)の状態。設定画面の状態を渡すと投げる */
+/** The state of the watch screen (feed and activity). It throws if given a settings screen state */
 export const mainScreen = (
   name: string
 ): { feed: FeedView; activity: ActivityView | null } => {
@@ -38,7 +38,7 @@ export const mainScreen = (
   return screen;
 };
 
-/** アクティビティを出している状態のアクティビティ */
+/** The activity of a state that shows the activity */
 export const activityOf = (name: string): ActivityView => {
   const { activity } = mainScreen(name);
   if (!activity) {
@@ -55,7 +55,7 @@ export const settingsOf = (name: string): SettingsView => {
   return screen.settings;
 };
 
-/** 開いているダイアログのうち、種類が `type` のもの */
+/** Among the open dialogs, the one whose kind is `type` */
 export const dialogOf = <T extends DialogView["type"]>(
   name: string,
   type: T
@@ -67,7 +67,7 @@ export const dialogOf = <T extends DialogView["type"]>(
   return dialog as Extract<DialogView, { type: T }>;
 };
 
-/** フィードのクエリごとのまとまり。空の画面(クエリやチャンネルがない状態)なら投げる */
+/** The per-query groups of the feed. It throws for an empty screen (no queries or channels) */
 export const queryGroups = (name: string): QueryGroupView[] => {
   const { body } = mainScreen(name).feed;
   if (body.type !== "groups") {
@@ -76,11 +76,11 @@ export const queryGroups = (name: string): QueryGroupView[] => {
   return body.groups;
 };
 
-/** フィードの全アイテム(クエリのまとまりを順に並べたもの) */
+/** All items of the feed (the query groups in order) */
 const feedItems = (name: string): ItemView[] =>
   queryGroups(name).flatMap((group) => group.items);
 
-/** フィードのPR行。`id` はGitHubのノードID(フィクスチャの `PR_demo_1` など) */
+/** A PR row of the feed. `id` is the GitHub node ID (such as `PR_demo_1` in the fixture) */
 export const pullRequest = (name: string, id: string): PullRequestRow => {
   const found = feedItems(name).find((item) => item.id === id);
   if (found?.type !== "pullRequest") {
@@ -89,7 +89,7 @@ export const pullRequest = (name: string, id: string): PullRequestRow => {
   return found;
 };
 
-/** フィードのissue行 */
+/** An issue row of the feed */
 export const issue = (name: string, id: string): IssueRow => {
   const found = feedItems(name).find((item) => item.id === id);
   if (found?.type !== "issue") {
@@ -98,7 +98,7 @@ export const issue = (name: string, id: string): IssueRow => {
   return found;
 };
 
-/** アクティビティの行のうち、最初の種類が `kind` のもの */
+/** The first activity row whose kind is `kind` */
 export const activityRow = (
   name: string,
   kind: ActivityRow["kind"]

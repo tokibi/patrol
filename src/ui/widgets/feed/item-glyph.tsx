@@ -1,7 +1,7 @@
 import { cx } from "../../shared/ui/cx";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
 
-/** 行頭の記号の列。幅は18pxで、開閉のシェブロンとクエリ見出しのシェブロンの中心が縦に揃う */
+/** The column of symbols at the row start. It is 18px wide, and the centers of the expand/collapse chevron and the query heading chevron line up vertically */
 export const ItemGlyph = ({
   tone,
   children,
@@ -19,7 +19,7 @@ export const ItemGlyph = ({
   </span>
 );
 
-/** 行頭の記号。全シンボル一律14pt */
+/** The symbol at the row start. 14pt for every symbol */
 export const RowSymbol = ({ name }: { name: string }) => (
   <SymbolIcon name={name} size={14} />
 );

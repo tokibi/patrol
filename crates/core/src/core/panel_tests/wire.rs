@@ -1,4 +1,4 @@
-//! UIとやり取りするJSONの形(`src/ui/shared/core/generated/` の型と一致させる)
+//! The JSON shape exchanged with the UI (must match the types in `src/ui/shared/core/generated/`)
 
 use serde_json::json;
 

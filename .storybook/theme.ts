@@ -1,13 +1,13 @@
 /**
- * ツールバーのライト/ダークの切り替え。アプリのテーマは `prefers-color-scheme` のメディアクエリで切り替わる(theme.css)ため、
- * OSの設定を変えずに切り替えるには、そのメディアクエリの条件を書き換える。
- * 条件を `all` にするとダークの規則が常に効き、`not all` にすると常に効かない。`system` は、書き換えを元に戻す
+ * Toolbar light/dark switch. The app theme follows the `prefers-color-scheme` media query (theme.css),
+ * so to switch without changing the OS setting, this rewrites the condition of that media query.
+ * With `all`, the dark rules always apply; with `not all`, they never do. `system` restores the original condition
  */
 export type Theme = "system" | "light" | "dark";
 
 const DARK_QUERY = "prefers-color-scheme";
 
-/** 書き換える前の条件 */
+/** The condition before the rewrite */
 const original = new WeakMap<CSSMediaRule, string>();
 
 const mediaRules = (rules: CSSRuleList): CSSMediaRule[] => {
@@ -16,7 +16,7 @@ const mediaRules = (rules: CSSRuleList): CSSMediaRule[] => {
     if (rule instanceof CSSMediaRule) {
       found.push(rule);
     }
-    // ネストした規則(`@layer` の中の `@media` など)も探す
+    // Also searches nested rules (such as `@media` inside `@layer`)
     if ("cssRules" in rule) {
       found.push(...mediaRules((rule as CSSGroupingRule).cssRules));
     }
@@ -30,7 +30,7 @@ const darkRules = (): CSSMediaRule[] => {
     try {
       found.push(...mediaRules(sheet.cssRules));
     } catch {
-      // 別のオリジンのスタイルシートは読めない。アプリのCSSではない
+      // Cannot read a stylesheet from another origin. It is not the app's CSS
     }
   }
   return found.filter(
@@ -38,7 +38,7 @@ const darkRules = (): CSSMediaRule[] => {
   );
 };
 
-/** ダークの規則の、新しい条件。`base` は、書き換える前の条件 */
+/** The new condition of the dark rules. `base` is the condition before the rewrite */
 const conditionFor = (theme: Theme, base: string) => {
   if (theme === "system") {
     return base;

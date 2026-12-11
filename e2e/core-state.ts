@@ -1,6 +1,6 @@
 /**
- * 画面の状態は、実際のコアが作る。フィクスチャをコアに読ませ、操作を適用した後の `ViewState` を、
- * コアのexample(`crates/core/examples/e2e_view_state.rs`)から受け取る。UI側には状態の作り方を持たない
+ * The real core builds the screen state. The test has the core load a fixture and receives the `ViewState` after the actions are applied,
+ * from the core example (`crates/core/examples/e2e_view_state.rs`). The UI side has no logic for building state
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -22,7 +22,7 @@ const MAX_BUFFER = 64 * 1024 * 1024;
 
 let scratch: string | undefined;
 
-/** このプロセスの作業用ディレクトリ(実行ファイルの複製と、状態ごとの入力)。プロセスの終了時に消す */
+/** The working directory of this process (a copy of the executable, and the input for each state). Removed when the process exits */
 const scratchDir = (): string => {
   if (!scratch) {
     const dir = mkdtempSync(path.join(tmpdir(), "patrol-core-state-"));
@@ -32,7 +32,7 @@ const scratchDir = (): string => {
   return scratch;
 };
 
-/** 実行ファイルを用意し直す回数と、その間隔(ms) */
+/** How many times to prepare the executable again, and the interval between tries (ms) */
 const ATTEMPTS = 5;
 const RETRY_DELAY = 300;
 
@@ -42,7 +42,7 @@ interface CargoMessage {
   executable?: string | null;
 }
 
-/** exampleをビルドし、cargo が報告する実行ファイルのパスを返す(`CARGO_TARGET_DIR` などで置き場が変わるため、パスは cargo に聞く) */
+/** Builds the example and returns the executable path that cargo reports (the location changes with `CARGO_TARGET_DIR` and similar, so the path comes from cargo) */
 const buildExample = (): string => {
   const output = execFileSync(
     "cargo",
@@ -73,9 +73,9 @@ const buildExample = (): string => {
 };
 
 /**
- * 実行ファイルを、このプロセスだけの場所へ複製して、起動できるか確かめる。成功したら複製のパス、しなければ null。
- * 別のプロセスの `cargo build` は、最新のときにも実行ファイルを置き直す。macOSは、その最中の実行ファイルを起動するとKillするため、
- * 置き場から直接は起動しない
+ * Copies the executable to a location private to this process and checks that it launches. Returns the copy's path on success, otherwise null.
+ * Another process's `cargo build` replaces the executable even when it is up to date. macOS kills an executable that is launched while it is being replaced,
+ * so the executable is never launched directly from the build location
  */
 const copyExample = (executable: string): string | null => {
   const copy = path.join(
@@ -86,10 +86,10 @@ const copyExample = (executable: string): string | null => {
     copyFileSync(executable, copy);
     chmodSync(copy, 0o755);
   } catch {
-    // 複製の最中に、置き直された
+    // It was replaced during the copy
     return null;
   }
-  // 引数がないと使い方を出して終わる。Killされた場合だけ、シグナルが残る
+  // With no arguments it prints its usage and exits. A signal remains only when the process was killed
   const probe = spawnSync(copy, { stdio: "ignore" });
   return probe.signal || probe.error ? null : copy;
 };
@@ -97,14 +97,14 @@ const copyExample = (executable: string): string | null => {
 let binary: string | undefined;
 
 /**
- * exampleの実行ファイル(プロセスにつき1度だけ用意する)。
- * 状態を作るたびに `cargo run` を起こすと、1回に1秒以上かかるため、ビルドは1度にして、複製を直接起動する
+ * The example executable (prepared once per process).
+ * Running `cargo run` for each state takes over a second each time, so the build runs once and the copy is launched directly
  */
 const exampleBinary = (): string => {
   for (let attempt = 0; !binary && attempt < ATTEMPTS; attempt += 1) {
     binary = copyExample(buildExample()) ?? undefined;
     if (!binary) {
-      // Atomics.wait で、同期的に待つ
+      // Waits synchronously with Atomics.wait
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RETRY_DELAY);
     }
   }
@@ -115,8 +115,8 @@ const exampleBinary = (): string => {
 };
 
 /**
- * `fixture` はフィクスチャのファイル(リポジトリからの相対パス)。`actions` は、読み込み後に順に適用する操作。
- * `patch` は、フィクスチャの最上位のキーを差し替える(ホストのポーリング間隔など、操作では作れない値)
+ * `fixture` is the fixture file (path relative to the repository). `actions` are the actions applied in order after loading.
+ * `patch` replaces top-level keys of the fixture (values that actions cannot produce, such as a host's polling interval)
  */
 export const coreViewState = (
   fixture: string,
@@ -147,13 +147,13 @@ export const coreViewState = (
   return JSON.parse(output) as ViewState;
 };
 
-/** シェルがメニューバーに描く1セグメント(SFシンボルと件数) */
+/** One segment the shell draws in the menu bar (an SF symbol and a count) */
 export interface MenuBarSegment {
   symbol: string;
   count: number;
 }
 
-/** `fixture` を読み込んだコアの、メニューバーのセグメント。描く順に並ぶ */
+/** The menu bar segments of the core that loaded `fixture`, in drawing order */
 export const coreMenuBar = (fixture: string): MenuBarSegment[] => {
   const output = execFileSync(
     exampleBinary(),

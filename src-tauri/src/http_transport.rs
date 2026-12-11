@@ -1,4 +1,4 @@
-//! `HttpTransport` のreqwest実装。Swift版が `AppController` で組んでいたURLSessionと同じ設定にする。
+//! The reqwest implementation of `HttpTransport`. It uses the same settings as the URLSession that the Swift app built in `AppController`.
 use std::error::Error as _;
 use std::time::Duration;
 
@@ -8,14 +8,14 @@ use patrol_core::github::transport::{
 };
 use reqwest::redirect::Policy;
 
-/// 表示の更新は全ホストの取得完了を待ってから行うため、VPN外のGHESなど到達不能なホストが
-/// tick全体を長時間ブロックしないよう、タイムアウトをデフォルトより短くする(Swift版と同じ15秒)。
-/// URLSessionの `timeoutIntervalForRequest` は「次のデータを待つ時間」のため、全体ではなく接続と読み取りに掛ける
+/// The display updates only after every host has finished fetching. To keep an unreachable host
+/// (a GHES outside the VPN, for example) from blocking the whole tick for long, the timeout is shorter than the default (15 seconds, the same as the Swift app).
+/// URLSession's `timeoutIntervalForRequest` is the time to wait for the next data, so it applies to connecting and reading, not to the whole request
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// 1リクエストの開始からレスポンス本文の読み終わりまでの上限。上の15秒は「次のデータを待つ時間」なので、
-/// 少しずつ送り続けるサーバーに対しては効かず、1ホストの取得が終わらないと全ホストの更新が止まる。
-/// GraphQLの1回の応答には十分な長さで、取得が終わらないホストだけを切り捨てる
+/// The limit from the start of one request to the end of reading the response body. The 15 seconds above is the time to wait for the next data,
+/// so it does not stop a server that keeps sending a little at a time, and one host that never finishes fetching stops the update of all hosts.
+/// It is long enough for one GraphQL response, and it cuts off only the host that never finishes
 const REQUEST_TOTAL_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub struct ReqwestTransport {
@@ -23,28 +23,28 @@ pub struct ReqwestTransport {
 }
 
 impl ReqwestTransport {
-    /// `version` はアプリのバージョン(リリースではタグの値)。User-Agentに入れる。
-    /// GitHubのAPIはUser-Agentのないリクエストを拒否する。URLSessionは自動で付けていたため、ここで付ける
+    /// `version` is the app version (the tag value in a release). It goes into the User-Agent.
+    /// The GitHub API rejects requests without a User-Agent. URLSession added one automatically, so this code adds it
     pub fn new(version: &str) -> Result<Self, TransportError> {
         Self::with_timeouts(version, REQUEST_TIMEOUT, REQUEST_TOTAL_TIMEOUT)
     }
 
-    /// `idle` は接続と読み取りの待ち時間、`total` はリクエスト全体の上限
+    /// `idle` is the wait time for connecting and reading, and `total` is the limit for the whole request
     fn with_timeouts(
         version: &str,
         idle: Duration,
         total: Duration,
     ) -> Result<Self, TransportError> {
-        // cookieとキャッシュは、reqwestでは機能を有効にしない限り無い(URLSessionのephemeralと同じ)
+        // In reqwest there are no cookies or cache unless you enable the feature (the same as URLSession's ephemeral configuration)
         let client = reqwest::Client::builder()
             .user_agent(format!("Patrol/{version}"))
             .connect_timeout(idle)
             .read_timeout(idle)
             .timeout(total)
-            // リダイレクトには追従しない。追従するとAuthorizationヘッダーごとリダイレクト先
-            // (クロスオリジン含む)へ引き継がれうるため、ホストがトークンを外部へ流出させる経路になる。
-            // GitHubのAPIエンドポイントは通常リダイレクトを返さないため、追従自体を拒否する
-            // (3xxはそのままレスポンスとして返り、呼び出し側でエラーになる。Swift版のRedirectRefusingDelegateと同じ)
+            // It does not follow redirects. If it did, the Authorization header could be carried to the redirect target
+            // (including a different origin), and a host could leak the token that way.
+            // GitHub API endpoints do not normally return redirects, so it refuses to follow them at all
+            // (a 3xx comes back as the response itself, and the caller treats it as an error. The same as the Swift app's RedirectRefusingDelegate)
             .redirect(Policy::none())
             .build()
             .map_err(describe)?;
@@ -87,8 +87,8 @@ impl HttpTransport for ReqwestTransport {
     }
 }
 
-/// reqwestのエラーは原因が `source` に入っている("error sending request" だけでは何も分からない)ため、連ねて1つの文にする。
-/// URLにはクエリなどが入りうるため、メッセージには含めない
+/// reqwest errors keep the cause in `source` ("error sending request" alone says nothing), so the chain is joined into one sentence.
+/// The URL can contain a query and so on, so the message does not include it
 fn describe(error: reqwest::Error) -> TransportError {
     let error = error.without_url();
     let mut message = error.to_string();
@@ -111,11 +111,11 @@ mod tests {
 
     use super::*;
 
-    /// 受け取ったリクエスト(ヘッダー+本文)の文字列
+    /// The text of the received request (headers and body)
     type Received = Arc<Mutex<Vec<String>>>;
 
-    /// 127.0.0.1の一時ポートで待ち受け、リクエストごとに `respond` が返した生のHTTPレスポンスを返す。
-    /// 接続は1リクエストごとに閉じる(`Connection: close`)
+    /// Listens on an ephemeral port of 127.0.0.1 and, for each request, returns the raw HTTP response that `respond` gives.
+    /// It closes the connection after each request (`Connection: close`)
     async fn serve(respond: impl Fn() -> String + Send + Sync + 'static) -> (Url, Received) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
@@ -139,7 +139,7 @@ mod tests {
         (url, received)
     }
 
-    /// ヘッダーの終わりと、`Content-Length` の分の本文まで読む
+    /// Reads up to the end of the headers, then the body for `Content-Length` bytes
     async fn read_request(socket: &mut tokio::net::TcpStream) -> String {
         let mut data = Vec::new();
         let mut buffer = [0u8; 1024];
@@ -207,7 +207,7 @@ mod tests {
         assert_eq!(response.status, 302);
         assert_eq!(response.header("location"), Some(target.as_str()));
         assert_eq!(received.lock().unwrap().len(), 1);
-        // リダイレクト先には、トークンどころかリクエスト自体が届かない
+        // Not even the request, let alone the token, reaches the redirect target
         assert!(target_received.lock().unwrap().is_empty());
     }
 
@@ -270,7 +270,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_refused_connection_is_a_transport_error() {
-        // 待ち受けを閉じたポートへ接続する
+        // Connects to a port whose listener is closed
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
         drop(listener);
@@ -281,15 +281,15 @@ mod tests {
             .await
             .unwrap_err();
 
-        // 原因まで連ねている
+        // The message includes the cause chain
         assert!(error.0.contains(": "), "{error}");
-        // URLはメッセージに含めない
+        // The URL is not in the message
         assert!(!error.0.contains("127.0.0.1"), "{error}");
     }
 
     #[tokio::test]
     async fn a_server_that_stops_answering_times_out() {
-        // 接続を受けたまま何も返さない
+        // Accepts the connection and returns nothing
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
         tokio::spawn(async move {
@@ -310,7 +310,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_server_that_drips_the_body_is_cut_off_at_the_total_timeout() {
-        // 本文を1バイトずつ、待ち時間の上限より短い間隔で送り続ける(待ち時間のタイムアウトには掛からない)
+        // Keeps sending the body one byte at a time, at intervals shorter than the wait-time limit (so the wait-time timeout never fires)
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
         tokio::spawn(async move {
@@ -339,7 +339,7 @@ mod tests {
         let error = transport.send(get(&url)).await.unwrap_err();
 
         assert!(error.0.to_lowercase().contains("timed out"), "{error}");
-        // 本文を全部待てば50秒かかる
+        // Waiting for the whole body would take 50 seconds
         assert!(
             started.elapsed() < Duration::from_secs(5),
             "{:?}",

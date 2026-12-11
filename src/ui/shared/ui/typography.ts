@@ -4,10 +4,10 @@
  */
 
 /**
- * Core Textの行分割（`pushOut`）が、2行のタイトルの最後の行を1文字（または英単語1語）だけにしないために、
- * 2行目へ送る範囲の先頭を返す。送る必要がなければ null。
- * WebKitに同等の機能はない（`text-wrap: pretty` は行全体を均すため一致しない）ので、最後の2単位を離さないことで再現する。
- * `lineTop(i)` は、i文字目の行の上端のy座標。`lineHeight` は行の高さ
+ * To keep Core Text's line breaking (`pushOut`) from leaving only one character (or one English word) on the last line of a two-line title,
+ * this returns the start of the range to push to the second line. null if nothing needs to be pushed.
+ * WebKit has no equivalent (`text-wrap: pretty` balances whole lines, so it does not match), so this reproduces it by keeping the last two units together.
+ * `lineTop(i)` is the y coordinate of the top of the line containing the i-th character. `lineHeight` is the line height
  */
 export const pushOutStart = (
   text: string,
@@ -19,7 +19,7 @@ export const pushOutStart = (
     return null;
   }
   const lastTop = lineTop(length - 1);
-  // 2行目で終わるタイトルだけが対象
+  // Only titles that end on the second line are affected
   if (Math.round((lastTop - lineTop(0)) / lineHeight) !== 1) {
     return null;
   }
@@ -44,7 +44,7 @@ export const pushOutStart = (
   return Math.max(from, 0);
 };
 
-/** `pushOutStart` を要素に適用する。2行目へ送る範囲は、折り返さない塊（nowrap）にする */
+/** Applies `pushOutStart` to an element. The range pushed to the second line becomes an unbreakable chunk (nowrap) */
 export const applyPushOut = (element: HTMLElement, text: string) => {
   element.textContent = text;
   const node = element.firstChild;
@@ -69,8 +69,8 @@ export const applyPushOut = (element: HTMLElement, text: string) => {
 };
 
 /**
- * `Text.truncationMode(.middle)`。先頭と末尾を残して、間を「…」にする。
- * `fits(text)` は、そのテキストが幅に収まるかどうか。収まる最も長い形を二分探索で探す
+ * `Text.truncationMode(.middle)`. Keeps the start and the end and replaces the middle with "…".
+ * `fits(text)` tells whether the text fits in the width. It binary-searches for the longest form that fits
  */
 export const middleTruncated = (
   full: string,
@@ -100,13 +100,13 @@ export const middleTruncated = (
   return shown(low);
 };
 
-/** `middleTruncated` を要素に適用する。canvasはシステムフォントを解決できず広く測るため、DOMで測る */
+/** Applies `middleTruncated` to an element. A canvas cannot resolve system fonts and measures too wide, so it measures in the DOM */
 export const applyMiddleTruncation = (element: HTMLElement, full: string) => {
   const fits = (text: string) => {
     element.textContent = text;
     return element.scrollWidth <= element.clientWidth;
   };
-  // 配置前（幅0）は測れないので、全文を置いておく
+  // It cannot measure before layout (width 0), so it leaves the full text in place
   element.textContent = full;
   if (element.clientWidth === 0) {
     return;
@@ -115,9 +115,9 @@ export const applyMiddleTruncation = (element: HTMLElement, full: string) => {
 };
 
 /**
- * SwiftUIのTextは、幅をデバイスピクセルの整数に切り上げる。WebKitは小数のままなので、隣り合う要素が
- * その格子に載るよう、`data-snap` の付いた1行のテキストの `min-width` を切り上げる。
- * 要素のレイアウトは変わるので、スタイルは測定の後にまとめて書き換える
+ * SwiftUI's Text rounds the width up to a whole number of device pixels. WebKit keeps fractions, so that adjacent elements
+ * sit on that grid, it rounds up the `min-width` of one-line text that has `data-snap`.
+ * Element layout changes, so styles are rewritten together after the measurement
  */
 export const snapTextWidths = (root: ParentNode) => {
   const dpr = window.devicePixelRatio || 1;

@@ -1,4 +1,4 @@
-//! `CommandRunner` のプロセス実装。Swift版の `ProcessCommandRunner` と同じ規則で外部コマンドを実行する。
+//! The process implementation of `CommandRunner`. It runs external commands with the same rules as the Swift app's `ProcessCommandRunner`.
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,13 +10,13 @@ use tokio::process::Command;
 
 use crate::login_path::LoginPath;
 
-/// 子プロセスの実行時間の上限。`gh auth token` は通常は一瞬で終わるが、キーチェーンの許可待ちなどで終わらないことがある。
-/// ポーリングは全ホストの取得完了を待つため、1つのコマンドが終わらないと全ホストの更新が止まる。
-/// 上限を過ぎたら子プロセスを終了させ、そのホストだけ認証エラーとして扱う
+/// The time limit for a child process. `gh auth token` usually finishes at once, but it can hang, for example while it waits for a keychain permission.
+/// Polling waits for every host to finish fetching, so one command that never finishes stops the update of all hosts.
+/// After the limit, the child process is terminated and only that host is treated as an auth error
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// 子プロセスには、ログインシェルのPATH(`LoginPath`)を `PATH` として渡す。解決できなかった場合は継承したPATHのまま。
-/// アプリ自身の環境変数は変えない(`set_var` は安全でなく、他のスレッドから見えるため)
+/// The child process gets the login shell's PATH (`LoginPath`) as `PATH`. If it cannot be resolved, the inherited PATH stays.
+/// The app's own environment variables are not changed (`set_var` is unsafe because other threads can see them)
 pub struct ProcessCommandRunner {
     path: Arc<LoginPath>,
     timeout: Duration,
@@ -35,7 +35,7 @@ impl ProcessCommandRunner {
 #[async_trait]
 impl CommandRunner for ProcessCommandRunner {
     async fn run(&self, executable: &str, arguments: &[&str]) -> Result<String, CommandError> {
-        // 解決の完了を待つ(上限は `LoginPath` のタイムアウト)ので、最初の `gh auth token` から正しいPATHで動く
+        // It waits for the resolution to finish (up to the `LoginPath` timeout), so even the first `gh auth token` runs with the right PATH
         let path = self.path.get().await;
         run_child(executable, arguments, path.as_deref(), self.timeout).await
     }
@@ -47,7 +47,7 @@ async fn run_child(
     path: Option<&str>,
     timeout: Duration,
 ) -> Result<String, CommandError> {
-    // PATHの解決をenvに任せるため、実行ファイルが存在しない場合はenvが127で終了する
+    // `env` resolves the PATH, so when the executable does not exist, `env` exits with 127
     let mut command = Command::new("/usr/bin/env");
     command.arg(executable).args(arguments);
     if let Some(path) = path {
@@ -57,21 +57,21 @@ async fn run_child(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        // 呼び出しが取り消されて子が残らないようにする保険(上限に達したときは下で明示的に終了させる)
+        // A safeguard so that no child is left behind when the call is cancelled (when the limit is reached, the code below terminates it explicitly)
         .kill_on_drop(true)
         .spawn()
         .map_err(|_| CommandError::ExecutableNotFound)?;
     let stdout = child.stdout.take().expect("stdoutはpipedで生成している");
     let stderr = child.stderr.take().expect("stderrはpipedで生成している");
 
-    // 出力がパイプバッファを超えるとデッドロックするため、終了を待つ間もパイプを読み続ける。
-    // 出力の読み切りまでを含めて上限を掛ける(子が起動した孫がパイプを持ち続けても、終わらずに待たない)
+    // When the output exceeds the pipe buffer the child deadlocks, so the pipes keep being read while waiting for the exit.
+    // The limit also covers reading the output to the end (even if a grandchild started by the child holds the pipe open, the runner does not wait forever)
     let finished = tokio::time::timeout(timeout, async {
         tokio::join!(read_all(stdout), read_all(stderr), child.wait())
     })
     .await;
     let Ok((stdout, stderr, status)) = finished else {
-        // 上限に達した。終了させ、終了を回収して(ゾンビを残さず)、時間切れを失敗として返す
+        // The limit is reached. It terminates the child, reaps it (leaving no zombie), and returns the timeout as a failure
         let _ = child.start_kill();
         let status = child.wait().await.ok();
         return Err(CommandError::Failed {
@@ -91,14 +91,14 @@ async fn run_child(
     }
 }
 
-/// パイプを最後まで読む。読めなかった分は、出力がなかったものとして扱う
+/// Reads the pipe to the end. Whatever could not be read is treated as no output
 async fn read_all(mut pipe: impl AsyncRead + Unpin) -> Vec<u8> {
     let mut data = Vec::new();
     let _ = pipe.read_to_end(&mut data).await;
     data
 }
 
-/// 終了コード。シグナルで終了した場合は、Swiftの `terminationStatus` と同じくシグナル番号を返す
+/// The exit code. When the process ended with a signal, it returns the signal number, the same as Swift's `terminationStatus`
 fn exit_code(status: &std::process::ExitStatus) -> i32 {
     #[cfg(unix)]
     {
@@ -115,7 +115,7 @@ fn exit_code(status: &std::process::ExitStatus) -> i32 {
 mod tests {
     use super::*;
 
-    /// 継承したPATHのまま動くランナー
+    /// A runner that works with the inherited PATH
     fn inherited() -> ProcessCommandRunner {
         ProcessCommandRunner::new(Arc::new(LoginPath::fixed(None)))
     }
@@ -133,7 +133,7 @@ mod tests {
         let output = runner.run("patrol-test-tool", &[]).await.unwrap();
 
         assert_eq!(output, format!("tool:{path}\n"));
-        // 継承したPATHのままのランナーには見つからない
+        // A runner with the inherited PATH cannot find it
         assert_eq!(
             inherited().run("patrol-test-tool", &[]).await,
             Err(CommandError::ExecutableNotFound)
@@ -176,7 +176,7 @@ mod tests {
 
     #[tokio::test]
     async fn output_larger_than_the_pipe_buffer_does_not_deadlock() {
-        // パイプバッファ(通常64KiB)を超える量を、stdoutとstderrの両方へ書く
+        // Writes more than the pipe buffer (usually 64 KiB) to both stdout and stderr
         let script = "yes x | head -c 300000; yes y | head -c 300000 >&2";
         let output = inherited().run("sh", &["-c", script]).await;
         assert_eq!(output.unwrap().len(), 300_000);
@@ -194,7 +194,7 @@ mod tests {
     async fn a_child_that_does_not_finish_is_killed_at_the_timeout_and_reaped() {
         let directory = tempfile::tempdir().unwrap();
         let pid_file = directory.path().join("pid");
-        // `sh` が自分のPIDを書いてから `sleep` に置き換わるので、PIDは子プロセスのもの
+        // `sh` writes its own PID and then is replaced by `sleep`, so the PID is the child's
         let script = format!("echo $$ > '{}'; exec sleep 30", pid_file.display());
         let runner = ProcessCommandRunner::with_timeout(
             Arc::new(LoginPath::fixed(None)),
@@ -204,18 +204,18 @@ mod tests {
 
         let result = runner.run("sh", &["-c", &script]).await;
 
-        // 30秒のsleepを待たずに戻る
+        // Returns without waiting for the 30-second sleep
         assert!(
             started.elapsed() < Duration::from_secs(5),
             "{:?}",
             started.elapsed()
         );
-        // 認証エラーとして扱われる(`gh` が見つからない扱いにはしない)
+        // It is treated as an auth error (not as `gh` being missing)
         let Err(CommandError::Failed { stderr, .. }) = result else {
             panic!("Failedになるはず: {result:?}");
         };
         assert!(stderr.contains("以内に終わらなかった"), "{stderr}");
-        // 子は終了していて、回収済み(ゾンビならkill -0が成功する)
+        // The child has exited and has been reaped (if it were a zombie, kill -0 would succeed)
         let pid = std::fs::read_to_string(&pid_file)
             .unwrap()
             .trim()
@@ -240,7 +240,7 @@ mod tests {
 
     #[tokio::test]
     async fn arguments_are_passed_through_env_without_a_shell() {
-        // 引数はシェルを通らない(空白・クォート・$を含んでもそのまま渡る)
+        // The arguments do not go through the shell (spaces, quotes and `$` are passed as they are)
         let output = inherited()
             .run("printf", &["%s|", "a b", "$HOME", "'q'"])
             .await

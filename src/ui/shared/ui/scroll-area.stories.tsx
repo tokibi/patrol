@@ -27,13 +27,13 @@ const Lines = ({ count }: { count: number }) => (
   </div>
 );
 
-/** ネイティブのスクロールバーは隠し、スクロール中と、右端にポインタを近づけたときに、つまみが出る。出ている間はドラッグできる */
+/** The native scrollbar is hidden, and the thumb appears while scrolling and when the pointer comes near the right edge. It can be dragged while shown */
 export const Scrolling: Story = { args: { children: <Lines count={40} /> } };
 
-/** 開いた位置は末尾。このときは、つまみを出さない */
+/** It opens at the end. The thumb does not appear then */
 export const StartAtEnd: Story = {
   args: { startAtEnd: true, children: <Lines count={40} /> },
 };
 
-/** 収まるときは、つまみが出ない */
+/** When the content fits, the thumb does not appear */
 export const Fits: Story = { args: { children: <Lines count={3} /> } };

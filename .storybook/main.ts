@@ -9,12 +9,12 @@ const config: StorybookConfig = {
   framework: "@storybook/react-vite",
   core: { disableTelemetry: true, disableWhatsNewNotifications: true },
   stories: ["../src/**/*.stories.tsx"],
-  // react-docgen は使わない。プロップの型はTypeScriptが持つ
+  // Does not use react-docgen. TypeScript owns the prop types
   typescript: { reactDocgen: false },
-  // アプリの vite.config.ts(React、Tailwind)は、Storybookが自動で読む
+  // Storybook loads the app's vite.config.ts (React, Tailwind) automatically
   viteFinal: (viteConfig) =>
     mergeConfig(viteConfig, {
-      // SFシンボルは、e2eと同じ配信(`/__symbols/`)。画像はライセンス上コミットできないため、ビルドの成果物には入らない
+      // SF symbols are served the same way as in e2e (`/__symbols/`). The images cannot be committed because of their license, so they are not part of the build output
       plugins: [coreStates(), mockBridge(), e2eSymbols()],
     }),
 };

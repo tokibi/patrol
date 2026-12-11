@@ -14,8 +14,8 @@ interface ChannelHeaderProps {
 }
 
 /**
- * 選択中チャンネルの共通ヘッダー。フィードとアクティビティの両方を横断して1枚のヘッダーとして配置し、
- * アクティビティがこのチャンネルに属することを構造で明確に示す
+ * The shared header of the selected channel. It spans both the feed and the activity as one header,
+ * and shows through the structure that the activity belongs to this channel
  */
 export const ChannelHeader = ({
   channel,

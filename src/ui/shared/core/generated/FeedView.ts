@@ -5,6 +5,6 @@ import type { JumpTarget } from "./JumpTarget";
 
 export type FeedView = { header: FeedHeader, body: FeedBody, 
 /**
- * スクロール先。UIは該当位置へスクロールし終えたら `ClearJumpTarget` を送る
+ * The scroll target. When the UI finishes scrolling to the position, it sends `ClearJumpTarget`
  */
 jumpTarget: JumpTarget | null, };

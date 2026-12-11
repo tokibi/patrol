@@ -13,8 +13,8 @@ use crate::test_support as td;
 
 type FetchResult = Result<Vec<QueryFetchResult>, GitHubClientError>;
 
-/// 結果列を差し替え可能な `GitHubFetching` のテストダブル。呼び出し回数と渡されたクエリを記録する。
-/// 結果の列が空のまま呼ばれるとpanicする(期限前のホストが誤って取得されると、enqueue漏れとして検出できる)
+/// A `GitHubFetching` test double whose result sequence can be swapped. Records the call count and the queries passed in.
+/// Panics if called with an empty result sequence (if a host before its deadline is fetched by mistake, this is caught as a missing enqueue)
 #[derive(Default)]
 struct MockClient {
     state: Mutex<MockState>,
@@ -68,7 +68,7 @@ impl GitHubFetching for MockClient {
     }
 }
 
-/// 1クエリ分の取得成功
+/// A successful fetch for one query
 fn fetched(items: Vec<WorkItem>) -> Vec<QueryFetchResult> {
     vec![QueryFetchResult {
         items: Some(items),
@@ -92,7 +92,7 @@ fn unauthorized() -> FetchResult {
     Err(GitHubClientError::Unauthorized)
 }
 
-/// 時刻を差し替えられるクロック
+/// A clock whose time can be swapped
 #[derive(Clone)]
 struct MutableClock(Arc<Mutex<DateTime<Utc>>>);
 
@@ -111,12 +111,12 @@ impl MutableClock {
     }
 }
 
-/// 呼び出し時の時刻に依存しないテスト用の固定クロック
+/// A fixed clock for tests that does not depend on the time of the call
 fn fixed_clock() -> Clock {
     Box::new(|| at(1_800_000_000))
 }
 
-/// リフレッシュ対象のhostnameを記録する。`failure` があれば、その失敗を返す
+/// Records the hostname to refresh. Returns the failure if `failure` is set
 #[derive(Default)]
 struct RecordingRefresher {
     hostnames: Mutex<Vec<String>>,
@@ -268,7 +268,7 @@ fn query_change_suppresses_events_for_one_tick() {
 fn failed_first_fetch_of_new_query_does_not_become_baseline() {
     let pr_x = td::pr_item("X");
     let client = MockClient::new();
-    // 新クエリの初回fetchが検索式不正で失敗 → 成功した取得をbaselineにする
+    // The first fetch of the new query fails with an invalid search expression, then the successful fetch becomes the baseline
     client.enqueue(Ok(vec![QueryFetchResult {
         items: None,
         error_message: Some("invalid query".to_owned()),
@@ -407,7 +407,7 @@ fn next_tick_delay_has_a_floor_when_overdue() {
     );
 }
 
-// MARK: - マルチホスト
+// MARK: - Multiple hosts
 
 fn ghes_host() -> GitHubHost {
     GitHubHost::new(
@@ -416,8 +416,8 @@ fn ghes_host() -> GitHubHost {
     )
 }
 
-/// pollInterval 300のGHESホスト。スキップされるべきホストが誤ってfetchされると
-/// MockClientの空キューでpanicするため、enqueue漏れがそのままガードになる
+/// A GHES host with pollInterval 300. If a host that should be skipped is fetched by mistake, it panics
+/// on MockClient's empty queue, so a missing enqueue acts as the guard
 fn slow_ghes() -> GitHubHost {
     GitHubHost {
         poll_interval: 300.0,
@@ -444,7 +444,7 @@ fn configs() -> Vec<QueryConfig> {
     vec![com_query(), ghes_query()]
 }
 
-/// github.com用とGHES用の2つのクライアントを使い分けるサービス
+/// A service that uses two clients, one for github.com and one for GHES
 struct MultiHost {
     dot_com: Arc<MockClient>,
     ghes: Arc<MockClient>,
@@ -554,7 +554,7 @@ fn host_failure_is_isolated_to_its_queries() {
 }
 
 fn moved_query() -> QueryConfig {
-    // 検索式はそのままdotCom → GHESへ付け替える
+    // Moves the query from dotCom to GHES with the same search expression
     QueryConfig {
         host_id: Some(ghes_host().id),
         ..com_query()
@@ -632,20 +632,20 @@ fn host_change_does_not_show_old_host_items_while_new_host_fails() {
 
 #[test]
 fn host_round_trip_through_failing_host_does_not_replay_events() {
-    // A(dotCom)→ B(失敗中)→ A と往復すると、B失敗中のtickで空になった
-    // スナップショットが差分の基準になり、Aの全アイテムが「新規マッチ」扱いになる退行の防止
+    // Prevents a regression: going A (dotCom), then B (failing), then back to A would make the snapshot emptied
+    // in the tick where B failed the diff base, and every item of A would count as a "new match"
     let pr_a = td::pr_item("A");
     let pr_b = td::pr_item("B");
     let moved = moved_query();
     let mock = MultiHost::new();
-    // tick1: dotComで[prA, prB]
+    // tick1: [prA, prB] from dotCom
     mock.dot_com
         .enqueue(Ok(fetched(vec![pr_a.clone(), pr_b.clone()])));
     mock.ghes.enqueue(Ok(vec![]));
-    // tick2: GHESへ切替、GHESは失敗(クエリは空表示になる)
+    // tick2: switch to GHES, and GHES fails (the query shows as empty)
     mock.dot_com.enqueue(Ok(vec![]));
     mock.ghes.enqueue(offline());
-    // tick3: dotComへ戻す。同じ[prA, prB]が返る
+    // tick3: switch back to dotCom. The same [prA, prB] is returned
     mock.dot_com
         .enqueue(Ok(fetched(vec![pr_a.clone(), pr_b.clone()])));
     mock.ghes.enqueue(Ok(vec![]));
@@ -705,7 +705,7 @@ fn token_error_is_treated_as_host_auth_error() {
     let pr_a = td::pr_item("A");
     let mock = MultiHost::new();
     mock.dot_com.enqueue(Ok(fetched(vec![pr_a.clone()])));
-    // GHES側は gh auth login --hostname 未実施 → トークン取得がTokenErrorで失敗する
+    // GHES has not run gh auth login --hostname, so the token fetch fails with TokenError
     mock.ghes
         .enqueue(Err(GitHubClientError::Token(TokenError::NotLoggedIn(
             "no token".to_owned(),
@@ -746,7 +746,7 @@ fn all_hosts_auth_failed_returns_auth() {
 #[test]
 fn mixed_auth_and_transient_failure_does_not_return_auth() {
     let mock = MultiHost::new();
-    // dotComは一時的なネットワーク断、GHESは未ログイン(恒常的なauth失敗)
+    // dotCom has a temporary network outage, and GHES is logged out (a permanent auth failure)
     mock.dot_com.enqueue(offline());
     mock.ghes.enqueue(unauthorized());
     mock.ghes.enqueue(unauthorized());
@@ -790,12 +790,12 @@ fn deferred_host_plus_fresh_failure_fails_tick_without_losing_baseline() {
     let pr_a = td::pr_item("A");
     let pr_b = td::pr_item("B");
     let mock = MultiHost::new();
-    // tick1: dotComは[prA]、GHESはレート制限
+    // tick1: dotCom returns [prA], and GHES is rate limited
     mock.dot_com.enqueue(Ok(fetched(vec![pr_a.clone()])));
     mock.ghes.enqueue(rate_limited(reset_at));
-    // tick2(GHESは猶予中でスキップ): dotComがネットワーク断 → tick全体の失敗
+    // tick2 (GHES is skipped during its grace period): dotCom has a network outage, so the whole tick fails
     mock.dot_com.enqueue(offline());
-    // tick3(reset後): 両ホスト回復。dotComは[prA, prB]
+    // tick3 (after the reset): both hosts recover. dotCom returns [prA, prB]
     mock.dot_com
         .enqueue(Ok(fetched(vec![pr_a.clone(), pr_b.clone()])));
     mock.ghes.enqueue(Ok(vec![]));
@@ -847,7 +847,7 @@ fn unauthorized_host_refreshes_token_with_its_hostname() {
     );
 }
 
-// MARK: - ホスト障害の可視化(Task 40)
+// MARK: - Showing host outages (Task 40)
 
 #[test]
 fn host_failure_is_reported_as_host_issue() {
@@ -908,7 +908,7 @@ fn host_issues_are_empty_when_all_hosts_succeed() {
     assert_eq!(snapshot.host_issues, vec![]);
 }
 
-// MARK: - 通知のマルチホスト統合(Task 36)
+// MARK: - Multi-host notification integration (Task 36)
 
 #[test]
 fn next_tick_delay_uses_earliest_due_across_hosts() {
@@ -926,7 +926,7 @@ fn next_tick_delay_uses_earliest_due_across_hosts() {
     );
 }
 
-// MARK: - ホスト別スケジューリング(Phase 12)
+// MARK: - Per-host scheduling (Phase 12)
 
 fn t0() -> DateTime<Utc> {
     at(1_800_000_000)
@@ -981,7 +981,7 @@ fn skipped_host_resumes_with_correct_diff() {
     clock.advance_to(t0() + Duration::seconds(60));
     tick_slow(&mut service, &configs());
     service.next_tick_delay();
-    // 計画(t0+120起床、dotComのみ)を追い越して期限まで進めても、期限到来ルールで取得される
+    // Even if time advances past the plan (wake at t0+120, dotCom only) to the deadline, the host is fetched by the deadline rule
     clock.advance_to(t0() + Duration::seconds(300));
     let resumed = tick_slow(&mut service, &configs());
 
@@ -1010,7 +1010,7 @@ fn due_host_failure_with_healthy_skipped_host_stays_updated() {
     clock.advance_to(t0() + Duration::seconds(60));
     let second = tick_slow(&mut service, &configs());
 
-    // 期限が来たホストの失敗だけでtick全体を失敗にしない
+    // A failure of only the hosts that are due does not fail the whole tick
     let (snapshot, events) = updated(second);
     assert_eq!(
         snapshot.queries[0].items,
@@ -1106,10 +1106,10 @@ fn all_hosts_skipped_tick_keeps_previous_data() {
     tick_slow(&mut service, &configs());
     service.next_tick_delay();
     clock.advance_to(t0() + Duration::seconds(60));
-    // 計画対象(dotCom)がホスト一覧から消え、残りは期限前 → 全ホストスキップ
+    // The planned host (dotCom) disappears from the host list and the rest are before their deadline, so every host is skipped
     let outcome = run(service.tick(&[ghes_query()], &[slow_ghes()]));
 
-    // 全ホストスキップは失敗ではない
+    // Skipping every host is not a failure
     let (snapshot, events) = updated(outcome);
     assert_eq!(
         snapshot.queries,
@@ -1140,7 +1140,7 @@ fn query_with_unknown_host_shows_error_without_breaking_others() {
     );
 }
 
-// MARK: - 状態管理の硬化
+// MARK: - Hardening state management
 
 #[test]
 fn removed_hosts_state_is_dropped() {
@@ -1179,7 +1179,7 @@ fn mismatched_query_result_count_falls_back_to_previous_items() {
         error_message: None,
     };
     mock.dot_com.enqueue(Ok(vec![result(&pr_a), result(&pr_b)]));
-    // 2tick目は契約違反(2クエリに対して結果1件)を返す
+    // The second tick returns a contract violation (1 result for 2 queries)
     mock.dot_com.enqueue(Ok(vec![result(&pr_c)]));
     let mut service = mock.service();
 
@@ -1353,11 +1353,11 @@ fn empty_host_list_shows_query_errors_without_crashing() {
     assert_eq!(events, vec![]);
 }
 
-// MARK: - Swift版の癖(移植で保った挙動)
+// MARK: - Quirks of the Swift app (behavior kept in the port)
 
 #[test]
 fn rate_limit_without_reset_time_does_not_defer_the_host() {
-    // resetAtがnilのレート制限は、延期の期限を持たないため次のtickで再取得する
+    // A rate limit with a nil resetAt has no postponement deadline, so the next tick fetches again
     let mock = MultiHost::new();
     mock.dot_com
         .enqueue(Err(GitHubClientError::RateLimited { reset_at: None }));
@@ -1418,7 +1418,7 @@ fn duplicate_host_ids_use_the_first_host() {
 
 #[test]
 fn deferred_host_is_not_fetched_again_before_its_reset() {
-    // 期限ちょうど(reset時刻)を過ぎるまでは取得しない。過ぎれば取得する
+    // Does not fetch until the deadline (the reset time) has passed. Fetches once it has passed
     let t0 = at(1_780_000_000);
     let reset_at = t0 + Duration::seconds(100);
     let clock = MutableClock::new(t0);
@@ -1456,7 +1456,7 @@ fn next_tick_delay_waits_for_the_later_of_due_and_reset() {
 }
 
 proptest! {
-    /// 待ち時間は「間隔の残り」で、下限は1秒
+    /// The wait is "the remaining interval", with a lower bound of 1 second
     #[test]
     fn next_tick_delay_is_the_remaining_interval_with_a_floor(
         interval in 1_u32..10_000,
@@ -1477,10 +1477,10 @@ proptest! {
         prop_assert!((delay - expected).abs() < 1e-6, "{delay} != {expected}");
     }
 
-    /// 失敗ホストの一覧は、どんなホスト名の組み合わせでもhostname順
+    /// The list of failed hosts is in hostname order for any combination of hostnames
     #[test]
     fn host_issues_are_always_sorted_by_hostname(names in proptest::collection::btree_set("[a-z]{1,6}\\.example\\.com", 1..5)) {
-        // github.comだけ成功させる(全ホストが失敗するとtick全体の失敗になるため)
+        // Only github.com succeeds (when every host fails, the whole tick fails)
         let mut host_list = vec![GitHubHost::dot_com()];
         host_list.extend(names.iter().enumerate().rev().map(|(index, name)| {
             GitHubHost::new(HostId::from_u128(0x1000 + index as u128), name.clone())
@@ -1524,7 +1524,7 @@ fn offset_adds_seconds_and_saturates_at_the_ends_of_time() {
         offset(DateTime::<Utc>::MIN_UTC, -1.0),
         DateTime::<Utc>::MIN_UTC
     );
-    // 極端な秒数は上限に丸めるため、桁あふれせず方向を保つ
+    // Extreme numbers of seconds are clamped to the limit, so they do not overflow and keep their direction
     assert!(offset(at(0), 1e300) > at(0));
     assert!(offset(at(0), -1e300) < at(0));
     assert_eq!(offset(at(0), f64::NAN), at(0));
@@ -1534,7 +1534,7 @@ fn offset_adds_seconds_and_saturates_at_the_ends_of_time() {
 fn seconds_between_handles_spans_beyond_nanosecond_range() {
     assert_eq!(seconds_between(at(160), at(100)), 60.0);
     assert_eq!(seconds_between(at(100), at(160)), -60.0);
-    // 292年を超えるとナノ秒に収まらないため、ミリ秒で計算する
+    // Beyond 292 years the value no longer fits in nanoseconds, so it is computed in milliseconds
     let thousand_years = 1_000.0 * 365.0 * 86_400.0;
     let later = at(thousand_years as i64);
     assert!((seconds_between(later, at(0)) - thousand_years).abs() < 1.0);

@@ -6,7 +6,7 @@ interface SymbolPaletteProps {
   onSelect: (symbol: string) => void;
 }
 
-/** チャンネルのアイコン選択。全幅8列のグリッドで、選択中はアクセント色の面と枠を付ける */
+/** Channel icon picker. A full-width eight-column grid; the selected one gets an accent-colored surface and border */
 export const SymbolPalette = ({
   symbols,
   selected,

@@ -1,4 +1,4 @@
-/** コアとの通信の公開API。@tauri-apps/api を import してよいのはこのディレクトリだけ */
+/** The public API for communication with the core. Only this directory may import @tauri-apps/api */
 export { dispatch, openUrl } from "./bridge";
 export type { Action } from "./generated/Action";
 export type { ActivityRow } from "./generated/ActivityRow";

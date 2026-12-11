@@ -1,11 +1,11 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-/** テスト用。要素をHTMLにして返す。`useLayoutEffect` などの副作用は走らない */
+/** For tests. Returns an element as HTML. Side effects such as `useLayoutEffect` do not run */
 export const renderHtml = (element: ReactElement): string =>
   renderToStaticMarkup(element);
 
-/** テスト用。HTMLのタグを除いた、表示される文字列。要素の境目は空白で区切る */
+/** For tests. The displayed string with the HTML tags removed. Element boundaries are separated by a space */
 export const textOf = (html: string): string =>
   html
     .replaceAll(/<[^>]*>/gu, " ")

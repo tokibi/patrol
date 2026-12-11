@@ -18,13 +18,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 見出しのボタン(24px)。ホバーで濃くなる */
+/** Header button (24px). Darkens on hover */
 export const Quiet: Story = {};
 
-/** 常に濃い(ink-secondary) */
+/** Always dark (ink-secondary) */
 export const Raised: Story = { args: { tone: "raised" } };
 
-/** 行内の小さな操作(22px)。ホバーの面は、行のホバーより半歩濃い */
+/** A small in-row action (22px). Its hover surface is half a step darker than the row hover */
 export const RowAction: Story = {
   args: { box: 22, hoverFill: "strong", symbol: "plus", title: "クエリを追加" },
 };

@@ -31,10 +31,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Issue。リンクと更新時刻だけ */
+/** An issue. Only the link and the update time */
 export const Issue: Story = {};
 
-/** PR。更新時刻の右にCIのセグメントバーが続く */
+/** A PR. The CI segment bar follows to the right of the update time */
 export const WithCheckSummary: Story = {
   args: {
     url: pr.url,

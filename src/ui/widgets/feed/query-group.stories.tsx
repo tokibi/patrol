@@ -34,12 +34,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** CIが失敗しているPRの数が、見出しに出る */
+/** The number of PRs with failing CI appears in the heading */
 export const WithFailures: Story = {};
 
 export const Collapsed: Story = { args: { group: mine } };
 
-/** 取得に失敗した。エラーの文言と、原因の種類 */
+/** The fetch failed. The error message and the kind of cause */
 export const QueryError: Story = { args: { group: errored } };
 
 export const Issues: Story = { args: { group: issues } };

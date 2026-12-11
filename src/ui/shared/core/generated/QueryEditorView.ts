@@ -5,10 +5,10 @@ import type { HostOption } from "./HostOption";
 
 export type QueryEditorView = { queryId: string, name: string, 
 /**
- * 取得元ホストの選択肢。ホストがgithub.comだけなら選ぶ余地がないためnull
+ * The choices for the host to fetch from. null when github.com is the only host, since there is nothing to choose
  */
 hosts: Array<HostOption> | null, 
 /**
- * 選択中のホスト(`HostOption::value`)。nullはgithub.com
+ * The selected host (`HostOption::value`). null is github.com
  */
 hostId: string | null, channels: Array<ChannelOption>, channelId: string, condition: ConditionView, };

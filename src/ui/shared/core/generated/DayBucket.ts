@@ -2,6 +2,6 @@
 import type { Weekday } from "./Weekday";
 
 /**
- * 発生日のバケット。ローカルのタイムゾーンの暦日で決める。見出しの文言はUIが整形する
+ * A bucket for the day of occurrence. Decided by the calendar day in the local time zone. The UI formats the heading text
  */
 export type DayBucket = { "type": "today" } | { "type": "yesterday" } | { "type": "weekday", weekday: Weekday, } | { "type": "date", year: number, month: number, day: number, showsYear: boolean, };

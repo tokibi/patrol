@@ -16,7 +16,7 @@ interface ChannelEditorProps {
   onAction: (action: Action) => void;
 }
 
-/** 通知のトグルの並び。文言はカタログの同名のキー */
+/** The list of notification toggles. The copy is the key of the same name in the catalog */
 const NOTIFY_KEYS = [
   "notifyOnNewMatch",
   "notifyOnCiChange",
@@ -25,8 +25,8 @@ const NOTIFY_KEYS = [
 ] as const;
 
 /**
- * チャンネル設定ダイアログの中身。名前＋メニューバー表示、全幅8列のアイコンパレット、
- * 補足付きの通知トグル群の3ブロックで構成する
+ * The content of the channel settings dialog. Made of three blocks: name + menu bar display, a full-width eight-column icon palette,
+ * and a group of notification toggles with supplements
  */
 export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
   const messages = useMessages();
@@ -38,7 +38,7 @@ export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
     <div className="flex min-h-0 flex-1 flex-col">
       <ScrollArea>
         <div className="space-y-3 px-4 py-3">
-          {/* 基本情報: チャンネル名 + メニューバー表示 */}
+          {/* Basic info: channel name + menu bar display */}
           <div className="grid grid-cols-[1fr_auto] items-end gap-3">
             <div className="space-y-1">
               <span className="text-micro text-ink-secondary block px-0.5 font-medium">
@@ -65,7 +65,7 @@ export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
             </div>
           </div>
 
-          {/* 全幅アイコンパレット */}
+          {/* Full-width icon palette */}
           <div className="space-y-1">
             <span className="text-micro text-ink-secondary block px-0.5 font-medium">
               {t.icon}
@@ -77,7 +77,7 @@ export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
             />
           </div>
 
-          {/* 通知設定 */}
+          {/* Notification settings */}
           <div className="space-y-1">
             <span className="text-micro text-ink-secondary block px-0.5 font-medium">
               {t.notifications}
@@ -108,7 +108,7 @@ export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
         </div>
       </ScrollArea>
 
-      {/* フッタ */}
+      {/* Footer */}
       <div className="bg-tint border-separator text-meta flex shrink-0 items-center gap-2 border-t px-4 py-2.5">
         <Footer onAction={onAction} view={view} />
       </div>
@@ -116,7 +116,7 @@ export const ChannelEditor = ({ view, onAction }: ChannelEditorProps) => {
   );
 };
 
-/** 削除の段階ごとのフッタ */
+/** Footer for each stage of deletion */
 const Footer = ({
   view,
   onAction,

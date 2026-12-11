@@ -12,7 +12,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 失敗、実行中、取り消し、成功、スキップが混ざる */
+/** A mix of failed, running, canceled, success and skipped */
 export const Mixed: Story = {};
 
 export const AllPassing: Story = {

@@ -6,7 +6,7 @@ import { onCard } from "../../shared/storybook/surfaces";
 import { ChannelHeader } from "./channel-header";
 
 const { feed } = mainScreen("panel");
-// アクティビティを閉じた状態。未読数は見出しがコアから受け取る
+// The state with the activity closed. The heading receives the unread count from the core
 const hidden = mainScreen("panel-activity-hidden");
 
 const meta = {

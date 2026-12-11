@@ -2,6 +2,6 @@
 import type { HostErrorKind } from "./HostErrorKind";
 
 /**
- * クエリの取得のエラー
+ * A query fetch error
  */
 export type QueryError = { "type": "search", message: string, } | { "type": "host", kind: HostErrorKind, hostname: string, } | { "type": "hostNotFound" };

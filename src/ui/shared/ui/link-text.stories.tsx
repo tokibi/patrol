@@ -14,5 +14,5 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** ホバーで下線が出る。クリックは、ページ遷移の代わりにブラウザで開く操作(Actionsパネルの openUrl)になる */
+/** An underline appears on hover. A click becomes the action to open in the browser (openUrl in the Actions panel) instead of page navigation */
 export const Repository: Story = {};

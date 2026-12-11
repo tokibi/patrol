@@ -1,5 +1,5 @@
-//! ダイアログの操作(Swift版 `PanelView` の `InlineQueryEditor` / `InlineChannelEditor`)。
-//! 編集は開いているダイアログの対象に対して行い、値は保存先へ即時反映する
+//! Dialog operations (`InlineQueryEditor` / `InlineChannelEditor` of the Swift `PanelView`).
+//! Edits apply to the target of the open dialog, and values are applied to the store at once
 
 use crate::action::ChannelEdit;
 use crate::channels::ChannelConfig;
@@ -13,8 +13,8 @@ use crate::Effect;
 use super::Core;
 
 impl Core {
-    /// クエリエディタを開く。存在しないクエリは開かない。
-    /// 開いた時点で検索式が正規形に書き換わる場合(`QueryEditorSession::open`)は、保存先にも反映する
+    /// Opens the query editor. Does not open for a query that does not exist.
+    /// If opening rewrites the search expression to its canonical form (`QueryEditorSession::open`), also applies that to the store
     pub(super) fn open_query_editor(&mut self, query_id: QueryId) {
         let Some(query) = self
             .query_store
@@ -31,7 +31,7 @@ impl Core {
         self.panel.dialog = Some(Dialog::QueryEditor(session));
     }
 
-    /// チャンネルエディタを開く。存在しないチャンネルは開かない
+    /// Opens the channel editor. Does not open for a channel that does not exist
     pub(super) fn open_channel_editor(&mut self, channel_id: ChannelId) {
         if !self
             .channel_store
@@ -47,9 +47,9 @@ impl Core {
         }));
     }
 
-    /// ダイアログを閉じる。クエリエディタは、検索式の変更や新規クエリのアイテムを
-    /// 次のtickを待たずに取得するため、取得をやり直させる。
-    /// チャンネルエディタは、削除で付け替わった所属クエリをサイドバーへ反映する
+    /// Closes the dialog. The query editor makes the app fetch again, so that changes to the search expression and the items of a new query
+    /// are fetched without waiting for the next tick.
+    /// The channel editor reflects in the sidebar the queries that were moved by a deletion
     pub(super) fn close_dialog(&mut self) -> Vec<Effect> {
         let Some(dialog) = self.panel.dialog.take() else {
             return Vec::new();
@@ -79,7 +79,7 @@ impl Core {
         }
     }
 
-    /// 編集中のクエリを、保存先の同じidのクエリへ書き込む
+    /// Writes the query being edited to the query with the same id in the store
     fn save_edited_query(&mut self, session: &QueryEditorSession) {
         let mut queries = self.query_store.load(&self.initial_names());
         let Some(slot) = queries
@@ -93,7 +93,7 @@ impl Core {
         self.state.configs = queries;
     }
 
-    /// 開いているクエリエディタのクエリを削除して閉じる
+    /// Deletes the query in the open query editor and closes it
     pub(super) fn delete_query(&mut self) -> Vec<Effect> {
         let Some(Dialog::QueryEditor(session)) = &self.panel.dialog else {
             return Vec::new();
@@ -122,7 +122,7 @@ impl Core {
         }
     }
 
-    /// 削除の1段階目。所属クエリがあり、移動先にできる他のチャンネルがあるときだけ進める
+    /// First step of deletion. Proceeds only when the channel has queries and there is another channel that can be the destination
     pub(super) fn begin_channel_delete(&mut self) {
         let Some(Dialog::ChannelEditor(session)) = &self.panel.dialog else {
             return;
@@ -145,7 +145,7 @@ impl Core {
         }
     }
 
-    /// 移動先を選ぶ。削除するチャンネル自身や存在しないチャンネルは選べない
+    /// Chooses the destination. The channel being deleted and channels that do not exist cannot be chosen
     pub(super) fn choose_delete_destination(&mut self, destination: Option<ChannelId>) {
         let Some(Dialog::ChannelEditor(session)) = &self.panel.dialog else {
             return;
@@ -170,8 +170,8 @@ impl Core {
         }
     }
 
-    /// 開いているチャンネルエディタのチャンネルを削除して閉じる。
-    /// 所属先のないクエリを作らないよう、所属クエリはチャンネルより先に移動先へ付け替える
+    /// Deletes the channel in the open channel editor and closes it.
+    /// To avoid queries with no channel, the queries are moved to the destination before the channel is deleted
     pub(super) fn delete_channel(&mut self) {
         let Some(Dialog::ChannelEditor(session)) = &self.panel.dialog else {
             return;

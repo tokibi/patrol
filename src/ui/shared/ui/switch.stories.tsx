@@ -31,7 +31,7 @@ const Toggling = (props: Parameters<typeof Switch>[0]) => {
   );
 };
 
-/** クリックで切り替わる。実際のアプリでは、値はコアが持ち、切り替えは操作として渡す */
+/** Toggles on click. In the real app the core owns the value, and the toggle is passed as an action */
 export const Interactive: Story = {
   render: (args) => <Toggling {...args} />,
 };

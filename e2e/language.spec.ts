@@ -4,7 +4,7 @@ import { coreViewState } from "./core-state.ts";
 import { DIALOG_STATES, FIXTURE, NOW_MS } from "./dialog-states.ts";
 import { dispatched, showPanel } from "./panel.ts";
 
-/** 取得に失敗したクエリを持つ、通知なしのチャンネル */
+/** A channel with no notifications that has a query that failed to fetch */
 const CHANNEL_MUTED = "00000000-0000-4000-8000-000000000103";
 const OPEN_SETTINGS = { type: "openSettings" } as const;
 const EN = { systemLocale: "en" };

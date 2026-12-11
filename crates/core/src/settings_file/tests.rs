@@ -1,4 +1,4 @@
-//! SettingsFileTests.swift の移植。
+//! A port of SettingsFileTests.swift.
 
 use proptest::prelude::*;
 
@@ -24,7 +24,7 @@ fn preset_queries() -> Vec<QueryConfig> {
     QueryConfigStore::presets(&crate::test_support::ja_names())
 }
 
-/// 別の型に読める、構文として紛らわしい、または特殊な文字を含む文字列
+/// Strings that can be read as another type, are confusing as syntax, or contain special characters
 const AWKWARD_STRINGS: [&str; 26] = [
     "true",
     "yes",
@@ -188,7 +188,7 @@ fn exports_queries_under_their_channel_in_stored_order() {
 
     let channel_names: Vec<&str> = imported.channels.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(channel_names, ["A", "B"]);
-    // チャンネル順に、チャンネル内は保存順
+    // In channel order, and within a channel in stored order
     let query_names: Vec<&str> = imported.queries.iter().map(|q| q.name.as_str()).collect();
     assert_eq!(query_names, ["a1", "b1", "b2"]);
 }
@@ -344,7 +344,7 @@ fn round_trip_keeps_ids_order_flags_hosts_and_awkward_strings() {
     let imported = decoded_with(&exported(&channels, &queries, &hosts), &hosts);
 
     assert_eq!(imported.channels, channels);
-    // チャンネル順に並ぶ。dotCom idを明示したクエリはhostID nilに正規化される
+    // Lined up in channel order. A query with an explicit dotCom id is normalized to hostID nil
     let mut expected = vec![
         queries[1].clone(),
         queries[0].clone(),
@@ -596,7 +596,7 @@ fn unknown_hostname_is_added_once_even_when_referenced_twice() {
         &hosts_with_ghes(),
     );
 
-    // 初出の順に1つずつ
+    // One at a time, in order of first appearance
     let added_names: Vec<&str> = imported
         .added_hosts
         .iter()
@@ -846,7 +846,7 @@ channels:
 "
     ));
 
-    // チャンネルとクエリのid空間は別
+    // Channels and queries have separate id spaces
     assert_eq!(
         imported
             .channels
@@ -916,7 +916,7 @@ fn the_developer_description_includes_the_line() {
 // MARK: - Properties
 
 fn arbitrary_text() -> impl Strategy<Value = String> {
-    // 読み込みは空文字・空白のみの文字列を拒否する。先頭のBOMはYamsの読み込みが落とすため、含めない
+    // Reading rejects an empty string and a whitespace-only string. A leading BOM is dropped by Yams's reader, so it is not included
     "[ -~\n\t\u{a0}\u{3000}éあ😀]{1,16}"
         .prop_filter("空白のみは読み込みで拒否される", |text| {
             !text.chars().all(is_whitespace_or_newline)
@@ -924,7 +924,7 @@ fn arbitrary_text() -> impl Strategy<Value = String> {
 }
 
 proptest! {
-    /// どんな文字列でも、書き出したYAMLを読み戻すと同じ値になる(別の型に読める文字列は引用符で守られる)
+    /// For any string, reading back the written YAML gives the same value (a string that can be read as another type is protected by quotes)
     #[test]
     fn exported_strings_survive_a_round_trip(
         channel_name in arbitrary_text(),
@@ -949,7 +949,7 @@ proptest! {
         let text = export(std::slice::from_ref(&channel), std::slice::from_ref(&query), &hosts).unwrap();
         let imported = decode(&text, &hosts, &mut SequentialIdGenerator::new()).unwrap();
 
-        // 読み込んだ結果を書き出し直しても、同じテキストになる
+        // Writing out again what was read gives the same text
         let rewritten = export(&imported.channels, &imported.queries, &hosts).unwrap();
         prop_assert_eq!(&rewritten, &text);
         prop_assert_eq!(imported.channels, vec![channel]);

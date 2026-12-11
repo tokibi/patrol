@@ -3,7 +3,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { openUrl } from "../core";
 import { cx } from "./cx";
 
-/** リンクのクリック。ページ遷移はさせず、ブラウザで開く */
+/** Click on the link. It does not navigate; it opens in the browser */
 export const openInBrowser = (event: MouseEvent, url: string) => {
   event.preventDefault();
   event.stopPropagation();
@@ -16,7 +16,7 @@ interface LinkTextProps {
   children: ReactNode;
 }
 
-/** ホバーで下線とポインタカーソルが出る、外部リンクのテキスト（Swift版の RepoLink） */
+/** External link text that shows an underline and a pointer cursor on hover (RepoLink in the Swift version) */
 export const LinkText = ({ url, className, children }: LinkTextProps) => (
   <a
     className={cx("cursor-pointer hover:underline", className)}

@@ -1,4 +1,4 @@
-//! 新旧スナップショットの差分からイベントを検出する(Swift版の `Polling/SnapshotDiff.swift`)。
+//! Detects events from the diff between the old and new snapshots (the Swift app's `Polling/SnapshotDiff.swift`).
 
 use std::collections::HashSet;
 
@@ -8,8 +8,8 @@ use crate::models::{
 };
 use crate::queries::QueryConfig;
 
-/// 通知対象になりうる差分イベント。クエリ定義を内包し、Notifierの選別を自明にする。
-/// PRは大きいため、`WorkItem` と同じく `Box` にして列挙体を小さく保つ
+/// A diff event that can be notified. It embeds the query definition, which makes the Notifier's filtering trivial.
+/// A PR is large, so it is boxed like `WorkItem` to keep the enum small
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
     NewMatch {
@@ -39,10 +39,10 @@ pub enum Event {
     },
 }
 
-/// 新旧スナップショットを比較してイベントを検出する。
-/// - クエリはidで対応付ける。oldに存在しないクエリ(新規/定義変更直後)はイベントを生成しない
-/// - 初回(old == None)は空
-/// - 発火順: クエリ順(newMatch → アイテムごとにCI → レビュー → コメントの順)
+/// Compares the old and new snapshots and detects events.
+/// - Queries are matched by id. A query missing from old (new or just redefined) produces no events
+/// - The first run (old == None) produces none
+/// - Firing order: query order (newMatch, then per item CI, review, then comment)
 pub fn events(old: Option<&Snapshot>, new: &Snapshot, configs: &[QueryConfig]) -> Vec<Event> {
     let Some(old) = old else {
         return Vec::new();
@@ -71,7 +71,7 @@ pub fn events(old: Option<&Snapshot>, new: &Snapshot, configs: &[QueryConfig]) -
 
         let previous_items = first_by_key(&previous.items, |item: &WorkItem| item.id().to_owned());
         for item in &query.items {
-            // 新規アイテムはnewMatchのみ(CI/レビュー/コメントイベントは既知アイテムの変化に限る)
+            // A new item produces only newMatch (CI, review and comment events are limited to changes of known items)
             let Some(previous_item) = previous_items.get(item.id()) else {
                 continue;
             };
@@ -93,7 +93,7 @@ pub fn events(old: Option<&Snapshot>, new: &Snapshot, configs: &[QueryConfig]) -
     events
 }
 
-/// 既知PRのCI・レビュー判定の変化
+/// A change in the CI or review decision of a known PR
 fn push_pull_request_events(
     events: &mut Vec<Event>,
     config: &QueryConfig,
@@ -158,7 +158,7 @@ fn new_comment(previous: &WorkItem, current: &WorkItem) -> Option<LatestComment>
         }
         _ => Vec::new(),
     };
-    // 同時刻なら先頭(会話コメント)を残す。Swiftの `max(by:)` が等しい要素で置き換えないのと同じ
+    // On equal times, keeps the first (the conversation comment). This matches Swift's `max(by:)`, which does not replace on equal elements
     candidates.into_iter().reduce(|best, candidate| {
         if best.created_at < candidate.created_at {
             candidate
@@ -451,7 +451,7 @@ mod tests {
         assert_eq!(produced, vec![], "configsに定義がないクエリは無視する");
     }
 
-    /// Swiftの `max(by:)` は等しい要素で置き換えない。同時刻なら会話コメントが残る
+    /// Swift's `max(by:)` does not replace on equal elements. On equal times the conversation comment stays
     #[test]
     fn simultaneous_streams_keep_the_conversation_comment() {
         let same = at(1_700_000_100);
@@ -472,7 +472,7 @@ mod tests {
         ));
     }
 
-    /// 同じidのアイテムが重複して返った場合、新規マッチはそのまま重複して発火する(Swift版のまま)
+    /// When items with the same id are returned twice, the new match fires twice as it is (same as the Swift app)
     #[test]
     fn duplicate_new_items_fire_twice() {
         let produced = events(
@@ -525,8 +525,8 @@ mod tests {
     }
 
     fn arb_snapshot() -> impl Strategy<Value = Snapshot> {
-        // 同じidのアイテムが重複すると、先頭を前回値として比較するためイベントが出うる。
-        // 実際のスナップショットではidが一意なので、重複は除く
+        // When items with the same id are duplicated, the first one is compared as the previous value, so events can appear.
+        // Ids are unique in a real snapshot, so duplicates are removed
         proptest::collection::vec(arb_item(), 0..6).prop_map(|items| {
             let mut seen = HashSet::new();
             snap(
@@ -539,25 +539,25 @@ mod tests {
     }
 
     proptest! {
-        /// 同じスナップショット同士の差分はイベントを生成しない(idが重複しても同じ)
+        /// A diff between identical snapshots produces no events (even with duplicate ids)
         #[test]
         fn diff_of_a_snapshot_with_itself_is_empty(snapshot in arb_snapshot()) {
             prop_assert_eq!(events(Some(&snapshot), &snapshot, &[sec()]), vec![]);
         }
 
-        /// 初回(old == None)は何があってもイベントなし
+        /// The first run (old == None) produces no events whatever the content
         #[test]
         fn first_snapshot_never_produces_events(snapshot in arb_snapshot()) {
             prop_assert_eq!(events(None, &snapshot, &[sec()]), vec![]);
         }
 
-        /// 定義のないクエリはイベントを出さない
+        /// A query with no definition produces no events
         #[test]
         fn queries_without_a_config_produce_no_events(old in arb_snapshot(), new in arb_snapshot()) {
             prop_assert_eq!(events(Some(&old), &new, &[]), vec![]);
         }
 
-        /// 新規マッチは、oldに無いidのアイテム数と一致する(重複は個別に数える)
+        /// The number of new matches equals the number of items whose id is not in old (duplicates are counted individually)
         #[test]
         fn new_match_count_equals_unknown_items(old in arb_snapshot(), new in arb_snapshot()) {
             let known: HashSet<&str> = old.queries[0].items.iter().map(WorkItem::id).collect();

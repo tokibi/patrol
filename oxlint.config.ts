@@ -47,7 +47,7 @@ export default defineConfig({
       },
     },
     {
-      // コアとの通信は src/ui/shared/core/ だけが担う。ほかの層は、そこの公開 API（useViewState と dispatch）を使う
+      // Only src/ui/shared/core/ handles communication with the core. Other layers use its public API (useViewState and dispatch)
       files: ["src/**/*.{ts,tsx}"],
       rules: restrictImports(TAURI_PATTERN),
     },

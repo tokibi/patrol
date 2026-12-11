@@ -16,7 +16,7 @@ interface BannerConfig {
   tone: "critical" | "caution" | "quiet";
 }
 
-/** 状況バナーの中身。ok と settingUp では何も出さない */
+/** The content of the status banner. Nothing is shown for ok and settingUp */
 const bannerFor = (
   status: StatusView,
   t: Messages,
@@ -87,8 +87,8 @@ interface StatusBannerProps {
 }
 
 /**
- * アプリ全体のステータスバナー。右側のチャンネル枠の外・最上部に独立したスリムバーとして表示する。
- * グレー背景が透けて濁らないよう不透明な面色を使い、認証切れ時はコピー可能なコマンドと再試行ボタンを添える
+ * The app-wide status banner. Shown at the very top, outside the right channel frame, as an independent slim bar.
+ * It uses an opaque surface color so the gray background does not show through and turn muddy, and when authentication expires it adds a copyable command and a retry button
  */
 export const StatusBanner = ({ status, onRefresh }: StatusBannerProps) => {
   const { copied, copy } = useCopyFeedback();

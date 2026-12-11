@@ -2,6 +2,6 @@
 import type { SettingsFileContext } from "./SettingsFileContext";
 
 /**
- * エラーのキーと値は、ファイルに書かれたもの(キー名はファイルのキー名のまま)
+ * The key and value in the error are as written in the file (the key name stays as the file's key name)
  */
 export type SettingsFileErrorKind = { "type": "writeFailed", detail: string, } | { "type": "notUtf8" } | { "type": "queryHostMissing", query: string, } | { "type": "empty" } | { "type": "syntax", problem: string, } | { "type": "duplicateKeys", keys: Array<string>, } | { "type": "notMapping", context: SettingsFileContext, } | { "type": "unknownKey", context: SettingsFileContext, key: string, allowed: Array<string>, } | { "type": "missingKey", context: SettingsFileContext, key: string, } | { "type": "notList", key: string, } | { "type": "notString", key: string, } | { "type": "emptyValue", key: string, } | { "type": "notBool", key: string, } | { "type": "notUuid", key: string, } | { "type": "duplicateId", key: string, id: string, } | { "type": "versionNotInteger" } | { "type": "unsupportedVersion", version: number, supported: number, } | { "type": "tooManyQueries", max: number, } | { "type": "invalidHostname", hostname: string, };

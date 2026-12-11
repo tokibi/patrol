@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 interface AlertLayoutProps {
   title: string;
   message: string;
-  /** ボタン。右から、既定のボタンを先頭にして並べる */
+  /** Buttons. Lined up from the right, with the default button first */
   children: ReactNode;
 }
 
-/** 確認と通知の中身(Swift版では `NSAlert`)。見出し、説明、ボタンの順 */
+/** The content of a confirmation and a notice (`NSAlert` in the Swift version). Heading, description, buttons, in that order */
 export const AlertLayout = ({ title, message, children }: AlertLayoutProps) => (
   <div className="flex flex-col gap-2 p-5">
     <div className="text-body text-ink font-semibold">{title}</div>

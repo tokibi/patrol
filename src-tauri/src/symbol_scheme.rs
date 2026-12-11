@@ -1,14 +1,14 @@
-//! WebView向けのSFシンボル。カスタムURIスキーム `patrol-symbol` で、システムのシンボルをPNGにして返す。
-//! 画像はアプリに同梱しない(SF Symbolsのライセンス)ため、UIのアイコンはすべてここから得る。
+//! SF Symbols for the WebView. The custom URI scheme `patrol-symbol` returns a system symbol as a PNG.
+//! The app does not bundle the images (SF Symbols license), so every UI icon comes from here.
 //!
 //! `patrol-symbol://localhost/<name>?size=13&weight=medium&scale=2`
-//! - `name`: SFシンボルの名前(`tray.full` など)。存在しない名前は404
-//! - `size`: フォントサイズ(pt)。既定13、1〜128
-//! - `weight`: `ultralight` `thin` `light` `regular` `medium` `semibold` `bold` `heavy` `black`。既定regular
-//! - `scale`: 画素密度(1〜3)。既定2。PNGの画素数はシンボルのサイズ(pt)に掛けた値
+//! - `name`: the name of the SF Symbol (`tray.full` and so on). A name that does not exist gives 404
+//! - `size`: the font size (pt). Default 13, 1 to 128
+//! - `weight`: `ultralight` `thin` `light` `regular` `medium` `semibold` `bold` `heavy` `black`. Default regular
+//! - `scale`: the pixel density (1 to 3). Default 2. The PNG's pixel count is the symbol size (pt) times this value
 //!
-//! 返すのは黒のアルファ付きPNGで、UIは `mask-image` でテキストの色(`currentColor`)に染めて使う。
-//! 描画結果は、同じ指定の再描画を避けるためメモリに保持する(シンボルは小さく、指定の組み合わせも少ない)。
+//! It returns a black PNG with alpha, and the UI uses `mask-image` to tint it with the text color (`currentColor`).
+//! The rendered result is kept in memory to avoid rendering the same request again (symbols are small, and few combinations are requested).
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -18,7 +18,7 @@ use tauri::http::{header, Request, Response, StatusCode};
 #[cfg(target_os = "macos")]
 use crate::appkit_symbol;
 
-/// URIスキーム名(`tauri.conf.json` のCSPを設定する場合はこのスキームを許可する)
+/// The URI scheme name (if you set the CSP in `tauri.conf.json`, allow this scheme)
 pub const SCHEME: &str = "patrol-symbol";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -51,18 +51,18 @@ impl SymbolWeight {
     }
 }
 
-/// リクエストが指すシンボル。キャッシュのキーでもある
+/// The symbol that a request points to. It is also the cache key
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct SymbolRequest {
     name: String,
-    /// ptの値。f64のまま比較できないため、ビット列で持つ
+    /// The pt value. It cannot be compared as an f64, so it is kept as a bit pattern
     size_bits: u64,
     weight: SymbolWeight,
     scale: u32,
 }
 
-// `size` を呼ぶのは、macOSの描画(`appkit_symbol`)とテストだけ。
-// macOS以外のテストを除くビルドでは未使用の警告になるので、その2つに限って有効にする
+// Only the macOS rendering (`appkit_symbol`) and the tests call `size`.
+// In builds other than macOS, excluding tests, it would warn about unused code, so the allowance is limited to those two
 #[cfg(any(target_os = "macos", test))]
 impl SymbolRequest {
     fn size(&self) -> f64 {
@@ -73,10 +73,10 @@ impl SymbolRequest {
 const DEFAULT_SIZE: f64 = 13.0;
 const DEFAULT_SCALE: u32 = 2;
 
-/// URIの解釈。不正な指定は理由を返す(400にする)。名前が存在するかどうかはここでは判定しない
+/// Parses the URI. An invalid request returns the reason (it becomes a 400). Whether the name exists is not decided here
 fn parse(path: &str, query: Option<&str>) -> Result<SymbolRequest, String> {
     let name = path.trim_start_matches('/');
-    // SFシンボルの名前は英小文字・数字・`.`・`_` だけ。それ以外はシステムへ渡さない
+    // An SF Symbol name has only lowercase letters, digits, `.` and `_`. Anything else is not passed to the system
     let valid_name = !name.is_empty()
         && name.len() <= 100
         && name.bytes().all(|byte| {
@@ -125,7 +125,7 @@ fn parse(path: &str, query: Option<&str>) -> Result<SymbolRequest, String> {
     })
 }
 
-/// 描画結果のキャッシュ。存在しない名前(`None`)も覚えて、同じ問い合わせでシステムを呼び直さない
+/// The cache of rendered results. It also remembers names that do not exist (`None`), so the same query does not call the system again
 #[derive(Default)]
 pub struct SymbolCache {
     entries: Mutex<HashMap<SymbolRequest, Option<Arc<Vec<u8>>>>>,
@@ -150,13 +150,13 @@ fn render(request: &SymbolRequest) -> Option<Vec<u8>> {
     appkit_symbol::render_png(&request.name, request.size(), request.weight, request.scale)
 }
 
-/// macOS以外にはSFシンボルがないため、常に存在しない扱いにする
+/// There are no SF Symbols outside macOS, so every name is treated as nonexistent
 #[cfg(not(target_os = "macos"))]
 fn render(_request: &SymbolRequest) -> Option<Vec<u8>> {
     None
 }
 
-/// スキームのハンドラ。`tauri::Builder::register_uri_scheme_protocol` に渡す
+/// The scheme handler. It is passed to `tauri::Builder::register_uri_scheme_protocol`
 pub fn respond(cache: &SymbolCache, request: &Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
     respond_with(cache, request, render)
 }
@@ -177,7 +177,7 @@ fn respond_with(
             .status(StatusCode::OK)
             .header(header::CONTENT_TYPE, "image/png")
             .header(header::CACHE_CONTROL, "max-age=31536000, immutable")
-            // `mask-image` はCORSモードで取得されるため、ページのオリジンからの読み込みを許可する
+            // `mask-image` is fetched in CORS mode, so loading from the page's origin is allowed
             .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
             .body(Cow::Owned(png.as_ref().clone()))
             .unwrap_or_else(|_| text(StatusCode::INTERNAL_SERVER_ERROR, "response")),
@@ -194,7 +194,7 @@ fn text(status: StatusCode, message: &str) -> Response<Cow<'static, [u8]>> {
         .expect("固定のヘッダーだけのレスポンス")
 }
 
-/// パスの `%XX` を戻す。シンボル名には使われない文字のため、不正な形はそのまま残して名前の検証で弾く
+/// Decodes `%XX` in the path. Symbol names do not use such characters, so a malformed sequence is left as it is and rejected by the name validation
 fn percent_decode(path: &str) -> String {
     let bytes = path.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
@@ -325,7 +325,7 @@ mod tests {
         }
         assert_eq!(renders.get(), 2);
 
-        // 指定が違えば別の描画
+        // A different request is a different rendering
         respond_with(
             &cache,
             &request("patrol-symbol://localhost/tray?weight=thin"),
@@ -353,7 +353,7 @@ mod tests {
     mod macos {
         use super::*;
 
-        /// PNGの幅と高さ(IHDR)
+        /// The width and height of the PNG (IHDR)
         fn dimensions(png: &[u8]) -> (u32, u32) {
             assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
             let read = |at: usize| u32::from_be_bytes(png[at..at + 4].try_into().unwrap());

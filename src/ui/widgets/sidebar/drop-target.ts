@@ -1,10 +1,10 @@
 /**
- * サイドバーの並び替えで、ドラッグ中のY座標からドロップ先を決める。
- * 行は上から下へ並ぶ帯として扱い、行間の余白や上下のはみ出しは最寄りの行に丸める（端までドラッグしても反応が途切れない）。
- * ドロップ先は意味（どの行の前後か）で表し、座標はコアに渡さない
+ * In sidebar reordering, decides the drop target from the Y coordinate during a drag.
+ * Rows are treated as bands lined up from top to bottom, and the gaps between rows and overshoot above or below are rounded to the nearest row (the response does not cut out even when dragged to the edge).
+ * The drop target is expressed by meaning (before or after which row), and coordinates are not passed to the core
  */
 
-/** 行（またはグループ）の帯。座標は同じ座標系で揃っていればよい */
+/** The band of a row (or group). The coordinates only need to be in the same coordinate system */
 export interface Band {
   key: string;
   top: number;
@@ -13,7 +13,7 @@ export interface Band {
 
 const middle = (band: Band) => (band.top + band.bottom) / 2;
 
-/** Y座標が入る帯、なければ最寄りの帯 */
+/** The band that contains the Y coordinate, or the nearest band if none does */
 export const bandAt = (bands: Band[], y: number): Band | null => {
   const ordered = bands.toSorted((a, b) => a.top - b.top);
   const first = ordered.at(0);
@@ -38,10 +38,10 @@ export const bandAt = (bands: Band[], y: number): Band | null => {
   );
 };
 
-/** 帯の上半分なら前、下半分なら後ろに挿入する */
+/** In the upper half of a band, inserts before it; in the lower half, after it */
 export const isAfter = (band: Band, y: number): boolean => y >= middle(band);
 
-/** チャンネルのグループの帯。見出しと、展開中の配下のクエリ行をまとめた範囲 */
+/** The band of a channel group. The range covering the heading and the expanded query rows under it */
 export const groupBands = (
   headers: Band[],
   queryRows: { groupKey: string; band: Band }[]

@@ -14,7 +14,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Two: Story = {};
 
-/** 入りきらない分は、件数で示す */
+/** What does not fit is shown as a count */
 export const WithOverflow: Story = {
   args: { labels: pullRequest("panel", "PR_demo_3").labels },
 };
@@ -23,7 +23,7 @@ export const FromIssue: Story = {
   args: { labels: issue("panel-maintenance", "I_demo_3").labels },
 };
 
-/** ラベルがないときは、何も出さない */
+/** When there are no labels, nothing is shown */
 export const None: Story = {
   args: { labels: pullRequest("panel", "PR_demo_2").labels },
 };

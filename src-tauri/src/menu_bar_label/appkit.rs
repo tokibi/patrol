@@ -1,6 +1,6 @@
-//! メニューバーのラベルのAppKit描画。SwiftUIの `ImageRenderer` で焼いていた画像を、
-//! `NSImage` のdrawing handler(SFシンボル+`NSAttributedString` の文字)で描く。
-//! handlerで描くため、ステータスバーの表示先の解像度(Retinaなど)に合わせて描き直される。
+//! The AppKit drawing of the menu bar label. It draws, with the `NSImage` drawing handler (SF Symbols + `NSAttributedString` text),
+//! the image that the Swift app baked with SwiftUI's `ImageRenderer`.
+//! Because the handler draws, the image is redrawn to match the resolution of the status bar's display (Retina and so on).
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool};
@@ -17,15 +17,15 @@ use super::{
 use crate::appkit_symbol::symbol_image;
 use crate::symbol_scheme::SymbolWeight;
 
-/// ステータスアイテムに設定する画像と、セグメントのクリック判定範囲
+/// The image to set on the status item, and the click hit ranges of the segments
 pub struct Rendered {
     pub image: Retained<NSImage>,
-    /// 画像の幅(pt)
+    /// The width of the image (pt)
     pub width: f64,
     pub hits: Vec<SegmentHit>,
 }
 
-/// 画像の中の描画物。座標は画像の左下が原点で、高さ方向は中央に寄せてある
+/// The drawn items inside the image. The origin of the coordinates is the lower left of the image, and the items are centered vertically
 enum Drawable {
     Symbol(Retained<NSImage>),
     Text(Retained<NSAttributedString>),
@@ -37,7 +37,7 @@ struct Placed {
     size: NSSize,
 }
 
-/// パート1つ分(チャンネルのアイコン+件数)。左端を0とした配置
+/// One part (the channel icon + count). The layout with the left edge as 0
 struct Part {
     channel_id: patrol_core::ids::ChannelId,
     width: f64,
@@ -46,8 +46,8 @@ struct Part {
 
 pub fn render(state: &MenuBarState) -> Rendered {
     if state.segments.is_empty() {
-        // 初回ポーリング前(snapshotなし)やバッジ対象チャンネルが無い場合は、
-        // 空画像だとステータスアイテムが見えなくなるため、既定アイコンを表示する
+        // Before the first polling (no snapshot) or when there is no badge channel,
+        // an empty image would make the status item invisible, so it shows the default icon
         let image = symbol_image(FALLBACK_SYMBOL, FONT_SIZE, SymbolWeight::Medium)
             .or_else(|| {
                 NSImage::imageWithSystemSymbolName_accessibilityDescription(
@@ -80,7 +80,7 @@ pub fn render(state: &MenuBarState) -> Rendered {
         .collect();
     let (width, hits) = layout(&widths);
 
-    // パートを左から並べ、画像全体の座標に置き直す
+    // Lines up the parts from the left and moves them into the coordinates of the whole image
     let mut cursor = 0.0;
     let mut placed = Vec::new();
     for part in parts {
@@ -103,13 +103,13 @@ pub fn render(state: &MenuBarState) -> Rendered {
     });
     let image =
         NSImage::imageWithSize_flipped_drawingHandler(NSSize::new(width, HEIGHT), false, &handler);
-    // テンプレート画像にすることで、ライト/ダーク・選択状態への追従をAppKitに任せる
+    // Making it a template image leaves following light/dark and the selected state to AppKit
     image.setTemplate(true);
     Rendered { image, width, hits }
 }
 
-/// アイコン、2pt、件数の順に並べたセグメント。件数は0でも表示する。
-/// 未知のシンボル名ならアイコンは幅を取らない
+/// A segment laid out as icon, 2 pt, then count. The count is shown even when it is 0.
+/// With an unknown symbol name, the icon takes no width
 fn segment_part(channel_id: patrol_core::ids::ChannelId, symbol: &str, count: usize) -> Part {
     let mut placed = Vec::new();
     let mut icon_width = 0.0;
@@ -120,7 +120,7 @@ fn segment_part(channel_id: patrol_core::ids::ChannelId, symbol: &str, count: us
     }
     let text = count_text(&count.to_string());
     let measured = text.size();
-    // SwiftUIのTextの幅は2x画素(0.5pt)単位に切り上げられるため、同じ幅にそろえる
+    // SwiftUI rounds the width of a Text up to units of 2x pixels (0.5 pt), so this rounds the same way
     let size = NSSize::new((measured.width * 2.0).ceil() / 2.0, measured.height);
     let x = icon_width + SYMBOL_COUNT_SPACING;
     placed.push(centered(Drawable::Text(text), x, size));
@@ -131,7 +131,7 @@ fn segment_part(channel_id: patrol_core::ids::ChannelId, symbol: &str, count: us
     }
 }
 
-/// 高さ方向を画像の中央に置く(SwiftUIのHStackは子を中央揃えにする)
+/// Centers vertically in the image (SwiftUI's HStack centers its children)
 fn centered(drawable: Drawable, x: f64, size: NSSize) -> Placed {
     Placed {
         drawable,
@@ -140,10 +140,10 @@ fn centered(drawable: Drawable, x: f64, size: NSSize) -> Placed {
     }
 }
 
-/// 13ptのmediumのシステムフォントの黒(テンプレート画像のため色はアルファの形だけが使われる)
+/// Black in the 13 pt medium system font (the image is a template image, so only the shape of the alpha is used, not the color)
 fn count_text(text: &str) -> Retained<NSAttributedString> {
     use objc2::AllocAnyThread;
-    // SAFETY: AppKitが定義するキーと定数の読み出し
+    // SAFETY: reads keys and constants that AppKit defines
     let (font_key, color_key, weight) = unsafe {
         (
             NSFontAttributeName,
@@ -156,7 +156,7 @@ fn count_text(text: &str) -> Retained<NSAttributedString> {
     let font: &AnyObject = &font;
     let color: &AnyObject = &color;
     let attributes = NSDictionary::from_slices(&[font_key, color_key], &[font, color]);
-    // SAFETY: キーはNSAttributedStringのキーで、値はそれぞれNSFontとNSColor
+    // SAFETY: the keys are NSAttributedString keys, and the values are an NSFont and an NSColor
     unsafe {
         NSAttributedString::initWithString_attributes(
             NSAttributedString::alloc(),
@@ -183,12 +183,12 @@ mod tests {
         }
     }
 
-    /// 画像を2xのビットマップに描き、(幅, 高さ, 不透明な画素の数, PNG)を返す
+    /// Draws the image into a 2x bitmap and returns (width, height, number of opaque pixels, PNG)
     fn rasterize(image: &NSImage) -> (usize, usize, usize, Vec<u8>) {
         use objc2::AllocAnyThread;
         let size = image.size();
         let (width, height) = ((size.width * 2.0) as isize, (size.height * 2.0) as isize);
-        // SAFETY: planesにnullを渡すとAppKitが領域を確保する
+        // SAFETY: when `planes` is null, AppKit allocates the buffer
         let representation = unsafe {
             NSBitmapImageRep::initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel(
                 NSBitmapImageRep::alloc(),
@@ -214,7 +214,7 @@ mod tests {
             NSSize::new(width as f64, height as f64),
         ));
         NSGraphicsContext::restoreGraphicsState_class();
-        // SAFETY: bitmapDataは画素の領域を指し、その大きさは bytesPerRow * height
+        // SAFETY: bitmapData points to the pixel buffer, and its size is bytesPerRow * height
         let opaque = unsafe {
             let data = std::slice::from_raw_parts(
                 representation.bitmapData(),
@@ -222,7 +222,7 @@ mod tests {
             );
             data.chunks(4).filter(|pixel| pixel[3] > 128).count()
         };
-        // SAFETY: プロパティは空の辞書
+        // SAFETY: the properties are an empty dictionary
         let png = unsafe {
             representation.representationUsingType_properties(
                 NSBitmapImageFileType::PNG,
@@ -245,7 +245,7 @@ mod tests {
         assert!(rendered.image.isTemplate());
         assert_eq!(rendered.image.size().height, 18.0);
         assert_eq!(rendered.image.size().width, rendered.width);
-        // セグメントは左端から並ぶ
+        // The segments line up from the left edge
         let [first, second] = rendered.hits.as_slice() else {
             panic!("セグメントの数だけ範囲がある: {:?}", rendered.hits);
         };

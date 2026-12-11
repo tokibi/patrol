@@ -1,5 +1,5 @@
-//! Patrol の Tauri シェル。OS との接続(トレイ、パネル、ショートカット)と、コアとUIの橋渡しだけを担う。
-//! 判断はすべて `patrol-core` にあり、ここでは `Action` を渡して `ViewState` を流す。
+//! The Tauri shell of Patrol. It only connects to the OS (tray, panel, shortcut) and bridges the core and the UI.
+//! All decisions live in `patrol-core`. This code passes `Action` in and emits `ViewState`.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(target_os = "macos")]
@@ -35,18 +35,18 @@ use patrol_core::{polling_service, Core};
 use tauri::{Manager, WindowEvent};
 use tauri_plugin_global_shortcut::ShortcutState;
 
-/// パネルのウィンドウのラベル(tauri.conf.json と対応する)
+/// The label of the panel window (it matches tauri.conf.json)
 pub const PANEL: &str = "panel";
 
-/// コアは Mutex の中に置き、IPC のコマンド、メニューバー、ポーリングのループから同じものを触る。
+/// The core sits inside a Mutex, and the IPC commands, the menu bar and the polling loop all touch the same one.
 pub struct CoreState(pub Mutex<Core>);
 
-/// 実行時の時計。コアとポーリングは現在時刻を直接取得せず、これを受け取る
+/// The runtime clock. The core and the polling do not read the current time directly, so they receive this
 fn system_clock() -> Clock {
     Box::new(chrono::Utc::now)
 }
 
-/// 端末のタイムゾーンでのUTCオフセット。アクティビティの「今日・昨日」の日付の境界に使う
+/// The UTC offset of the device's time zone. It decides the date boundary for "today" and "yesterday" in the activity
 fn local_offset() -> patrol_core::LocalOffset {
     use chrono::{Offset, TimeZone};
     Box::new(|at| {
@@ -58,7 +58,7 @@ fn local_offset() -> patrol_core::LocalOffset {
 
 fn main() {
     tooltip::shorten_initial_delay();
-    // WebViewのアイコンはSFシンボルを描いて返す(画像は同梱しない)
+    // The WebView icon is a rendered SF Symbol that the app returns (no image is bundled)
     let symbols = symbol_scheme::SymbolCache::default();
     let builder = tauri::Builder::default()
         .register_uri_scheme_protocol(symbol_scheme::SCHEME, move |_context, request| {
@@ -84,12 +84,12 @@ fn main() {
             ipc::open_url
         ])
         .setup(|app| {
-            // Dock にアイコンを出さない(メニューバー常駐)
+            // No Dock icon (the app lives in the menu bar)
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
             let store = Arc::new(file_store::FileStore::for_app(app.handle())?);
-            // Swift版のデータは、コアがストアを読む前の初回起動で一度だけ取り込む
+            // The Swift app's data is imported once, on the first launch, before the core reads the store
             #[cfg(target_os = "macos")]
             swift_preferences::import_swift_data(store.as_ref());
             let core = Core::new(
@@ -109,11 +109,11 @@ fn main() {
             let presenter = notification::NotificationPresenter::start();
             app.manage(presenter.clone());
 
-            // tray::build がコアの状態を読むため、CoreState を管理した後に呼ぶ
+            // `tray::build` reads the core's state, so this is called after `CoreState` is managed
             tray::build(app, tray::StatusItemCallbacks::for_core(app.handle()))?;
             #[cfg(target_os = "macos")]
             panel::convert_to_nspanel(app.handle())?;
-            // 最初の表示から保存済みのペイン幅で開くため、公開より前にウィンドウの幅を合わせる
+            // So that the first display opens with the saved pane width, the window width is set before it is shown
             let initial = app
                 .state::<revision::Revisions>()
                 .snapshot(&app.state::<CoreState>().0);
@@ -123,12 +123,12 @@ fn main() {
                 initial.view.layout.panel_width,
             );
 
-            // 保存済みの値ではなく、OSのログイン項目の実際の状態を設定に出す
+            // The settings show the actual state of the OS login item, not the saved value
             ipc::sync_launch_at_login(app.handle());
-            // 起動時の処理(保存済みショートカットの登録)。ショートカットはコアが値を持つときだけ登録する
+            // Startup work (registering the saved shortcut). The shortcut is registered only when the core holds a value
             ipc::run_effects(app.handle(), startup_effects);
 
-            // ログインシェルのPATHを裏で解決する。`gh` を起動するランナーが完了を待つので、最初のtickも正しいPATHで動く
+            // Resolves the login shell's PATH in the background. The runner that starts `gh` waits for it, so even the first tick runs with the right PATH
             let login_path = Arc::new(login_path::LoginPath::from_env());
             app.manage(login_path.clone());
             let resolving = login_path.clone();

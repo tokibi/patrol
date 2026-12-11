@@ -46,8 +46,8 @@ const FieldLabel = ({ children }: { children: string }) => (
 );
 
 /**
- * クエリ設定ダイアログの中身。上ラベル・左揃えのコンパクトな2カラム配置で、
- * 「フォームで編集」と「検索式を直接編集」をセグメントコントロールで切り替える
+ * The content of the query settings dialog. A compact two-column layout with labels above and left-aligned,
+ * switching between "フォームで編集" and "検索式を直接編集" with a segmented control
  */
 export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
   const { copied, copy } = useCopyFeedback();
@@ -69,7 +69,7 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
     <div className="flex min-h-0 flex-1 flex-col">
       <ScrollArea>
         <div className="space-y-4 p-4">
-          {/* 基本情報: 名前＋(ホスト・チャンネル) */}
+          {/* Basic info: name + (host, channel) */}
           <div className="space-y-3">
             <div className="space-y-1">
               <FieldLabel>{t.name}</FieldLabel>
@@ -119,7 +119,7 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
 
           <div className="bg-separator h-px" />
 
-          {/* 検索条件＋モード切替セグメント */}
+          {/* Search conditions + mode switch segment */}
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-meta text-ink font-semibold">
@@ -218,7 +218,7 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
                     />
                   </div>
                 </div>
-                {/* 組み上がった検索式プレビュー＋コピーボタン */}
+                {/* Assembled search query preview + copy button */}
                 <div
                   className="bg-tint border-separator rounded-button flex items-center gap-2 border px-2.5 py-2"
                   title={condition.searchQuery}
@@ -272,7 +272,7 @@ export const QueryEditor = ({ view, onAction }: QueryEditorProps) => {
         </div>
       </ScrollArea>
 
-      {/* フッタ */}
+      {/* Footer */}
       <div className="bg-tint border-separator flex shrink-0 items-center justify-between gap-2 border-t px-4 py-2.5">
         <DeleteConfirmButton
           help={t.deleteQuery}

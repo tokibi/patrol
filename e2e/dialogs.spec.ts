@@ -18,15 +18,15 @@ import { dispatched, setView, showPanel } from "./panel.ts";
 
 const open = async (page: Page, actions: Action[]) => {
   await showPanel(page, coreViewState(FIXTURE, actions), NOW_MS);
-  // 開く動き(150ms)を終えるまで待つ
+  // Wait until the open animation (150ms) finishes
   await page.waitForTimeout(250);
 };
 
 const dialog = (page: Page) => page.getByRole("dialog");
 
 /**
- * ダイアログが画面に収まる。枠が画面の外へはみ出さず、既定のボタン(完了、削除など)が枠の外へ出ない。
- * 内容が高いときは、本文がスクロールし、フッターは見えたままになる
+ * The dialog fits on screen. The frame does not overflow the screen, and the default button (Done, Delete and so on) stays inside the frame.
+ * When the content is tall, the body scrolls and the footer stays visible
  */
 const expectDialogFits = async (page: Page) => {
   const frame = dialog(page);
@@ -167,7 +167,7 @@ test.describe("the query editor", () => {
     if (!(buttonBox && itemBox)) {
       throw new Error("both are on the screen");
     }
-    // 選択中の項目が、ボタンの値の上に重なる
+    // The selected item overlaps the button's value
     expect(
       Math.abs(
         itemBox.y + itemBox.height / 2 - (buttonBox.y + buttonBox.height / 2)
@@ -208,7 +208,7 @@ test.describe("the query editor", () => {
 
     await expect(page.getByRole("menu")).toHaveCount(0);
     expect(await dispatched(page)).toEqual([]);
-    // 次のクリックは、ふつうに届く
+    // The next click goes through normally
     await page.getByRole("button", { name: "完了" }).click();
     expect(await dispatched(page)).toEqual([{ type: "closeDialog" }]);
   });

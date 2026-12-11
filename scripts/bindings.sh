@@ -1,6 +1,6 @@
 #!/bin/sh
-# コアの Rust の型から TS の型を生成する。出力先は第1引数(省略時は src/ui/shared/core/generated)。
-# 削除した型のファイルが残らないよう、出力先を空にしてから生成する。
+# Generates the TS types from the core's Rust types. The output location is the first argument (src/ui/shared/core/generated if omitted).
+# It empties the output location before generating, so that no file of a deleted type remains.
 set -eu
 cd "$(dirname "$0")/.."
 out="${1:-src/ui/shared/core/generated}"

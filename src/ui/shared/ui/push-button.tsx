@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
 interface PushButtonProps {
-  /** Returnで押されるボタン。ダイアログの `DialogFrame` が、これを探して押す */
+  /** A button that Return presses. `DialogFrame` of the dialog finds it and presses it */
   isDefault?: boolean;
-  /** 置き換えなど破壊的な操作のボタン */
+  /** A button for a destructive action such as replace */
   destructive?: boolean;
   disabled?: boolean;
   title?: string;
@@ -11,7 +11,7 @@ interface PushButtonProps {
   children: ReactNode;
 }
 
-/** ボーダー付きのボタン。既定のボタンはアクセントカラー、破壊的なボタンは赤で塗る */
+/** A bordered button. The default button is filled with the accent color, and a destructive button with red */
 export const PushButton = ({
   isDefault,
   destructive,

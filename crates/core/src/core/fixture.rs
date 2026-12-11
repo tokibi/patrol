@@ -1,4 +1,4 @@
-//! コアのテストで使い回す保存先・時計つきのフィクスチャ
+//! A fixture with a store and a clock, reused by the core tests
 
 use crate::locale::Locale;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -17,7 +17,7 @@ use chrono::{DateTime, Utc};
 
 pub(super) const START: i64 = 1_800_000_000;
 
-/// シードを済ませた保存先と、時刻を進められる時計を持つコア
+/// A core with a seeded store and a clock that can be advanced
 pub(super) struct Fixture {
     pub core: Core,
     pub store: Arc<MemoryStore>,
@@ -35,14 +35,14 @@ pub(super) fn fixed_clock(now: &Arc<AtomicI64>) -> Clock {
     Box::new(move || at(now.load(Ordering::SeqCst)))
 }
 
-/// 呼び出すたびに1秒進む時計。tickの中で時計を何回読んだかが時刻の差に出る
+/// A clock that advances 1 second on each call. How many times the clock is read in a tick shows up in the time difference
 pub(super) fn seed(
     store: &Arc<MemoryStore>,
     channels: &[ChannelConfig],
     queries: &[QueryConfig],
     hosts: &[GitHubHost],
 ) {
-    // 「通知なし」の補完済みフラグを立て、保存したチャンネルだけを読ませる
+    // Sets the seeded flag of "通知なし" and has only the stored channels loaded
     store.set("channels.v1.mutedSeeded", "true");
     ChannelConfigStore::new(store.clone()).save(channels);
     QueryConfigStore::new(store.clone()).save(queries);
@@ -69,7 +69,7 @@ pub(super) fn new_core_with_locale(store: &Arc<MemoryStore>, system_locale: Loca
     }
 }
 
-/// 通知もバッジも出すチャンネル(件数は先頭のクエリ名で見分ける)
+/// A channel that sends notifications and shows a badge (told apart by the name of the first query for the count)
 pub(super) fn work() -> ChannelConfig {
     ChannelConfig {
         name: "仕事".to_owned(),
@@ -83,7 +83,7 @@ pub(super) fn work() -> ChannelConfig {
     }
 }
 
-/// メニューバーに出さず、何も通知しないチャンネル
+/// A channel that is not shown in the menu bar and notifies nothing
 pub(super) fn quiet() -> ChannelConfig {
     ChannelConfig {
         name: "静か".to_owned(),
@@ -150,7 +150,7 @@ pub(super) fn timeline_event(
     }
 }
 
-/// サイドバーのチャンネル行(名前・ユニークな件数・選択中か)
+/// A channel row of the sidebar (name, unique count, whether selected)
 pub(super) const IMPORT_TEXT: &str = "version: 1
 channels:
   - name: 取り込み

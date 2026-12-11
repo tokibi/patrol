@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useMessages } from "../i18n";
 import { SymbolIcon } from "./symbol-icon";
 
-/** 確認の状態を、押されないまま保つ時間(ms) */
+/** How long (ms) the confirm state stays without a press */
 const CONFIRM_TIMEOUT = 4000;
 
 interface DestructiveButtonProps {
@@ -14,7 +14,7 @@ interface DestructiveButtonProps {
   onClick: () => void;
 }
 
-/** 削除系のボタン。通常は赤い枠線付きのボタン、確定の直前(emphasized)は赤ベタで示す */
+/** A delete-type button. Normally an outlined red button; right before confirming (emphasized) it is solid red */
 export const DestructiveButton = ({
   title,
   emphasized = false,
@@ -36,8 +36,8 @@ export const DestructiveButton = ({
 );
 
 /**
- * 2回押して確定する削除ボタン。1回目で「本当に削除する」に変わり、4秒押されなければ戻る。
- * この確認はUIの状態で、コアには、確定した削除の操作だけを渡す
+ * A delete button that needs two presses. The first press changes it to "本当に削除する", and it reverts if not pressed for 4 seconds.
+ * This confirmation is UI state; only the confirmed delete action goes to the core
  */
 export const DeleteConfirmButton = ({
   help,

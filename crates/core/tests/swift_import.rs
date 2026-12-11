@@ -1,6 +1,6 @@
-//! Swift版のUserDefaultsにある値(plistの型のまま)を取り込み、`Core::new` が読み戻せることを確かめる。
+//! Imports values in the Swift version's UserDefaults (in their plist types) and verifies that `Core::new` can read them back.
 //!
-//! 値は `swift_compat.rs` と同じく、Swift版の `JSONEncoder` の出力の形をした架空のもので、実データは含まない。
+//! As with `swift_compat.rs`, the values are made up in the shape of the Swift version's `JSONEncoder` output, and contain no real data.
 
 use patrol_core::locale::{InitialNames, Locale};
 use std::collections::BTreeMap;
@@ -25,7 +25,7 @@ const SNAPSHOT: &str = r#"{"hostIssues":[{"hostID":"9DA9DE28-0001-4000-8000-0000
 
 const TIMELINE_V1: &str = r#"[{"id":"EEEEEEEE-0000-4000-8000-000000000002","occurredAt":721692900.5,"repository":"octocat\/hello","title":"Fix the bug","kind":"ciFailed","failedCheckCount":1,"url":"https:\/\/github.com\/octocat\/hello\/pull\/12","number":12,"queryID":"9DA9DE28-0000-4000-8000-000000000001"},{"id":"EEEEEEEE-0000-4000-8000-000000000001","occurredAt":721692800.5,"repository":"octocat\/hello","title":"Broken","kind":"newMatch","url":"https:\/\/github.com\/octocat\/hello\/issues\/34","number":34,"queryID":"9DA9DE28-0000-4000-8000-000000000001"}]"#;
 
-/// UserDefaultsにあるのと同じ型(JSONは `Data`、IDは文字列、幅は実数、フラグは真偽値)で値を持つ
+/// Holds values in the same types as in UserDefaults (JSON is `Data`, IDs are strings, widths are real numbers, flags are booleans)
 struct SwiftDefaults(BTreeMap<&'static str, PlistValue>);
 
 impl PreferencesSource for SwiftDefaults {
@@ -62,7 +62,7 @@ fn swift_defaults() -> SwiftDefaults {
         ),
         ("sidebarWidth", PlistValue::Number(PlistNumber::Real(200.0))),
         ("rightPaneVisible", PlistValue::Bool(true)),
-        // OSのキーは取り込まない
+        // Keys of the OS are not imported
         (
             "AppleShowScrollBars",
             PlistValue::String("WhenScrolling".to_owned()),
@@ -94,7 +94,7 @@ fn the_core_reads_back_what_was_imported() {
     assert!(matches!(outcome, ImportOutcome::Imported(report) if report.imported == 10));
     let mut core = core_on(&store);
 
-    // チャンネル(3つ。補完で増えない)と選択
+    // Channels (3. They do not increase by filling in) and the selection
     let view = core.view();
     let channels: Vec<_> = view
         .sidebar
@@ -110,14 +110,14 @@ fn the_core_reads_back_what_was_imported() {
         .map(|(_, channel)| channel.name.as_str())
         .collect();
     assert_eq!(selected, ["仕事"]);
-    // 前回のスナップショット(デフォルトチャンネルのクエリに2件)
+    // The previous snapshot (2 items in the query of the default channel)
     let default_count: usize = channels[0].0.queries.iter().map(|q| q.count).sum();
     assert_eq!(default_count, 2);
-    // クエリ(4つ)とホスト(3つ)
+    // Queries (4) and hosts (3)
     let input = core.begin_tick();
     assert_eq!(input.configs.len(), 4);
     assert_eq!(input.hosts.len(), 3);
-    // タイムライン(2件、新しい順)
+    // The timeline (2 events, newest first)
     let events = TimelineStore::new(store.clone()).load();
     assert_eq!(events.len(), 2);
     assert!(events[0].occurred_at > events[1].occurred_at);
@@ -141,7 +141,7 @@ fn the_selected_channel_and_collapsed_sections_survive_the_import() {
         core.view().sidebar.groups.iter().position(|g| g.selected),
         Some(2)
     );
-    // 起動してもう一度取り込んでも、何も変わらない
+    // Even if it starts and imports again, nothing changes
     let before = store.get("channels.v1");
     assert_eq!(
         import_on_first_launch(&swift_defaults(), store.as_ref()),

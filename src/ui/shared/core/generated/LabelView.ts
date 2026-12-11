@@ -2,6 +2,6 @@
 
 export type LabelView = { name: string, 
 /**
- * GitHubのラベル色("d73a4a" 形式の6桁hex)
+ * The GitHub label color (a 6-digit hex in the form "d73a4a")
  */
 colorHex: string, };

@@ -1,15 +1,15 @@
-//! UUIDで識別するモデルのIDと、ID生成の抽象。
+//! Model IDs identified by UUID, and an abstraction for generating IDs.
 //!
-//! SwiftのUUIDと同じく、保存形式は大文字のハイフン区切り(`uuidString`)。
-//! 読み込みは大文字小文字を問わないが、`UUID(uuidString:)` と同じくハイフン区切り以外は受け付けない。
+//! As with Swift's UUID, the stored form is uppercase and hyphenated (`uuidString`).
+//! Reading ignores case, but as with `UUID(uuidString:)`, anything other than the hyphenated form is not accepted.
 
 use std::fmt;
 
 use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
 use uuid::Uuid;
 
-/// `UUID(uuidString:)` と同じ文字列(8-4-4-4-12のハイフン区切りの16進数、大文字小文字は問わない)だけを受け付ける。
-/// `Uuid::parse_str` はハイフンなしや波括弧付きも受け付けるため、そのまま使わない
+/// Accepts only the same strings as `UUID(uuidString:)` (hexadecimal in the 8-4-4-4-12 hyphenated form, case-insensitive).
+/// `Uuid::parse_str` also accepts no hyphens and braces, so it is not used as it is
 pub fn parse_uuid_string(text: &str) -> Option<Uuid> {
     let bytes = text.as_bytes();
     if bytes.len() != 36 {
@@ -25,20 +25,20 @@ pub fn parse_uuid_string(text: &str) -> Option<Uuid> {
     Uuid::parse_str(text).ok()
 }
 
-/// 大文字のハイフン区切り(Swiftの `UUID.uuidString`)
+/// Uppercase and hyphenated (Swift's `UUID.uuidString`)
 pub fn uuid_string(uuid: Uuid) -> String {
     uuid.hyphenated()
         .encode_upper(&mut Uuid::encode_buffer())
         .to_owned()
 }
 
-/// 新しいIDの生成元。コアは乱数を直接使わず、これを引数で受け取る。
-/// 実行時は乱数のUUIDを返す実装を、テストでは [`SequentialIdGenerator`] などを渡す
+/// The source of new IDs. The core does not use random numbers directly, and receives this as an argument.
+/// At runtime, pass an implementation that returns random UUIDs. In tests, pass [`SequentialIdGenerator`] or the like
 pub trait IdGenerator {
     fn new_uuid(&mut self) -> Uuid;
 }
 
-/// 1, 2, 3, ... の順にUUIDを返す。テストなど、決定的なIDが欲しい場面向け
+/// Returns UUIDs in the order 1, 2, 3, ... For cases that want deterministic IDs, such as tests
 #[derive(Debug, Default)]
 pub struct SequentialIdGenerator {
     next: u128,
@@ -53,12 +53,12 @@ impl SequentialIdGenerator {
 impl IdGenerator for SequentialIdGenerator {
     fn new_uuid(&mut self) -> Uuid {
         self.next += 1;
-        // 固定のプレフィックスで、固定IDやテストの手書きIDと衝突しないようにする
+        // A fixed prefix keeps them from colliding with fixed IDs and IDs written by hand in tests
         Uuid::from_u128(0x1D1D_1D1D_0000_4000_8000_0000_0000_0000 + self.next)
     }
 }
 
-/// UUIDのnewtypeを定義する。IDの種類を取り違えないよう、種類ごとに別の型にする
+/// Defines a newtype of UUID. Each kind gets its own type so that kinds of IDs are not mixed up
 macro_rules! uuid_id {
     ($(#[$meta:meta])* $name:ident) => {
         $(#[$meta])*
@@ -70,7 +70,7 @@ macro_rules! uuid_id {
                 Self(uuid)
             }
 
-            /// 固定IDの定義用
+            /// For defining fixed IDs
             pub const fn from_u128(value: u128) -> Self {
                 Self(Uuid::from_u128(value))
             }
@@ -79,7 +79,7 @@ macro_rules! uuid_id {
                 self.0
             }
 
-            /// `UUID(uuidString:)` と同じ受け付け方(大文字小文字は問わない)
+            /// Accepts the same as `UUID(uuidString:)` (case-insensitive)
             pub fn parse(text: &str) -> Option<Self> {
                 parse_uuid_string(text).map(Self)
             }
@@ -119,19 +119,19 @@ macro_rules! uuid_id {
 }
 
 uuid_id!(
-    /// `QueryConfig` のID。`QuerySnapshot` のIDも同じ値になる(差分検出がid対応のため)
+    /// The ID of `QueryConfig`. The ID of `QuerySnapshot` has the same value (diff detection matches by id)
     QueryId
 );
 uuid_id!(
-    /// `ChannelConfig` のID
+    /// The ID of `ChannelConfig`
     ChannelId
 );
 uuid_id!(
-    /// `GitHubHost` のID
+    /// The ID of `GitHubHost`
     HostId
 );
 uuid_id!(
-    /// `TimelineEvent` のID
+    /// The ID of `TimelineEvent`
     TimelineEventId
 );
 
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn rejects_everything_but_the_hyphenated_form() {
-        // Swiftの UUID(uuidString:) と同じく、ハイフンなし・波括弧・URN・前後の空白は受け付けない
+        // As with Swift's UUID(uuidString:), no hyphens, braces, URN, or surrounding whitespace are accepted
         for text in [
             "",
             "5C7A11E100004000800000000000ABCD",

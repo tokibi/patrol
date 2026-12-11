@@ -1,22 +1,22 @@
-//! グローバルショートカットのキーの表。Carbonの仮想キーコード(`kVK_*`、KeyboardShortcutsの保存形式)と、
-//! ブラウザの `KeyboardEvent.code` の対応を、ここ1か所に置く。
+//! The key table for the global shortcut. Puts the mapping between Carbon virtual key codes (`kVK_*`, the KeyboardShortcuts stored format) and
+//! the browser's `KeyboardEvent.code` in this one place.
 //!
-//! - 設定画面のレコーダーは、押されたキーを `KeyboardEvent.code` と修飾キーで渡す。コアがCarbonの `Shortcut` にする
-//! - シェルは、保存済みの `Shortcut` を、プラグインの `Code` / `Modifiers` にだけ変換する(`code` を `Code` として解釈できる)
-//! - 画面に出す表記(⌥⌘P など)もここで決める
+//! - The settings screen's recorder passes the pressed key as a `KeyboardEvent.code` and modifier keys. The core turns it into a Carbon `Shortcut`
+//! - The shell converts a stored `Shortcut` only to the plugin's `Code` / `Modifiers` (`code` can be parsed as a `Code`)
+//! - The notation shown on screen (such as ⌥⌘P) is also decided here
 
 use serde::Deserialize;
 use ts_rs::TS;
 
 use crate::shell_settings::Shortcut;
 
-/// Carbonの修飾キーのビット(`cmdKey` など)
+/// The Carbon modifier key bits (`cmdKey` and so on)
 pub const CARBON_COMMAND: u32 = 1 << 8;
 pub const CARBON_SHIFT: u32 = 1 << 9;
 pub const CARBON_OPTION: u32 = 1 << 11;
 pub const CARBON_CONTROL: u32 = 1 << 12;
 
-/// 表示に使う順(⌃⌥⇧⌘。KeyboardShortcutsと同じ)
+/// The order used for display (⌃⌥⇧⌘, the same as KeyboardShortcuts)
 const MODIFIER_GLYPHS: [(u32, &str); 4] = [
     (CARBON_CONTROL, "⌃"),
     (CARBON_OPTION, "⌥"),
@@ -24,9 +24,9 @@ const MODIFIER_GLYPHS: [(u32, &str); 4] = [
     (CARBON_COMMAND, "⌘"),
 ];
 
-/// Carbonの仮想キーコードと `KeyboardEvent.code` の対応。
-/// プラグイン(global-hotkey)がmacOSで登録できるキーのうち、修飾キーとロック系を除いた全部。
-/// 表にないキーは、記録も登録もしない
+/// The mapping between Carbon virtual key codes and `KeyboardEvent.code`.
+/// All the keys the plugin (global-hotkey) can register on macOS, except modifier keys and lock keys.
+/// A key not in the table is neither recorded nor registered
 const KEYS: [(u32, &str); 102] = [
     (0, "KeyA"),
     (1, "KeyS"),
@@ -132,7 +132,7 @@ const KEYS: [(u32, &str); 102] = [
     (126, "ArrowUp"),
 ];
 
-/// レコーダーが渡す、押された時点の修飾キー
+/// The modifier keys at the moment of the press, passed by the recorder
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
@@ -161,30 +161,30 @@ impl ModifierKeys {
         self.carbon() == 0
     }
 
-    /// shiftだけでは、通常の入力と区別できないため、ショートカットの修飾キーにならない
+    /// Shift alone cannot be told apart from normal typing, so it is not a shortcut modifier
     fn has_command_option_or_control(self) -> bool {
         self.meta || self.alt || self.ctrl
     }
 }
 
-/// キーの記録の結果
+/// The result of recording a key
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Recorded {
-    /// 登録するショートカット
+    /// The shortcut to register
     Shortcut(Shortcut),
-    /// 修飾キーなしのEsc。記録をやめる(いまの設定は変えない)
+    /// Esc with no modifier keys. Stops recording (the current setting does not change)
     Cancel,
-    /// 修飾キーなしのDeleteキー。ショートカットを解除する(記録は続く)
+    /// Delete with no modifier keys. Clears the shortcut (recording continues)
     Clear,
-    /// 登録できない(修飾キーがない、表にないキー)。記録を続ける
+    /// Cannot be registered (no modifier key, or a key not in the table). Recording continues
     Rejected,
 }
 
-/// 押されたキーを、記録の結果にする(KeyboardShortcutsのレコーダーと同じ規則)。
-/// 修飾キーなしのEscで取り消し、Delete・Backspaceで解除し、そのほかはcommand・option・controlのどれかが必要。
-/// ファンクションキーだけは、修飾キーなしで登録できる。shiftだけの組み合わせは、Esc・Delete・Tabも含めて登録できない
-/// (KeyboardShortcutsの `RecorderCocoa.swift` の `keyDown` の判定と同じ。
-/// システムやアプリのメニューとの衝突の確認、macOS 15.0/15.1のサンドボックスの制限は、AppKit固有のため対象外)
+/// Turns a pressed key into a recording result (the same rules as the KeyboardShortcuts recorder).
+/// Esc with no modifier keys cancels, and Delete or Backspace clears. Any other key needs one of command, option or control.
+/// Only function keys can be registered with no modifier keys. A shift-only combination cannot be registered, including Esc, Delete and Tab
+/// (the same as the check in `keyDown` of KeyboardShortcuts' `RecorderCocoa.swift`.
+/// The check for conflicts with system and app menus and the macOS 15.0/15.1 sandbox restriction are AppKit-specific, so they are out of scope)
 pub fn record(code: &str, modifiers: ModifierKeys) -> Recorded {
     if modifiers.is_empty() {
         match code {
@@ -217,14 +217,14 @@ fn carbon_key_code(code: &str) -> Option<u32> {
         .map(|(carbon, _)| *carbon)
 }
 
-/// Carbonのキーコードに当たる `KeyboardEvent.code`。表にないキーコードは `None`(登録できない)
+/// The `KeyboardEvent.code` for a Carbon key code. A key code not in the table gives `None` (it cannot be registered)
 pub fn code_for_carbon(carbon_key_code: u32) -> Option<&'static str> {
     KEYS.iter()
         .find(|(carbon, _)| *carbon == carbon_key_code)
         .map(|(_, code)| *code)
 }
 
-/// 画面に出すキートップの並び。修飾キーの記号(⌃⌥⇧⌘の順)を1つずつ、最後にキーの表記。例: `["⌥", "⌘", "P"]`
+/// The key caps shown on screen. One modifier symbol at a time (in the order ⌃⌥⇧⌘), then the key's notation last. Example: `["⌥", "⌘", "P"]`
 pub fn keys(shortcut: Shortcut) -> Vec<String> {
     let mut keys: Vec<String> = MODIFIER_GLYPHS
         .iter()
@@ -233,7 +233,7 @@ pub fn keys(shortcut: Shortcut) -> Vec<String> {
         .collect();
     keys.push(match code_for_carbon(shortcut.carbon_key_code) {
         Some(code) => key_label(code),
-        // 取り込んだ値などで表にないキーのときも、設定されていることは示す
+        // Even for a key not in the table, such as an imported value, it still shows that a shortcut is set
         None => format!("Key {}", shortcut.carbon_key_code),
     });
     keys
@@ -289,7 +289,7 @@ fn key_label(code: &str) -> String {
     if let Some(digit) = code.strip_prefix("Numpad") {
         return format!("Numpad {digit}");
     }
-    // F1〜F20とSpace(コードがそのまま表記になる)
+    // F1 to F20 and Space (the code is the notation as it is)
     code.to_owned()
 }
 
@@ -370,7 +370,7 @@ mod tests {
             alt: true,
             ..COMMAND
         };
-        // 取り込んだSwift版の例(2304 = cmd + option)
+        // An imported Swift app example (2304 = cmd + option)
         assert_eq!(
             record("KeyP", option_command),
             Recorded::Shortcut(shortcut(35, 2304))
@@ -410,7 +410,7 @@ mod tests {
         assert_eq!(record("ArrowUp", NONE), Recorded::Rejected);
         assert_eq!(record("F5", NONE), Recorded::Shortcut(shortcut(96, 0)));
         assert_eq!(record("F20", NONE), Recorded::Shortcut(shortcut(90, 0)));
-        // 「F」で始まるだけのコードはファンクションキーではない
+        // A code that merely starts with "F" is not a function key
         assert!(!is_function_key("F21"));
         assert!(!is_function_key("F0"));
         assert!(!is_function_key("Fn"));
@@ -421,7 +421,7 @@ mod tests {
         assert_eq!(record("Escape", NONE), Recorded::Cancel);
         assert_eq!(record("Backspace", NONE), Recorded::Clear);
         assert_eq!(record("Delete", NONE), Recorded::Clear);
-        // 修飾キーつきなら、ふつうのキーとして登録できる
+        // With a modifier key, it can be registered as an ordinary key
         assert_eq!(
             record("Escape", COMMAND),
             Recorded::Shortcut(shortcut(53, 256))
@@ -442,7 +442,7 @@ mod tests {
         assert_eq!(record("Backspace", shift), Recorded::Rejected);
         assert_eq!(record("Delete", shift), Recorded::Rejected);
         assert_eq!(record("Tab", shift), Recorded::Rejected);
-        // ファンクションキーはshiftだけでも登録できる
+        // A function key can be registered with shift alone
         assert_eq!(record("F5", shift), Recorded::Shortcut(shortcut(96, 512)));
     }
 

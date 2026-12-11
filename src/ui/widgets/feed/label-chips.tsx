@@ -3,9 +3,9 @@ import type { CSSProperties } from "react";
 import type { LabelsView } from "../../shared/core";
 
 /**
- * GitHubと同じ見た目のラベル。背景はラベル色で塗り、文字は白か黒にする。
- * 文字色の式もGitHubと同じで、ラベル色の知覚上の明るさ(sRGBの値をそのまま重み付けした和)が
- * 0.453を超えれば黒、以下なら白。読めない色("d73a4a" 形式の6桁hexでないもの)はチップの灰色で描く
+ * A label that looks the same as on GitHub. The background is filled with the label color, and the text is white or black.
+ * The text color formula is also the same as GitHub's. If the perceived lightness of the label color (the sum of sRGB values weighted as they are)
+ * is above 0.453, the text is black; otherwise white. A color that cannot be read (not a 6-digit hex such as "d73a4a") is drawn in the chip's gray
  */
 const labelStyle = (hex: string): CSSProperties | undefined => {
   if (!/^[0-9a-f]{6}$/iu.test(hex)) {

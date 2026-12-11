@@ -12,20 +12,20 @@ interface PopupOption<V> {
 interface PopupButtonProps<V> {
   options: PopupOption<V>[];
   value: V;
-  /** `value` が選択肢にないときに、ボタンに出す文字 */
+  /** The text the button shows when `value` is not among the options */
   fallbackLabel?: string;
-  /** 影付きのコンパクトなポップアップ(設定画面のホスト行・削除フッタなど) */
+  /** A compact popup with a shadow (such as the host row and the delete footer on the settings screen) */
   bordered?: boolean;
-  /** 親のグリッド列いっぱいへ広げる(クエリ設定の2カラムフォーム用) */
+  /** Stretches to fill the parent's grid column (for the two-column form of the query settings) */
   fullWidth?: boolean;
   label: string;
   onChange: (value: V) => void;
 }
 
-/** メニューの1項目の高さと、上下の余白。ポップアップが開く位置の計算に使う */
+/** The height of one menu item and the vertical padding. Used to compute where the popup opens */
 const ITEM_HEIGHT = 26;
 const MENU_PADDING = 4;
-/** 画面の端から空ける距離 */
+/** The distance kept from the screen edge */
 const EDGE = 8;
 
 const CHEVRONS = (
@@ -42,8 +42,8 @@ const CHEVRONS = (
 );
 
 /**
- * ポップアップボタン。開いた状態はこの部品が持ち、選ぶとその値を `onChange` で渡す。
- * メニューは選択中の項目がボタンの値の上に重なるように開く
+ * A popup button. This component owns the open state, and when one is chosen it passes the value through `onChange`.
+ * The menu opens so that the selected item overlaps the button's value
  */
 export const PopupButton = <V,>({
   options,
@@ -111,7 +111,7 @@ export const PopupButton = <V,>({
   );
 };
 
-/** 押下に続くclickを、どこにも届けない。クリックが起きないまま離された場合に備えて、離した直後に外す */
+/** Delivers the click that follows a press to nowhere. In case the pointer is released without a click happening, it is removed right after the release */
 const swallow = (event: MouseEvent) => {
   event.stopPropagation();
   event.preventDefault();
@@ -147,13 +147,13 @@ const Menu = <V,>({
 }: MenuProps<V>) => {
   const menu = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(Math.max(selectedIndex, 0));
-  // キー操作は、開いたときのメニューの状態を最新に保って読む
+  // Key handling keeps the state of the open menu up to date and reads it
   const state = useRef({ active, options, onPick, onClose });
   useLayoutEffect(() => {
     state.current = { active, options, onPick, onClose };
   });
 
-  // ポップアップ(プルダウンではなく)は、選択中の項目がボタンの値の上に重なるように開く
+  // A popup (not a pull-down) opens so that the selected item overlaps the button's value
   useLayoutEffect(() => {
     const element = menu.current;
     const button = anchor.current;
@@ -178,15 +178,15 @@ const Menu = <V,>({
     element.style.visibility = "visible";
   }, [anchor, selectedIndex]);
 
-  // メニューが開いている間は、キーとメニューの外の押下を、ダイアログや画面より先に受ける
+  // While the menu is open, it receives keys and presses outside the menu before the dialog or the screen does
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (menu.current?.contains(target)) {
         return;
       }
-      // NSMenuと同じく、メニューの外の押下は、メニューを閉じるだけで、その下の要素には届かない
-      // (ボタン自身を押したときに開き直さず、背景を押してもダイアログが閉じない)
+      // As with NSMenu, a press outside the menu only closes the menu and does not reach the element underneath
+      // (it does not reopen when the button itself is pressed, and pressing the background does not close the dialog)
       event.stopPropagation();
       event.preventDefault();
       swallowNextClick();
@@ -228,11 +228,11 @@ const Menu = <V,>({
       className="menu rounded-dialog text-body"
       ref={menu}
       role="menu"
-      // 位置を決めるまで見せない
+      // Hidden until the position is decided
       style={{ visibility: "hidden" }}
     >
       {options.map((option, index) => (
-        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- キーはメニュー全体で受ける
+        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the menu as a whole receives keys
         <div
           className={cx("menu-item")}
           data-highlighted={index === active || undefined}

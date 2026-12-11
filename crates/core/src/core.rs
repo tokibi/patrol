@@ -1,14 +1,14 @@
-//! コア本体(Swift版の `App/AppController.swift` のうち、判断にあたる部分)。
+//! The core itself (the part of the Swift `App/AppController.swift` that makes decisions).
 //!
-//! Swift版のコントローラーはCoreの部品を結線し、ポーリングループを回していた。ここでは
-//! ループそのもの(待機・中断・タスク)をシェルに残し、tickの前後の判断と、ユーザー操作だけを持つ。
-//! 移行(`migrateLegacy*`)は含めない。Rust版は、Swift版がすでに移行したデータを取り込む前提のため。
+//! The Swift controller wired up the Core modules and ran the polling loop. Here
+//! the loop itself (waiting, cancelling, tasks) stays in the shell, and the core handles only the decisions before and after a tick, and user operations.
+//! It does not include migration (`migrateLegacy*`), because the Rust version assumes it imports data the Swift version has already migrated.
 //!
-//! シェルは次の順でループを回す。コアはどのロックも `await` をまたいで保持しない(`Core` は同期のまま)。
-//! 1. ロックを取って `begin_tick` を呼ぶ
-//! 2. ロックの外で `PollingService::tick` を実行する
-//! 3. ロックを取って `finish_tick` を呼び、返った通知を配信する
-//! 4. `PollingService::next_tick_delay` の時間だけ、中断できる待機をする
+//! The shell runs the loop in this order. The core holds no lock across an `await` (`Core` stays synchronous).
+//! 1. Takes the lock and calls `begin_tick`
+//! 2. Runs `PollingService::tick` outside the lock
+//! 3. Takes the lock and calls `finish_tick`, then delivers the returned notifications
+//! 4. Waits, cancellably, for the time of `PollingService::next_tick_delay`
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -38,36 +38,36 @@ mod dialog_ops;
 mod settings_ops;
 mod sidebar_ops;
 
-/// 時刻のローカルのUTCオフセット(アクティビティの日付のまとまりを暦日で決めるのに使う)。
-/// コアはタイムゾーンを直接読まないため、シェルが渡す
+/// The local UTC offset of a time (used to decide the calendar-day groups of the activity).
+/// The core does not read the time zone itself, so the shell passes it
 pub type LocalOffset = Box<dyn Fn(DateTime<Utc>) -> FixedOffset + Send + Sync>;
 
-/// 次のtickで取得する内容。毎tick、ストアから読み直した値を返す
+/// What to fetch on the next tick. Returns the value read again from the store every tick
 #[derive(Debug, Clone, PartialEq)]
 pub struct TickInput {
     pub configs: Vec<QueryConfig>,
     pub hosts: Vec<GitHubHost>,
 }
 
-/// メニューバーに描くもの。描画(画像化・クリック範囲)はシェルが行う。
-/// セグメントが空のときの代替アイコン(tray)もシェルが決める
+/// What to draw in the menu bar. The shell does the drawing (making images, click areas).
+/// The shell also decides the fallback icon (tray) for when there are no segments
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MenuBarState {
-    /// 表示がONのチャンネルを並び順に並べたもの
+    /// The channels whose display is ON, in order
     pub segments: Vec<MenuBarSegment>,
 }
 
-/// メニューバーの1セグメント(アイコン+件数)。件数は0でも表示する
+/// One segment of the menu bar (icon + count). The count is shown even when it is 0
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MenuBarSegment {
-    /// クリックされたセグメントからチャンネル選択への対応付けに使う
+    /// Used to map a clicked segment to a channel selection
     pub channel_id: ChannelId,
-    /// SF Symbolの名前
+    /// The name of the SF Symbol
     pub symbol: String,
     pub count: usize,
 }
 
-/// コア本体。状態を管理し、`Action` を受けて更新し、`ViewState` を返す。
+/// The core itself. Manages state, receives an `Action` to update it, and returns a `ViewState`.
 pub struct Core {
     state: AppState,
     query_store: QueryConfigStore,
@@ -87,11 +87,11 @@ pub struct Core {
 }
 
 impl Core {
-    /// 起動時の読み込みまで行う。初回tickの完了まで画面が空のままにならないよう、
-    /// 前回tickの取得結果を即座に表示する。ダウンタイム中の変化を再起動時に一斉通知しないため、
-    /// 差分検出には渡さない(`PollingService` は前回なしの状態から始まり、初回tickではイベントが出ない)。
-    /// `system_locale` はOSの優先言語から決めた言語で、設定が `Language::System` のときに使う。
-    /// `initial_names` は、チャンネルとクエリを初めて作るときの名前を、コアが決めた言語で返す
+    /// Also does the startup load. So that the screen is not empty until the first tick completes,
+    /// it shows the fetch result of the previous tick at once. To avoid notifying all changes made during downtime at restart,
+    /// it does not pass that result to diff detection (`PollingService` starts with no previous result, and the first tick emits no events).
+    /// `system_locale` is the language chosen from the OS preferred language, used when the setting is `Language::System`.
+    /// `initial_names` returns, in the language the core decided, the names used when a channel and a query are first created
     pub fn new(
         store: Arc<dyn KeyValueStore>,
         clock: Clock,
@@ -118,21 +118,21 @@ impl Core {
             local_offset: Box::new(|_| Utc.fix()),
             ids,
         };
-        // Swift版は初回tickまでクエリ定義を読まないが、件数を出すには定義が要るため、ここでも読む
+        // The Swift version does not read query definitions until the first tick, but the counts need them, so this reads them too
         core.reload_definitions();
         core.state.timeline_events = core.timeline_store.load();
         core.state.snapshot = core.snapshot_store.load();
         core
     }
 
-    /// ローカルのUTCオフセットの取得元を差し替える(既定はUTC)
+    /// Replaces the source of the local UTC offset (UTC by default)
     #[must_use]
     pub fn with_local_offset(mut self, local_offset: LocalOffset) -> Self {
         self.local_offset = local_offset;
         self
     }
 
-    /// 画面・通知・初期データの言語。保存した選択を、OSの言語に照らして決めたもの
+    /// The language of the screen, notifications and initial data. The stored choice, resolved against the OS language
     pub fn locale(&self) -> Locale {
         self.language.resolve(self.system_locale)
     }
@@ -141,8 +141,8 @@ impl Core {
         (self.initial_names)(self.locale())
     }
 
-    /// 起動時にシェルが実行する処理。保存済みのグローバルショートカットを登録させる。
-    /// ログイン項目はOSが状態を持つため、シェルが `Action::SyncLaunchAtLogin` で報告する
+    /// Work the shell runs at startup. Has it register the stored global shortcut.
+    /// The OS holds the login item state, so the shell reports it with `Action::SyncLaunchAtLogin`
     pub fn startup_effects(&self) -> Vec<Effect> {
         self.shell_settings
             .shortcut
@@ -151,9 +151,9 @@ impl Core {
             .collect()
     }
 
-    /// 操作を処理し、シェルが実行する処理を返す。
-    /// ショートカットの記録中は、押したキーがパネルの開閉に使われないよう登録を外し、記録が終わったら戻す。
-    /// 記録は設定画面を離れても終わるため、操作の前後のフラグの差で一括して指示する
+    /// Handles an operation and returns the work the shell runs.
+    /// While a shortcut is being recorded, the registration is removed so the pressed key does not toggle the panel, and restored when recording ends.
+    /// Recording also ends when the user leaves the settings, so the core gives instructions in one go from the difference of the flag before and after the operation
     pub fn dispatch(&mut self, action: Action) -> Vec<Effect> {
         let was_recording = self.panel.is_recording_shortcut();
         let mut effects = self.apply(action);
@@ -269,7 +269,7 @@ impl Core {
 
     // MARK: - Tick
 
-    /// 毎tick読み直すことで、クエリ定義・ホスト一覧・チャンネル定義の変更を次のtickから反映する
+    /// Reading again every tick applies changes to query definitions, the host list and channel definitions from the next tick
     pub fn begin_tick(&mut self) -> TickInput {
         self.reload_definitions();
         TickInput {
@@ -278,18 +278,18 @@ impl Core {
         }
     }
 
-    /// tickの結果を反映する。シェルが配信する通知を返す
+    /// Applies the result of a tick. Returns the notifications the shell delivers
     pub fn finish_tick(&mut self, outcome: TickOutcome) -> Vec<NotificationContent> {
         match outcome {
             TickOutcome::Updated(snapshot, events) => {
-                // 同時検知の重複を表示時に畳む際の判定キーになるため、検知時刻はtickで1つに揃える
+                // The detection time is unified per tick, because it is the key used to fold duplicates of simultaneous detections when displaying
                 let now = (self.clock)();
                 self.state.last_updated = Some(now);
                 self.state.status = AppStatus::Ok;
-                // 次回起動時の即時表示用。差分検出には渡さない(`new` を参照)
+                // For showing at once on the next launch. Not passed to diff detection (see `new`)
                 self.snapshot_store.save(&snapshot);
                 self.state.snapshot = Some(snapshot);
-                // タイムラインはNotifierの前段の生イベントを記録する(macOS通知トグルと独立)
+                // The timeline records the raw events before the Notifier (independent of the macOS notification toggle)
                 let timeline_events: Vec<TimelineEvent> = events
                     .iter()
                     .map(|event| {
@@ -315,14 +315,14 @@ impl Core {
 
     // MARK: - Operations
 
-    /// チャンネル定義の変更を即時反映する(設定画面から呼ばれる)。
-    /// メニューバーのセグメントはstateから導出されるため、これのみで次のtickを待たずに反映される
+    /// Applies a change to channel definitions at once (called from the settings).
+    /// The menu bar segments are derived from state, so this alone updates them without waiting for the next tick
     pub fn reload_channels(&mut self) {
         self.state.channels = self.channel_store.load(&self.initial_names());
     }
 
-    /// 指定チャンネルの未読アクティビティを一括アーカイブする。
-    /// 他チャンネルと、すでにアーカイブ済みのイベントには影響しない
+    /// Archives all unread activity of the given channel at once.
+    /// Does not affect other channels or events that are already archived
     pub fn archive_timeline(&mut self, channel_id: Option<ChannelId>) {
         let ids: HashSet<TimelineEventId> = self
             .state
@@ -334,8 +334,8 @@ impl Core {
         self.state.timeline_events = self.timeline_store.archive(&ids, at);
     }
 
-    /// 選択中チャンネルのアクティビティの1行をアーカイブする。
-    /// 同時検知で1行に畳まれた、他のクエリのイベントも一緒にアーカイブする
+    /// Archives one row of the selected channel's activity.
+    /// Also archives the events of other queries that were folded into that row by simultaneous detection
     fn archive_timeline_entry(&mut self, id: TimelineEventId) {
         let channel = Some(self.state.effective_selected_channel_id());
         let ids = self.state.timeline_entry_event_ids(channel, id);
@@ -343,7 +343,7 @@ impl Core {
         self.state.timeline_events = self.timeline_store.archive(&ids, at);
     }
 
-    /// 現在のチャンネルとクエリとホストの設定を、YAMLテキストに変換する(設定ファイルの書き出し)
+    /// Converts the current channel, query and host settings to YAML text (settings file export)
     pub fn export_settings_file(&self) -> Result<String, SettingsFileError> {
         settings_file::export(
             &self.channel_store.load(&self.initial_names()),
@@ -352,7 +352,7 @@ impl Core {
         )
     }
 
-    /// YAMLテキストを検証し、読み込み結果に変換する。確認ダイアログの前段階のため、この時点では何も保存しない
+    /// Validates YAML text and converts it to an import result. It is the step before the confirmation dialog, so nothing is stored yet
     pub fn decode_settings_file(
         &mut self,
         text: &str,
@@ -360,21 +360,21 @@ impl Core {
         settings_file::decode(text, &self.host_store.load(), &mut *self.ids)
     }
 
-    /// 読み込んだチャンネルとクエリで現在の設定を置き換え、未登録のホストを追加する。
-    /// 変更は画面とポーリングに即時反映する(戻り値でシェルに次のtickを即時実行させる)
+    /// Replaces the current settings with the imported channels and queries, and adds hosts not yet registered.
+    /// The change applies at once to the screen and polling (the return value makes the shell run the next tick immediately)
     pub fn apply_imported_settings(&mut self, imported: &ImportedSettings) -> Vec<Effect> {
         self.host_store.save(&imported.hosts);
         self.channel_store.save(&imported.channels);
         self.query_store.save(&imported.queries);
         self.reload_definitions();
-        // 開いているエディタの対象は置き換わり得るため、ダイアログは閉じる
+        // The query or channel in an open editor may be replaced, so the dialog is closed
         self.panel.dialog = None;
         vec![Effect::RefreshNow]
     }
 
     // MARK: - Private
 
-    /// ストアからクエリ定義・ホスト一覧・チャンネル定義を読み直す
+    /// Reads the query definitions, host list and channel definitions from the store again
     fn reload_definitions(&mut self) {
         self.state.configs = self.query_store.load(&self.initial_names());
         self.state.hosts = self.host_store.load();
@@ -382,10 +382,10 @@ impl Core {
     }
 }
 
-/// `AppController.run()` と同じ構成で `PollingService` を作る。
-/// ホストごとに `GitHubClient`(トークンは `HostTokenSource`)を作り、401後のトークン更新も
-/// 同じ `TokenProvider` を通す。Swift版の `URLSession` に当たる `HttpTransport` と、
-/// `gh` の実行に当たる `CommandRunner` はシェルが実装して渡す
+/// Builds `PollingService` in the same configuration as `AppController.run()`.
+/// Creates a `GitHubClient` per host (the token is a `HostTokenSource`), and sends the token refresh after a 401
+/// through the same `TokenProvider`. The shell implements and passes `HttpTransport`, which corresponds to `URLSession` in the Swift version, and
+/// `CommandRunner`, which corresponds to running `gh`
 pub fn polling_service(
     transport: Arc<dyn HttpTransport>,
     runner: Arc<dyn CommandRunner>,

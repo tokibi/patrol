@@ -19,11 +19,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** サイドバー(chrome)の上 */
+/** On the sidebar (chrome) */
 export const OnChrome: Story = { decorators: [onChrome(40)] };
 
-/** フィードのカードの上 */
+/** On a feed card */
 export const OnCard: Story = { decorators: [onCard(40)] };
 
-/** 桁の多い件数 */
+/** A count with many digits */
 export const Large: Story = { args: { count: 128 } };

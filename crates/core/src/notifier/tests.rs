@@ -165,11 +165,11 @@ fn new_comment_routed_by_channel_toggle() {
         comment: comment.clone(),
     };
     let events = vec![
-        // トグルOFFのチャンネル(既定値)は落ちる
+        // A channel with its toggle off (the default) is dropped
         comment_event(&sec()),
-        // トグルONのチャンネルは通知になる
+        // A channel with its toggle on produces a notification
         comment_event(&comment_sec),
-        // 同一チャンネル×同一アイテムの2件目は間引かれる
+        // The second event for the same channel and item is thinned out
         comment_event(&comment_sec),
     ];
 
@@ -389,7 +389,7 @@ fn does_not_dedupe_across_channels_or_kinds() {
 
 #[test]
 fn a_disabled_event_does_not_consume_the_dedupe_slot() {
-    // トグルOFFで落ちたイベントは重複排除の記録に残らない(後続の別チャンネルは影響を受けない)
+    // An event dropped by a toggle that is off leaves no deduplication record (a later event for another channel is not affected)
     let pr = td::pr("A");
     let off = ChannelConfig {
         notify_on_new_match: false,
@@ -423,7 +423,7 @@ fn duplicate_channel_ids_use_the_first_definition() {
 }
 
 proptest! {
-    /// 通知の件数は、イベント数を超えず、同じイベントを2回渡しても増えない(重複排除)
+    /// The number of notifications never exceeds the number of events and does not grow when the same events are passed twice (deduplication)
     #[test]
     fn repeating_the_same_events_adds_no_notifications(
         ids in proptest::collection::vec("[A-C]", 0..8),

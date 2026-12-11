@@ -65,7 +65,7 @@ fn the_header_counts_the_unread_rows_while_the_activity_is_hidden() {
         vec![
             event(1, &work_query(), START - 10, TimelineEventKind::NewMatch),
             event(4, &work_query(), START - 15, TimelineEventKind::NewComment),
-            // 廃止済みの通知由来のイベントは、未読タブにも出ない
+            // Events from the retired notifications do not appear in the unread tab either
             event(
                 5,
                 &work_query(),
@@ -87,7 +87,7 @@ fn the_header_counts_the_unread_rows_while_the_activity_is_hidden() {
 }
 
 const DAY: i64 = 86_400;
-// START は 2027-01-15T08:00:00Z。日本時間では同日の17:00
+// START is 2027-01-15T08:00:00Z. In Japan time it is 17:00 on the same day
 
 #[test]
 fn entries_are_scoped_to_the_selected_channel_and_split_into_unread_and_archived() {
@@ -152,7 +152,7 @@ fn the_archive_button_is_off_without_unread_entries() {
 #[test]
 fn archiving_moves_the_unread_entries_of_the_channel_to_the_archive_tab() {
     let mut fixture = two_channel_fixture();
-    // アーカイブは保存先のイベントを書き換えるため、保存してから読み込ませる
+    // Archiving rewrites the events in the store, so they are saved and then loaded
     TimelineStore::new(fixture.store.clone()).append(vec![
         event(1, &work_query(), START - 10, TimelineEventKind::NewMatch),
         event(3, &quiet_query(), START - 30, TimelineEventKind::NewMatch),
@@ -199,7 +199,7 @@ fn archiving_a_row_also_archives_the_detections_folded_into_it() {
         ..a.clone()
     };
     let other = event(4, &work_query(), START - 20, TimelineEventKind::NewMatch);
-    // アーカイブは保存先のイベントを書き換えるため、保存してから読み込ませる
+    // Archiving rewrites the events in the store, so they are saved and then loaded
     TimelineStore::new(store.clone()).append(vec![a.clone(), folded.clone(), other.clone()]);
     fixture.core.state.timeline_events = TimelineStore::new(store.clone()).load();
 
@@ -298,7 +298,7 @@ fn rows_carry_the_kind_and_the_detail_that_belongs_to_it() {
                 comment_excerpt: Some("LGTM".to_owned()),
                 ..base(4, TimelineEventKind::NewComment)
             },
-            // 種別に関係のない値は、補足にならない
+            // A value unrelated to the kind does not become a supplement
             TimelineEvent {
                 approved_by: Some("x".to_owned()),
                 failed_check_count: Some(1),
@@ -312,7 +312,7 @@ fn rows_carry_the_kind_and_the_detail_that_belongs_to_it() {
                 failed_check_count: Some(2),
                 ..base(7, TimelineEventKind::NewComment)
             },
-            // 値がなければ補足もない
+            // With no value there is no supplement
             base(8, TimelineEventKind::CiFailed),
             TimelineEvent {
                 comment_excerpt: Some(String::new()),
@@ -371,7 +371,7 @@ fn a_row_carries_its_link_and_time() {
 
 #[test]
 fn entries_are_grouped_by_calendar_day_in_the_local_time_zone() {
-    // 日本時間: 今は1/15 17:00。1/15 00:00 は START - 17h
+    // Japan time: now is 1/15 17:00. 1/15 00:00 is START - 17h
     let mut fixture = with_offset(two_channel_fixture(), jst());
     let midnight = START - 17 * 3600;
     set_events(
@@ -379,7 +379,7 @@ fn entries_are_grouped_by_calendar_day_in_the_local_time_zone() {
         vec![
             event(1, &work_query(), START - 10, TimelineEventKind::NewMatch),
             event(2, &work_query(), midnight + 60, TimelineEventKind::NewMatch),
-            // UTCでは同じ日でも、日本時間では前日
+            // The same day in UTC is the previous day in Japan time
             event(3, &work_query(), midnight - 60, TimelineEventKind::NewMatch),
             event(
                 4,
@@ -434,7 +434,7 @@ fn the_default_time_zone_is_utc() {
 }
 
 fn bucket(days_before_now: i64, extra_seconds: i64) -> DayBucket {
-    // now は 2027-01-15T08:00:00Z (金曜日)
+    // now is 2027-01-15T08:00:00Z (Friday)
     DayBucket::of(
         at(START - days_before_now * DAY + extra_seconds),
         at(START),
@@ -503,7 +503,7 @@ fn a_date_in_another_year_shows_the_year() {
 
 #[test]
 fn a_future_date_falls_into_the_weekday_bucket() {
-    // 明日以降は、今日・昨日のどちらでもなく、7日未満なので曜日になる
+    // Tomorrow and later is neither today nor yesterday, and is under 7 days, so it becomes a weekday
     assert_eq!(
         bucket(-1, 0),
         DayBucket::Weekday {
@@ -555,7 +555,7 @@ fn date_groups_have_distinct_keys() {
 
 #[test]
 fn rows_out_of_date_order_still_fold_into_one_group_per_day() {
-    // 追記の順と発生日の順がずれた履歴(時計の巻き戻りなど)でも、同じ日は1グループにまとまり、keyは重複しない
+    // Even for a history where the append order and the occurrence-date order differ (for example, the clock went back), the same day forms one group and keys are not duplicated
     let mut fixture = two_channel_fixture();
     set_events(
         &mut fixture,
@@ -640,7 +640,7 @@ mod properties {
 
     use super::*;
 
-    /// (発生秒のずれ, 同じ検出を重ねる回数)
+    /// (offset of the occurrence seconds, number of times the same detection is repeated)
     fn spec() -> impl Strategy<Value = Vec<(i64, usize)>> {
         proptest::collection::vec((0_i64..(30 * DAY), 1_usize..4), 0..12)
     }
@@ -652,7 +652,7 @@ mod properties {
         for (index, (ago, copies)) in spec.iter().enumerate() {
             let copies = if duplicate { *copies } else { 1 };
             for _ in 0..copies {
-                // 同じ検出は、発生時刻・タイトル・番号が同じでidだけ違う
+                // The same detection has the same occurrence time, title and number, and only the id differs
                 events.push(TimelineEvent {
                     number: Some(index as i64),
                     ..event(
@@ -665,14 +665,14 @@ mod properties {
                 next_id += 1;
             }
         }
-        // 保存先のイベントは新しい順に並んでいる
+        // The events in the store are in newest-first order
         events.sort_by_key(|event| std::cmp::Reverse(event.occurred_at));
         set_events(&mut fixture, events);
         fixture
     }
 
     proptest! {
-        /// 同時検出の畳み込みは冪等: 同じ検出を何度重ねても、行の数と日ごとの内訳が変わらない
+        /// Folding simultaneous detections is idempotent: however many times the same detection is repeated, the number of rows and the per-day breakdown do not change
         #[test]
         fn folding_ignores_how_many_times_a_detection_repeats(spec in spec()) {
             let once = build(&spec, false);
@@ -688,7 +688,7 @@ mod properties {
             );
         }
 
-        /// 日ごとの塊は新しい順で、全件がちょうど1つの塊に入り、キーは重複しない
+        /// The per-day groups are newest first, every event is in exactly one group, and keys are not duplicated
         #[test]
         fn day_groups_partition_the_entries_newest_first(spec in spec()) {
             let fixture = build(&spec, false);

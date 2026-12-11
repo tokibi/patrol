@@ -14,7 +14,7 @@ import { Sidebar } from "../../widgets/sidebar/sidebar";
 import { StatusBanner } from "../../widgets/status-banner/status-banner";
 import { DialogHost } from "./dialog-host";
 
-/** ペインの境界のハンドルが、コアに渡す2つの操作 */
+/** The two actions that the pane boundary handles pass to the core */
 const paneDrag = (handle: PaneHandle) => ({
   name: handle,
   onDrag: (dx: number) => dispatch({ type: "dragPane", handle, dx }),
@@ -22,9 +22,9 @@ const paneDrag = (handle: PaneHandle) => ({
 });
 
 /**
- * パネル。全高サイドバーと、右側のワークスペース領域（最上部のアプリ全体ステータスバー＋
- * 選択中チャンネルのワークスペースカード）を並べる。
- * チャンネル見出しはフィードとアクティビティを横断させ、アクティビティがこのチャンネルに属することを示す
+ * The panel. Lays out a full-height sidebar and a workspace area on the right (the app-wide status banner at the top plus
+ * the workspace card for the selected channel).
+ * The channel header spans the feed and the activity, and shows that the activity belongs to this channel
  */
 export const PanelPage = () => {
   const view = useViewState();
@@ -39,7 +39,7 @@ export const Panel = ({ view }: { view: ViewState }) => {
   }, [view.locale]);
   useQuitKey(() => dispatch({ type: "quit" }));
   const { layout, sidebar, screen } = view;
-  // 選択中チャンネルが変わったら、フィードとアクティビティはスクロール位置を引き継がず、先頭から表示する
+  // When the selected channel changes, the feed and the activity do not keep their scroll position and show from the top
   const scope = sidebar.selectedChannelId ?? "none";
 
   return (
@@ -82,8 +82,8 @@ export const Panel = ({ view }: { view: ViewState }) => {
           width={layout.sidebarWidth}
         />
         {/*
-        サイドバーと右領域の間の8pxのchrome帯に、両側へ6pxずつはみ出す見えないハンドルを重ねる。
-        8pxだけでは狭かった。6pxは、サイドバーの行(端から12px)とカードの中身(端から12px以上)にかからない幅
+        Overlays an invisible handle that extends 6px to each side over the 8px chrome strip between the sidebar and the right area.
+        8px alone was too narrow. 6px is a width that does not reach the sidebar rows (12px from the edge) or the card content (12px or more from the edge)
       */}
         <div className="relative w-2 shrink-0">
           <PaneResizeHandle
@@ -92,7 +92,7 @@ export const Panel = ({ view }: { view: ViewState }) => {
           />
         </div>
         <div className="mr-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col gap-2">
-          {/* 認証エラーなどは、メイン画面でも設定画面でも右領域の上に出す */}
+          {/* Auth errors and similar show above the right area, on both the main screen and the settings screen */}
           <StatusBanner
             onRefresh={() => dispatch({ type: "refreshNow" })}
             status={view.status}
@@ -134,9 +134,9 @@ export const Panel = ({ view }: { view: ViewState }) => {
                 {screen.activity && (
                   <>
                     {/*
-                    見た目は1pxの罫線のまま、±8pxの見えないハンドルを重ねる。
-                    ±5pxでは等倍のディスプレイで狭すぎた。8pxは、フィードのカード(罫線から12px)と
-                    アクティビティの行のホバー(罫線から10px)にかからない幅
+                    Overlays an invisible ±8px handle while the line itself stays a 1px rule.
+                    ±5px was too narrow on a 1x display. 8px is a width that does not reach the feed card (12px from the rule) or
+                    the activity row hover (10px from the rule)
                   */}
                     <div className="bg-separator relative w-px shrink-0">
                       <PaneResizeHandle
@@ -173,7 +173,7 @@ export const Panel = ({ view }: { view: ViewState }) => {
             </div>
           )}
         </div>
-        {/* ウィンドウの左右の端の見えないハンドル。フィードの幅だけを増減する */}
+        {/* Invisible handles at the left and right edges of the window. They only grow or shrink the feed width */}
         <PaneResizeHandle
           className="absolute inset-y-0 left-0 z-[5] w-2"
           {...paneDrag("leftEdge")}

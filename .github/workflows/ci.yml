@@ -1,6 +1,6 @@
 name: CI
 
-# Actions の課金上限のため手動実行のみ。解消したら push と pull_request を戻す
+# Manual runs only because of the Actions billing limit. When it is resolved, restore push and pull_request
 on:
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      # rust-toolchain.toml のチャンネルを rustup が入れる
+      # rustup installs the channel in rust-toolchain.toml
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: pnpm install --frozen-lockfile

@@ -1,4 +1,4 @@
-//! GitHub APIクライアント(Swift版の `GitHubClient`)。通信は `HttpTransport`、トークンは `TokenSource` に任せる。
+//! The GitHub API client (the Swift `GitHubClient`). It leaves communication to `HttpTransport` and the token to `TokenSource`.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -15,7 +15,7 @@ use super::{GitHubClientError, GitHubFetching, QueryFetchResult, TokenError};
 use crate::hosts::GitHubEndpoint;
 use crate::queries::QueryConfig;
 
-/// リクエストに付けるトークンの取得元。Swift版の `token: () async throws -> String` に相当する
+/// Where the token for a request comes from. Corresponds to `token: () async throws -> String` in the Swift version
 #[async_trait]
 pub trait TokenSource: Send + Sync {
     async fn token(&self) -> Result<String, TokenError>;
@@ -42,8 +42,8 @@ impl GitHubClient {
 
     // MARK: - Shared plumbing
 
-    /// 2xx/304は通し、それ以外は `GitHubClientError` に変換する
-    /// (既読化APIは205/202を返すため2xx全般を成功とみなす)。
+    /// Lets 2xx and 304 through, and converts everything else to `GitHubClientError`
+    /// (the mark-as-read API returns 205/202, so any 2xx counts as success).
     pub(crate) fn check_status(response: &HttpResponse) -> Result<(), GitHubClientError> {
         match response.status {
             200..=299 | 304 => Ok(()),
@@ -110,8 +110,8 @@ impl GitHubFetching for GitHubClient {
         }
     }
 
-    /// ユーザー定義クエリをエイリアス q0..qN + variables で1リクエストに束ねて取得する。
-    /// GraphQL部分エラーは path のエイリアス名で該当クエリに対応付ける。
+    /// Bundles user-defined queries into one request with aliases q0..qN + variables, and fetches them.
+    /// A GraphQL partial error is matched to its query by the alias name in `path`.
     async fn fetch_queries(
         &self,
         configs: &[QueryConfig],
@@ -164,7 +164,7 @@ fn alias(index: usize) -> String {
     format!("q{index}")
 }
 
-/// レスポンスの読み取りの失敗(Swift版では `DecodingError`)は通信の失敗として扱う
+/// A failure to read the response (`DecodingError` in the Swift version) is treated as a communication failure
 fn decode<T: DeserializeOwned>(data: &[u8]) -> Result<T, GitHubClientError> {
     serde_json::from_slice(data).map_err(|error| {
         GitHubClientError::Transport(format!("レスポンスを読み取れません: {error}"))
@@ -232,7 +232,7 @@ fragment issueFields on Issue {
   comments(last: 1) { nodes { ...commentFields url } }
 }";
 
-/// GraphQLの変数。キーの順序(q0, q1, ...)を保ってJSONオブジェクトにする
+/// GraphQL variables. Keeps the key order (q0, q1, ...) and makes a JSON object
 struct Variables(Vec<(String, String)>);
 
 impl Serialize for Variables {
@@ -245,7 +245,7 @@ impl Serialize for Variables {
     }
 }
 
-/// リクエスト本文。変数がない場合は `variables` キーごと省略する(Swiftの合成Encodable)
+/// The request body. If there are no variables, the whole `variables` key is omitted (Swift's synthesized Encodable)
 #[derive(Serialize)]
 struct GraphQlBody<'a> {
     query: &'a str,

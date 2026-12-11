@@ -17,7 +17,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 設定ファイルの中身が正しくない。行番号つきの理由が続く */
+/** The content of the settings file is invalid. A reason with a line number follows */
 export const ImportInvalid: Story = {};
 
 export const FileReadFailed: Story = {

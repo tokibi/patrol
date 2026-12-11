@@ -2,14 +2,14 @@
 import type { ChannelOption } from "./ChannelOption";
 
 /**
- * 削除の段階。所属先のないクエリを作らないため、所属クエリがあるチャンネルは移動先を選ばないと削除できない
+ * The delete stage. To avoid leaving queries with no channel, a channel with queries cannot be deleted until a destination is chosen
  */
 export type ChannelDeleteView = { "type": "direct" } | { "type": "needsDestination", 
 /**
- * 移動先にできる他のチャンネルがあるか。なければ削除できない
+ * Whether there is another channel that can be the destination. If not, it cannot be deleted
  */
 canBegin: boolean, } | { "type": "choosingDestination", destinations: Array<ChannelOption>, selected: string | null, 
 /**
- * 移動先を選び終えている(「移動して削除」を押せる)
+ * The destination has been chosen (the "Move and Delete" button can be pressed)
  */
 canConfirm: boolean, };

@@ -1,6 +1,6 @@
-//! グローバルショートカットの登録(`Effect::RegisterShortcut`)。
-//! コアはKeyboardShortcutsライブラリの保存形式(Carbonのキーコードと修飾キー)で持つ。
-//! キーの表はコアの `shortcut_keys` が唯一の正で、ここはプラグインの `Code` / `Modifiers` に当てはめるだけ。
+//! Registers the global shortcut (`Effect::RegisterShortcut`).
+//! The core keeps it in the storage format of the KeyboardShortcuts library (a Carbon key code and modifiers).
+//! The key table in the core's `shortcut_keys` is the single source of truth, and this code only maps to the plugin's `Code` / `Modifiers`.
 
 use patrol_core::shell_settings::Shortcut;
 use patrol_core::shortcut_keys::{
@@ -9,7 +9,7 @@ use patrol_core::shortcut_keys::{
 use tauri::AppHandle;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers};
 
-/// Carbonの修飾キーのビットと、プラグインの `Modifiers` の対応
+/// The mapping between the Carbon modifier bits and the plugin's `Modifiers`
 const MODIFIERS: [(u32, Modifiers); 4] = [
     (CARBON_COMMAND, Modifiers::SUPER),
     (CARBON_SHIFT, Modifiers::SHIFT),
@@ -17,14 +17,14 @@ const MODIFIERS: [(u32, Modifiers); 4] = [
     (CARBON_CONTROL, Modifiers::CONTROL),
 ];
 
-/// 登録できないショートカット。保存済みの値が壊れているか、このアプリが扱わないキーのときに出る
+/// A shortcut that cannot be registered. It happens when the saved value is broken or when it uses a key this app does not handle
 #[derive(Debug, PartialEq, Eq)]
 pub enum Unsupported {
     KeyCode(u32),
     Modifiers(u32),
 }
 
-/// Carbonの形式のショートカットを、プラグインが登録する `(修飾キー, キー)` にする
+/// Turns a Carbon-format shortcut into the `(modifiers, key)` that the plugin registers
 pub fn convert(shortcut: Shortcut) -> Result<(Modifiers, Code), Unsupported> {
     let code = code_for_carbon(shortcut.carbon_key_code)
         .and_then(|code| code.parse::<Code>().ok())
@@ -37,15 +37,15 @@ pub fn convert(shortcut: Shortcut) -> Result<(Modifiers, Code), Unsupported> {
             modifiers |= modifier;
         }
     }
-    // 未知のビットを黙って捨てると、別の組み合わせを登録してしまう
+    // Silently dropping an unknown bit would register a different combination
     if shortcut.carbon_modifiers & !known != 0 {
         return Err(Unsupported::Modifiers(shortcut.carbon_modifiers));
     }
     Ok((modifiers, code))
 }
 
-/// 登録済みのショートカットを外してから、新しいものを登録する。`None` は解除だけ。
-/// 登録できなくても(他のアプリが使用中など)、コアの保存値はそのままにして、ログだけ残す
+/// Removes the registered shortcut and then registers the new one. `None` only removes it.
+/// Even if registration fails (another app is using it, for example), the core's saved value stays as it is, and only a log is written
 pub fn register(app: &AppHandle, shortcut: Option<Shortcut>) {
     let shortcuts = app.global_shortcut();
     if let Err(e) = shortcuts.unregister_all() {
@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn every_ansi_letter_is_covered() {
-        // kVK_ANSI_A..Z。レイアウトに依らない物理キーの位置で並ぶ
+        // kVK_ANSI_A..Z. They line up by physical key position, independent of the layout
         let letters = [
             (0, Code::KeyA),
             (11, Code::KeyB),
@@ -156,7 +156,7 @@ mod tests {
         assert_eq!(convert(carbon(35, 512)).unwrap().0, Modifiers::SHIFT);
         assert_eq!(convert(carbon(35, 2048)).unwrap().0, Modifiers::ALT);
         assert_eq!(convert(carbon(35, 4096)).unwrap().0, Modifiers::CONTROL);
-        // 取り込んだSwift版の例(2304 = cmd + option)
+        // An example imported from the Swift app (2304 = cmd + option)
         assert_eq!(
             convert(carbon(35, 2304)).unwrap().0,
             Modifiers::SUPER | Modifiers::ALT
@@ -170,9 +170,9 @@ mod tests {
     #[test]
     fn unknown_keys_and_modifier_bits_are_rejected() {
         assert_eq!(convert(carbon(200, 256)), Err(Unsupported::KeyCode(200)));
-        // 修飾キー自身(kVK_Command=55)はキーにならない
+        // A modifier key itself (kVK_Command=55) is not a key
         assert_eq!(convert(carbon(55, 0)), Err(Unsupported::KeyCode(55)));
-        // capsLock(1024)など、表にないビットが混じる値は、別の組み合わせになるため登録しない
+        // A value with a bit that is not in the table, such as capsLock (1024), would be a different combination, so it is not registered
         assert_eq!(
             convert(carbon(35, 256 | 1024)),
             Err(Unsupported::Modifiers(256 | 1024))

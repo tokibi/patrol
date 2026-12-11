@@ -3,22 +3,22 @@ import { useRef, useState } from "react";
 import { cx } from "../../shared/ui/cx";
 
 interface PaneResizeHandleProps {
-  /** ドラッグ開始からの累積移動量(px、右が正)。ペインの幅はコアが決める */
+  /** The accumulated movement since the drag started (px, right is positive). The core decides the pane width */
   onDrag: (dx: number) => void;
-  /** ドラッグが終わった。幅はこの時点で永続化される */
+  /** The drag ended. The width is persisted at this point */
   onEnd: () => void;
-  /** ハンドルの名前。e2eが要素を見つけるための目印 */
+  /** The name of the handle. A marker for e2e to find the element */
   name: string;
   className?: string;
 }
 
 /**
- * ペインの幅をドラッグで変えるための、見えないハンドル。移動量はスクリーン座標で測る。
- * 幅が変わるとウィンドウの位置も動くため、ウィンドウ内の座標は基準にならない。
- * 移動量は描画のフレームごとに1回にまとめて渡す。
- * ドラッグ中は画面全体を覆う層を置く。ポインタがハンドルから外れても(幅が上限に達したときや、
- * ハンドルの移動が1フレーム遅れたとき)カーソルをリサイズのままにし、下の行のホバーも出さない。
- * 層がパネルを塞いだまま残らないよう、ポインタのキャプチャが外れたらどんな理由でもドラッグを終える
+ * An invisible handle for changing the pane width by dragging. Movement is measured in screen coordinates.
+ * When the width changes the window position also moves, so coordinates inside the window are not a reference.
+ * The movement is passed once per render frame, batched.
+ * During a drag, a layer covering the whole screen is placed. Even if the pointer leaves the handle (when the width reaches the limit, or
+ * when the handle's movement lags by one frame), it keeps the cursor as resize and does not show hover on the rows below.
+ * So the layer does not stay blocking the panel, the drag ends for any reason when the pointer capture is lost
  */
 export const PaneResizeHandle = ({
   onDrag,

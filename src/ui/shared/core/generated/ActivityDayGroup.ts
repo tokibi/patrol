@@ -4,6 +4,6 @@ import type { DayBucket } from "./DayBucket";
 
 export type ActivityDayGroup = { 
 /**
- * 日付のまとまりの識別子(Reactのkey用)
+ * The identifier of a date group (for React's key)
  */
 key: string, day: DayBucket, entries: Array<ActivityRow>, };

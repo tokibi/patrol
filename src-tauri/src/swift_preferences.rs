@@ -1,7 +1,7 @@
-//! Swift版のUserDefaults(CFPreferences)を読み取り専用で読み、`patrol_core::swift_import` へ渡す。
-//! 何を取り込むかと変換はコアが決める。ここはCFの値を `PlistValue` に直すだけで、
-//! ドメインへ書き込む関数(`CFPreferencesSet*`、`CFPreferencesSynchronize` など)は一切呼ばない。
-//! 開発ビルド(`com.tokibi.Patrol.dev`)でも、読むのは常にインストール済みのSwift版のドメインで、実データで試せる。
+//! Reads the Swift app's UserDefaults (CFPreferences) read-only and passes it to `patrol_core::swift_import`.
+//! The core decides what to import and how to convert it. This code only turns CF values into `PlistValue`,
+//! and never calls a function that writes to the domain (`CFPreferencesSet*`, `CFPreferencesSynchronize` and so on).
+//! Even in a development build (`com.tokibi.Patrol.dev`), it always reads the domain of the installed Swift app, so you can try it with real data.
 use std::collections::BTreeMap;
 
 use objc2_core_foundation::{
@@ -14,10 +14,10 @@ use patrol_core::swift_import::{
     import_on_first_launch, PlistNumber, PlistValue, PreferencesSource,
 };
 
-/// インストール済みのSwift版のUserDefaultsドメイン
+/// The UserDefaults domain of the installed Swift app
 pub const SWIFT_DOMAIN: &str = "com.tokibi.Patrol";
 
-/// デバッグビルドだけ、読むドメインを環境変数で差し替えられる(手動テスト用。値の入った別ドメインを用意して試す)
+/// Only in a debug build can an environment variable replace the domain to read (for manual tests: prepare another domain that has values and try it)
 #[cfg(debug_assertions)]
 const DOMAIN_OVERRIDE_ENV: &str = "PATROL_SWIFT_DOMAIN";
 
@@ -30,15 +30,15 @@ fn source_domain() -> String {
     SWIFT_DOMAIN.to_owned()
 }
 
-/// 起動時に1回呼ぶ。`Core::new` より前に、コアが読むストアへSwift版の値を取り込む。結果は件数だけをstderrに出す
+/// Called once at startup. Before `Core::new`, it imports the Swift app's values into the store that the core reads. It prints only the counts of the result to stderr
 pub fn import_swift_data(store: &dyn KeyValueStore) {
     let source = CfPreferences::new(&source_domain());
     let outcome = import_on_first_launch(&source, store);
     eprintln!("[patrol] {outcome}");
 }
 
-/// 指定ドメインのCFPreferencesを読む。現在のユーザー・全ホストのドメインだけを見る
-/// (`CFPreferencesCopyAppValue` と違い、大域ドメインや他のドメインへのフォールバックをしない)
+/// Reads the CFPreferences of the given domain. It looks only at the domain for the current user and any host
+/// (unlike `CFPreferencesCopyAppValue`, it does not fall back to the global domain or other domains)
 pub struct CfPreferences {
     domain: CFRetained<CFString>,
 }
@@ -53,25 +53,25 @@ impl CfPreferences {
 
 impl PreferencesSource for CfPreferences {
     fn keys(&self) -> Vec<String> {
-        // SAFETY: 定数は常に有効な `&'static CFString`
+        // SAFETY: the constant is always a valid `&'static CFString`
         let (user, host) = unsafe { (kCFPreferencesCurrentUser, kCFPreferencesAnyHost) };
         let Some(keys) = CFPreferencesCopyKeyList(&self.domain, user, host) else {
             return Vec::new();
         };
-        // SAFETY: キー一覧の要素はCFString
+        // SAFETY: the elements of the key list are CFStrings
         let keys = unsafe { keys.cast_unchecked::<CFString>() };
         keys.to_vec().iter().map(|key| key.to_string()).collect()
     }
 
     fn value(&self, key: &str) -> Option<PlistValue> {
-        // SAFETY: 定数は常に有効な `&'static CFString`
+        // SAFETY: the constant is always a valid `&'static CFString`
         let (user, host) = unsafe { (kCFPreferencesCurrentUser, kCFPreferencesAnyHost) };
         let value = CFPreferencesCopyValue(&CFString::from_str(key), &self.domain, user, host)?;
         plist_value(&value)
     }
 }
 
-/// CFのプロパティリストの値を `PlistValue` に直す。plistに入らない型は `None`
+/// Turns a CF property list value into `PlistValue`. A type that cannot be in a plist gives `None`
 fn plist_value(value: &CFType) -> Option<PlistValue> {
     if let Some(boolean) = value.downcast_ref::<CFBoolean>() {
         return Some(PlistValue::Bool(boolean.as_bool()));
@@ -97,7 +97,7 @@ fn plist_value(value: &CFType) -> Option<PlistValue> {
         return Some(PlistValue::Date(date.absolute_time()));
     }
     if let Some(array) = value.downcast_ref::<CFArray>() {
-        // SAFETY: プロパティリストの配列の要素はCFType
+        // SAFETY: the elements of a property list array are CFType
         let array = unsafe { array.cast_unchecked::<CFType>() };
         return array
             .to_vec()
@@ -107,7 +107,7 @@ fn plist_value(value: &CFType) -> Option<PlistValue> {
             .map(PlistValue::Array);
     }
     if let Some(dict) = value.downcast_ref::<CFDictionary>() {
-        // SAFETY: プロパティリストの辞書のキーはCFString、値はCFType
+        // SAFETY: the keys of a property list dictionary are CFString and the values are CFType
         let dict = unsafe { dict.cast_unchecked::<CFString, CFType>() };
         let (keys, values) = dict.to_vecs();
         return keys

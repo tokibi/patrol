@@ -5,7 +5,7 @@ import { FormRow } from "../../shared/ui/form";
 import { PopupButton } from "../../shared/ui/popup-button";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
 
-/** ポーリング間隔の文言。選択肢にない値(設定ファイルから来たもの)も、そのまま出す */
+/** The text of the polling interval. A value not among the options (one that came from a settings file) is shown as is */
 const intervalLabel = (seconds: number, t: Messages["settings"]) =>
   seconds >= 60 && seconds % 60 === 0
     ? t.minutes(seconds / 60)
@@ -18,8 +18,8 @@ interface HostRowsProps {
 }
 
 /**
- * ホスト1つ分の行。左にアイコンとホスト名、右に控えめな「ポーリング間隔」ラベル・プルダウン・削除ボタンを並べる。
- * 既定ホストには削除ボタン分の空き幅を確保し、全ホストのプルダウンを縦に揃える
+ * The row for one host. Icon and host name on the left, a subdued "ポーリング間隔" label, a pull-down and a delete button on the right.
+ * The default host keeps space for the delete button, so the pull-downs of all hosts line up vertically
  */
 export const HostRows = ({
   host,

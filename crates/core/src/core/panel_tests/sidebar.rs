@@ -13,7 +13,7 @@ fn group_of(channel: &ChannelConfig) -> SidebarGroup {
     }
 }
 
-/// 「仕事」に2クエリ、「静か」に1クエリ
+/// 2 queries in `仕事`, 1 query in `静か`
 fn three_query_fixture() -> Fixture {
     let store = Arc::new(MemoryStore::new());
     let second = td::query_with(0x13, "仕事の2つ目", work().id);
@@ -206,7 +206,7 @@ fn the_settings_row_is_selected_while_settings_are_open() {
     assert!(sidebar(&fixture).settings_selected);
 }
 
-// MARK: - ジャンプ
+// MARK: - Jump
 
 #[test]
 fn jumping_to_a_query_in_another_channel_selects_that_channel_and_expands_the_query() {
@@ -236,7 +236,7 @@ fn jumping_to_a_query_in_another_channel_selects_that_channel_and_expands_the_qu
     );
 }
 
-/// 「静か」を選んで、そのチャンネルのクエリが畳まれていることを確かめて、選択を戻す
+/// Selects `静か`, verifies that the queries of that channel are folded, and restores the selection
 fn feed_groups_collapsed_in_quiet(fixture: &mut Fixture) -> bool {
     act(
         fixture,
@@ -356,7 +356,7 @@ fn clearing_the_jump_target() {
     assert_eq!(feed(&fixture).jump_target, None);
 }
 
-// MARK: - 並び替え
+// MARK: - Reorder
 
 #[test]
 fn moving_a_query_onto_a_row_of_another_channel_reassigns_and_saves_in_display_order() {
@@ -427,7 +427,7 @@ fn a_move_that_changes_nothing_writes_nothing() {
 #[test]
 fn moving_a_channel_reorders_the_sidebar_and_the_menu_bar_segments() {
     let mut fixture = three_query_fixture();
-    // 「静か」もメニューバーに出す
+    // Also shows `静か` in the menu bar
     let store = fixture.store.clone();
     ChannelConfigStore::new(store).save(&[
         work(),
@@ -489,7 +489,7 @@ fn moving_a_channel_onto_itself_does_nothing() {
     assert_eq!(fixture.store.get("channels.v1"), before);
 }
 
-// MARK: - 追加
+// MARK: - Add
 
 #[test]
 fn adding_a_channel_creates_it_with_a_generated_id_and_opens_its_editor() {
@@ -569,7 +569,7 @@ fn a_channel_group_counts_an_item_matched_by_two_of_its_queries_once() {
 
     let sidebar = sidebar(&fixture);
 
-    // 「仕事」の行は1+2=4件ぶんだが、PR_2が重なるので3件。別チャンネルのPR_2は数えない
+    // The two queries of `仕事` return 2+2=4 items, but PR_2 is in both, so the row counts 3. PR_2 in another channel does not count
     assert_eq!(sidebar.groups[0].item_count, 3);
     assert_eq!(sidebar.groups[1].item_count, 1);
 }

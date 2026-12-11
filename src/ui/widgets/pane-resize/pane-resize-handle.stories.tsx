@@ -8,7 +8,7 @@ const meta = {
   component: PaneResizeHandle,
   args: { name: "sidebarFeed", onDrag: fn(), onEnd: fn() },
   decorators: [
-    // 見えないハンドルの場所を、ペインの境界の帯として見せる
+    // Shows the place of the invisible handle as a band at the pane boundary
     (Story) => (
       <div className="bg-chrome flex h-[160px] w-[420px]">
         <div className="bg-panel rounded-surface m-2 flex-1" />
@@ -24,7 +24,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 帯の上でドラッグすると、累積の移動量が、描画のフレームごとに1回だけ `onDrag` に渡る。離すと `onEnd` */
+/** Dragging on the band passes the accumulated movement to `onDrag` only once per render frame. On release, `onEnd` */
 export const Between: Story = {
   args: { className: "absolute inset-0" },
 };

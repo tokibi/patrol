@@ -53,8 +53,8 @@ const noticeTitles: Record<NoticeView["type"], string> = {
 };
 
 /**
- * 日本語の文言。カタログの形(キーと値の型)は、このオブジェクトが決める。
- * 英語は `en.ts` で同じ形を満たす。値を取る文言は関数にし、英語の複数形も関数の中で決める
+ * The Japanese copy. This object defines the catalog shape (the keys and the value types).
+ * `en.ts` satisfies the same shape in English. Copy that takes a value is a function, and English plurals are decided inside the function
  */
 export const ja = {
   common: {

@@ -3,6 +3,6 @@ import type { LabelView } from "./LabelView";
 
 export type LabelsView = { visible: Array<LabelView>, 
 /**
- * 表示しきれなかった数
+ * The number that could not be shown
  */
 overflow: number, };

@@ -13,10 +13,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 文字だけのボタン(再試行、修正) */
+/** A text-only button (retry, fix) */
 export const Label: Story = {};
 
-/** コマンドをコピーするボタン。中身が自分の文字スタイルを持つ */
+/** A button that copies a command. Its content has its own text style */
 export const Content: Story = {
   args: {
     variant: "content",

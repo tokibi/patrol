@@ -1,6 +1,6 @@
 /**
- * UI の文字サイズ・角丸・影を、値ではなく役割の名前で指定させる oxlint の JS プラグイン。
- * 役割は src/ui/shared/ui/theme.css の @theme で定義する
+ * An oxlint JS plugin that makes UI font sizes, border radii and shadows go by role name instead of by value.
+ * Roles are defined in the @theme of src/ui/shared/ui/theme.css
  */
 
 interface Node {
@@ -11,15 +11,15 @@ interface Context {
   report: (descriptor: { message: string; node: Node }) => void;
 }
 
-/** Tailwind の値そのものの文字サイズ（text-xs〜text-9xl と、text-[14px] などの任意値） */
+/** Raw Tailwind font sizes (text-xs to text-9xl, and arbitrary values such as text-[14px]) */
 const RAW_TEXT_SIZE =
   /(?<![\w-])text-(?:xs|sm|base|lg|[2-9]?xl|\[(?:\d|clamp\(|calc\(|min\(|max\()[^\]]*\])(?![\w-])/gu;
 
-/** Tailwind の値そのものの角丸（rounded、rounded-xl、rounded-t-lg、rounded-[10px] など） */
+/** Raw Tailwind border radii (rounded, rounded-xl, rounded-t-lg, rounded-[10px] and so on) */
 const RAW_RADIUS =
   /(?<![\w-])rounded(?:-(?:[trblse]|tl|tr|br|bl|ss|se|es|ee))?(?:-(?:xs|sm|md|lg|[2-4]?xl|\[[^\]]*\]|\([^)]*\)))?(?![\w-])/gu;
 
-/** Tailwind の値そのものの影（shadow、shadow-md、shadow-[0_1px_3px_…] など） */
+/** Raw Tailwind shadows (shadow, shadow-md, shadow-[0_1px_3px_…] and so on) */
 const RAW_SHADOW =
   /(?<![\w-])shadow(?:-(?:2xs|xs|sm|md|lg|[2-4]?xl|inner|\[[^\]]*\]|\([^)]*\)))?(?![\w-])/gu;
 
@@ -42,7 +42,7 @@ const ruleFor = (pattern: RegExp, messageFor: (raw: string) => string) => ({
   },
 });
 
-/** 役割の一覧は、古くならないよう、メッセージに書き写さず、定義の場所を指す */
+/** The list of roles is not copied into the message, so it cannot go stale. The message points to where they are defined */
 const where = (prefix: string, example: string) =>
   `役割は src/ui/shared/ui/theme.css の ${prefix}-* の定義にある(例: ${example})`;
 

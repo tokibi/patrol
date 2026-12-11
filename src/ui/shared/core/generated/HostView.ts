@@ -2,10 +2,10 @@
 
 export type HostView = { id: string, hostname: string, 
 /**
- * github.com。「デフォルト」と表示し、削除できない
+ * github.com. Shown as "Default" and cannot be deleted
  */
 isDefault: boolean, 
 /**
- * ポーリング間隔(秒)。選択肢にない値(設定ファイルから来たものなど)もそのまま出す
+ * The polling interval (seconds). A value that is not among the choices (such as one from a settings file) is shown as it is
  */
 pollInterval: number, };

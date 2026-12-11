@@ -1,6 +1,6 @@
 /**
- * 現在時刻を、デモ用のフィクスチャの「いま」に固定する。相対時刻(「3 時間前」)が、いつ開いても同じになる。
- * `use-now.ts` が読み込み時に `Date.now()` を読むため、`preview.ts` がこのファイルを最初に import する
+ * Pins the current time to the "now" of the demo fixture, so relative times ("3 時間前") look the same whenever you open Storybook.
+ * `use-now.ts` reads `Date.now()` at load time, so `preview.ts` imports this file first
  */
 import { NOW_MS } from "../e2e/story-states.ts";
 

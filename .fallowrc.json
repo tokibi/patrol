@@ -1,24 +1,24 @@
 {
   // This file is JSONC: fallow reads these comments; generic JSON tools may not.
   "$schema": "./node_modules/fallow/schema.json",
-  // Tauri のシェルは対象にしない（ビルドの出力は、既定の除外か TS を含まないため対象外）。ts-rs が生成する TS の型は、Rust 側が正で、未使用の export も含まれる
+  // The Tauri shell is not a target (build output is out of scope, either by the default exclusions or because it has no TS). The TS types that ts-rs generates are owned by the Rust side, and they include unused exports
   "ignorePatterns": [
     "src-tauri/**",
     "src/ui/shared/core/generated/**",
-    // Storybook のビルドの出力
+    // The output of the Storybook build
     "storybook-static/**"
   ],
-  // e2e が SFシンボルを作るために呼ぶ、システムのSwiftコンパイラ
+  // The system Swift compiler that e2e calls to make SF Symbols
   "ignoreBinaries": ["swiftc"],
   "entry": [
-    // oxlint と oxfmt の CLI が読むため、import グラフからは辿れない
+    // The oxlint and oxfmt CLIs read these, so the import graph cannot reach them
     "oxlint.config.ts",
     "oxfmt.config.ts"
   ],
   "boundaries": {
     "zones": [
-      // UI の層。app → pages → widgets → shared の向きにだけ import できる。
-      // pages と widgets は autoDiscover でフォルダごとに別のゾーンになり、ページどうし・ウィジェットどうしは import できない。組み合わせるのは 1 つ上の層
+      // The UI layers. A module can import only in the direction app → pages → widgets → shared.
+      // With autoDiscover, pages and widgets each become a separate zone per folder, so pages cannot import each other and widgets cannot import each other. The layer one level up combines them
       {
         "name": "ui-app",
         "patterns": ["index.html", "src/main.tsx", "src/ui/app/**"]
@@ -26,11 +26,11 @@
       { "name": "ui-pages", "autoDiscover": ["src/ui/pages"] },
       { "name": "ui-widgets", "autoDiscover": ["src/ui/widgets"] },
       { "name": "ui-shared", "patterns": ["src/ui/shared/**"] },
-      // oxlint の JS プラグイン。アプリのコードには依存しない
+      // The JS plugin of oxlint. It does not depend on the app's code
       { "name": "lint", "patterns": ["lint/**"] },
-      // Playwright のe2e。UIの型(コアとの契約)だけを読む
+      // The Playwright e2e. It reads only the UI types (the contract with the core)
       { "name": "e2e", "patterns": ["e2e/**", "playwright.config.ts"] },
-      // Storybook の設定。e2e と同じ状態の作り方とSFシンボルの配信を使い、UIの型(コアとの契約)を読み、アプリのスタイル(app.css)を読み込む
+      // The Storybook configuration. It uses the same way of building state and the same SF Symbol serving as e2e, reads the UI types (the contract with the core), and loads the app's styles (app.css)
       { "name": "storybook", "patterns": [".storybook/**"] },
       // Check scripts that `check` in package.json runs with node. They only read files and never import app code
       { "name": "scripts", "patterns": ["scripts/**"] }

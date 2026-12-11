@@ -2,10 +2,10 @@
 
 export type AddHostView = { "type": "closed" } | { "type": "open", 
 /**
- * 入力中のテキスト
+ * The text being typed
  */
 text: string, 
 /**
- * 追加されるホスト名(スキームとパスを除いた小文字)。不正・重複ならnullで、追加ボタンは無効
+ * The hostname to add (lowercase, without scheme and path). null if invalid or duplicate, and the add button is disabled
  */
 hostname: string | null, };

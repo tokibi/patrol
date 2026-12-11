@@ -6,18 +6,18 @@ import type { ShortcutView } from "./ShortcutView";
 
 export type SettingsView = { 
 /**
- * 設定画面で選んだ言語。`system` のときの実際の言語は `ViewState.locale`
+ * The language chosen on the settings screen. When it is `system`, the actual language is `ViewState.locale`
  */
 language: Language, launchAtLogin: boolean, 
 /**
- * グローバルショートカット。未設定ならnull
+ * The global shortcut. null if not set
  */
 shortcut: ShortcutView | null, 
 /**
- * ショートカット欄がキー入力を待っている
+ * The shortcut field is waiting for a key press
  */
 recordingShortcut: boolean, hosts: Array<HostView>, 
 /**
- * ポーリング間隔の選択肢(秒)。文言はUIが決める
+ * The choices for the polling interval (seconds). The UI decides the wording
  */
 pollIntervalChoices: Array<number>, addHost: AddHostView, };

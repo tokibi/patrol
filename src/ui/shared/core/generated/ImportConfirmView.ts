@@ -2,10 +2,10 @@
 
 export type ImportConfirmView = { 
 /**
- * ファイルのチャンネル数(現在のものを置き換える)
+ * The number of channels in the file (they replace the current ones)
  */
 channelCount: number, queryCount: number, 
 /**
- * 追加される未登録のホスト名
+ * The unregistered hostnames that will be added
  */
 addedHostnames: Array<string>, };

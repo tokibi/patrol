@@ -7,7 +7,7 @@ import { MiddleTruncated } from "../../shared/ui/middle-truncated";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
 import { CHECK_STATE } from "./check-state";
 
-/** 行末の「開く」の合図。行にホバーしたときだけ見える */
+/** The "open" hint at the end of a row. Visible only on row hover */
 const OpenMark = () => (
   <span className="text-ink-tertiary flex opacity-0 transition-opacity duration-150 group-hover/check:opacity-100">
     <SymbolIcon name="arrow.up.right" size={10} weight="semibold" />
@@ -17,7 +17,7 @@ const OpenMark = () => (
 const rowClass =
   "group/check rounded-nested flex items-center gap-2 px-2 py-[4px] transition-colors duration-150";
 
-/** check行。6.5pxのステータスドット、中央省略のジョブ名、右端の状態ラベルとホバー時の矢印 */
+/** A check row. A 6.5px status dot, a job name truncated in the middle, a state label at the right end, and an arrow on hover */
 const CheckRow = ({
   check,
   state,
@@ -66,8 +66,8 @@ const CheckRow = ({
 };
 
 /**
- * check一覧。PR行の直下に全幅の薄い帯（bg-tint）で展開し、
- * 左の縦ガイドレールに沿って各ジョブを静かに並べる
+ * The check list. It expands directly under the PR row as a full-width light band (bg-tint),
+ * and quietly lines up each job along the vertical guide rail on the left
  */
 export const CheckList = ({
   checks,

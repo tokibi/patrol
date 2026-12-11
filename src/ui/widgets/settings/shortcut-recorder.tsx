@@ -6,7 +6,7 @@ import { SymbolIcon } from "../../shared/ui/symbol-icon";
 
 interface ShortcutRecorderProps {
   shortcut: ShortcutView | null;
-  /** コアが、キー入力の記録中と判断している */
+  /** The core has decided that key input is being recorded */
   recording: boolean;
   onAction: (action: Action) => void;
 }
@@ -45,8 +45,8 @@ const RecorderLabel = ({
 };
 
 /**
- * ショートカットの記録欄。クリックかフォーカスで記録が始まり、押されたキーをコアに渡す。
- * 設定済みショートカットはキートップ風のバッジで示し、記録中は青いリングと日本語ラベルで示す
+ * The shortcut recording field. Recording starts on click or focus, and the pressed key is passed to the core.
+ * A configured shortcut is shown as a key-top-like badge, and while recording, a blue ring and a Japanese label are shown
  */
 export const ShortcutRecorder = ({
   shortcut,
@@ -78,7 +78,7 @@ export const ShortcutRecorder = ({
             onAction({ type: "stopRecordingShortcut" });
           }
         }}
-        // WebKitは、ボタンをクリックしてもフォーカスを移さない
+        // WebKit does not move focus when a button is clicked
         onClick={(event) => event.currentTarget.focus()}
         onFocus={() => {
           if (!recording) {
@@ -87,7 +87,7 @@ export const ShortcutRecorder = ({
         }}
         onKeyDown={(event) => {
           const { code, metaKey, shiftKey, altKey, ctrlKey } = event;
-          // 変換中のキーと、Tabによるフォーカスの移動は、記録に使わない
+          // Keys during IME composition and focus movement by Tab are not used for recording
           if (!recording || event.nativeEvent.isComposing) {
             return;
           }

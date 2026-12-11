@@ -1,15 +1,15 @@
-//! 永続化の抽象。SwiftのUserDefaultsに相当する、キーと値(JSON文字列)の素朴なストア。
+//! An abstraction of persistence. A plain store of keys and values (JSON strings), equivalent to Swift's UserDefaults.
 //!
-//! 値はキーごとのJSON文字列で、Swift版が `Data` で保存していたJSON(配列など)と、
-//! `bool` で保存していたフラグ(`true`)をそのまま入れられる。
-//! キーはSwift版と同じ名前(`sections.v1` など)を使う。これにより、Swift版のUserDefaultsの値を
-//! キーごとにコピーするだけで取り込める。実際の保存先(ファイルなど)はシェル側が実装する。
+//! A value is a JSON string per key. It can hold as they are the JSON that the Swift version stored as `Data` (arrays and so on), and
+//! the flags it stored as `bool` (`true`).
+//! Keys use the same names as the Swift version (`sections.v1` and so on). So the Swift version's UserDefaults values
+//! can be imported by copying them key by key. The shell implements the real storage (a file or the like).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-/// キーごとにJSON文字列を読み書きする。書き込みの失敗は呼び出し元へ返さない
-/// (UserDefaultsの `set` と同じ。保存先の失敗の扱いは実装側が決める)
+/// Reads and writes a JSON string per key. A write failure is not returned to the caller
+/// (the same as UserDefaults `set`. How to handle a storage failure is up to the implementation)
 pub trait KeyValueStore: Send + Sync {
     fn get(&self, key: &str) -> Option<String>;
     fn set(&self, key: &str, value: &str);
@@ -25,7 +25,7 @@ impl<T: KeyValueStore + ?Sized> KeyValueStore for Arc<T> {
     }
 }
 
-/// メモリ上だけのストア。テスト用
+/// A store in memory only. For tests
 #[derive(Debug, Default)]
 pub struct MemoryStore {
     values: Mutex<HashMap<String, String>>,

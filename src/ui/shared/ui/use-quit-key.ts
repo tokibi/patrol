@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-/** ⌘Q(ほかの修飾キーなし)。Swift版の `.keyboardShortcut("q", modifiers: .command)` と同じ */
+/** ⌘Q (with no other modifier). Same as `.keyboardShortcut("q", modifiers: .command)` in the Swift version */
 export const isQuitKey = (
   event: Pick<
     KeyboardEvent,
@@ -13,8 +13,8 @@ export const isQuitKey = (
   !event.isComposing;
 
 /**
- * ⌘Qが押されたとき、`onQuit` を呼ぶ。パネルが前面にあるときだけ届く(アプリのメニューがないため、OSは終了しない)。
- * ショートカットのレコーダーは押されたキーを自分で受けて止めるため、記録中の⌘Qでは終了しない
+ * Calls `onQuit` when ⌘Q is pressed. It arrives only when the panel is in front (there is no app menu, so the OS does not quit).
+ * The shortcut recorder receives the pressed key itself and stops it, so ⌘Q while recording does not quit
  */
 export const useQuitKey = (onQuit: () => void) => {
   const latest = useRef(onQuit);

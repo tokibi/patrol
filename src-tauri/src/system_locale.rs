@@ -1,10 +1,10 @@
-//! OSの優先言語から、パネル・通知・初期データの言語(`Locale`)を決める。
-//! 優先言語の並びから対応する言語を選ぶ規則はコア(`Locale::from_preferred_languages`)にあり、
-//! ここは `NSLocale.preferredLanguages` を読むだけ。macOS以外は英語
+//! Decides the language (`Locale`) of the panel, notifications and initial data from the OS's preferred languages.
+//! The rule that picks a supported language from the list of preferred languages lives in the core (`Locale::from_preferred_languages`),
+//! and this code only reads `NSLocale.preferredLanguages`. On platforms other than macOS, it is English
 
 use patrol_core::locale::Locale;
 
-/// 起動時に1回呼ぶ
+/// Called once at startup
 pub fn current() -> Locale {
     let tags = preferred_languages();
     let locale = Locale::from_preferred_languages(&tags);

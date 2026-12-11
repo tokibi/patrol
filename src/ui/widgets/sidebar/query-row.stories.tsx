@@ -9,7 +9,7 @@ const [first, second] = viewState("panel").sidebar.groups[0]?.queries ?? [];
 if (!(first && second)) {
   throw new Error("the default state has two queries in the first channel");
 }
-/** 取得元のホストに障害があるクエリ(通知なしチャンネルの、社内GHES) */
+/** A query whose host has an outage (an internal GHES of a no-notification channel) */
 const withHostIssue = viewState("panel-muted-channel")
   .sidebar.groups.flatMap((group) => group.queries)
   .find((query) => query.hostIssue);
@@ -39,17 +39,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 選択中チャンネルの配下。件数は、ホバーで設定のボタンに替わる */
+/** Under the selected channel. On hover the count is replaced by the settings button */
 export const InSelectedChannel: Story = {};
 
 export const InOtherChannel: Story = { args: { inSelectedChannel: false } };
 
-/** 件数が0のときは、何も出さない */
+/** When the count is 0, nothing is shown */
 export const NoItems: Story = {
   args: { query: { ...second, count: 0 } },
 };
 
-/** 取得元のホストに障害があると、控えめなアイコンを出す(詳細はホバー) */
+/** When the host has an outage, a subdued icon is shown (details on hover) */
 export const HostIssue: Story = { args: { query: withHostIssue } };
 
 export const LongName: Story = {

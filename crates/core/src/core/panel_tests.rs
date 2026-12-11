@@ -1,4 +1,4 @@
-//! パネルの `ViewState` と `Action` の振る舞いのテスト。領域ごとにファイルを分ける
+//! Tests of the behavior of the panel's `ViewState` and `Action`. The files are split by area
 
 use std::sync::Arc;
 
@@ -20,7 +20,7 @@ mod settings;
 mod sidebar;
 mod wire;
 
-/// 操作を渡して、返ったシェルの処理を受け取る
+/// Passes an operation and receives the shell work that comes back
 fn act(fixture: &mut Fixture, action: Action) -> Vec<Effect> {
     fixture.core.dispatch(action)
 }
@@ -54,7 +54,7 @@ fn settings(fixture: &Fixture) -> SettingsView {
     }
 }
 
-/// 保存先から読み直したクエリ定義の名前
+/// The names of the query definitions read again from the store
 fn stored_query_names(fixture: &Fixture) -> Vec<String> {
     QueryConfigStore::new(fixture.store.clone())
         .load(&crate::test_support::ja_names())

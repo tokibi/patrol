@@ -35,7 +35,7 @@ fn sec_c() -> QueryConfig {
     td::query_with(0x0C, "通知のみ側", hidden().id)
 }
 
-/// 通知なしチャンネル(表示OFF・通知OFF)所属のクエリ。旧・未所属の移行先の代表
+/// A query in a no-notification channel (display OFF, notifications OFF). A representative migration target for the old "unassigned"
 fn muted_query() -> QueryConfig {
     td::query_with(0x0D, "アプリ内のみ", ChannelConfig::MUTED_CHANNEL_ID)
 }
@@ -44,7 +44,7 @@ fn new_state() -> AppState {
     AppState::new(Arc::new(MemoryStore::new()))
 }
 
-/// 同じ保存先を共有する2つの `AppState`(起動間の保持の確認用)を作る
+/// Creates two `AppState`s that share the same store (to check persistence across launches)
 fn shared_store() -> Arc<MemoryStore> {
     Arc::new(MemoryStore::new())
 }
@@ -144,7 +144,7 @@ fn badge_segments_show_visible_channels_with_zero_count() {
     );
 }
 
-// MARK: - チャンネル選択とスコープ(Phase 17)
+// MARK: - Channel selection and scope (Phase 17)
 
 #[test]
 fn set_selected_channel_persists_and_restores_across_instances() {
@@ -239,7 +239,7 @@ fn set_selected_channel_clears_selection_when_no_channels() {
     state.channels = vec![visible()];
     state.set_selected_channel(Some(visible().id));
 
-    state.channels = vec![]; // 全チャンネルが削除された
+    state.channels = vec![]; // All channels are deleted
     state.set_selected_channel(Some(visible().id));
 
     assert_eq!(
@@ -265,7 +265,7 @@ fn effective_selected_channel_id_falls_back_when_selection_was_deleted() {
 
     state.channels = vec![ChannelConfig::default_channel(
         &crate::test_support::ja_names(),
-    )]; // 選択中チャンネルが削除された
+    )]; // The selected channel is deleted
 
     assert_eq!(
         state.effective_selected_channel_id(),
@@ -292,7 +292,7 @@ fn effective_selected_channel_id_is_first_when_nothing_selected() {
 fn effective_selected_channel_id_matches_no_channel_when_channels_empty() {
     let state = new_state();
 
-    // 0件では番兵idが返り、どのチャンネル照合・クエリ絞り込みにも一致しない
+    // With 0 channels the sentinel id is returned, and it matches no channel or query filter
     assert_eq!(
         state.effective_selected_channel_id(),
         ChannelConfig::DEFAULT_CHANNEL_ID
@@ -306,7 +306,7 @@ fn effective_selected_channel_id_matches_no_channel_when_channels_empty() {
 #[test]
 fn filter_configs_in_channel_preserves_stored_order() {
     let mut state = new_state();
-    // secA/secB = visibleチャンネル、secC = hiddenチャンネル
+    // secA/secB = visible channels, secC = hidden channel
     state.configs = vec![sec_a(), sec_c(), sec_b()];
 
     assert_eq!(
@@ -326,7 +326,7 @@ fn timeline_events_in_channel_resolve_via_current_query_channel() {
     state.configs = vec![sec_a(), sec_c()];
     let in_a = event(1, sec_a().id);
     let in_b = event(2, sec_c().id);
-    let legacy = timeline_event(4, None, 1_800_000_000, Some(1), None); // クエリ紐付け導入前の旧データ
+    let legacy = timeline_event(4, None, 1_800_000_000, Some(1), None); // Old data from before queries were linked to channels
     state.timeline_events = vec![in_a.clone(), in_b.clone(), legacy];
 
     assert_eq!(
@@ -382,7 +382,7 @@ fn timeline_events_follow_query_channel_move() {
     );
 
     state.configs = vec![QueryConfig {
-        channel_id: hidden().id, // クエリをチャンネル移動
+        channel_id: hidden().id, // Moves a query to another channel
         ..sec_a()
     }];
 
@@ -404,7 +404,7 @@ fn timeline_events_hidden_when_query_deleted() {
     state.configs = vec![sec_a()];
     state.timeline_events = vec![event(1, sec_a().id)];
 
-    state.configs = vec![]; // クエリ削除
+    state.configs = vec![]; // Deletes a query
 
     assert_eq!(
         state.timeline_events_in_channel(Some(visible().id), None),
@@ -431,9 +431,9 @@ fn timeline_events_in_channel_nil_falls_back_to_default_channel() {
 #[test]
 fn timeline_entries_collapse_same_detection_across_queries() {
     let mut state = new_state();
-    state.configs = vec![sec_a(), sec_b()]; // どちらもvisibleチャンネル所属
+    state.configs = vec![sec_a(), sec_b()]; // Both belong to a visible channel
     let by_a = event(1, sec_a().id);
-    let by_b = event(2, sec_b().id); // 同時刻・同種・同一アイテム
+    let by_b = event(2, sec_b().id); // Same time, same kind, same item
     state.timeline_events = vec![by_a.clone(), by_b];
 
     let entries = state.timeline_entries(Some(visible().id), None);
@@ -453,8 +453,8 @@ fn timeline_entries_keep_separate_detections() {
     let mut state = new_state();
     state.configs = vec![sec_a(), sec_b()];
     let first = timeline_event(1, Some(sec_a().id), 100, Some(1), None);
-    let later_same_item = timeline_event(2, Some(sec_b().id), 200, Some(1), None); // 別時刻=別の出来事
-    let other_item = timeline_event(3, Some(sec_b().id), 100, Some(9), None); // 同時刻でも別アイテム
+    let later_same_item = timeline_event(2, Some(sec_b().id), 200, Some(1), None); // Different time = different event
+    let other_item = timeline_event(3, Some(sec_b().id), 100, Some(9), None); // Different item at the same time
     state.timeline_events = vec![later_same_item, other_item, first];
 
     let entries = state.timeline_entries(Some(visible().id), None);
@@ -492,7 +492,7 @@ fn timeline_entries_merge_duplicate_query_names() {
 
 #[test]
 fn timeline_entries_do_not_merge_different_comments() {
-    // コメントの投稿者・抜粋が違えば、同時刻・同一アイテムでも別の出来事として畳まない
+    // If the comment author or excerpt differs, the events are separate and not folded, even at the same time for the same item
     let mut state = new_state();
     state.configs = vec![sec_a(), sec_b()];
     let mut by_alice = event(1, sec_a().id);
@@ -507,7 +507,7 @@ fn timeline_entries_do_not_merge_different_comments() {
     assert_eq!(state.timeline_entries(Some(visible().id), None).len(), 3);
 }
 
-// MARK: - 保存形式
+// MARK: - Storage format
 
 #[test]
 fn saved_values_use_the_swift_user_defaults_shapes() {
@@ -518,7 +518,7 @@ fn saved_values_use_the_swift_user_defaults_shapes() {
     state.toggle_query_collapsed(sec_b().id);
     state.toggle_query_collapsed(sec_a().id);
 
-    // 文字列はJSONの文字列、文字列配列はJSONの配列(要素は大文字のuuidString、昇順)
+    // A string is a JSON string, and a string array is a JSON array (elements are uppercase uuidString, ascending)
     assert_eq!(
         store.get("selectedChannelID").as_deref(),
         Some("\"CCCCCCCC-0000-4000-8000-00000000000A\"")
@@ -575,8 +575,8 @@ fn channels_from(ids: &[u8]) -> Vec<ChannelConfig> {
 }
 
 proptest! {
-    /// 選択は、チャンネルが存在すればそのどれか、存在しなければ未選択になる。
-    /// 実効チャンネルは、チャンネルが存在すればそのどれか
+    /// The selection is one of the channels if any exist, and none otherwise.
+    /// The effective channel is one of the channels if any exist
     #[test]
     fn selection_always_resolves_to_an_existing_channel(
         ids in proptest::collection::vec(0_u8..6, 0..6),
@@ -603,7 +603,7 @@ proptest! {
         }
     }
 
-    /// 開閉の切り替えを何度行っても、保存と復元で同じ状態になる
+    /// However many times the toggle is done, saving and restoring give the same state
     #[test]
     fn collapse_state_round_trips_through_the_store(toggles in proptest::collection::vec(0_u8..5, 0..20)) {
         let store = shared_store();

@@ -15,7 +15,7 @@ interface QueryGroupProps {
   onEditQuery: (queryId: string) => void;
 }
 
-/** 検索式エラー帯（不透明な赤系サーフェス＋修正ボタン） */
+/** Search query error band (opaque red surface + fix button) */
 const QueryErrorStrip = ({
   message,
   onFix,
@@ -44,7 +44,7 @@ const QueryErrorStrip = ({
   );
 };
 
-/** クエリカード上端のヘッダー帯 */
+/** The header band at the top of the query card */
 const QueryHeader = ({
   group,
   hasDivider,
@@ -124,9 +124,9 @@ const QueryHeader = ({
 };
 
 /**
- * クエリカード。1つのクエリを角丸の枠で囲み、上端にヘッダー帯を統合する。
- * - 件数は折り畳み時のみ右端へ控えめに表示し、展開時は重複を避ける
- * - ホスト障害はヘッダー右側の静かなインライン表示に収め、検索式エラーはヘッダー直下に「修正」ボタン付きの帯を出す
+ * The query card. Surrounds one query with a rounded border and integrates a header band at the top.
+ * - The count appears subtly at the right end only when collapsed, and is omitted when expanded to avoid duplication
+ * - A host outage stays in a quiet inline display on the right of the header, and a search query error shows a band with a "修正" button directly under the header
  */
 export const QueryGroup = ({
   group,
@@ -136,8 +136,8 @@ export const QueryGroup = ({
 }: QueryGroupProps) => {
   const messages = useMessages();
   const t = messages.feed;
-  // ホストの障害はユーザーが直せない状態が続くため、見出しの「接続不可」だけで示す。
-  // 検索式の誤りと、ホスト一覧にないホストは、直せるので帯で目立たせる
+  // A host outage is a state the user cannot fix and it lasts, so it is shown only by "接続不可" in the heading.
+  // A mistake in the search query and a host that is not in the host list can be fixed, so they stand out with a band
   const queryError = group.error?.type === "host" ? null : group.error;
   const showItems = !group.collapsed && group.items.length > 0;
   const showEmpty =

@@ -1,4 +1,4 @@
-//! チャンネル定義とその永続化。
+//! Channel definitions and their persistence.
 
 use std::sync::Arc;
 
@@ -8,29 +8,29 @@ use crate::ids::ChannelId;
 use crate::kv_store::KeyValueStore;
 use crate::locale::InitialNames;
 
-/// メニューバー表示とmacOS通知の出口となる単位。
-/// クエリにマッチしたアイテム・差分イベントは所属チャンネルへルーティングされる。
+/// The unit that is the outlet for the menu bar display and macOS notifications.
+/// Items and diff events that match a query are routed to the channel it belongs to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", from = "ChannelConfigWire")]
 pub struct ChannelConfig {
     pub id: ChannelId,
     pub name: String,
-    /// メニューバーのセグメントに使うアイコン(SF Symbol名)
+    /// The icon used for the menu bar segment (an SF Symbol name)
     pub symbol_name: String,
-    /// メニューバーにセグメント(アイコン+件数)を表示する。オフ = 通知専用
+    /// Shows a segment (icon + count) in the menu bar. Off = notifications only
     pub shows_in_menu_bar: bool,
-    /// 新しくクエリにマッチしたら通知
+    /// Notifies when a new item matches a query
     pub notify_on_new_match: bool,
-    /// チェック失敗・回復で通知
+    /// Notifies on check failure and recovery
     #[serde(rename = "notifyOnCIChange")]
     pub notify_on_ci_change: bool,
-    /// 承認・要修正で通知
+    /// Notifies on approval and requested changes
     pub notify_on_review_decision: bool,
-    /// 新しいコメント(会話・レビュー提出)で通知
+    /// Notifies on a new comment (a conversation comment or a review submission)
     pub notify_on_new_comment: bool,
 }
 
-/// `ChannelConfig` の読み込み用。キー欠落の補完をここで行う
+/// For reading `ChannelConfig`. Fills in missing keys here
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ChannelConfigWire {
@@ -55,8 +55,8 @@ impl From<ChannelConfigWire> for ChannelConfig {
             notify_on_new_match: wire.notify_on_new_match,
             notify_on_ci_change: wire.notify_on_ci_change,
             notify_on_review_decision: wire.notify_on_review_decision,
-            // notifyOnNewComment(Phase 18)導入以前の保存データにはキーがないため、OFF(既定値)とする。
-            // キー欠落でデコード全体を失敗させると、チャンネル定義が丸ごと初期化されてしまう
+            // Data saved before notifyOnNewComment (Phase 18) was introduced has no such key, so it is OFF (the default).
+            // If a missing key made the whole decode fail, the channel definitions would be reset entirely
             notify_on_new_comment: wire.notify_on_new_comment.unwrap_or(false),
         }
     }
@@ -70,7 +70,7 @@ impl ChannelConfig {
     pub const MUTED_CHANNEL_ID: ChannelId =
         ChannelId::from_u128(0x5C7A11E1_0000_4000_8000_000000000002);
 
-    /// アイコン・メニューバー表示・通知は既定値(表示する・通知なし)
+    /// Icon, menu bar display and notifications are the defaults (shown, no notifications)
     pub fn new(id: ChannelId, name: impl Into<String>) -> Self {
         Self {
             id,
@@ -84,9 +84,9 @@ impl ChannelConfig {
         }
     }
 
-    /// 初回起動時にシードされる規定チャンネル。シード後は通常のチャンネルとして扱い、
-    /// 削除した場合は復活しない(チャンネル0件も許容する。選択の読み替え先が存在しない場合の
-    /// 番兵idとしても使う。AppState.effectiveSelectedChannelIDを参照)
+    /// The default channel seeded on first launch. After seeding it is treated as a normal channel,
+    /// and it does not come back if deleted (0 channels is allowed. It is also used as the sentinel id for when there is no channel to fall back to
+    /// for the selection. See AppState.effectiveSelectedChannelID)
     pub fn default_channel(names: &InitialNames) -> Self {
         Self {
             notify_on_new_match: true,
@@ -94,8 +94,8 @@ impl ChannelConfig {
         }
     }
 
-    /// 「通知なし」規定チャンネル。アプリ内で確認するのみで通知が不要なクエリの受け皿
-    /// (旧「未所属」の移行先)。補完は初回シードの一度だけで、ユーザーが削除した場合は復活しない。
+    /// The "no notifications" default channel. A place for queries that only need checking in the app and need no notifications
+    /// (the migration target for the old "unassigned"). It is filled in only once at the first seed, and does not come back if the user deletes it.
     pub fn muted_channel(names: &InitialNames) -> Self {
         Self {
             symbol_name: "bell.slash".to_owned(),
@@ -105,26 +105,26 @@ impl ChannelConfig {
     }
 }
 
-/// チャンネル定義の永続化。並び順はメニューバーのセグメント順。
+/// Persistence of channel definitions. The order is the menu bar segment order.
 pub struct ChannelConfigStore {
     store: Arc<dyn KeyValueStore>,
 }
 
 impl ChannelConfigStore {
     const KEY: &'static str = "channels.v1";
-    /// 「通知なし」チャンネルをシード済みか。一度だけ補完し、以後は削除を尊重する
+    /// Whether the "no notifications" channel has been seeded. Filled in only once, and later deletion is respected
     const MUTED_SEEDED_KEY: &'static str = "channels.v1.mutedSeeded";
 
     pub fn new(store: Arc<dyn KeyValueStore>) -> Self {
         Self { store }
     }
 
-    /// 規定チャンネルの補完はどちらも一度だけ行う。デフォルトチャンネルは保存データが存在しない初回に、
-    /// 「通知なし」チャンネルは初回シードフラグに基づいて末尾に追加する。以後はどちらも削除を尊重し、
-    /// チャンネル0件・全チャンネル非表示も許容する(メニューバーでは、バッジ対象が存在しない場合の
-    /// フォールバックアイコンが到達性を守る。MenuBarLabel.renderを参照)。
+    /// Both default channels are filled in only once. The default channel is added on the first launch when no stored data exists,
+    /// and the "no notifications" channel is added at the end based on the first-seed flag. After that both respect deletion,
+    /// and 0 channels or all channels hidden are allowed (in the menu bar, the fallback icon for when there is nothing to badge
+    /// keeps it reachable. See MenuBarLabel.render).
     ///
-    /// シードしたチャンネルは保存するため、名前はシードした時点の言語のまま残る(言語を変えても変わらない)
+    /// Seeded channels are saved, so the name stays in the language at the time of seeding (it does not change when the language changes)
     pub fn load(&self, names: &InitialNames) -> Vec<ChannelConfig> {
         let mut channels: Vec<ChannelConfig> = Vec::new();
         let stored = self.store.get(Self::KEY);
@@ -144,8 +144,8 @@ impl ChannelConfigStore {
             {
                 channels.push(ChannelConfig::muted_channel(names));
             }
-            // シードを保存しないと次回のloadで失われる(フラグのみ立ち、補完もされない)ため、
-            // この場で永続化する
+            // If the seed is not saved it is lost at the next load (only the flag is set and nothing is filled in),
+            // so it is persisted on the spot
             self.save(&channels);
             self.store.set(Self::MUTED_SEEDED_KEY, "true");
         }
@@ -184,9 +184,9 @@ mod tests {
                 ChannelConfig::muted_channel(&crate::test_support::ja_names())
             ]
         );
-        // idは呼び出しごとに変わらない
+        // The ids do not change between calls
         assert_eq!(channels, store.load(&crate::test_support::ja_names()));
-        // シードは永続化され、別インスタンスのloadでも維持される
+        // The seed is persisted and kept even when another instance loads
         assert_eq!(
             ChannelConfigStore::new(memory).load(&crate::test_support::ja_names()),
             channels
@@ -221,7 +221,7 @@ mod tests {
     fn load_seeds_muted_channel_at_tail_for_legacy_data() {
         let (_, store) = new_store();
         let custom = test_data::channel();
-        // Phase 17以前の保存データ: mutedChannel が存在しない
+        // Data from before Phase 17: mutedChannel does not exist
         store.save(&[
             ChannelConfig::default_channel(&crate::test_support::ja_names()),
             custom.clone(),
@@ -229,7 +229,7 @@ mod tests {
 
         let loaded = store.load(&crate::test_support::ja_names());
 
-        // mutedChannelは末尾に補完される
+        // mutedChannel is filled in at the end
         assert_eq!(
             loaded,
             vec![
@@ -244,12 +244,12 @@ mod tests {
     fn deleted_muted_channel_is_not_resurrected() {
         let (_, store) = new_store();
         let custom = test_data::channel();
-        let _ = store.load(&crate::test_support::ja_names()); // シード(フラグが立つ)
+        let _ = store.load(&crate::test_support::ja_names()); // Seed (the flag is set)
 
         store.save(&[
             ChannelConfig::default_channel(&crate::test_support::ja_names()),
             custom.clone(),
-        ]); // ユーザーがmutedChannelを削除
+        ]); // The user deletes mutedChannel
 
         assert_eq!(
             store.load(&crate::test_support::ja_names()),
@@ -275,7 +275,7 @@ mod tests {
 
         store.save(&channels);
 
-        // 並び順(=メニューバーのセグメント順)が保存される。シードは既存のmutedChannelを動かさない
+        // The order (= the menu bar segment order) is saved. Seeding does not move an existing mutedChannel
         assert_eq!(store.load(&crate::test_support::ja_names()), channels);
     }
 
@@ -284,7 +284,7 @@ mod tests {
         let (_, store) = new_store();
         let custom = test_data::channel();
 
-        store.save(std::slice::from_ref(&custom)); // デフォルトチャンネルが削除済みの保存データ
+        store.save(std::slice::from_ref(&custom)); // Stored data in which the default channel has been deleted
 
         assert_eq!(
             store.load(&crate::test_support::ja_names()),
@@ -299,9 +299,9 @@ mod tests {
     #[test]
     fn load_allows_empty_channels() {
         let (_, store) = new_store();
-        let _ = store.load(&crate::test_support::ja_names()); // シード(フラグが立つ)
+        let _ = store.load(&crate::test_support::ja_names()); // Seed (the flag is set)
 
-        store.save(&[]); // ユーザーが全チャンネルを削除
+        store.save(&[]); // The user deletes all channels
 
         assert_eq!(
             store.load(&crate::test_support::ja_names()),
@@ -325,7 +325,7 @@ mod tests {
         store.save(&[default_channel, custom]);
         let loaded = store.load(&crate::test_support::ja_names());
 
-        // 全チャンネル非表示も保存どおり(メニューバーはフォールバックアイコンが守る)
+        // All channels hidden is also kept as saved (the menu bar is protected by the fallback icon)
         assert!(!loaded[0].shows_in_menu_bar);
         assert!(!loaded[1].shows_in_menu_bar);
     }
@@ -347,7 +347,7 @@ mod tests {
 
     #[test]
     fn decoding_legacy_json_without_new_comment_toggle() {
-        // Phase 18以前の保存データには notifyOnNewComment キーがない
+        // Data from before Phase 18 has no notifyOnNewComment key
         let legacy = r#"
         {"id": "CCCCCCCC-0000-4000-8000-000000000001", "name": "仕事",
          "symbolName": "tray.full", "showsInMenuBar": true,

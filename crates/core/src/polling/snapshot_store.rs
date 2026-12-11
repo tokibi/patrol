@@ -1,23 +1,23 @@
-//! 前回tickで取得したSnapshotの永続化(Swift版の `Polling/SnapshotStore.swift`)。
+//! Persistence of the Snapshot fetched on the previous tick (the Swift app's `Polling/SnapshotStore.swift`).
 
 use std::sync::Arc;
 
 use crate::kv_store::KeyValueStore;
 use crate::models::Snapshot;
 
-/// 前回tickで取得したSnapshotを永続化する。起動直後の空表示を防ぐための
-/// キャッシュであり、差分検出の基準ではない(PollingServiceのメモリ内previousSnapshotとは独立)。
-/// 目的は「即時表示」のみのため、ダウンタイム中の変化を再起動時のイベントとして発火させないよう
-/// PollingServiceには渡さない(空の状態から開始し、初回tickでstate.snapshotが正規値に置き換わる)。
-/// エンコードの失敗は無視する(次のtickで再保存される)
+/// Persists the Snapshot fetched on the previous tick. It is a cache that avoids an empty display right after launch,
+/// not the base of the diff detection (independent of PollingService's in-memory previousSnapshot).
+/// Its only purpose is "immediate display", so it is not passed to PollingService, to avoid firing changes made during downtime
+/// as events at restart (it starts empty, and the first tick replaces state.snapshot with the canonical value).
+/// Encoding failures are ignored (it is saved again on the next tick)
 pub struct SnapshotStore {
     store: Arc<dyn KeyValueStore>,
 }
 
 impl SnapshotStore {
     const KEY: &'static str = "snapshot.v1";
-    /// `KeyValueStore` にはキーの削除がないため、`clear` は読み込めない値(JSONのnull)で上書きする。
-    /// `load` は読み込めない値をNoneとして扱うので、未保存と区別できない
+    /// `KeyValueStore` cannot delete a key, so `clear` overwrites it with a value that cannot be loaded (JSON null).
+    /// `load` treats an unloadable value as None, so it cannot be told apart from "not saved"
     const CLEARED: &'static str = "null";
 
     pub fn new(store: Arc<dyn KeyValueStore>) -> Self {
@@ -73,8 +73,8 @@ mod tests {
 
     #[test]
     fn round_trip_preserves_rich_pull_request_snapshot() {
-        // 保存対象は再起動時の即時表示に使うため、実行中の主要フィールド(check・reviewer・
-        // label・latestComment)が復元できることを担保する
+        // The persisted data is used for immediate display at restart, so this ensures that the main runtime fields (check, reviewer,
+        // label, latestComment) can be restored
         let comment = crate::models::LatestComment {
             id: "IC_1".to_owned(),
             author: "alice".to_owned(),
@@ -185,7 +185,7 @@ mod tests {
 
     #[test]
     fn reads_swift_encoded_reference_date_numbers() {
-        // SwiftのJSONEncoderは日時を参照日からの秒数のDoubleで書く
+        // Swift's JSONEncoder writes a date as a Double of seconds since the reference date
         let json = r#"{"queries":[{"id":"00000000-0000-0000-0000-000000000001","items":[{"type":"issue","value":{"id":"I_1","title":"t","url":"https://github.com/o/r/issues/9","repository":"o/r","number":9,"updatedAt":721692800.5,"labels":[]}}]}],"hostIssues":[]}"#;
         let (memory, store) = store();
         memory.set("snapshot.v1", json);

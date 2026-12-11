@@ -1,9 +1,9 @@
-//! 複数のモジュールで使う、コレクションの小さな補助。
+//! Small helpers for collections, used by several modules.
 
 use std::collections::HashMap;
 use std::hash::Hash;
 
-/// キーで引く辞書を作る。キーが重複する場合は先頭を残す(Swiftの `uniquingKeysWith: { first, _ in first }`)
+/// Builds a dictionary looked up by key. If a key is duplicated, keeps the first (Swift's `uniquingKeysWith: { first, _ in first }`)
 pub(crate) fn first_by_key<'a, T, K: Hash + Eq>(
     values: impl IntoIterator<Item = &'a T>,
     key: impl Fn(&T) -> K,

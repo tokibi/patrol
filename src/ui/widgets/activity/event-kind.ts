@@ -4,13 +4,13 @@ import type { Messages } from "../../shared/i18n";
 
 interface KindStyle {
   symbol: string;
-  /** アイコンとラベルの色。行動が必要なイベントだけ彩色する */
+  /** The color of the icon and label. Only events that need action are colored */
   tone: string;
-  /** タイムラインノードの不透明な背景色 */
+  /** The opaque background color of the timeline node */
   nodeBg: string;
 }
 
-/** 種別ごとのアイコンと色。ラベルはカタログ(`activity.eventKinds`) */
+/** The icon and color for each kind. The labels are in the catalog (`activity.eventKinds`) */
 export const EVENT_KIND: Record<ActivityKind, KindStyle> = {
   newMatch: {
     symbol: "plus",
@@ -44,7 +44,7 @@ export const EVENT_KIND: Record<ActivityKind, KindStyle> = {
   },
 };
 
-/** ラベルの右に添える補足。誰が・何件 */
+/** A supplement placed after the label. Who and how many */
 export const detailText = (
   detail: ActivityDetail | null,
   t: Messages["activity"]

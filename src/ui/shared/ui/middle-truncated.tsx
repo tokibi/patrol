@@ -9,7 +9,7 @@ interface MiddleTruncatedProps {
   className?: string;
 }
 
-/** 1行に収まらないとき、中央を「…」にする（Swift版の `truncationMode(.middle)`）。文字列は測定の処理が書き込む */
+/** When it does not fit on one line, the middle becomes "…" (`truncationMode(.middle)` in the Swift version). The measuring code writes the string */
 export const MiddleTruncated = ({ text, className }: MiddleTruncatedProps) => {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {

@@ -1,7 +1,7 @@
 #!/bin/bash
-# UniversalなReleaseアプリをビルドして検証し、zipとSHA-256チェックサムを dist/ に作る。
-# 使い方: scripts/package-release.sh MAJOR.MINOR.PATCH [BUILD_NUMBER]
-# 署名はアドホックのみ(Developer IDと公証は使わない)。
+# Builds and verifies a Universal Release app, and creates a zip and a SHA-256 checksum in dist/.
+# Usage: scripts/package-release.sh MAJOR.MINOR.PATCH [BUILD_NUMBER]
+# It signs ad hoc only (no Developer ID and no notarization).
 
 set -euo pipefail
 
@@ -30,11 +30,11 @@ checksum_path="$dist_dir/$checksum_name"
 
 cd "$repo_root"
 
-# Universalビルドには両方のターゲットが要る(すでに入っていれば何もしない)
+# A Universal build needs both targets (if they are already installed, this does nothing)
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
-# バージョンとビルド番号は、リリース用の設定の上にコマンドラインで重ねる。
-# 設定の値(tauri.conf.json の version)はタグと無関係に固定されているため
+# The version and the build number are layered on top of the release configuration on the command line.
+# The configuration value (`version` in tauri.conf.json) is fixed regardless of the tag, so
 overrides="{\"version\":\"$version\",\"bundle\":{\"macOS\":{\"bundleVersion\":\"$build_number\"}}}"
 pnpm tauri build \
   --bundles app \

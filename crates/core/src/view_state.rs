@@ -1,5 +1,5 @@
-//! UIが描画するすべて(`ViewState`)。パネルの領域ごとに型を分け、各領域の型と、それを組み立てる処理を
-//! 同じファイルに置く。文言・色・レイアウト・相対時刻の整形はUIが決め、ここは何をどの順で出すかだけを持つ。
+//! Everything the UI renders (`ViewState`). The types are split by panel area, and each area's type and the code that builds it
+//! live in the same file. The UI decides the wording, colors, layout and relative-time formatting. This module holds only what to show and in what order.
 
 use chrono::{DateTime, FixedOffset, Utc};
 use serde::Serialize;
@@ -33,7 +33,7 @@ pub use settings::{
 };
 pub use sidebar::{ChannelSummary, SidebarGroupView, SidebarQueryView, SidebarView};
 
-/// 組み立てに使う入力。時刻とタイムゾーンは外から渡される(`Core` の時計とオフセット)
+/// The input for building. The time and time zone are passed in from outside (the `Core`'s clock and offset)
 pub(crate) struct ViewContext<'a> {
     pub state: &'a AppState,
     pub panel: &'a PanelState,
@@ -48,33 +48,33 @@ pub(crate) struct ViewContext<'a> {
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct ViewState {
-    /// 画面の言語。UIはこれで文言を選ぶ
+    /// The display language. The UI chooses the wording with it
     pub locale: Locale,
     pub status: StatusView,
-    /// 最後に取得へ成功した時刻。まだ成功していなければnull
+    /// The time of the last successful fetch. null if none has succeeded yet
     #[ts(type = "string | null")]
     pub last_updated: Option<DateTime<Utc>>,
     pub layout: LayoutView,
     pub sidebar: SidebarView,
-    /// 右側全域に出す画面。ダイアログは画面の上に重なる
+    /// The screen shown across the whole right side. A dialog overlays the screen
     pub screen: ScreenView,
     pub dialog: Option<DialogView>,
 }
 
-/// UIへ流す1回分の状態。`revision` はシェルが、コアのロックを持ったまま採番する(コアは値を解釈しない)。
-/// 複数のスレッドが `ViewState` を流すと、古い状態が新しい状態の後に届くことがあるため、
-/// UIは持っている版より古い更新を捨てる。`view_state` の応答も同じ番号の列に属する
+/// One state sent to the UI. The shell assigns `revision` while holding the core's lock (the core does not interpret the value).
+/// When several threads send `ViewState`, an old state can arrive after a new one,
+/// so the UI discards updates older than the version it holds. The `view_state` response belongs to the same number sequence
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct ViewStateUpdate {
-    /// 状態の変更の順に増える番号。1から始まる
+    /// A number that increases in the order of state changes. Starts at 1
     #[ts(type = "number")]
     pub revision: u64,
     pub view: ViewState,
 }
 
-/// ペインの幅と、そこから導出するパネル全体の幅。幅の許容範囲への収めはコアが済ませている
+/// The pane widths, and the overall panel width derived from them. The core has already clamped the widths to their allowed range
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
@@ -83,7 +83,7 @@ pub struct LayoutView {
     pub feed_width: f64,
     pub activity_width: f64,
     pub activity_visible: bool,
-    /// パネル全体の幅(ペイン幅の合計とchrome帯)。アクティビティの開閉で増減する
+    /// The overall panel width (the sum of the pane widths and the chrome band). It grows and shrinks as the activity opens and closes
     pub panel_width: f64,
 }
 
@@ -100,7 +100,7 @@ pub struct LayoutView {
     rename_all_fields = "camelCase"
 )]
 pub enum ScreenView {
-    /// 監視画面。フィード(チャンネル見出しつき)と、表示中ならアクティビティ
+    /// The monitoring screen. The feed (with the channel header) and, when shown, the activity
     Main {
         feed: FeedView,
         activity: Option<ActivityView>,
@@ -110,7 +110,7 @@ pub enum ScreenView {
     },
 }
 
-/// 取得状態の種類。文言はUIが決める
+/// The kind of fetch status. The UI decides the wording
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(
     tag = "kind",
@@ -129,7 +129,7 @@ pub enum StatusView {
     NetworkError,
     AuthError,
     RateLimited {
-        /// 再開の見込み時刻。不明ならnull
+        /// The expected time of resumption. null if unknown
         #[ts(type = "string | null")]
         until: Option<DateTime<Utc>>,
     },

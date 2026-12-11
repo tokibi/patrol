@@ -121,7 +121,7 @@ fn activity_visibility_uses_the_stored_value_first() {
 #[test]
 fn activity_visibility_migrates_from_the_legacy_panes() {
     let store = store();
-    // 通知ペインのデフォルトはtrue
+    // The notification pane defaults to true
     assert!(panel(&store).activity_visible);
 
     store.set("notificationsPaneVisible", "false");
@@ -244,7 +244,7 @@ fn a_drag_keeps_its_base_until_it_ends_and_then_saves_all_three_widths() {
     panel.drag_pane(PaneHandle::SidebarFeed, 10.0);
     panel.drag_pane(PaneHandle::SidebarFeed, 30.0);
 
-    // 累積移動量は基準値(200, 390)からの量
+    // The cumulative movement is measured from the base values (200, 390)
     assert_eq!((panel.widths.sidebar, panel.widths.feed), (230.0, 360.0));
     assert_eq!(store.get("sidebarWidth"), None);
 
@@ -253,7 +253,7 @@ fn a_drag_keeps_its_base_until_it_ends_and_then_saves_all_three_widths() {
     assert_eq!(store.get("sidebarWidth").as_deref(), Some("230"));
     assert_eq!(store.get("workColumnWidth").as_deref(), Some("360"));
     assert_eq!(store.get("rightPaneWidth").as_deref(), Some("390"));
-    // 確定後のドラッグは新しい基準値から
+    // After the drag ends, the next drag starts from new base values
     panel.drag_pane(PaneHandle::SidebarFeed, 10.0);
     assert_eq!(panel.widths.sidebar, 240.0);
 }
@@ -265,7 +265,7 @@ fn a_drag_on_another_handle_takes_a_new_base() {
 
     panel.drag_pane(PaneHandle::FeedActivity, -20.0);
 
-    // フィード(360)とアクティビティ(390)から-20移した
+    // Moved -20 from the feed (360) and the activity (390)
     assert_eq!((panel.widths.feed, panel.widths.activity), (340.0, 410.0));
 }
 

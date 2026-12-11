@@ -1,7 +1,7 @@
-//! Swift版が書いた保存形式のJSONを、`KeyValueStore` 経由でRust版のストアに読ませる。
+//! Has the Rust version's store read the stored-format JSON that the Swift version wrote, through `KeyValueStore`.
 //!
-//! JSONはSwift版の `JSONEncoder` の実際の出力(キーの順序や `\/` のエスケープ、`pollInterval` の `60` を含む)。
-//! 値は架空のもので、実データは含まない。
+//! The JSON is the actual output of the Swift version's `JSONEncoder` (including key order, the `\/` escape, and `60` for `pollInterval`).
+//! The values are made up and contain no real data.
 
 use patrol_core::locale::InitialNames;
 use std::sync::Arc;
@@ -33,7 +33,7 @@ fn store_with(entries: &[(&str, &str)]) -> Arc<MemoryStore> {
 
 #[test]
 fn reads_channels_written_by_the_swift_app() {
-    // Swift版のUserDefaultsにある bool は、JSONの `true` としてコピーされる
+    // A bool in the Swift version's UserDefaults is copied as JSON `true`
     let memory = store_with(&[
         ("channels.v1", CHANNELS_V1),
         ("channels.v1.mutedSeeded", "true"),
@@ -53,7 +53,7 @@ fn reads_channels_written_by_the_swift_app() {
 
 #[test]
 fn channels_without_the_seeded_flag_keep_their_order_and_get_nothing_twice() {
-    // フラグが未コピーでも、mutedChannelが既にあれば補完しない
+    // Even if the flag was not copied, nothing is filled in when mutedChannel already exists
     let memory = store_with(&[("channels.v1", CHANNELS_V1)]);
     let store = ChannelConfigStore::new(memory.clone());
 
@@ -130,7 +130,7 @@ fn saved_json_keeps_the_swift_keys_uppercase_ids_and_integer_seconds() {
         serde_json::from_str(&memory.get("hosts.v1").unwrap()).unwrap();
     let original_hosts: serde_json::Value = serde_json::from_str(HOSTS_V1).unwrap();
     assert_eq!(saved_hosts, original_hosts);
-    // 整数の秒数は `60.0` ではなく `60` と書く(Swiftの出力と同じ)
+    // An integer number of seconds is written as `60`, not `60.0` (the same as the Swift output)
     assert!(memory
         .get("hosts.v1")
         .unwrap()
@@ -139,7 +139,7 @@ fn saved_json_keeps_the_swift_keys_uppercase_ids_and_integer_seconds() {
         serde_json::from_str(&memory.get("sections.v1").unwrap()).unwrap();
     let original_queries: serde_json::Value = serde_json::from_str(SECTIONS_V1).unwrap();
     assert_eq!(saved_queries, original_queries);
-    // 保存したJSON内のUUIDは、読み込み時に小文字だったものも大文字で書き戻す
+    // UUIDs in the stored JSON are written back in uppercase, even if they were lowercase when read
     assert!(memory
         .get("sections.v1")
         .unwrap()
@@ -170,14 +170,14 @@ fn reads_the_snapshot_written_by_the_swift_app() {
         pr.reviewers[0].avatar_url.as_ref().map(url::Url::as_str),
         Some("https://avatars.githubusercontent.com/u/1")
     );
-    // 参照日(2001-01-01)からの秒数のDoubleを、Unix時刻(0.25秒を含む)として読む
+    // Reads a Double of seconds from the reference date (2001-01-01) as Unix time (including 0.25 seconds)
     assert_eq!(pr.updated_at.timestamp(), 1_700_000_000);
     assert_eq!(pr.updated_at.timestamp_subsec_millis(), 250);
     let comment = pr.latest_comment.as_ref().unwrap();
     assert_eq!(comment.created_at.timestamp(), 1_700_000_100);
     assert!(snapshot.queries[0].items[1].pull_request().is_none());
 
-    // Rust版が書いたもの(日時はISO 8601)を読み直しても同じ
+    // Reading again what the Rust version wrote (dates in ISO 8601) gives the same result
     let rewritten = serde_json::to_string(&snapshot).unwrap();
     assert!(rewritten.contains("2023-11-14T22:13:20.250Z"));
     assert_eq!(
@@ -188,7 +188,7 @@ fn reads_the_snapshot_written_by_the_swift_app() {
 
 #[test]
 fn legacy_defaults_still_apply_through_the_stores() {
-    // 古い保存形式: notifyOnNewCommentなし(チャンネル)、hostIDなし・channelIDなし(クエリ)、pollIntervalなし(ホスト)
+    // Old stored form: no notifyOnNewComment (channel), no hostID or channelID (query), no pollInterval (host)
     let memory = store_with(&[
         (
             "channels.v1",

@@ -3,8 +3,8 @@
 @import "../shared/ui/native-form.css";
 
 /*
- * パネルのベーススタイル。ウィンドウは透明で枠がないため、背景はページ側が描く。
- * キーボード操作時のフォーカスリングは :focus-visible でのみ表示する
+ * Base style of the panel. The window is transparent and has no frame, so the page draws the background.
+ * The focus ring for keyboard use shows only with :focus-visible
  */
 @layer base {
   html,
@@ -20,7 +20,7 @@
     color: var(--ink);
     font-size: 12px;
     line-height: 16px;
-    /* アプリのUIなので、テキストは選択できず、カーソルは矢印のまま */
+    /* This is the app's UI, so text cannot be selected and the cursor stays an arrow */
     cursor: default;
     -webkit-user-select: none;
     user-select: none;

@@ -27,7 +27,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 選ぶと、その値を `onChange` で渡す。値を持つのは呼び出し側 */
+/** When one is chosen, its value is passed through `onChange`. The caller owns the value */
 const Selecting = (props: Parameters<typeof PopupButton<number>>[0]) => {
   const [value, setValue] = useState(props.value);
   return (
@@ -56,26 +56,26 @@ const inForm: NonNullable<Story["decorators"]> = [
   ),
 ];
 
-/** Formの中のポップアップ */
+/** A popup inside a Form */
 export const InForm: Story = {
   decorators: inForm,
   render: (args) => <Selecting {...args} />,
 };
 
-/** `value` が選択肢にないとき、`fallbackLabel` を出す */
+/** When `value` is not among the options, it shows `fallbackLabel` */
 export const Fallback: Story = {
   decorators: inForm,
   args: { value: 45, fallbackLabel: "45秒" },
   render: (args) => <Selecting {...args} />,
 };
 
-/** Formの外のポップアップ。値の左に面があり、幅は最も広い項目に合わせる */
+/** A popup outside a Form. It has a surface to the left of the value, and its width matches the widest item */
 export const Bordered: Story = {
   args: { bordered: true },
   render: (args) => <Selecting {...args} />,
 };
 
-/** 開いたメニュー。選択中の項目が、ボタンの値の上に重なる */
+/** The open menu. The selected item overlaps the button's value */
 export const Open: Story = {
   decorators: inForm,
   render: (args) => <Selecting {...args} />,

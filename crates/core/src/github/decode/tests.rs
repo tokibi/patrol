@@ -1,4 +1,4 @@
-//! レスポンスの読み取りと正規化の細部。Swift版のテストが直接は触れていない分岐を、`SearchResult` 単位で確かめる。
+//! Details of reading and normalizing responses. Verifies, per `SearchResult`, the branches the Swift version's tests do not touch directly.
 
 use serde_json::{json, Value};
 
@@ -99,7 +99,7 @@ fn check_names(pr: &PullRequest) -> Vec<&str> {
     pr.checks.iter().map(|check| check.name.as_str()).collect()
 }
 
-// MARK: - ノードの判別
+// MARK: - Node discrimination
 
 #[test]
 fn unsupported_and_incomplete_nodes_are_dropped() {
@@ -195,7 +195,7 @@ fn issue_fields_are_copied() {
     assert_eq!(issue.latest_comment.unwrap().id, "IC_1");
 }
 
-// MARK: - 日時
+// MARK: - Date and time
 
 #[test]
 fn dates_accept_offsets_and_reject_garbage() {
@@ -213,7 +213,7 @@ fn dates_accept_offsets_and_reject_garbage() {
     assert!(parse("2026-07-01").is_err());
 }
 
-// MARK: - checkの重複排除と並び順
+// MARK: - Check deduplication and order
 
 #[test]
 fn same_start_time_prefers_the_later_entry() {
@@ -346,15 +346,15 @@ fn checks_are_ordered_by_triage_rank_then_name() {
     );
 }
 
-/// Swiftの `String <` はNFCに正規化したスカラー値順。期待値はSwift 6で `sorted()` した結果と同じ
+/// Swift's `String <` is the order of scalar values normalized to NFC. The expected values match the result of `sorted()` in Swift 6
 #[test]
 fn checks_of_the_same_rank_are_ordered_like_swift_strings() {
     let names = [
         "f",
-        "e\u{301}", // 分解形のé。NFCではU+00E9になり、fより後ろに並ぶ
+        "e\u{301}", // A decomposed é. Under NFC it becomes U+00E9, and sorts after f
         "e",
         "a",
-        "B", // 大文字は小文字より前(ロケールの照合順ではない)
+        "B", // Uppercase comes before lowercase (not the locale's collation order)
         "\u{FF21}",
         "\u{10000}",
         "Z",
@@ -461,7 +461,7 @@ fn nodes_without_typename_are_not_checks() {
     assert_eq!(pr.checks, Vec::new());
 }
 
-// MARK: - ciStateの補正と件数
+// MARK: - ciState correction and counts
 
 fn corrected_state(reported: &str, total_count: Option<i64>, nodes: Vec<Value>) -> CiState {
     pr(rollup(reported, total_count, nodes)).ci_state
@@ -615,7 +615,7 @@ fn checks_total_count_adds_the_unfetched_checks() {
     );
 }
 
-// MARK: - レビュワー・ラベル
+// MARK: - Reviewers and labels
 
 #[test]
 fn reviewers_follow_the_review_and_request_rules() {
@@ -696,7 +696,7 @@ fn labels_need_both_name_and_color() {
     assert_eq!(pr(json!({"labels": {"nodes": null}})).labels, Vec::new());
 }
 
-// MARK: - 最新コメント
+// MARK: - Latest comment
 
 fn comment_node(extra: Value) -> Value {
     with(
@@ -881,7 +881,7 @@ fn only_the_first_review_is_considered() {
     assert_eq!(pr(reviews).latest_commented_review, None);
 }
 
-// MARK: - エンベロープ
+// MARK: - Envelope
 
 #[test]
 fn error_messages_collect_every_message() {

@@ -45,10 +45,10 @@ export const CollapsedQuiet: Story = {
   args: { collapsed: true, itemCount: 4 },
 };
 
-/** クエリを追加できない(上限に達した) */
+/** Queries cannot be added (the limit was reached) */
 export const CannotAddQuery: Story = { args: { canAddQuery: false } };
 
-/** 名前が長いと、末尾を省略する */
+/** When the name is long, the end is truncated */
 export const LongName: Story = {
   args: {
     channel: channel && {
@@ -58,5 +58,5 @@ export const LongName: Story = {
   },
 };
 
-/** 未所属のグループ。選択も、クエリの追加も、設定もできない */
+/** The unassigned group. It cannot be selected, cannot get queries, and has no settings */
 export const Unaffiliated: Story = { args: { channel: null } };

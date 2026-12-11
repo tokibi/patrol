@@ -23,19 +23,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** CIが失敗している。長いタイトルは2行まで */
+/** CI is failing. A long title is limited to two lines */
 export const Failing: Story = {};
 
 export const Passing: Story = {
   args: { pr: pullRequest("panel", "PR_demo_2") },
 };
 
-/** CI実行中。ラベルとレビュワーが多く、あふれた分は件数で示す */
+/** CI is running. There are many labels and reviewers, and the overflow is shown as a count */
 export const ManyLabelsAndReviewers: Story = {
   args: { pr: pullRequest("panel", "PR_demo_3") },
 };
 
-/** Draftは、タイトルを一段沈める。checkがない */
+/** A Draft sinks the title one step. It has no checks */
 export const Draft: Story = {
   args: { pr: pullRequest("panel", "PR_demo_4") },
 };
@@ -44,10 +44,10 @@ export const ShortTitle: Story = {
   args: { pr: pullRequest("panel", "PR_demo_5") },
 };
 
-/** check一覧を開いた状態。上限で切れた分は、GitHubへのリンクになる */
+/** The state with the check list open. The items cut off by the limit become a link to GitHub */
 export const ChecksExpanded: Story = {
   decorators: [
-    // 一覧の分だけ、面を高くする
+    // Raises the surface by the height of the list
     (Story) => (
       <div className="h-[520px]">
         <Story />

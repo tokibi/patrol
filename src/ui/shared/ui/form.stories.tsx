@@ -9,14 +9,14 @@ const meta = {
   title: "shared/ui/Form",
   component: FormBody,
   decorators: [onDialog(480)],
-  // どのストーリーも、`render` で中身を組む
+  // Every story builds its content with `render`
   args: { children: null },
 } satisfies Meta<typeof FormBody>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** カードに、ラベルとコントロールの行が並ぶ。行の間は区切り線 */
+/** A card with rows of a label and a control. Rows are separated by dividers */
 export const Rows: Story = {
   render: () => (
     <FormBody>
@@ -34,7 +34,7 @@ export const Rows: Story = {
   ),
 };
 
-/** 見出しの右端にリンクなどを置ける。脚注は10ptの説明文 */
+/** A link or similar can go at the right end of the header. The footnote is 10pt explanatory text */
 export const HeaderAndFooter: Story = {
   render: () => (
     <FormBody>
@@ -55,7 +55,7 @@ export const HeaderAndFooter: Story = {
   ),
 };
 
-/** 親のラベルの下の設定行は、字下げして控えめな色にする */
+/** A settings row under a parent label is indented and given a muted color */
 export const IndentedRow: Story = {
   render: () => (
     <FormBody>
@@ -73,7 +73,7 @@ export const IndentedRow: Story = {
   ),
 };
 
-/** 内容が上端に揃う行(アイコンのパレット) */
+/** A row whose content aligns to the top (an icon palette) */
 export const TopAlignedRow: Story = {
   render: () => (
     <FormBody>
@@ -88,7 +88,7 @@ export const TopAlignedRow: Story = {
   ),
 };
 
-/** カードを縦に並べると、20pxあく */
+/** Stacked vertically, cards are 20px apart */
 export const TwoSections: Story = {
   render: () => (
     <FormBody>

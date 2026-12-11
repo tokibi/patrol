@@ -5,10 +5,10 @@ import type { Action } from "./generated/Action";
 import type { ViewState } from "./generated/ViewState";
 import type { ViewStateUpdate } from "./generated/ViewStateUpdate";
 
-/** コアが状態の更新を流すイベントの名前(src-tauri/src/ipc.rs の STATE_EVENT と同じ) */
+/** The name of the event the core uses to send state updates (same as STATE_EVENT in src-tauri/src/ipc.rs) */
 const STATE_EVENT = "state";
 
-/** UIの操作をコアに渡す。結果はイベント経由で `subscribeViewState` に届く */
+/** Passes UI actions to the core. The result reaches `subscribeViewState` through an event */
 export const dispatch = async (action: Action): Promise<void> => {
   if (import.meta.env.MODE === "e2e") {
     const bridge = await import("./e2e-bridge");
@@ -18,7 +18,7 @@ export const dispatch = async (action: Action): Promise<void> => {
   await invoke("dispatch", { action });
 };
 
-/** リンクをブラウザで開く。http(s)以外はシェルが拒否する */
+/** Opens a link in the browser. The shell rejects anything other than http(s) */
 export const openUrl = async (url: string): Promise<void> => {
   if (import.meta.env.MODE === "e2e") {
     const bridge = await import("./e2e-bridge");
@@ -29,8 +29,8 @@ export const openUrl = async (url: string): Promise<void> => {
 };
 
 /**
- * e2eのビルドだけで使う。シェルがないため、状態はテストがページへ流し込む(e2e-bridge.ts)。
- * 本番のビルドでは `import.meta.env.MODE` が定数になり、この分岐ごと取り除かれる
+ * Used only in the e2e build. There is no shell, so the test feeds state into the page (e2e-bridge.ts).
+ * In the production build `import.meta.env.MODE` is a constant, and this whole branch is removed
  */
 const subscribeToE2e = (onState: (state: ViewState) => void): (() => void) => {
   let stop: (() => void) | undefined;
@@ -53,11 +53,11 @@ const subscribeToE2e = (onState: (state: ViewState) => void): (() => void) => {
 };
 
 /**
- * 初期状態（`view_state`）を読み、以降はコアの `state` イベントで更新を受け取る。
- * 初期状態の応答とイベントは、シェルが付けた同じ版番号の列に属する。
- * 複数のスレッドが並行して状態を流すため、届く順は状態の変更の順とは限らない。持っている版以前の更新は捨てる。
- * イベントの購読を先に始めるので、初期状態の応答より先にイベントが届いた場合も、新しいほうが残る。
- * 戻り値は購読を解除する関数。
+ * Reads the initial state (`view_state`), then receives updates through the core's `state` event.
+ * The initial-state response and the events belong to the same series of version numbers that the shell assigns.
+ * Several threads send state concurrently, so the arrival order does not always match the order of the state changes. Updates at or below the version we hold are dropped.
+ * The event subscription starts first, so even if an event arrives before the initial-state response, the newer one wins.
+ * The return value is a function that cancels the subscription.
  */
 export const subscribeViewState = (
   onState: (state: ViewState) => void
@@ -81,7 +81,7 @@ export const subscribeViewState = (
       const stop = await listen<ViewStateUpdate>(STATE_EVENT, (event) => {
         accept(event.payload);
       });
-      // 購読の確立前に解除された場合は、確立した時点で解除する
+      // If it is cancelled before the subscription is established, it is cancelled as soon as it is established
       if (!active) {
         stop();
         return;

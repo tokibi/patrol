@@ -3,14 +3,14 @@ import type { ReactNode } from "react";
 import { cx } from "./cx";
 
 interface SmallButtonProps {
-  /** `label` は文字だけのボタン。`content` は、アイコンなど中身が自分の文字スタイルを持つボタン */
+  /** `label` is a text-only button. `content` is a button whose content, such as an icon, has its own text style */
   variant?: "label" | "content";
   title?: string;
   onClick: () => void;
   children: ReactNode;
 }
 
-/** 状況帯の上に置く、白い小さなボタン(高さ24px)。帯の色に埋もれないよう、パネル色の面と影で浮かせる */
+/** A small white button placed on a status band (24px high). It floats with a panel-colored surface and a shadow so it does not blend into the band's color */
 export const SmallButton = ({
   variant = "label",
   title,

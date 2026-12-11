@@ -1,9 +1,9 @@
-//! 通知の配信。Swift版の `UserNotificationPresenter` に対応し、`NotificationContent` を
-//! UNUserNotificationCenterで出す。通知をクリックするとそのURLをブラウザで開く。
-//! 音(`.default`)と、アプリが前面にあるときのバナーと音の表示は、`user-notify` が扱えないため
-//! `notification/user_notifications.rs` で直接実装している。
-//! UNUserNotificationCenterはバンドル化したアプリでしか使えない。バンドルIDがない起動(`cargo run` など)と
-//! macOS以外では、通知を出さずに何もしない。
+//! Notification delivery. It corresponds to the Swift app's `UserNotificationPresenter` and shows `NotificationContent`
+//! through UNUserNotificationCenter. Clicking a notification opens its URL in the browser.
+//! `user-notify` cannot handle the sound (`.default`) or showing the banner and sound while the app is in the foreground,
+//! so `notification/user_notifications.rs` implements them directly.
+//! UNUserNotificationCenter works only in a bundled app. For a launch without a bundle ID (`cargo run` and so on)
+//! and on platforms other than macOS, it shows no notification and does nothing.
 use std::collections::HashMap;
 
 use patrol_core::locale::Locale;
@@ -15,18 +15,18 @@ use crate::ipc::is_openable;
 #[cfg(target_os = "macos")]
 mod user_notifications;
 
-/// 通知のuserInfoでURLを運ぶキー(Swift版と同じ)
+/// The key that carries the URL in a notification's userInfo (the same as the Swift app)
 const URL_KEY: &str = "url";
 
 #[derive(Clone)]
 pub struct NotificationPresenter {
-    /// 通知を出せる環境か。バンドルIDがない、またはmacOSでないと `false`
+    /// Whether the environment can show notifications. It is `false` without a bundle ID or when not on macOS
     enabled: bool,
 }
 
 impl NotificationPresenter {
-    /// クリック時の処理を登録し、通知の許可を求める(Swift版の `requestAuthorization`)。
-    /// メインスレッドから呼ぶ必要がある。許可の結果は待たない(拒否されても通知が出ないだけで、アプリの動作は変わらない)
+    /// Registers the click handler and asks for notification permission (the Swift app's `requestAuthorization`).
+    /// It must be called from the main thread. It does not wait for the permission result (if denied, notifications just do not appear, and the app behaves the same)
     pub fn start() -> Self {
         #[cfg(target_os = "macos")]
         let enabled = user_notifications::start();
@@ -38,7 +38,7 @@ impl NotificationPresenter {
         Self { enabled }
     }
 
-    /// 件名は `locale` の言語で文言にする(コアは件名の種類だけを渡す)
+    /// The title is turned into text in the language of `locale` (the core passes only the kind of title)
     pub async fn present(&self, content: &NotificationContent, locale: Locale) {
         if !self.enabled {
             return;
@@ -50,7 +50,7 @@ impl NotificationPresenter {
     }
 }
 
-/// UNUserNotificationCenterに渡す内容。OSのオブジェクトにする前の形で、変換の結果を検証できるようにしておく
+/// The content to pass to UNUserNotificationCenter. It stays in the form before it becomes an OS object, so that the result of the conversion can be verified
 #[derive(Debug, PartialEq, Eq)]
 struct Notification {
     title: String,
@@ -72,8 +72,8 @@ impl Notification {
     }
 }
 
-/// 通知のクリックで開くURL。通知本体のクリック(既定のアクション)だけが対象で、
-/// userInfoに `url` がない、またはhttp(s)のURLでない場合は開かない(`open_url` と同じ `is_openable` の判定)
+/// The URL to open when a notification is clicked. Only a click on the notification itself (the default action) counts.
+/// If userInfo has no `url`, or the URL is not an http(s) URL, nothing opens (the same `is_openable` check as `open_url`)
 fn url_to_open(is_default_action: bool, url: Option<&str>) -> Option<&str> {
     if !is_default_action {
         return None;

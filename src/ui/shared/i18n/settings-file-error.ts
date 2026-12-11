@@ -41,7 +41,7 @@ const kindText = <T extends SettingsFileErrorKind["type"]>(
   locale: Locale
 ): string => KIND_TEXT[kind.type](kind, messagesFor(locale).settingsFile);
 
-/** 設定ファイルのエラーの文。行番号があれば、先頭に付ける */
+/** The sentence for a settings file error. If there is a line number, it goes first */
 export const settingsFileErrorText = (
   error: SettingsFileError,
   locale: Locale

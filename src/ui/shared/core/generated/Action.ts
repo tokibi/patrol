@@ -11,12 +11,12 @@ import type { Shortcut } from "./Shortcut";
 import type { SidebarGroup } from "./SidebarGroup";
 
 /**
- * ユーザーの操作すべて。UIはこれをコアに渡すだけで、結果の判断はコアが行う。
- * ダイアログの中の操作(`EditQuery` など)は、開いているダイアログに対するもので、
- * 該当するダイアログが開いていなければ何も起きない
+ * All user operations. The UI only passes them to the core, and the core decides the result.
+ * Operations inside a dialog (such as `EditQuery`) apply to the open dialog,
+ * and do nothing if no matching dialog is open
  */
 export type Action = { "type": "selectChannel", channelId: string, } | { "type": "toggleSidebarGroup", group: SidebarGroup, } | { "type": "jumpToQuery", queryId: string, } | { "type": "clearJumpTarget" } | { "type": "moveQuery", queryId: string, target: QueryDropTarget, } | { "type": "moveChannel", channelId: string, target: SidebarGroup, after: boolean, } | { "type": "addChannel", name: string, } | { "type": "addQuery", channelId: string, 
 /**
- * 新しいクエリの名前(文言はUIが言語に合わせて決める)
+ * The name of the new query (the UI chooses the text for the language)
  */
 name: string, } | { "type": "refreshNow" } | { "type": "quit" } | { "type": "toggleQueryCollapsed", queryId: string, } | { "type": "toggleChecks", prId: string, } | { "type": "setActivityTab", tab: ActivityTab, } | { "type": "archiveTimeline", channelId: string, } | { "type": "archiveTimelineEntry", id: string, } | { "type": "toggleActivity" } | { "type": "dragPane", handle: PaneHandle, dx: number, } | { "type": "endPaneDrag" } | { "type": "openQueryEditor", queryId: string, } | { "type": "openChannelEditor", channelId: string, } | { "type": "closeDialog" } | { "type": "editQuery", edit: QueryEdit, } | { "type": "deleteQuery" } | { "type": "editChannel", edit: ChannelEdit, } | { "type": "beginChannelDelete" } | { "type": "chooseDeleteDestination", channelId: string | null, } | { "type": "cancelChannelDelete" } | { "type": "deleteChannel" } | { "type": "openSettings" } | { "type": "closeSettings" } | { "type": "toggleSettings" } | { "type": "setLaunchAtLogin", enabled: boolean, } | { "type": "syncLaunchAtLogin", enabled: boolean, } | { "type": "setLanguage", language: Language, } | { "type": "setShortcut", shortcut: Shortcut | null, } | { "type": "startRecordingShortcut" } | { "type": "stopRecordingShortcut" } | { "type": "recordShortcutKey", code: string, modifiers: ModifierKeys, } | { "type": "startAddingHost" } | { "type": "editNewHostname", text: string, } | { "type": "cancelAddingHost" } | { "type": "addHost" } | { "type": "removeHost", hostId: string, } | { "type": "setHostPollInterval", hostId: string, seconds: number, } | { "type": "exportSettings" } | { "type": "importSettings" } | { "type": "settingsFileRead", text: string, } | { "type": "settingsFileFailed", failure: FileFailure, message: string, } | { "type": "confirmImport" };

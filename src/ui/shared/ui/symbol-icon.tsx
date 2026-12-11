@@ -15,20 +15,20 @@ const WEIGHTS = [
 type SymbolWeight = (typeof WEIGHTS)[number];
 
 /**
- * SFシンボルを返す場所。Tauriのシェルがカスタムスキーム `patrol-symbol` で、システムのシンボルをPNGにして返す
- * (画像はライセンス上アプリに同梱しない)。macOSのWebViewの形式で、Windowsでは `http://patrol-symbol.localhost/` になる。
- * e2eとStorybookでは、シェルがないため、Viteの開発サーバーがキャッシュから返す(e2e/symbols.ts)
+ * Where SF symbols come from. The Tauri shell turns the system symbol into a PNG and returns it through the custom scheme `patrol-symbol`
+ * (the images are not bundled in the app because of their license). This is the macOS WebView form; on Windows it is `http://patrol-symbol.localhost/`.
+ * In e2e and Storybook there is no shell, so the Vite dev server returns it from the cache (e2e/symbols.ts)
  */
 const SYMBOL_BASE =
   import.meta.env.MODE === "e2e" || import.meta.env.STORYBOOK === "true"
     ? "/__symbols/"
     : "patrol-symbol://localhost/";
 
-/** 画素密度。PNGの大きさをこの値で割ると、CSSピクセルの大きさになる */
+/** Pixel density. Dividing the PNG size by this value gives the size in CSS pixels */
 const SCALE = 2;
 
 /**
- * SFシンボルの画像のURL。`size` はフォントサイズ(pt)、`scale` は画素密度
+ * The URL of the SF symbol image. `size` is the font size (pt) and `scale` is the pixel density
  */
 export const symbolUrl = (
   name: string,
@@ -41,16 +41,16 @@ export const symbolUrl = (
 
 interface SymbolIconProps {
   name: string;
-  /** フォントサイズ(pt) */
+  /** Font size (pt) */
   size?: number;
   weight?: SymbolWeight;
   className?: string;
 }
 
 /**
- * SFシンボル。画像のアルファを `mask-image` にして `currentColor` で染めるため、文字と同じ色になる。
- * 大きさは、SwiftUIの `Image(systemName:)` と同じシンボル固有の枠で、PNGの画素数から決まる(正方形ではない)。
- * その枠を要素に与えるため、見えない `img` を中に置いている(`srcset` の 2x で、画素数の半分のCSSピクセルになる)
+ * An SF symbol. It uses the image's alpha as `mask-image` and colors it with `currentColor`, so it has the same color as the text.
+ * The size is the symbol-specific box that matches SwiftUI's `Image(systemName:)`, decided by the pixel count of the PNG (it is not square).
+ * To give that box to the element, an invisible `img` is placed inside (at 2x in `srcset`, it becomes half the pixel count in CSS pixels)
  */
 export const SymbolIcon = ({
   name,
@@ -63,7 +63,7 @@ export const SymbolIcon = ({
     <span
       aria-hidden="true"
       className={cx(
-        // マスクが重なり順の新しい層を作るため、行全体を覆うボタンの手前に出る。クリックはボタンへ通す
+        // The mask creates a new layer in the stacking order, so it appears in front of the button that covers the whole row. The click is passed through to the button
         "pointer-events-none inline-block shrink-0 bg-current",
         className
       )}

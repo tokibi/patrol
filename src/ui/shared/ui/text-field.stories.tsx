@@ -34,7 +34,7 @@ export const LeftAligned: Story = {
   args: { value: "要確認", align: "left" },
 };
 
-/** 検索式の欄 */
+/** A field for a search query */
 export const Monospace: Story = {
   args: {
     value: "is:open is:pr review-requested:@me",

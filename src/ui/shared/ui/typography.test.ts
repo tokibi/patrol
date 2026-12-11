@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { middleTruncated, pushOutStart } from "./typography";
 
-/** 1行に `perLine` 文字が入る等幅の折り返し。行の上端のy座標を返す */
+/** Monospaced wrapping where `perLine` characters fit on one line. Returns the y coordinate of the top of each line */
 const wrapAt = (perLine: number) => (index: number) =>
   Math.floor(index / perLine) * 17;
 
 describe("pushOutStart", () => {
   it("moves the last two characters together when one character would be alone", () => {
-    // 8文字ずつ折り返すと、2行目は「け」だけになる
+    // Wrapping every 8 characters leaves only "け" on the second line
     expect(pushOutStart("あいうえおかきくけ", wrapAt(8), 17)).toBe(7);
   });
 
@@ -28,7 +28,7 @@ describe("pushOutStart", () => {
 
   it("moves a lone Latin word together with the word before it", () => {
     const text = "あいうえお foo bar";
-    // 最後の単語 "bar" だけが2行目になる折り返し
+    // A wrap where only the last word "bar" ends up on the second line
     const lineTop = (index: number) => (index >= text.indexOf("bar") ? 17 : 0);
     expect(pushOutStart(text, lineTop, 17)).toBe(text.indexOf("foo"));
   });

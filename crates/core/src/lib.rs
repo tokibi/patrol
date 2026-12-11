@@ -1,7 +1,7 @@
-//! Patrol のコア。UIが描画するもの(`ViewState`)とUIからの操作(`Action`)を公開する。
-//! 時刻・プロセス・環境変数などの外部の値は引数かtraitで受け取る(`clippy.toml`で直接の呼び出しを禁止している)。
+//! The core of Patrol. Exposes what the UI draws (`ViewState`) and operations from the UI (`Action`).
+//! External values such as time, processes and environment variables are received as arguments or traits (`clippy.toml` forbids direct calls).
 //!
-//! モデルと永続化はSwift版(`Core/Sources/Core/`)の同名ファイルに対応するモジュールとして移植している。
+//! Models and persistence are ported as modules that correspond to the same-named files of the Swift version (`Core/Sources/Core/`).
 #![forbid(unsafe_code)]
 
 mod action;

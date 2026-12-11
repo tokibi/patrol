@@ -7,9 +7,9 @@ import { dispatched, openedUrls, showPanel } from "./panel.ts";
 import { writeFramedPanel } from "./readme-frame.ts";
 import { STORY_STATES } from "./story-states.ts";
 
-/** 6b0 のフィクスチャが入るまでは、スパイクの合成データを使う */
+/** Until the 6b0 fixture lands, this uses synthetic data from the spike */
 const FIXTURE = "e2e/fixtures/demo-fixture.json";
-/** フィクスチャの `demoNow`(Swiftの参照日からの秒数818478000)に当たるUNIX時刻(ms) */
+/** The UNIX time (ms) that matches the fixture's `demoNow` (818478000 seconds from the Swift reference date) */
 const NOW_MS = (818_478_000 + 978_307_200) * 1000;
 
 test.describe("render", () => {
@@ -45,7 +45,7 @@ const first = async <T>(page: Page, read: () => Promise<T[]>) => {
   return action;
 };
 
-/** `story-states.ts` の状態を、コアに作らせて表示する */
+/** Has the core build the states in `story-states.ts` and displays them */
 const showStatus = (page: Page, name: string, then: Action[] = []) => {
   const state = STORY_STATES.find((candidate) => candidate.name === name);
   if (!state) {
@@ -179,7 +179,7 @@ test.describe("operations", () => {
         throw new Error("the scroll area is on the screen");
       }
       const thumb = area.locator("[data-scroll-thumb]");
-      // 右端にポインタが来ると、つまみが出る。フィードの右端の8pxはペイン幅のハンドルが覆うので、その内側
+      // When the pointer reaches the right edge, the thumb appears. The pane-width handle covers the right 8px of the feed, so the thumb is inside that
       await page.mouse.move(box.x + box.width - 12, box.y + box.height / 2);
       await expect(thumb).toHaveAttribute("data-on", "true");
       const thumbBox = await thumb.boundingBox();
@@ -263,7 +263,7 @@ test.describe("operations", () => {
       type: "moveQuery",
       target: { type: "query", after: false },
     });
-    // ドラッグの直後のクリックは、ジャンプにならない
+    // A click right after a drag does not jump
     expect(actions.some((action) => action.type === "jumpToQuery")).toBe(false);
   });
 
@@ -292,7 +292,7 @@ test.describe("README screenshots", () => {
         await showPanel(page, coreViewState(fixture), NOW_MS);
         await page.waitForLoadState("networkidle");
         await page.evaluate(() => document.fonts.ready);
-        // 図の名前(`queries-and-channels-light.svg`、`...-ja-light.svg`)にそろえる
+        // Matches the diagram names (`queries-and-channels-light.svg`, `...-ja-light.svg`)
         const name = locale === "en" ? scheme : `ja-${scheme}`;
         await writeFramedPanel(page, {
           panel: await page.screenshot(),

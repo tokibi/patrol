@@ -424,7 +424,7 @@ fn checks_are_none_collapsed_or_expanded_by_the_row_click() {
             pr_id: "PR_1".to_owned(),
         },
     );
-    // checkのないPRを開いても何も起きない
+    // Opening a PR with no checks does nothing
     act(
         &mut fixture,
         Action::ToggleChecks {

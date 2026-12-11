@@ -8,21 +8,21 @@ import { SymbolIcon } from "./symbol-icon";
 import { ESCAPE_LAYER, useEscape } from "./use-escape";
 
 interface DialogFrameProps {
-  /** 見出し。なければ、見出しの行と区切り線を出さない(確認や通知) */
+  /** The heading. If absent, the heading row and divider are not shown (confirmations and notices) */
   title?: string;
-  /** 見出し左のアイコンバッジ(SF Symbol) */
+  /** The icon badge to the left of the heading (SF Symbol) */
   symbol?: string;
   width: number;
-  /** 背景のクリック、閉じるボタン、Esc */
+  /** Background click, the close button, Esc */
   onClose: () => void;
-  /** 閉じる動き(150ms)の間。操作を受けない */
+  /** During the close animation (150ms). It accepts no input */
   closing?: boolean;
   children: ReactNode;
 }
 
 /**
- * パネルの中のモーダルの枠。薄暗い背景、見出しの行と閉じるボタン、区切り線、内容。
- * Escで閉じ、Returnで内容の既定のボタン(`data-default`)を押す
+ * A modal frame inside the panel. A dim background, a heading row with a close button, a divider and the content.
+ * Esc closes it, and Return presses the content's default button (`data-default`)
  */
 export const DialogFrame = ({
   title,
@@ -43,8 +43,8 @@ export const DialogFrame = ({
       if (event.key !== "Enter" || event.isComposing) {
         return;
       }
-      // 既定でないボタンにフォーカスがあるときは、既定ボタンを発火しない。
-      // 検索式の入力欄(textarea)の値は1行の文字列なので、そこでもReturnは既定ボタンを押す
+      // When a non-default button has focus, the default button is not fired.
+      // The value of the query input (textarea) is a one-line string, so Return presses the default button there too
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("button:not([data-default])")) {
         return;
@@ -65,13 +65,13 @@ export const DialogFrame = ({
       className="dialog-layer absolute inset-0 z-20 flex items-center justify-center p-3"
       data-closing={closing || undefined}
     >
-      {/* 背景。クリックで閉じる(キーはEscが受ける) */}
+      {/* Backdrop. A click closes it (the keyboard uses Esc) */}
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-black/25 backdrop-blur-[1.5px]"
         onClick={onClose}
       />
-      {/* ブラウザの既定の見た目(位置、枠、余白、色)は、すべて打ち消す */}
+      {/* Cancel all of the browser's default look (position, border, margin, color) */}
       <dialog
         aria-label={title}
         className="bg-panel rounded-dialog shadow-dialog relative m-0 flex max-h-full max-w-full flex-col border-0 p-0 text-inherit"
@@ -100,7 +100,7 @@ export const DialogFrame = ({
             <div className="bg-separator h-px shrink-0" />
           </>
         )}
-        {/* 内容は、見出しの行を除いた残りの高さを使う。高さが足りなければ、内容の中の本文がスクロールする */}
+        {/* The content uses the remaining height after the heading row. If the height is not enough, the body inside the content scrolls */}
         <div
           className={cx(
             "relative flex min-h-0 flex-1 flex-col overflow-hidden",

@@ -1,7 +1,7 @@
 /*
- * app.css は、アプリのウィンドウ(透明で、はみ出しを隠し、高さがいっぱい)を前提にしている。
- * Storybookのキャンバスでは、ストーリーの高さに合わせて伸ばし、背景はパネルの面にする。
- * このファイルは app.css より後に読み込むため、(レイヤーに入っていない)ここの指定が勝つ
+ * app.css assumes the app window (transparent, clips overflow, full height).
+ * In the Storybook canvas, the root grows to the story's height and the background is the panel surface.
+ * This file loads after app.css, so the rules here (which are not in a layer) win
  */
 html,
 body {

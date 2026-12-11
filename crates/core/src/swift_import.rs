@@ -1,18 +1,18 @@
-//! Swift版のUserDefaultsの値を、Tauri版の `KeyValueStore` へ初回起動時に取り込む。
+//! Imports the Swift app's UserDefaults values into the Tauri app's `KeyValueStore` on the first launch.
 //!
-//! どのキーを取り込むか(許可リスト)と、plistの値からコアのストアが読むJSON文字列への変換は、
-//! この純粋なモジュールが担う。UserDefaults(CFPreferences)の読み取りはシェルが `PreferencesSource` として実装し、
-//! 読み取った値を `PlistValue` に直して渡す。このモジュールは読み取り専用で、Swift版のドメインへは何も書かない。
+//! This pure module decides which keys to import (an allow list) and converts plist values
+//! into the JSON strings the core's store reads. The shell implements reading UserDefaults (CFPreferences) as `PreferencesSource`
+//! and passes the values it read as `PlistValue`. This module is read-only and writes nothing to the Swift app's domain.
 //!
-//! 変換の対応(キーごとの型はSwift版が書き込む型に合わせてある)
+//! The conversion mapping (the type of each key matches the type the Swift app writes)
 //!
-//! | 種類 | plistの型 | 書き込む値 |
+//! | Kind | plist type | Value written |
 //! | --- | --- | --- |
-//! | `JsonData` | `Data`(JSONEncoderの出力) | UTF-8のJSON文字列。JSONとして正しいときだけ |
-//! | `JsonText` | `String`(KeyboardShortcutsが保存するJSON) | そのままのJSON文字列。JSONとして正しいときだけ |
-//! | `Text` | `String` | JSONの文字列 |
-//! | `TextArray` | `String` だけの `Array` | JSONの文字列配列(`stringArray(forKey:)` と同じく、文字列以外が混じれば取り込まない) |
-//! | `Number` | 整数または実数 | JSONの数値(`double(forKey:)` が読む幅) |
+//! | `JsonData` | `Data` (output of JSONEncoder) | A UTF-8 JSON string. Only when it is valid JSON |
+//! | `JsonText` | `String` (JSON that KeyboardShortcuts stores) | The JSON string as it is. Only when it is valid JSON |
+//! | `Text` | `String` | A JSON string |
+//! | `TextArray` | An `Array` of only `String` | A JSON array of strings (as with `stringArray(forKey:)`, an array with any non-string is not imported) |
+//! | `Number` | An integer or a real number | A JSON number (the width `double(forKey:)` reads) |
 //! | `Flag` | `Bool` | `true` / `false` |
 
 use std::collections::BTreeMap;
@@ -22,14 +22,14 @@ use serde::de::IgnoredAny;
 
 use crate::kv_store::KeyValueStore;
 
-/// 取り込みの進み具合を示すキー。値は `MARKER_IMPORTING`(書き込み中)か `MARKER_DONE`(済み)
+/// The key that shows the import progress. The value is `MARKER_IMPORTING` (in progress) or `MARKER_DONE` (finished)
 pub const MARKER_KEY: &str = "importedFromSwift.v1";
-/// 最初のキーより前に書く。この値のまま残っていれば、書き込みの途中で落ちたので次回に最初からやり直す
+/// Written before the first key. If this value remains, the import crashed midway, so the next launch starts over from the beginning
 pub const MARKER_IMPORTING: &str = r#""importing""#;
-/// 最後のキーのあとに書く。この値があれば何度起動しても取り込まない
+/// Written after the last key. While this value exists, no launch imports again
 pub const MARKER_DONE: &str = "true";
 
-/// plistの値。UserDefaultsが保持できる型を一通り持つ(変換の対象になるのは一部)
+/// A plist value. It covers the types UserDefaults can hold (only some of them are converted)
 #[derive(Debug, Clone, PartialEq)]
 pub enum PlistValue {
     Data(Vec<u8>),
@@ -38,18 +38,18 @@ pub enum PlistValue {
     Bool(bool),
     Array(Vec<PlistValue>),
     Dict(BTreeMap<String, PlistValue>),
-    /// 2001-01-01からの秒数(CFAbsoluteTime)
+    /// Seconds since 2001-01-01 (CFAbsoluteTime)
     Date(f64),
 }
 
-/// plistの数値。整数と実数を区別する(`defaults.set(200.0)` は実数、`set(200)` は整数)
+/// A plist number. Tells integers and real numbers apart (`defaults.set(200.0)` is a real number, `set(200)` is an integer)
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PlistNumber {
     Int(i64),
     Real(f64),
 }
 
-/// キーごとの、plistの型とJSONへの変換方法
+/// For each key, the plist type and how to convert it to JSON
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     JsonData,
@@ -60,10 +60,10 @@ enum Kind {
     Flag,
 }
 
-/// 取り込むキー。コアが読むストアのキー、UIの設定、Swift版の初回移行が読む旧キー、ショートカット。
-/// Swift版が削除するだけの旧キー(`pollInterval` など)と、使われない旧キー、OSやライブラリのキーは含めない
+/// The keys to import: the core's store keys, the UI settings, the old keys that the Swift app's first-run migration reads, and the shortcut.
+/// Excluded are old keys the Swift app only deletes (such as `pollInterval`), unused old keys, and OS or library keys
 const IMPORT_KEYS: &[(&str, Kind)] = &[
-    // コアのストア
+    // The core's store
     ("channels.v1", Kind::JsonData),
     ("channels.v1.mutedSeeded", Kind::Flag),
     ("sections.v1", Kind::JsonData),
@@ -72,28 +72,28 @@ const IMPORT_KEYS: &[(&str, Kind)] = &[
     ("snapshot.v1", Kind::JsonData),
     ("selectedChannelID", Kind::Text),
     ("collapsedSections", Kind::TextArray),
-    // パネルのUI設定(`AppController.DefaultsKey`)
+    // The panel's UI settings (`AppController.DefaultsKey`)
     ("sidebarWidth", Kind::Number),
     ("workColumnWidth", Kind::Number),
     ("rightPaneWidth", Kind::Number),
     ("rightPaneVisible", Kind::Flag),
     ("collapsedSidebarChannels", Kind::TextArray),
-    // Swift版が初回だけ読む旧キー(値が未保存のときの引き継ぎ元)
+    // Old keys the Swift app reads only on the first run (the source to carry over from when no value is stored)
     ("popoverWidth", Kind::Number),
     ("notificationColumnWidth", Kind::Number),
     ("notificationsPaneVisible", Kind::Flag),
     ("timelinePaneVisible", Kind::Flag),
-    // KeyboardShortcutsが `KeyboardShortcuts_<name>` に保存するショートカット(JSON文字列)。解釈はシェルが行う
+    // The shortcut that KeyboardShortcuts stores under `KeyboardShortcuts_<name>` (a JSON string). The shell does the parsing
     ("KeyboardShortcuts_togglePopover", Kind::JsonText),
 ];
 
-/// 取り込み対象のキー(許可リスト)
+/// The keys to import (the allow list)
 pub fn import_keys() -> impl Iterator<Item = &'static str> {
     IMPORT_KEYS.iter().map(|(key, _)| *key)
 }
 
-/// `key` のplistの値を、コアのストアが読むJSON文字列に直す。
-/// 許可リストにないキーと、型や中身が合わない値(壊れたJSON、文字列以外が混じる配列、有限でない実数)は `None`
+/// Converts the plist value of `key` into the JSON string the core's store reads.
+/// Gives `None` for a key not in the allow list and for a value whose type or content does not match (broken JSON, an array that mixes in non-strings, a non-finite real number)
 pub fn convert(key: &str, value: &PlistValue) -> Option<String> {
     let (_, kind) = IMPORT_KEYS.iter().find(|(name, _)| *name == key)?;
     match (kind, value) {
@@ -125,32 +125,32 @@ fn valid_json(text: &str) -> Option<&str> {
     serde_json::from_str::<IgnoredAny>(text).ok().map(|_| text)
 }
 
-/// Swift版のUserDefaultsドメインを読む。読み取り専用で、書き込みの手段は持たない
+/// Reads the Swift app's UserDefaults domain. Read-only, with no means of writing
 pub trait PreferencesSource {
-    /// ドメインにあるキーの一覧
+    /// The list of keys in the domain
     fn keys(&self) -> Vec<String>;
-    /// `key` の値。ドメインになければ `None`
+    /// The value of `key`. `None` if it is not in the domain
     fn value(&self, key: &str) -> Option<PlistValue>;
 }
 
-/// 取り込みの内訳。値は含めず、件数だけを持つ
+/// The breakdown of the import. It holds only counts, with no values
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ImportReport {
-    /// ストアへ書き込んだキー
+    /// Keys written to the store
     pub imported: usize,
-    /// 許可リストにあるが、Swift版のドメインになかったキー
+    /// Keys in the allow list that were not in the Swift app's domain
     pub absent: usize,
-    /// ドメインにあったが、型や中身が合わず取り込まなかったキー
+    /// Keys that were in the domain but not imported because the type or content did not match
     pub invalid: usize,
-    /// 許可リストにないため見なかったキー(OSやライブラリのキー、使われない旧キー)
+    /// Keys not looked at because they are not in the allow list (OS or library keys, unused old keys)
     pub ignored: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportOutcome {
-    /// 取り込み済み(マーカーが `MARKER_DONE`)。何もしない
+    /// Already imported (the marker is `MARKER_DONE`). Does nothing
     AlreadyImported,
-    /// Tauri版のデータがすでにある。上書きしないよう、何も取り込まない
+    /// The Tauri app's data already exists. Imports nothing, so it is not overwritten
     ExistingData,
     Imported(ImportReport),
 }
@@ -169,16 +169,16 @@ impl fmt::Display for ImportOutcome {
     }
 }
 
-/// 初回起動のときだけ、Swift版の値を `store` へ取り込む。`Core::new` より前に呼ぶ。
+/// Imports the Swift app's values into `store`, only on the first launch. Call it before `Core::new`.
 ///
-/// 最初のキーより前にマーカーを `MARKER_IMPORTING` にし、最後のキーのあとで `MARKER_DONE` にする。
-/// 実行するかどうかはマーカーで決まる。
+/// Sets the marker to `MARKER_IMPORTING` before the first key and to `MARKER_DONE` after the last key.
+/// The marker decides whether to run.
 ///
-/// - `MARKER_DONE` のとき: 取り込み済み。何もしない。
-/// - `MARKER_IMPORTING` のとき: 前回は途中で落ちた。最初から書き直す(同じ値で上書きするので何度やっても同じ結果になる)。
-///   取り込みは `Core::new` より前に走るため、途中の状態からTauri版のデータはできていない。
-/// - マーカーがなく、取り込み対象のキーがストアにある: Tauri版のデータなので、上書きしないよう何もしない。
-/// - どちらもない: 取り込む。
+/// - `MARKER_DONE`: already imported. Does nothing.
+/// - `MARKER_IMPORTING`: the previous run crashed midway. Writes again from the start (it overwrites with the same values, so any number of runs gives the same result).
+///   The import runs before `Core::new`, so the Tauri app's data cannot have come from the middle state.
+/// - No marker, and a key to import is in the store: this is the Tauri app's data, so it does nothing, to avoid overwriting.
+/// - Neither: imports.
 pub fn import_on_first_launch(
     source: &dyn PreferencesSource,
     store: &dyn KeyValueStore,

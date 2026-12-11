@@ -9,10 +9,10 @@ import { Notice } from "../../widgets/alerts/notice";
 import { ChannelEditor } from "../../widgets/channel-editor/channel-editor";
 import { QueryEditor } from "../../widgets/query-editor/query-editor";
 
-/** 閉じる動き(150ms)の長さ。`native-form.css` の `dialog-out` と同じ */
+/** The length of the close animation (150ms). Same as `dialog-out` in `native-form.css` */
 const CLOSE_DURATION = 150;
 
-/** ダイアログの種類ごとの見出し・アイコン・幅 */
+/** Heading, icon and width for each kind of dialog */
 const frameProps = (
   dialog: DialogView,
   t: Messages
@@ -65,8 +65,8 @@ const Content = ({
 };
 
 /**
- * コアが開いているダイアログを、パネルの上に重ねる。閉じたあとも、閉じる動きの間は最後の内容を残す
- * (コアはダイアログを閉じた時点で `null` にするため、動きの間の内容はここで覚えておく)
+ * Overlays the dialog the core has open on the panel. After it closes, the last content stays during the close animation
+ * (The core sets the dialog to `null` as soon as it closes, so this component remembers the content for the animation)
  */
 export const DialogHost = ({
   dialog,

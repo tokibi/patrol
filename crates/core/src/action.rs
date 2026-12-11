@@ -10,9 +10,9 @@ use crate::shell_settings::Shortcut;
 use crate::shortcut_keys::ModifierKeys;
 use crate::sidebar_tree::{QueryDropTarget, SidebarGroup};
 
-/// ユーザーの操作すべて。UIはこれをコアに渡すだけで、結果の判断はコアが行う。
-/// ダイアログの中の操作(`EditQuery` など)は、開いているダイアログに対するもので、
-/// 該当するダイアログが開いていなければ何も起きない
+/// All user operations. The UI only passes them to the core, and the core decides the result.
+/// Operations inside a dialog (such as `EditQuery`) apply to the open dialog,
+/// and do nothing if no matching dialog is open
 #[derive(Debug, Clone, PartialEq, Deserialize, TS)]
 #[serde(
     tag = "type",
@@ -26,90 +26,90 @@ use crate::sidebar_tree::{QueryDropTarget, SidebarGroup};
     rename_all_fields = "camelCase"
 )]
 pub enum Action {
-    // MARK: サイドバー
-    /// チャンネル行のクリック。存在しないidは先頭のチャンネルになる
+    // MARK: Sidebar
+    /// Click on a channel row. An unknown id selects the first channel
     SelectChannel {
         #[ts(type = "string")]
         channel_id: ChannelId,
     },
-    /// チャンネル行のシェブロン。配下のクエリ行を開閉する(保存する)
+    /// Chevron on a channel row. Toggles the query rows under it (persisted)
     ToggleSidebarGroup {
         group: SidebarGroup,
     },
-    /// クエリ行のクリック。メイン画面に戻り、必要ならチャンネルを切り替え、フィードの該当グループへジャンプする
+    /// Click on a query row. Returns to the main view, switches channel if needed, and jumps to the matching group in the feed
     JumpToQuery {
         #[ts(type = "string")]
         query_id: QueryId,
     },
-    /// UIがジャンプのスクロールを終えた
+    /// The UI has finished the jump scroll
     ClearJumpTarget,
-    /// クエリ行のドラッグ。ドロップ先はUIが座標から決めて渡す
+    /// Drag of a query row. The UI decides the drop target from coordinates and passes it
     MoveQuery {
         #[ts(type = "string")]
         query_id: QueryId,
         target: QueryDropTarget,
     },
-    /// チャンネル行(グループ)のドラッグ。`after` は、ドロップ先グループの下半分にいる
+    /// Drag of a channel row (group). `after` is true when the pointer is in the lower half of the drop target group
     MoveChannel {
         #[ts(type = "string")]
         channel_id: ChannelId,
         target: SidebarGroup,
         after: bool,
     },
-    /// 見出しの「+」。チャンネルを作成して設定ダイアログを開く。`name` は新しいチャンネルの名前(文言はUIが言語に合わせて決める)
+    /// The "+" in the header. Creates a channel and opens the settings dialog. `name` is the name of the new channel (the UI chooses the text for the language)
     AddChannel {
         name: String,
     },
-    /// チャンネル行の「+」。そのチャンネル所属でクエリを作成してエディタを開く
+    /// The "+" on a channel row. Creates a query in that channel and opens the editor
     AddQuery {
         #[ts(type = "string")]
         channel_id: ChannelId,
-        /// 新しいクエリの名前(文言はUIが言語に合わせて決める)
+        /// The name of the new query (the UI chooses the text for the language)
         name: String,
     },
-    /// 今すぐ同期する
+    /// Sync now
     RefreshNow,
-    /// アプリを終了する。パネルが前面のときの⌘Q(Swift版の `PanelView` の見えないボタン)
+    /// Quits the app. This is ⌘Q while the panel is in front (the invisible button in the Swift `PanelView`)
     Quit,
 
-    // MARK: フィード
-    /// クエリ見出しのクリック。クエリグループを開閉する(保存する)
+    // MARK: Feed
+    /// Click on a query header. Toggles the query group (persisted)
     ToggleQueryCollapsed {
         #[ts(type = "string")]
         query_id: QueryId,
     },
-    /// PR行のクリック。check一覧を開閉する(セッション内のみ)。`pr_id` は `PullRequestRow::id`
+    /// Click on a PR row. Toggles the check list (this session only). `pr_id` is `PullRequestRow::id`
     ToggleChecks {
         pr_id: String,
     },
 
-    // MARK: アクティビティ
+    // MARK: Activity
     SetActivityTab {
         tab: ActivityTab,
     },
-    /// 指定チャンネルの未読アクティビティを一括アーカイブする
+    /// Archives all unread activity of the given channel at once
     ArchiveTimeline {
         #[ts(type = "string")]
         channel_id: ChannelId,
     },
-    /// 選択中チャンネルのアクティビティの1行をアーカイブする。`id` は行のID(`ActivityRow::id`)
+    /// Archives one row of the selected channel's activity. `id` is the row id (`ActivityRow::id`)
     ArchiveTimelineEntry {
         #[ts(type = "string")]
         id: TimelineEventId,
     },
-    /// アクティビティの開閉ボタン(保存する)
+    /// The activity toggle button (persisted)
     ToggleActivity,
 
-    // MARK: ペイン幅
-    /// ペイン境界やウィンドウ端のドラッグ中。`dx` はドラッグ開始からの累積移動量(右が正)
+    // MARK: Pane width
+    /// During a drag of a pane border or the window edge. `dx` is the cumulative movement since the drag started (positive to the right)
     DragPane {
         handle: PaneHandle,
         dx: f64,
     },
-    /// ドラッグの確定。ペイン幅を保存する
+    /// The drag is committed. Persists the pane widths
     EndPaneDrag,
 
-    // MARK: ダイアログ
+    // MARK: Dialog
     OpenQueryEditor {
         #[ts(type = "string")]
         query_id: QueryId,
@@ -118,66 +118,66 @@ pub enum Action {
         #[ts(type = "string")]
         channel_id: ChannelId,
     },
-    /// ダイアログを閉じる(背景クリック・閉じるボタン・「完了」・キャンセル)。
-    /// クエリエディタを閉じると、検索式の変更を反映するため取得をやり直す
+    /// Closes the dialog (background click, close button, "完了", or cancel).
+    /// Closing the query editor refetches, to apply changes to the search expression
     CloseDialog,
     EditQuery {
         edit: QueryEdit,
     },
-    /// 開いているクエリエディタのクエリを削除して閉じる(2段階の確認はUI)
+    /// Deletes the query in the open query editor and closes it (the two-step confirmation is in the UI)
     DeleteQuery,
     EditChannel {
         edit: ChannelEdit,
     },
-    /// チャンネル削除の1段階目。所属クエリの移動先を選ぶ段階へ進む
+    /// First step of deleting a channel. Moves on to the step where the user picks a destination for its queries
     BeginChannelDelete,
-    /// 移動先の選択。`null` は「選択してください」
+    /// Choice of the destination. `null` means "選択してください"
     ChooseDeleteDestination {
         #[ts(type = "string | null")]
         channel_id: Option<ChannelId>,
     },
     CancelChannelDelete,
-    /// 開いているチャンネルエディタのチャンネルを削除して閉じる。
-    /// 所属クエリがあるときは、選んだ移動先へ付け替えてから削除する(移動先がなければ何もしない)
+    /// Deletes the channel in the open channel editor and closes it.
+    /// If the channel has queries, moves them to the chosen destination first, then deletes (does nothing if there is no destination)
     DeleteChannel,
 
-    // MARK: 設定
+    // MARK: Settings
     OpenSettings,
     CloseSettings,
-    /// サイドバー下部の「設定」行。開いていれば閉じる
+    /// The "設定" row at the bottom of the sidebar. Closes the settings if they are open
     ToggleSettings,
     SetLaunchAtLogin {
         enabled: bool,
     },
-    /// シェルが、実際のログイン項目の状態を報告する(起動時と、`SetLaunchAtLogin` の失敗後)
+    /// The shell reports the real login item state (at startup, and after `SetLaunchAtLogin` fails)
     SyncLaunchAtLogin {
         enabled: bool,
     },
-    /// 設定画面の言語の選択。保存し、シェルにネイティブのメニューの言語を変えさせる
+    /// Choice of language in the settings. Persists it and makes the shell change the language of native menus
     SetLanguage {
         language: Language,
     },
     SetShortcut {
         shortcut: Option<Shortcut>,
     },
-    /// 「ホストを追加」。入力欄を開く
-    /// ショートカット欄のクリック。キー入力の記録を始める
+    /// "ホストを追加". Opens the input field
+    /// Click on the shortcut field. Starts recording key input
     StartRecordingShortcut,
-    /// 記録をやめる(欄がフォーカスを失った)。いまの設定は変えない
+    /// Stops recording (the field lost focus). Leaves the current setting unchanged
     StopRecordingShortcut,
-    /// 記録中に押されたキー。`code` は `KeyboardEvent.code`。コアが、登録するショートカット・取り消し(Esc)・
-    /// 解除(Delete)・無視(修飾キーなしなど)のどれかを決める
+    /// A key pressed while recording. `code` is `KeyboardEvent.code`. The core decides which of these applies: register the shortcut, cancel (Esc),
+    /// clear (Delete), or ignore (for example, no modifier key)
     RecordShortcutKey {
         code: String,
         modifiers: ModifierKeys,
     },
     StartAddingHost,
-    /// 入力欄のテキストの変更
+    /// Change of the input field text
     EditNewHostname {
         text: String,
     },
     CancelAddingHost,
-    /// 入力欄のホスト名を追加する。不正・重複のときは何もしない
+    /// Adds the host name in the input field. Does nothing if it is invalid or a duplicate
     AddHost,
     RemoveHost {
         #[ts(type = "string")]
@@ -188,24 +188,24 @@ pub enum Action {
         host_id: HostId,
         seconds: f64,
     },
-    /// 「書き出す…」
+    /// "書き出す…"
     ExportSettings,
-    /// 「読み込む…」
+    /// "読み込む…"
     ImportSettings,
-    /// シェルが、選ばれた設定ファイルの内容を渡す。検証を通ると確認ダイアログが開く
+    /// The shell passes the content of the chosen settings file. If it passes validation, the confirmation dialog opens
     SettingsFileRead {
         text: String,
     },
-    /// シェルが、ファイルの読み書きの失敗を報告する
+    /// The shell reports a failure to read or write a file
     SettingsFileFailed {
         failure: FileFailure,
         message: String,
     },
-    /// 確認ダイアログの「置き換える」
+    /// "置き換える" in the confirmation dialog
     ConfirmImport,
 }
 
-/// チャンネルエディタへの編集。値は保存先へ即時反映し、メニューバーとサイドバーにも反映する
+/// An edit to the channel editor. The value is applied to the store at once, and also to the menu bar and sidebar
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
 #[serde(
     tag = "type",
@@ -222,7 +222,7 @@ pub enum ChannelEdit {
     Name {
         name: String,
     },
-    /// アイコン。パレットにないシンボルは無視する
+    /// Icon. Symbols not in the palette are ignored
     Symbol {
         symbol: String,
     },
@@ -243,7 +243,7 @@ pub enum ChannelEdit {
     },
 }
 
-/// ファイルの読み書きのうち、失敗した方
+/// The one that failed, of reading and writing the file
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]

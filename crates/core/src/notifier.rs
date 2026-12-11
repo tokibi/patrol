@@ -1,4 +1,4 @@
-//! 差分イベントからmacOS通知の内容への変換(Swift版の `Notifier.swift`)。
+//! Conversion from diff events to macOS notification content (the Swift app's `Notifier.swift`).
 
 use std::collections::HashSet;
 
@@ -11,7 +11,7 @@ use crate::models::{PullRequest, WorkItem};
 use crate::polling::Event;
 use crate::queries::QueryConfig;
 
-/// 通知の件名の種類。文言はシェルが言語ごとに決める
+/// The kind of a notification subject line. The shell chooses the wording per language
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NotificationTitle {
     NewMatch { channel: String },
@@ -29,7 +29,7 @@ pub struct NotificationContent {
     pub url: Option<Url>,
 }
 
-/// 通知の重複排除に使う、イベントの種別
+/// The event kind used to deduplicate notifications
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum EmissionKind {
     NewMatch,
@@ -40,15 +40,15 @@ enum EmissionKind {
     NewComment,
 }
 
-/// イベントを発生元クエリの所属チャンネルへルーティングし、
-/// チャンネルのトグルで選別してmacOS通知向けの内容に変換する。
-/// 一覧に存在しないチャンネルid(削除済み参照)のイベントは通知しない。
-/// 複数クエリの重複マッチに対処するため、同一チャンネル×同一アイテム×同種イベントは最初の1件のみ残す。
+/// Routes each event to the channel of the query it came from,
+/// filters it by the channel's toggles and converts it to macOS notification content.
+/// An event whose channel id is not in the list (a deleted reference) is not notified.
+/// To handle a duplicate match by several queries, only the first event for the same channel, item and event kind is kept.
 pub fn contents(events: &[Event], channels: &[ChannelConfig]) -> Vec<NotificationContent> {
     let channel_by_id = first_by_key(channels, |channel: &ChannelConfig| channel.id);
     let mut emitted: HashSet<(ChannelId, EmissionKind, String)> = HashSet::new();
 
-    // チャンネル解決 → トグル → 重複排除の順に絞り込む。通った場合だけ、そのチャンネルを返す
+    // Filters by channel resolution, then toggle, then deduplication. Returns the channel only if the event passes all three
     let mut route = |query: &QueryConfig,
                      kind: EmissionKind,
                      item_id: &str,
@@ -147,7 +147,7 @@ fn url_of(item: &WorkItem) -> &Url {
     }
 }
 
-/// "owner/name#番号" の短い参照(コメント通知の本文はタイトルではなく抜粋を主役にする)
+/// A short "owner/name#number" reference (a comment notification leads with the excerpt, not the title)
 fn reference_of(item: &WorkItem) -> String {
     match item {
         WorkItem::PullRequest(pr) => format!("{}#{}", pr.repository, pr.number),

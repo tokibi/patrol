@@ -138,7 +138,7 @@ fn dropping_on_a_header_inserts_at_the_start_of_that_group() {
     )
     .unwrap();
 
-    // aグループは空になり、bグループの先頭に入る
+    // Group a becomes empty, and the query goes to the start of group b
     assert_eq!(ids(&moved), [1, 2, 3]);
     assert_eq!(channel_of(&moved, 1), b.id);
 }
@@ -210,7 +210,7 @@ fn dropping_on_the_unaffiliated_header_inserts_before_the_dangling_queries() {
     )
     .unwrap();
 
-    // 未所属グループの先頭に入るが、所属チャンネルは変わらない
+    // It goes to the start of the unaffiliated group, but its channel does not change
     assert_eq!(ids(&moved), [1, 2, 3]);
     assert_eq!(channel_of(&moved, 1), a.id);
 }
@@ -252,7 +252,7 @@ fn dropping_on_a_row_of_a_dangling_query_keeps_the_channel() {
 #[test]
 fn the_saved_order_is_normalized_to_the_display_order() {
     let (a, b) = (ch(1), ch(2));
-    // 保存順がグループ順と食い違っている
+    // The stored order disagrees with the group order
     let queries = [q(1, &b), q(2, &a), q(3, &b), q(4, &a)];
 
     let moved = moved_queries(
@@ -272,12 +272,12 @@ fn moving_nothing_returns_none() {
     let queries = [q(1, &a), q(2, &a)];
     let channels = [a];
 
-    // 自分自身へのドロップ
+    // A drop on itself
     assert_eq!(
         moved_queries(&channels, &queries, QueryId::from_u128(1), row(1, true)),
         None
     );
-    // 存在しないクエリ・存在しないドロップ先の行
+    // A query that does not exist, and a drop target row that does not exist
     assert_eq!(
         moved_queries(&channels, &queries, QueryId::from_u128(9), row(1, true)),
         None
@@ -340,7 +340,7 @@ proptest! {
         target in 0usize..8,
         after in any::<bool>(),
     ) {
-        // チャンネル0〜2は実在、3は削除済み
+        // Channels 0 to 2 exist, and 3 is deleted
         let channels: Vec<ChannelConfig> = (0..3).map(|n| ch(n + 1)).collect();
         let queries: Vec<QueryConfig> = channel_of_query
             .iter()
@@ -362,7 +362,7 @@ proptest! {
             let before: HashSet<_> = queries.iter().map(|x| x.id).collect();
             let after: HashSet<_> = moved.iter().map(|x| x.id).collect();
             prop_assert_eq!(before, after);
-            // 移動した以外のクエリの所属は変わらない
+            // The assignment of queries other than the moved one does not change
             for query in &moved {
                 if query.id != dragged {
                     let original = queries.iter().find(|x| x.id == query.id).unwrap();
@@ -410,7 +410,7 @@ proptest! {
         };
 
         if let Some(once) = moved_queries(&channels, &queries, dragged, target) {
-            // 同じ指示を繰り返しても、2回目以降は同じ結果(保存順は表示順に正規化済み)
+            // Repeating the same instruction gives the same result from the second time on (the stored order is already normalized to the display order)
             if let Some(twice) = moved_queries(&channels, &once, dragged, target) {
                 let thrice = moved_queries(&channels, &twice, dragged, target);
                 prop_assert_eq!(thrice.unwrap_or_else(|| twice.clone()), twice);

@@ -1,28 +1,28 @@
-//! 状態の版番号。`ipc::publish` はIPCのスレッドとトレイ、ポーリングのループから並行して呼ばれ、
-//! 状態の切り出しと、UI・メニューバー・パネルへの反映の間に別のスレッドが入りうる。
-//! 古い状態が新しい状態の後に届いて画面を戻さないよう、切り出した状態に版番号を付け、
-//! 反映する側が、すでに反映した版より古いものを捨てる。
-//! 公開の処理全体を1つのロックで囲うと、メインスレッドの完了を待つ呼び出しと組み合わさってデッドロックするため、ロックは使わない。
+//! State revisions. `ipc::publish` is called concurrently from the IPC thread, the tray and the polling loop,
+//! so another thread can come in between taking the state and applying it to the UI, the menu bar and the panel.
+//! So that an old state that arrives after a new one does not turn the display back, each state taken gets a revision number,
+//! and the side that applies it drops anything older than the revision it already applied.
+//! It uses no lock: one lock around the whole publish would deadlock when combined with a call that waits for the main thread to finish.
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use patrol_core::{Core, MenuBarState, ViewState};
 
-/// ある時点のコアの状態。`revision` は、状態を変更した順に増える
+/// The core's state at one point in time. `revision` increases in the order the state changed
 pub struct Snapshot {
     pub revision: u64,
     pub view: ViewState,
     pub menu_bar: MenuBarState,
 }
 
-/// 版番号の採番器。アプリで1つだけ持つ
+/// The counter that assigns revision numbers. The app has only one
 #[derive(Default)]
 pub struct Revisions(AtomicU64);
 
 impl Revisions {
-    /// コアの状態を切り出し、版番号を付ける。採番はコアのロックを持ったまま行う。
-    /// 状態を変える処理もそのロックの中で行うので、番号の順が状態の変更の順になる。
-    /// 戻った後の反映(トレイ・ウィンドウ・イベント)はロックの外で行う
+    /// Takes the core's state and attaches a revision number. The numbering happens while holding the core's lock.
+    /// The code that changes the state also runs inside that lock, so the order of the numbers is the order of the state changes.
+    /// The application after it returns (tray, window, event) happens outside the lock
     #[expect(
         clippy::disallowed_methods,
         reason = "This is where the state shown on screen is cut out with a revision. Only this function may call `Core::view`"
@@ -38,13 +38,13 @@ impl Revisions {
     }
 }
 
-/// 反映する側が持つ、最後に反映した版。反映する処理を実行するスレッドの上で `admit` を呼ぶと、
-/// 反映の順がそのスレッドで決まる
+/// The last revision applied, held by the side that applies. When `admit` is called on the thread that runs the application,
+/// that thread decides the order of the applications
 #[derive(Default)]
 pub struct LatestRevision(AtomicU64);
 
 impl LatestRevision {
-    /// `revision` がこれまでに受け入れた版より新しければ記録して真を返す。同じか古ければ偽を返し、反映してはならない
+    /// If `revision` is newer than any revision accepted so far, it records it and returns true. If it is the same or older, it returns false, and the caller must not apply it
     pub fn admit(&self, revision: u64) -> bool {
         self.0.fetch_max(revision, Ordering::SeqCst) < revision
     }
@@ -72,7 +72,7 @@ mod tests {
         ))
     }
 
-    /// 反映する側。ラベルや幅のように、最後に反映した状態だけが残る
+    /// The side that applies. Like the label or the width, only the state applied last remains
     struct Sink {
         latest: LatestRevision,
         shown: Mutex<Option<f64>>,
@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn a_snapshot_delivered_late_does_not_replace_a_newer_one() {
         let (core, revisions, sink) = (core(), Revisions::default(), Sink::new());
-        // 公開Aが状態を切り出した後、状態が変わり、公開Bがそれを切り出す
+        // After publish A takes the state, the state changes, and publish B takes it
         let a = revisions.snapshot(&core);
         core.lock().unwrap().dispatch(Action::DragPane {
             handle: PaneHandle::SidebarFeed,
@@ -117,7 +117,7 @@ mod tests {
         let b = revisions.snapshot(&core);
         assert_ne!(a.view.layout.sidebar_width, b.view.layout.sidebar_width);
 
-        // BがAより先に反映された
+        // B was applied before A
         sink.apply(&b);
         sink.apply(&a);
 

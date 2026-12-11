@@ -35,7 +35,7 @@ fn type_hostname(fixture: &mut Fixture, text: &str) {
     );
 }
 
-// MARK: - 画面
+// MARK: - Screen
 
 #[test]
 fn settings_open_close_and_toggle() {
@@ -70,7 +70,7 @@ fn leaving_settings_drops_a_half_typed_hostname() {
     assert_eq!(settings(&fixture).add_host, AddHostView::Closed);
 }
 
-// MARK: - ホスト
+// MARK: - Hosts
 
 #[test]
 fn the_host_list_marks_github_com_as_the_default() {
@@ -104,7 +104,7 @@ fn the_add_host_input_opens_and_closes_without_losing_the_text_between_edits() {
             text: "GHES.example.com".to_owned(),
         },
     );
-    // 開き直しの操作で、入力中のテキストは消えない
+    // The reopen operation does not clear the text being entered
     act(&mut fixture, Action::StartAddingHost);
     assert_eq!(
         settings(&fixture).add_host,
@@ -205,7 +205,7 @@ fn an_invalid_or_duplicate_hostname_adds_nothing() {
         assert!(act(&mut fixture, Action::AddHost).is_empty(), "{text:?}");
 
         assert_eq!(host_names(&fixture), ["github.com"]);
-        // 入力欄は開いたまま
+        // The input field stays open
         assert!(matches!(
             settings(&fixture).add_host,
             AddHostView::Open { .. }
@@ -311,7 +311,7 @@ fn a_poll_interval_outside_the_choices_is_shown_as_it_is() {
     assert_eq!(settings(&fixture).hosts[0].poll_interval, 120.0);
 }
 
-// MARK: - シェルが適用する設定
+// MARK: - Settings the shell applies
 
 fn shortcut() -> Shortcut {
     Shortcut {
@@ -396,7 +396,7 @@ const NO_MODIFIERS: ModifierKeys = ModifierKeys {
     ctrl: false,
 };
 
-/// 画面に出るキートップをつなげたテキスト
+/// The text made by joining the key tops shown on screen
 fn shown(fixture: &Fixture) -> Option<String> {
     settings(fixture)
         .shortcut
@@ -420,7 +420,7 @@ fn recording_pauses_the_registered_shortcut_and_a_recorded_key_replaces_it() {
 
     let recorded = act(&mut fixture, key("KeyP", OPTION_COMMAND));
 
-    // 記録中に押したキーがパネルを開閉しないよう外していた登録を、新しい値で戻す
+    // Restores, with the new value, the registration that was removed so that keys pressed while recording would not toggle the panel
     let expected = Shortcut {
         carbon_key_code: 35,
         carbon_modifiers: 2304,
@@ -428,7 +428,7 @@ fn recording_pauses_the_registered_shortcut_and_a_recorded_key_replaces_it() {
     assert_eq!(recorded, [Effect::RegisterShortcut(Some(expected))]);
     assert!(!settings(&fixture).recording_shortcut);
     assert_eq!(shown(&fixture), Some("⌥⌘P".to_owned()));
-    // 保存もされる(再起動しても同じ)
+    // It is also saved (the same after a restart)
     assert_eq!(
         new_core(&fixture.store).core.startup_effects(),
         [Effect::RegisterShortcut(Some(expected))]
@@ -464,13 +464,13 @@ fn delete_clears_the_shortcut_and_recording_goes_on() {
     );
     act(&mut fixture, Action::StartRecordingShortcut);
 
-    // 記録中は登録を外してあり、消した後も記録が続くため、登録の指示は出ない
+    // The registration was removed during recording and recording continues after the value is cleared, so no registration instruction is issued
     assert!(act(&mut fixture, key("Backspace", NO_MODIFIERS)).is_empty());
 
     assert_eq!(shown(&fixture), None);
     assert!(settings(&fixture).recording_shortcut);
 
-    // 続けて押したキーが、新しい値になる
+    // A key pressed next becomes the new value
     let recorded = act(&mut fixture, key("KeyP", OPTION_COMMAND));
 
     assert_eq!(
@@ -506,7 +506,7 @@ fn a_key_that_cannot_be_a_shortcut_is_ignored_and_recording_goes_on() {
     let mut fixture = settings_fixture();
     act(&mut fixture, Action::StartRecordingShortcut);
 
-    // 修飾キーがない、表にないキー
+    // A key with no modifier, and a key not in the table
     assert!(act(&mut fixture, key("KeyP", NO_MODIFIERS)).is_empty());
     assert!(act(&mut fixture, key("IntlBackslash", OPTION_COMMAND)).is_empty());
 
@@ -571,7 +571,7 @@ fn startup_registers_the_saved_shortcut() {
     );
 }
 
-// MARK: - 設定ファイル
+// MARK: - Settings file
 
 #[test]
 fn export_hands_the_yaml_text_to_the_shell() {

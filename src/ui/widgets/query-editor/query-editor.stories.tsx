@@ -10,7 +10,7 @@ const queryEditor = (name: string) => dialogOf(name, "queryEditor");
 const meta = {
   title: "widgets/query-editor/QueryEditor",
   component: QueryEditor,
-  // パネルの中のダイアログと同じ大きさ(pages/panel/dialog-host.tsx)
+  // The same size as a dialog inside the panel (pages/panel/dialog-host.tsx)
   decorators: [onDialog(480, 480)],
   args: { view: queryEditor("query-form"), onAction: fn() },
 } satisfies Meta<typeof QueryEditor>;
@@ -18,26 +18,26 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** フォームで編集する */
+/** Edit with the form */
 export const Form: Story = {};
 
-/** 種類、関与、ラベル、リポジトリを埋めた状態 */
+/** A state where the kind, involvement, labels and repository are filled in */
 export const FormFilled: Story = {
   args: { view: queryEditor("query-form-filled") },
 };
 
-/** ホストが複数あるとき、取得元のホストを選べる(別のホストを指すクエリ) */
+/** When there are several hosts, the host to fetch from can be chosen (a query that points to another host) */
 export const OtherHost: Story = { args: { view: queryEditor("query-ghes") } };
 
-/** ホストが1つだけのとき、ホストの選択を出さない */
+/** When there is only one host, the host selection is not shown */
 export const SingleHost: Story = {
   args: { view: queryEditor("query-one-host") },
 };
 
-/** フォームで表せない検索式は、検索式を直接編集する */
+/** A search query that the form cannot express is edited directly as a search query */
 export const Raw: Story = { args: { view: queryEditor("query-raw") } };
 
-/** 検索式の編集から、フォームに戻そうとした。フォームで表現できないという案内が出る */
+/** Tried to return to the form from search query editing. A message says the form cannot express it */
 export const RawWithHint: Story = {
   args: { view: queryEditor("query-raw-hint") },
 };

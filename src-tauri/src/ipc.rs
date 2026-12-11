@@ -1,5 +1,5 @@
-//! コアとUIの橋渡し。UIは `view_state` で初期状態を読み、`dispatch` で操作を渡す。
-//! `dispatch` はコアを更新したあと、新しい `ViewState` をイベント `state` で流す。
+//! The bridge between the core and the UI. The UI reads the initial state with `view_state` and passes operations with `dispatch`.
+//! After updating the core, `dispatch` emits the new `ViewState` as the `state` event.
 use patrol_core::{Action, Effect, ViewStateUpdate};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -7,10 +7,10 @@ use crate::polling_loop::Refresher;
 use crate::revision::Revisions;
 use crate::{login_item, panel, settings_dialog, shortcut, tray, CoreState};
 
-/// UIが購読するイベントの名前
+/// The name of the event that the UI subscribes to
 pub const STATE_EVENT: &str = "state";
 
-/// 初期状態の読み込み。イベント `state` と同じ版番号の列に属し、UIは新しいほうを残す
+/// Loads the initial state. It belongs to the same revision sequence as the `state` event, and the UI keeps the newer one
 #[tauri::command]
 pub fn view_state(core: State<'_, CoreState>, revisions: State<'_, Revisions>) -> ViewStateUpdate {
     let snapshot = revisions.snapshot(&core.0);
@@ -20,12 +20,12 @@ pub fn view_state(core: State<'_, CoreState>, revisions: State<'_, Revisions>) -
     }
 }
 
-/// URLの `open` の許可。UIと通知が開くのはGitHubのPR・issue・checkのURLだけなので、http(s)以外は開かない
+/// Allows `open` for a URL. The UI and notifications open only GitHub PR, issue and check URLs, so anything other than http(s) is not opened
 pub(crate) fn is_openable(url: &str) -> bool {
     url::Url::parse(url).is_ok_and(|parsed| matches!(parsed.scheme(), "http" | "https"))
 }
 
-/// リンクをブラウザで開く(PR・issue・checkのタイトルやリポジトリのクリック)
+/// Opens a link in the browser (a click on the title or repository of a PR, issue or check)
 #[tauri::command]
 pub fn open_url(url: String) -> Result<(), String> {
     if !is_openable(&url) {
@@ -39,10 +39,10 @@ pub fn dispatch(app: AppHandle, action: Action) -> Result<(), String> {
     apply(&app, action)
 }
 
-/// コアに操作を渡し、返ってきた処理を実行して、更新後の状態をUIとメニューバーへ流す。
-/// IPCのコマンドとメニューバーのクリック、デバッグ用の処理が共有する
+/// Passes an operation to the core, runs the effects it returns, and sends the updated state to the UI and the menu bar.
+/// The IPC commands, the menu bar clicks and the debug handler share it
 pub fn apply(app: &AppHandle, action: Action) -> Result<(), String> {
-    // 設定を開くときは、OSのログイン項目の実際の状態を表示に反映する(Swift版の `SettingsView` の初期化)
+    // When the settings open, it reflects the actual state of the OS login item in the display (the initialization of the Swift app's `SettingsView`)
     if matches!(action, Action::OpenSettings | Action::ToggleSettings) {
         sync_launch_at_login(app);
     }
@@ -51,9 +51,9 @@ pub fn apply(app: &AppHandle, action: Action) -> Result<(), String> {
     publish(app)
 }
 
-/// コアが返した処理をシェルで実行する。
-/// `RefreshNow` はポーリングのループを起こして次のtickで全ホストを取得し直させる。
-/// 設定ファイルのダイアログは、選んだ結果を別の `Action` としてコアへ返す
+/// Runs the effects the core returned, in the shell.
+/// `RefreshNow` wakes the polling loop so that the next tick fetches every host again.
+/// The settings file dialog returns the chosen result to the core as another `Action`
 pub fn run_effects(app: &AppHandle, effects: Vec<Effect>) {
     for effect in effects {
         match effect {
@@ -68,7 +68,7 @@ pub fn run_effects(app: &AppHandle, effects: Vec<Effect>) {
     }
 }
 
-/// ログイン項目を登録・解除する。失敗したら、実際の状態をコアへ報告して表示を戻す
+/// Registers or unregisters the login item. On failure, it reports the actual state to the core and restores the display
 fn set_launch_at_login(app: &AppHandle, enabled: bool) {
     match login_item::set(enabled) {
         Ok(()) => eprintln!("[patrol] ログイン項目を{}にした", on_off(enabled)),
@@ -79,8 +79,8 @@ fn set_launch_at_login(app: &AppHandle, enabled: bool) {
     }
 }
 
-/// OSのログイン項目の実際の状態をコアへ報告する。コアの値と食い違っていれば、設定の表示がそちらに合う。
-/// 起動時と設定を開くときに呼ぶ。状態の配信は呼び出し元の `publish` に任せる
+/// Reports the actual state of the OS login item to the core. If it differs from the core's value, the settings display follows the OS.
+/// It is called at startup and when the settings open. Publishing the state is left to the caller's `publish`
 pub fn sync_launch_at_login(app: &AppHandle) {
     let enabled = login_item::is_enabled();
     eprintln!("[patrol] ログイン項目の実際の状態: {}", on_off(enabled));
@@ -101,10 +101,10 @@ fn on_off(enabled: bool) -> &'static str {
     }
 }
 
-/// コアの現在の状態をUI(イベント `state`)、メニューバーのラベル、パネルの幅へ流す。
-/// 選択の変更や取得の完了で、パネルの件数とラベルの両方が変わるため、3つは必ず一緒に更新する。
-/// IPCのスレッド、トレイ、ポーリングのループから並行して呼ばれる。状態を切り出すときに版番号を付け、
-/// 反映する側(UIのブリッジ、`tray::set_label`、`panel::fit_to_width`)が古い版を捨てる。ロックは持ち越さない
+/// Sends the core's current state to the UI (the `state` event), the menu bar label and the panel width.
+/// A selection change or a finished fetch changes both the panel's counts and the label, so the three are always updated together.
+/// It is called concurrently from the IPC thread, the tray and the polling loop. It attaches a revision number when it takes the state,
+/// and the receivers (the UI bridge, `tray::set_label` and `panel::fit_to_width`) drop stale revisions. It holds no lock across calls
 pub fn publish(app: &AppHandle) -> Result<(), String> {
     let snapshot = app
         .state::<Revisions>()

@@ -18,7 +18,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 8列のグリッド。選択中は面が付く */
+/** An eight-column grid. The selected one has a surface */
 export const Default: Story = {};
 
 const Selecting = (props: Parameters<typeof SymbolPalette>[0]) => {
@@ -35,7 +35,7 @@ const Selecting = (props: Parameters<typeof SymbolPalette>[0]) => {
   );
 };
 
-/** クリックで選択が移る。実際のアプリでは、選択はコアが持ち、操作として渡す */
+/** A click moves the selection. In the real app the core owns the selection, and it is passed as an action */
 export const Interactive: Story = {
   render: (args) => <Selecting {...args} />,
 };
