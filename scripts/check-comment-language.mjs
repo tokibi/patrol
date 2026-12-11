@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Checks that code comments are written in English. It reads the comments of tracked .rs, .swift, .ts, .tsx, .mjs, .css and .json files,
-// and the # comments of TOML, YAML, shell and Makefile files. The rule is in comment-language.mjs
+// and the # comments of TOML, YAML, shell, Makefile, .gitignore and Git hook files. The rule is in comment-language.mjs
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { basename, extname } from "node:path";
@@ -16,10 +16,14 @@ const EXTRACTORS = new Map([
     ext,
     (source) => extractComments(source, ext),
   ]),
-  ...[".toml", ".sh", ".yml", ".yaml", "Makefile"].map((kind) => [kind, extractHashComments]),
+  ...[".toml", ".sh", ".yml", ".yaml", "Makefile", ".gitignore", "pre-commit"].map((kind) => [
+    kind,
+    extractHashComments,
+  ]),
 ]);
 
-const kindOf = (path) => (basename(path) === "Makefile" ? "Makefile" : extname(path));
+// A file without an extension (Makefile, .gitignore, .githooks/pre-commit) is known by its name
+const kindOf = (path) => extname(path) || basename(path);
 
 const commentsOf = (path) => EXTRACTORS.get(kindOf(path))?.(readFileSync(path, "utf8")) ?? [];
 
