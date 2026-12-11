@@ -2,8 +2,8 @@
 
 [English](README.md) | 日本語
 
-Patrolは、GitHubのPull RequestとIssueを設定した検索式で監視し、CI、レビュー、コメントなどの変化を検知してアクティビティとして記録するmacOSアプリです。
-検索式に一致する件数はメニューバーに表示し、指定した種類の変化だけをmacOS通知で知らせます。
+Patrolは、設定した検索式でGitHubのPull RequestとIssueを監視し、変化を記録するmacOSアプリです。
+一致件数はメニューバーに表示し、指定した変化だけを通知します。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-ja-dark.webp" />

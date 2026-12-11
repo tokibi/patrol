@@ -2,8 +2,8 @@
 
 English | [日本語](README.ja.md)
 
-Patrol is a macOS app that monitors GitHub Pull Requests and Issues with your search queries, detects changes in CI, reviews, and comments, and records them in an activity history.
-The number of matching items appears in the menu bar, while only the changes you choose trigger macOS notifications.
+Patrol is a macOS app that monitors GitHub Pull Requests and Issues with your search queries and logs changes.
+Item counts appear in the menu bar, and the changes you choose trigger notifications.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.webp" />
