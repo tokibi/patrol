@@ -244,8 +244,8 @@ fn a_drag_keeps_its_base_until_it_ends_and_then_saves_all_three_widths() {
     let store = store();
     let mut panel = panel(&store);
 
-    panel.drag_pane(PaneHandle::SidebarFeed, 10.0);
-    panel.drag_pane(PaneHandle::SidebarFeed, 30.0);
+    panel.drag_pane(PaneHandle::SidebarFeed, 10.0, DisplayMode::Panel);
+    panel.drag_pane(PaneHandle::SidebarFeed, 30.0, DisplayMode::Panel);
 
     // The cumulative movement is measured from the base values (200, 390)
     assert_eq!((panel.widths.sidebar, panel.widths.feed), (230.0, 360.0));
@@ -257,16 +257,16 @@ fn a_drag_keeps_its_base_until_it_ends_and_then_saves_all_three_widths() {
     assert_eq!(store.get("workColumnWidth").as_deref(), Some("360"));
     assert_eq!(store.get("rightPaneWidth").as_deref(), Some("390"));
     // After the drag ends, the next drag starts from new base values
-    panel.drag_pane(PaneHandle::SidebarFeed, 10.0);
+    panel.drag_pane(PaneHandle::SidebarFeed, 10.0, DisplayMode::Panel);
     assert_eq!(panel.widths.sidebar, 240.0);
 }
 
 #[test]
 fn a_drag_on_another_handle_takes_a_new_base() {
     let mut panel = panel(&store());
-    panel.drag_pane(PaneHandle::SidebarFeed, 30.0);
+    panel.drag_pane(PaneHandle::SidebarFeed, 30.0, DisplayMode::Panel);
 
-    panel.drag_pane(PaneHandle::FeedActivity, -20.0);
+    panel.drag_pane(PaneHandle::FeedActivity, -20.0, DisplayMode::Panel);
 
     // Moved -20 from the feed (360) and the activity (390)
     assert_eq!((panel.widths.feed, panel.widths.activity), (340.0, 410.0));
@@ -276,8 +276,8 @@ fn a_drag_on_another_handle_takes_a_new_base() {
 fn a_non_finite_drag_is_ignored() {
     let mut panel = panel(&store());
 
-    panel.drag_pane(PaneHandle::SidebarFeed, f64::NAN);
-    panel.drag_pane(PaneHandle::SidebarFeed, f64::INFINITY);
+    panel.drag_pane(PaneHandle::SidebarFeed, f64::NAN, DisplayMode::Panel);
+    panel.drag_pane(PaneHandle::SidebarFeed, f64::INFINITY, DisplayMode::Panel);
 
     assert_eq!(panel.widths, PaneWidths::default());
 }
@@ -286,7 +286,7 @@ fn a_non_finite_drag_is_ignored() {
 fn saved_widths_are_read_back() {
     let store = store();
     let mut panel = panel(&store);
-    panel.drag_pane(PaneHandle::RightEdge, 41.0);
+    panel.drag_pane(PaneHandle::RightEdge, 41.0, DisplayMode::Panel);
     panel.end_drag();
 
     assert_eq!(PanelState::new(store).widths, panel.widths);
@@ -296,8 +296,29 @@ fn saved_widths_are_read_back() {
 fn widths_are_written_as_integer_json() {
     let store = store();
     let mut panel = panel(&store);
-    panel.drag_pane(PaneHandle::SidebarFeed, 12.0);
+    panel.drag_pane(PaneHandle::SidebarFeed, 12.0, DisplayMode::Panel);
     panel.end_drag();
 
     assert_eq!(store.get("sidebarWidth").as_deref(), Some("212"));
+}
+
+#[test]
+fn a_window_drag_leaves_the_stored_feed_width_alone() {
+    let store = store();
+    let mut panel = panel(&store);
+
+    panel.drag_pane(PaneHandle::SidebarFeed, 30.0, DisplayMode::Window);
+    panel.drag_pane(PaneHandle::FeedActivity, -20.0, DisplayMode::Window);
+    panel.end_drag();
+
+    assert_eq!(
+        panel.widths,
+        PaneWidths {
+            sidebar: 230.0,
+            feed: 390.0,
+            activity: 410.0
+        }
+    );
+    assert_eq!(store.get("workColumnWidth").as_deref(), Some("390"));
+    assert_eq!(PanelState::new(store).widths, panel.widths);
 }

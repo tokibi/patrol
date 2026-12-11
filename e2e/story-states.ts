@@ -41,6 +41,10 @@ const PANEL_STATES: StateSpec[] = [
   // Default. The sidebar, feed and activity sit side by side
   { name: "panel", actions: [] },
   {
+    name: "panel-window",
+    actions: [{ type: "setDisplayMode", mode: "window" }],
+  },
+  {
     name: "panel-checks-expanded",
     actions: checks("PR_demo_1", "PR_demo_3"),
   },

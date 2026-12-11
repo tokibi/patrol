@@ -67,6 +67,21 @@ test.describe("the settings pane", () => {
     ]);
   });
 
+  test("the display mode row lists both modes and sends the choice", async ({
+    page,
+  }) => {
+    await open(page, "settings");
+    await page.getByRole("button", { name: /^表示モード:/u }).click();
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "✓メニューバー",
+      "ウィンドウ",
+    ]);
+    await page.getByRole("menuitem", { name: "ウィンドウ" }).click();
+    expect(await dispatched(page)).toEqual([
+      { type: "setDisplayMode", mode: "window" },
+    ]);
+  });
+
   test("the hosts list marks the default, removes others and picks an interval", async ({
     page,
   }) => {

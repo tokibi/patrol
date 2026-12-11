@@ -22,7 +22,12 @@ const meta = {
       </FormBody>
     ),
   ],
-  args: { shortcut: null, recording: false, onAction: fn() },
+  args: {
+    displayMode: "panel",
+    shortcut: null,
+    recording: false,
+    onAction: fn(),
+  },
 } satisfies Meta<typeof ShortcutRecorder>;
 
 export default meta;

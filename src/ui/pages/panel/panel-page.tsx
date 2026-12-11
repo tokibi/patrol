@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { dispatch, useViewState } from "../../shared/core";
 import type { PaneHandle, ViewState } from "../../shared/core";
 import { LocaleProvider } from "../../shared/i18n";
+import { cx } from "../../shared/ui/cx";
 import { useQuitKey } from "../../shared/ui/use-quit-key";
 import { useSnappedText } from "../../shared/ui/use-typography";
 import { Activity } from "../../widgets/activity/activity";
@@ -41,14 +42,25 @@ export const Panel = ({ view }: { view: ViewState }) => {
   const { layout, sidebar, screen } = view;
   // When the selected channel changes, the feed and the activity do not keep their scroll position and show from the top
   const scope = sidebar.selectedChannelId ?? "none";
+  const { frame } = layout;
 
   return (
     <LocaleProvider locale={view.locale}>
       <div
-        className="bg-chrome rounded-panel relative flex h-full overflow-hidden pt-2"
+        className={cx(
+          "bg-chrome relative flex h-full overflow-hidden",
+          frame.type === "panel" ? "rounded-panel pt-2" : "pt-titlebar w-full"
+        )}
         ref={root}
-        style={{ width: layout.panelWidth }}
+        style={frame.type === "panel" ? { width: frame.panelWidth } : undefined}
       >
+        {/* The title bar is transparent over the chrome color, so this band is what the user drags the window by */}
+        {frame.type === "window" && (
+          <div
+            className="h-titlebar absolute inset-x-0 top-0 z-[4]"
+            data-tauri-drag-region
+          />
+        )}
         <Sidebar
           lastUpdated={view.lastUpdated}
           onAddChannel={(name) => dispatch({ type: "addChannel", name })}
@@ -129,7 +141,7 @@ export const Panel = ({ view }: { view: ViewState }) => {
                   onToggleQueryCollapsed={(queryId) =>
                     dispatch({ type: "toggleQueryCollapsed", queryId })
                   }
-                  width={layout.feedWidth}
+                  width={frame.type === "panel" ? frame.feedWidth : undefined}
                 />
                 {screen.activity && (
                   <>
@@ -173,15 +185,18 @@ export const Panel = ({ view }: { view: ViewState }) => {
             </div>
           )}
         </div>
-        {/* Invisible handles at the left and right edges of the window. They only grow or shrink the feed width */}
-        <PaneResizeHandle
-          className="absolute inset-y-0 left-0 z-[5] w-2"
-          {...paneDrag("leftEdge")}
-        />
-        <PaneResizeHandle
-          className="absolute inset-y-0 right-0 z-[5] w-2"
-          {...paneDrag("rightEdge")}
-        />
+        {frame.type === "panel" && (
+          <>
+            <PaneResizeHandle
+              className="absolute inset-y-0 left-0 z-[5] w-2"
+              {...paneDrag("leftEdge")}
+            />
+            <PaneResizeHandle
+              className="absolute inset-y-0 right-0 z-[5] w-2"
+              {...paneDrag("rightEdge")}
+            />
+          </>
+        )}
         <DialogHost dialog={view.dialog} onAction={dispatch} />
       </div>
     </LocaleProvider>

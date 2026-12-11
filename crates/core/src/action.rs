@@ -6,7 +6,7 @@ use crate::ids::{ChannelId, HostId, QueryId, TimelineEventId};
 use crate::layout::PaneHandle;
 use crate::locale::Language;
 use crate::panel_state::ActivityTab;
-use crate::shell_settings::Shortcut;
+use crate::shell_settings::{DisplayMode, Shortcut};
 use crate::shortcut_keys::ModifierKeys;
 use crate::sidebar_tree::{QueryDropTarget, SidebarGroup};
 
@@ -156,6 +156,9 @@ pub enum Action {
     /// Choice of language in the settings. Persists it and makes the shell change the language of native menus
     SetLanguage {
         language: Language,
+    },
+    SetDisplayMode {
+        mode: DisplayMode,
     },
     SetShortcut {
         shortcut: Option<Shortcut>,

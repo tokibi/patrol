@@ -216,9 +216,18 @@ export const en: Messages = {
     launchAtLogin: "Launch at login",
     launchAtLoginDescription:
       "Start Patrol automatically when you log in to your Mac",
-    shortcut: "Toggle panel",
-    shortcutDescription: "Open or close the menu bar panel from anywhere",
-    shortcutField: "Shortcut to toggle the panel",
+    shortcut: {
+      panel: {
+        label: "Toggle panel",
+        description: "Open or close the menu bar panel from anywhere",
+        field: "Shortcut to toggle the panel",
+      },
+      window: {
+        label: "Toggle window",
+        description: "Show or hide the Patrol window from anywhere",
+        field: "Shortcut to toggle the window",
+      },
+    },
     shortcutPrompt: "Press Shortcut…",
     shortcutRecord: "Record Shortcut",
     shortcutClear: "Clear shortcut",
@@ -227,6 +236,13 @@ export const en: Messages = {
       system: "System default",
       en: ja.settings.language.en,
       ja: ja.settings.language.ja,
+    },
+    displayMode: {
+      label: "Display mode",
+      description:
+        "Use Patrol as a panel that opens from the menu bar, or as a regular window in the Dock",
+      panel: "Menu bar",
+      window: "Window",
     },
     apiHosts: "API Hosts",
     hostsFooterBefore:

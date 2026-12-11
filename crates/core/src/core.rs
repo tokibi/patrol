@@ -141,13 +141,15 @@ impl Core {
         (self.initial_names)(self.locale())
     }
 
-    /// Work the shell runs at startup. Has it register the stored global shortcut.
+    /// Work the shell runs at startup.
     /// The OS holds the login item state, so the shell reports it with `Action::SyncLaunchAtLogin`
     pub fn startup_effects(&self) -> Vec<Effect> {
-        self.shell_settings
-            .shortcut
-            .map(|shortcut| Effect::RegisterShortcut(Some(shortcut)))
-            .into_iter()
+        std::iter::once(Effect::ApplyDisplayMode(self.shell_settings.display_mode))
+            .chain(
+                self.shell_settings
+                    .shortcut
+                    .map(|shortcut| Effect::RegisterShortcut(Some(shortcut))),
+            )
             .collect()
     }
 
@@ -192,7 +194,10 @@ impl Core {
             Action::ArchiveTimeline { channel_id } => self.archive_timeline(Some(channel_id)),
             Action::ArchiveTimelineEntry { id } => self.archive_timeline_entry(id),
             Action::ToggleActivity => self.panel.toggle_activity(),
-            Action::DragPane { handle, dx } => self.panel.drag_pane(handle, dx),
+            Action::DragPane { handle, dx } => {
+                self.panel
+                    .drag_pane(handle, dx, self.shell_settings.display_mode);
+            }
             Action::EndPaneDrag => self.panel.end_drag(),
             Action::OpenQueryEditor { query_id } => self.open_query_editor(query_id),
             Action::OpenChannelEditor { channel_id } => self.open_channel_editor(channel_id),
@@ -214,6 +219,7 @@ impl Core {
                 self.shell_settings.set_launch_at_login(enabled);
             }
             Action::SetLanguage { language } => return self.set_language(language),
+            Action::SetDisplayMode { mode } => return self.set_display_mode(mode),
             Action::SetShortcut { shortcut } => return self.set_shortcut(shortcut),
             Action::StartRecordingShortcut => self.start_recording_shortcut(),
             Action::StopRecordingShortcut => self.stop_recording_shortcut(),

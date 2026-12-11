@@ -1,6 +1,6 @@
-//! Persistence of the settings the shell applies (launch at login and the global shortcut).
+//! Persistence of the settings the shell applies.
 //!
-//! The shell does the applying (`Effect::SetLaunchAtLogin` / `Effect::RegisterShortcut`). The core stores the values
+//! The shell does the applying. The core stores the values
 //! and exposes them in `ViewState`, and it does not know whether registering with the OS succeeded.
 //! The shortcut is stored under the same key and in the same format as the KeyboardShortcuts library the Swift app uses
 //! (the value is the JSON `{"carbonKeyCode":117,"carbonModifiers":4096}` stored as a string).
@@ -22,15 +22,28 @@ pub struct Shortcut {
     pub carbon_modifiers: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum DisplayMode {
+    /// A floating panel that opens from the menu bar. No Dock icon
+    #[default]
+    Panel,
+    /// A regular window with a Dock icon and the app menu
+    Window,
+}
+
 pub struct ShellSettings {
     store: Arc<dyn KeyValueStore>,
     pub launch_at_login: bool,
     pub shortcut: Option<Shortcut>,
+    pub display_mode: DisplayMode,
 }
 
 impl ShellSettings {
     const LAUNCH_AT_LOGIN_KEY: &'static str = "launchAtLogin";
     const SHORTCUT_KEY: &'static str = "KeyboardShortcuts_togglePopover";
+    const DISPLAY_MODE_KEY: &'static str = "displayMode";
 
     pub fn new(store: Arc<dyn KeyValueStore>) -> Self {
         let launch_at_login = store
@@ -42,10 +55,22 @@ impl ShellSettings {
             .and_then(|json| serde_json::from_str::<Option<String>>(&json).ok())
             .flatten()
             .and_then(|text| serde_json::from_str::<Shortcut>(&text).ok());
+        let display_mode = store
+            .get(Self::DISPLAY_MODE_KEY)
+            .and_then(|json| serde_json::from_str::<DisplayMode>(&json).ok())
+            .unwrap_or_default();
         Self {
             store,
             launch_at_login,
             shortcut,
+            display_mode,
+        }
+    }
+
+    pub fn set_display_mode(&mut self, mode: DisplayMode) {
+        self.display_mode = mode;
+        if let Ok(json) = serde_json::to_string(&mode) {
+            self.store.set(Self::DISPLAY_MODE_KEY, &json);
         }
     }
 
@@ -149,6 +174,42 @@ mod tests {
             Some("null")
         );
         assert_eq!(ShellSettings::new(store).shortcut, None);
+    }
+
+    #[test]
+    fn the_display_mode_defaults_to_the_panel() {
+        let settings = ShellSettings::new(Arc::new(MemoryStore::new()));
+
+        assert_eq!(settings.display_mode, DisplayMode::Panel);
+    }
+
+    #[test]
+    fn the_display_mode_is_persisted_as_a_json_string_and_read_back() {
+        let store = Arc::new(MemoryStore::new());
+        let mut settings = ShellSettings::new(store.clone());
+
+        settings.set_display_mode(DisplayMode::Window);
+
+        assert_eq!(store.get("displayMode").as_deref(), Some("\"window\""));
+        assert_eq!(
+            ShellSettings::new(store.clone()).display_mode,
+            DisplayMode::Window
+        );
+        settings.set_display_mode(DisplayMode::Panel);
+        assert_eq!(store.get("displayMode").as_deref(), Some("\"panel\""));
+    }
+
+    #[test]
+    fn a_broken_display_mode_falls_back_to_the_panel() {
+        let store = Arc::new(MemoryStore::new());
+        store.set("displayMode", "\"floating\"");
+        assert_eq!(
+            ShellSettings::new(store.clone()).display_mode,
+            DisplayMode::Panel
+        );
+
+        store.set("displayMode", "7");
+        assert_eq!(ShellSettings::new(store).display_mode, DisplayMode::Panel);
     }
 
     #[test]

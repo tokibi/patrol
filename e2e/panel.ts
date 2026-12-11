@@ -3,17 +3,22 @@ import type { Page } from "@playwright/test";
 import type { Action } from "../src/ui/shared/core/generated/Action.ts";
 import type { ViewState } from "../src/ui/shared/core/generated/ViewState.ts";
 
-/** The fixed screen height (px). The width is `layout.panelWidth`, which the core exposes */
 const PANEL_HEIGHT = 600;
 
+export const frameWidth = (view: ViewState): number =>
+  Math.ceil(
+    view.layout.frame.type === "panel"
+      ? view.layout.frame.panelWidth
+      : view.layout.frame.minWidth
+  );
+
 /**
- * Opens the panel and renders `view`. The window width matches `layout.panelWidth`, as in the shell.
  * `nowMs` is the "now" of relative times (pinned with Playwright's clock)
  */
 export const showPanel = async (page: Page, view: ViewState, nowMs: number) => {
   await page.clock.install({ time: nowMs });
   await page.setViewportSize({
-    width: Math.ceil(view.layout.panelWidth),
+    width: frameWidth(view),
     height: PANEL_HEIGHT,
   });
   await page.goto("/");

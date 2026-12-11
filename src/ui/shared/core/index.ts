@@ -8,6 +8,7 @@ export type { ChannelEdit } from "./generated/ChannelEdit";
 export type { ChannelEditorView } from "./generated/ChannelEditorView";
 export type { DialogView } from "./generated/DialogView";
 export type { HostErrorKind } from "./generated/HostErrorKind";
+export type { DisplayMode } from "./generated/DisplayMode";
 export type { Language } from "./generated/Language";
 export type { Locale } from "./generated/Locale";
 export type { SettingsFileContext } from "./generated/SettingsFileContext";

@@ -1,4 +1,9 @@
-import type { Action, Language, SettingsView } from "../../shared/core";
+import type {
+  Action,
+  DisplayMode,
+  Language,
+  SettingsView,
+} from "../../shared/core";
 import { useMessages } from "../../shared/i18n";
 import type { Messages } from "../../shared/i18n";
 import {
@@ -24,6 +29,13 @@ const languageOptions = (
   { value: "system", label: t.language.system },
   { value: "en", label: t.language.en },
   { value: "ja", label: t.language.ja },
+];
+
+const displayModeOptions = (
+  t: Messages["settings"]
+): { value: DisplayMode; label: string }[] => [
+  { value: "panel", label: t.displayMode.panel },
+  { value: "window", label: t.displayMode.window },
 ];
 
 interface SettingsPaneProps {
@@ -87,6 +99,20 @@ export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
                 />
               </FormRow>
               <FormRow
+                description={t.displayMode.description}
+                label={t.displayMode.label}
+              >
+                <PopupButton
+                  bordered
+                  label={t.displayMode.label}
+                  onChange={(mode) =>
+                    onAction({ type: "setDisplayMode", mode })
+                  }
+                  options={displayModeOptions(t)}
+                  value={view.displayMode}
+                />
+              </FormRow>
+              <FormRow
                 description={t.launchAtLoginDescription}
                 label={t.launchAtLogin}
               >
@@ -98,8 +124,12 @@ export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
                   }
                 />
               </FormRow>
-              <FormRow description={t.shortcutDescription} label={t.shortcut}>
+              <FormRow
+                description={t.shortcut[view.displayMode].description}
+                label={t.shortcut[view.displayMode].label}
+              >
                 <ShortcutRecorder
+                  displayMode={view.displayMode}
                   onAction={onAction}
                   recording={view.recordingShortcut}
                   shortcut={view.shortcut}

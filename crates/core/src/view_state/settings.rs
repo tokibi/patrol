@@ -8,6 +8,7 @@ use crate::ids::HostId;
 use crate::locale::Language;
 use crate::panel_state::YamlDraft;
 use crate::settings_file::SettingsFileError;
+use crate::shell_settings::DisplayMode;
 use crate::shortcut_keys;
 
 use super::ViewContext;
@@ -21,6 +22,7 @@ pub const POLL_INTERVAL_CHOICES: [f64; 3] = [30.0, 60.0, 300.0];
 pub struct SettingsView {
     /// The language chosen on the settings screen. When it is `system`, the actual language is `ViewState.locale`
     pub language: Language,
+    pub display_mode: DisplayMode,
     pub launch_at_login: bool,
     /// The global shortcut. null if not set
     pub shortcut: Option<ShortcutView>,
@@ -111,6 +113,7 @@ impl SettingsView {
         let hosts = &ctx.state.hosts;
         Self {
             language: ctx.language,
+            display_mode: ctx.shell_settings.display_mode,
             launch_at_login: ctx.shell_settings.launch_at_login,
             shortcut: ctx.shell_settings.shortcut.map(|shortcut| ShortcutView {
                 keys: shortcut_keys::keys(shortcut),

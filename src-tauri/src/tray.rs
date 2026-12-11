@@ -6,6 +6,7 @@ use std::sync::Mutex;
 
 use patrol_core::ids::ChannelId;
 use patrol_core::locale::Locale;
+use patrol_core::shell_settings::DisplayMode;
 use patrol_core::{Action, MenuBarState};
 use tauri::{
     image::Image,
@@ -17,7 +18,7 @@ use tauri::{
 use crate::copy::{self, Build, MenuText};
 use crate::menu_bar_label::{self, SegmentHit};
 use crate::revision::{LatestRevision, Revisions};
-use crate::{ipc, panel, CoreState};
+use crate::{display, ipc, panel, CoreState};
 
 const TRAY_ID: &str = "main";
 const MENU_REFRESH: &str = "refresh";
@@ -214,6 +215,13 @@ fn apply_label(app: &AppHandle, revision: u64, label: MenuBarState) -> Result<()
 fn on_left_click(app: &AppHandle, position: PhysicalPosition<f64>, rect: Rect) {
     let item = app.state::<StatusItem>();
     let clicked = clicked_channel(app, &item, position, rect);
+    if display::mode(app) == DisplayMode::Window {
+        if let Some(channel_id) = clicked {
+            (item.callbacks.on_select)(channel_id);
+        }
+        display::reveal_window(app, "tray");
+        return;
+    }
     let previous = (item.callbacks.selected_channel)();
     let outcome = menu_bar_label::resolve_click(clicked, previous, panel::is_visible(app));
     if let Some(channel_id) = outcome.select {

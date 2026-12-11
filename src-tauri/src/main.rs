@@ -1,4 +1,4 @@
-//! The Tauri shell of Patrol. It only connects to the OS (tray, panel, shortcut) and bridges the core and the UI.
+//! The Tauri shell of Patrol. It only connects to the OS and bridges the core and the UI.
 //! All decisions live in `patrol-core`. This code passes `Action` in and emits `ViewState`.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -8,11 +8,13 @@ mod command_runner;
 mod copy;
 #[cfg(debug_assertions)]
 mod debug;
+mod display;
 mod file_store;
 mod http_transport;
 mod ipc;
 mod login_item;
 mod login_path;
+mod main_window;
 mod menu_bar_label;
 mod notification;
 mod panel;
@@ -32,11 +34,21 @@ use std::sync::{Arc, Mutex};
 
 use patrol_core::polling::Clock;
 use patrol_core::{polling_service, Core};
-use tauri::{Manager, WindowEvent};
+use tauri::utils::config::WindowConfig;
+use tauri::{AppHandle, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::ShortcutState;
 
 /// The label of the panel window (it matches tauri.conf.json)
 pub const PANEL: &str = "panel";
+pub const WINDOW: &str = "window";
+
+pub fn window_config<'a>(app: &'a AppHandle, label: &str) -> Option<&'a WindowConfig> {
+    app.config()
+        .app
+        .windows
+        .iter()
+        .find(|config| config.label == label)
+}
 
 /// The core sits inside a Mutex, and the IPC commands, the menu bar and the polling loop all touch the same one.
 pub struct CoreState(pub Mutex<Core>);
@@ -69,7 +81,7 @@ fn main() {
                 .with_handler(|app, shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
                         eprintln!("[patrol] ショートカットが押された: {shortcut}");
-                        panel::toggle(app, "shortcut");
+                        display::toggle(app, "shortcut");
                     }
                 })
                 .build(),
@@ -77,17 +89,13 @@ fn main() {
     #[cfg(target_os = "macos")]
     let builder = builder.plugin(tauri_nspanel::init());
 
-    builder
+    let mut app = builder
         .invoke_handler(tauri::generate_handler![
             ipc::view_state,
             ipc::dispatch,
             ipc::open_url
         ])
         .setup(|app| {
-            // No Dock icon (the app lives in the menu bar)
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-
             let store = Arc::new(file_store::FileStore::for_app(app.handle())?);
             // The Swift app's data is imported once, on the first launch, before the core reads the store
             #[cfg(target_os = "macos")]
@@ -104,6 +112,8 @@ fn main() {
             app.manage(CoreState(Mutex::new(core)));
             app.manage(revision::Revisions::default());
             app.manage(panel::PanelState::default());
+            app.manage(display::DisplayState::default());
+            app.manage(main_window::WindowState::default());
             app.manage(polling_loop::Refresher::default());
 
             let presenter = notification::NotificationPresenter::start();
@@ -111,21 +121,11 @@ fn main() {
 
             // `tray::build` reads the core's state, so this is called after `CoreState` is managed
             tray::build(app, tray::StatusItemCallbacks::for_core(app.handle()))?;
-            #[cfg(target_os = "macos")]
-            panel::convert_to_nspanel(app.handle())?;
-            // So that the first display opens with the saved pane width, the window width is set before it is shown
-            let initial = app
-                .state::<revision::Revisions>()
-                .snapshot(&app.state::<CoreState>().0);
-            panel::fit_to_width(
-                app.handle(),
-                initial.revision,
-                initial.view.layout.panel_width,
-            );
 
             // The settings show the actual state of the OS login item, not the saved value
             ipc::sync_launch_at_login(app.handle());
-            // Startup work (registering the saved shortcut). The shortcut is registered only when the core holds a value
+            // Startup work (creating the surface of the saved display mode, and registering the saved shortcut).
+            // The shortcut is registered only when the core holds a value
             ipc::run_effects(app.handle(), startup_effects);
 
             // Resolves the login shell's PATH in the background. The runner that starts `gh` waits for it, so even the first tick runs with the right PATH
@@ -153,19 +153,35 @@ fn main() {
             debug::run_launch_hooks(app.handle());
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if window.label() != PANEL {
-                return;
-            }
-            match event {
+        .on_window_event(|window, event| match window.label() {
+            PANEL => match event {
                 WindowEvent::Focused(false) => panel::on_blur(window.app_handle()),
                 WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
                     panel::hide(window.app_handle(), "close requested");
                 }
                 _ => {}
+            },
+            WINDOW => {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    main_window::hide(window.app_handle(), "close requested");
+                }
             }
+            _ => {}
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+    // tao applies its own default (a Dock icon) when the loop starts, so this is set before `run`
+    #[cfg(target_os = "macos")]
+    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    app.run(|app, event| {
+        // A click on the Dock icon, or opening the app again from Finder
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen { .. } = event {
+            display::reopen(app);
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = (app, event);
+    });
 }

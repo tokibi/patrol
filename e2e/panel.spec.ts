@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 import type { Action } from "../src/ui/shared/core/generated/Action.ts";
 import { coreMenuBar, coreViewState } from "./core-state.ts";
-import { dispatched, openedUrls, showPanel } from "./panel.ts";
+import { dispatched, frameWidth, openedUrls, showPanel } from "./panel.ts";
 import { writeFramedPanel } from "./readme-frame.ts";
 import { STORY_STATES } from "./story-states.ts";
 
@@ -36,7 +36,27 @@ test.describe("render", () => {
     const width = await page.evaluate(
       () => document.documentElement.clientWidth
     );
-    expect(width).toBe(Math.ceil(view.layout.panelWidth));
+    expect(width).toBe(frameWidth(view));
+  });
+
+  test("a regular window lets the feed take the width the user gives it", async ({
+    page,
+  }) => {
+    const view = coreViewState(FIXTURE, [
+      { type: "setDisplayMode", mode: "window" },
+    ]);
+    expect(view.layout.frame.type).toBe("window");
+    await showPanel(page, view, NOW_MS);
+    const feedWidth = () =>
+      page
+        .getByRole("region", { name: "アクティビティ" })
+        .locator("xpath=preceding-sibling::section[1]")
+        .evaluate((feed) => feed.getBoundingClientRect().width);
+    const narrow = await feedWidth();
+
+    await page.setViewportSize({ width: frameWidth(view) + 200, height: 600 });
+
+    expect(await feedWidth()).toBe(narrow + 200);
   });
 });
 

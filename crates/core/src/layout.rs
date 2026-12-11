@@ -79,6 +79,14 @@ impl PaneWidths {
             + CARD_INSET
     }
 
+    pub fn min_width(&self, activity_visible: bool) -> f64 {
+        Self {
+            feed: FEED_MIN_WIDTH,
+            ..*self
+        }
+        .panel_width(activity_visible)
+    }
+
     /// The base value of the drag of that handle
     pub fn base_for(&self, handle: PaneHandle) -> DragBase {
         let (first, second) = match handle {
@@ -141,6 +149,29 @@ impl PaneWidths {
                     ..*self
                 }
             }
+        }
+    }
+
+    pub fn resized_in_window(&self, base: DragBase, dx: f64, activity_visible: bool) -> Self {
+        let dx = dx.round();
+        match base.handle {
+            PaneHandle::SidebarFeed => Self {
+                sidebar: clamp(
+                    base.first + dx,
+                    SIDEBAR_WIDTH_RANGE.0,
+                    SIDEBAR_WIDTH_RANGE.1,
+                ),
+                ..*self
+            },
+            PaneHandle::FeedActivity if activity_visible => Self {
+                activity: clamp(
+                    base.second - dx,
+                    ACTIVITY_WIDTH_RANGE.0,
+                    ACTIVITY_WIDTH_RANGE.1,
+                ),
+                ..*self
+            },
+            PaneHandle::FeedActivity | PaneHandle::LeftEdge | PaneHandle::RightEdge => *self,
         }
     }
 }
@@ -277,6 +308,60 @@ mod tests {
         assert_eq!(current.resized(base, 9999.0, true).feed, 1073.0);
         // When the activity is hidden, the other panes are 216 less
         assert_eq!(current.resized(base, 9999.0, false).feed, 1680.0 - 216.0);
+    }
+
+    #[test]
+    fn window_sidebar_boundary_changes_only_the_sidebar() {
+        let current = widths(200.0, 390.0, 390.0);
+        let base = current.base_for(PaneHandle::SidebarFeed);
+
+        assert_eq!(
+            current.resized_in_window(base, 30.0, true),
+            widths(230.0, 390.0, 390.0)
+        );
+        assert_eq!(current.resized_in_window(base, -500.0, true).sidebar, 160.0);
+        assert_eq!(current.resized_in_window(base, 500.0, true).sidebar, 400.0);
+    }
+
+    #[test]
+    fn window_activity_boundary_changes_only_the_activity() {
+        let current = widths(200.0, 390.0, 390.0);
+        let base = current.base_for(PaneHandle::FeedActivity);
+
+        assert_eq!(
+            current.resized_in_window(base, -40.0, true),
+            widths(200.0, 390.0, 430.0)
+        );
+        assert_eq!(
+            current.resized_in_window(base, -9999.0, true).activity,
+            700.0
+        );
+        assert_eq!(
+            current.resized_in_window(base, 9999.0, true).activity,
+            260.0
+        );
+        assert_eq!(current.resized_in_window(base, 50.0, false), current);
+    }
+
+    #[test]
+    fn window_edges_do_not_resize_anything() {
+        let current = widths(200.0, 390.0, 390.0);
+
+        for handle in [PaneHandle::LeftEdge, PaneHandle::RightEdge] {
+            let base = current.base_for(handle);
+            assert_eq!(current.resized_in_window(base, 80.0, true), current);
+        }
+    }
+
+    #[test]
+    fn min_width_is_the_panel_width_with_the_feed_at_its_minimum() {
+        let current = widths(200.0, 700.0, 390.0);
+
+        assert_eq!(
+            current.min_width(true),
+            200.0 + 8.0 + 300.0 + 1.0 + 390.0 + 8.0
+        );
+        assert_eq!(current.min_width(false), 200.0 + 8.0 + 300.0 + 8.0);
     }
 
     #[test]

@@ -8,7 +8,7 @@ use ts_rs::TS;
 use crate::app_state::{AppState, AppStatus};
 use crate::locale::{Language, Locale};
 use crate::panel_state::{PanelState, Screen};
-use crate::shell_settings::ShellSettings;
+use crate::shell_settings::{DisplayMode, ShellSettings};
 
 mod activity;
 mod dialog;
@@ -75,17 +75,38 @@ pub struct ViewStateUpdate {
     pub view: ViewState,
 }
 
-/// The pane widths, and the overall panel width derived from them. The core has already clamped the widths to their allowed range
+/// The core has already clamped the widths to their allowed range
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct LayoutView {
     pub sidebar_width: f64,
-    pub feed_width: f64,
     pub activity_width: f64,
     pub activity_visible: bool,
-    /// The overall panel width (the sum of the pane widths and the chrome band). It grows and shrinks as the activity opens and closes
-    pub panel_width: f64,
+    pub frame: FrameView,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+#[ts(
+    export,
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum FrameView {
+    /// The floating panel. The core decides the width, and the shell sizes the window to `panel_width`
+    Panel {
+        feed_width: f64,
+        /// The overall panel width (the sum of the pane widths and the chrome band). It grows and shrinks as the activity opens and closes
+        panel_width: f64,
+    },
+    /// A regular window. The user sizes it and the feed takes the width left over. The shell keeps the window at least `min_width` wide
+    Window { min_width: f64 },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -175,10 +196,17 @@ impl ViewState {
             last_updated: ctx.state.last_updated,
             layout: LayoutView {
                 sidebar_width: panel.widths.sidebar,
-                feed_width: panel.widths.feed,
                 activity_width: panel.widths.activity,
                 activity_visible: panel.activity_visible,
-                panel_width: panel.panel_width(),
+                frame: match ctx.shell_settings.display_mode {
+                    DisplayMode::Panel => FrameView::Panel {
+                        feed_width: panel.widths.feed,
+                        panel_width: panel.panel_width(),
+                    },
+                    DisplayMode::Window => FrameView::Window {
+                        min_width: panel.min_width(),
+                    },
+                },
             },
             sidebar: SidebarView::build(ctx),
             screen,

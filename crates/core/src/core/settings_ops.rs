@@ -6,7 +6,7 @@ use crate::hosts::GitHubHost;
 use crate::ids::HostId;
 use crate::locale::Language;
 use crate::panel_state::{Screen, YamlDraft};
-use crate::shell_settings::Shortcut;
+use crate::shell_settings::{DisplayMode, Shortcut};
 use crate::shortcut_keys::{self, ModifierKeys, Recorded};
 use crate::view_state::{normalized_hostname, POLL_INTERVAL_CHOICES};
 use crate::Effect;
@@ -26,6 +26,14 @@ impl Core {
         self.language = language;
         self.language_store.save(language);
         vec![Effect::ApplyLocale(self.locale())]
+    }
+
+    pub(super) fn set_display_mode(&mut self, mode: DisplayMode) -> Vec<Effect> {
+        if self.shell_settings.display_mode == mode {
+            return Vec::new();
+        }
+        self.shell_settings.set_display_mode(mode);
+        vec![Effect::ApplyDisplayMode(mode)]
     }
 
     pub(super) fn set_shortcut(&mut self, shortcut: Option<Shortcut>) -> Vec<Effect> {

@@ -1,7 +1,7 @@
 use super::*;
 use crate::action::FileFailure;
 use crate::settings_file::{SettingsFileError, SettingsFileErrorKind};
-use crate::shell_settings::Shortcut;
+use crate::shell_settings::{DisplayMode, Shortcut};
 use crate::shortcut_keys::ModifierKeys;
 use crate::test_data;
 use crate::view_state::NoticeView;
@@ -431,7 +431,10 @@ fn recording_pauses_the_registered_shortcut_and_a_recorded_key_replaces_it() {
     // It is also saved (the same after a restart)
     assert_eq!(
         new_core(&fixture.store).core.startup_effects(),
-        [Effect::RegisterShortcut(Some(expected))]
+        [
+            Effect::ApplyDisplayMode(DisplayMode::Panel),
+            Effect::RegisterShortcut(Some(expected))
+        ]
     );
 }
 
@@ -555,7 +558,10 @@ fn leaving_the_settings_screen_ends_the_recording_and_registers_the_shortcut_aga
 #[test]
 fn startup_registers_the_saved_shortcut() {
     let mut fixture = settings_fixture();
-    assert!(fixture.core.startup_effects().is_empty());
+    assert_eq!(
+        fixture.core.startup_effects(),
+        [Effect::ApplyDisplayMode(DisplayMode::Panel)]
+    );
     act(
         &mut fixture,
         Action::SetShortcut {
@@ -567,8 +573,67 @@ fn startup_registers_the_saved_shortcut() {
 
     assert_eq!(
         restarted.core.startup_effects(),
-        [Effect::RegisterShortcut(Some(shortcut()))]
+        [
+            Effect::ApplyDisplayMode(DisplayMode::Panel),
+            Effect::RegisterShortcut(Some(shortcut()))
+        ]
     );
+}
+
+#[test]
+fn the_display_mode_defaults_to_the_panel() {
+    let fixture = settings_fixture();
+
+    assert_eq!(settings(&fixture).display_mode, DisplayMode::Panel);
+}
+
+#[test]
+fn choosing_another_display_mode_applies_it_and_is_saved() {
+    let mut fixture = settings_fixture();
+
+    let effects = act(
+        &mut fixture,
+        Action::SetDisplayMode {
+            mode: DisplayMode::Window,
+        },
+    );
+
+    assert_eq!(effects, [Effect::ApplyDisplayMode(DisplayMode::Window)]);
+    assert_eq!(settings(&fixture).display_mode, DisplayMode::Window);
+    assert_eq!(
+        new_core(&fixture.store).core.startup_effects(),
+        [Effect::ApplyDisplayMode(DisplayMode::Window)]
+    );
+}
+
+#[test]
+fn choosing_the_current_display_mode_does_nothing() {
+    let mut fixture = settings_fixture();
+
+    let effects = act(
+        &mut fixture,
+        Action::SetDisplayMode {
+            mode: DisplayMode::Panel,
+        },
+    );
+
+    assert_eq!(effects, []);
+}
+
+#[test]
+fn the_display_mode_is_not_part_of_the_settings_file() {
+    let mut fixture = settings_fixture();
+    act(
+        &mut fixture,
+        Action::SetDisplayMode {
+            mode: DisplayMode::Window,
+        },
+    );
+
+    let text = current_yaml(&mut fixture);
+
+    assert!(!text.to_lowercase().contains("displaymode"));
+    assert!(!text.to_lowercase().contains("display_mode"));
 }
 
 // MARK: - Settings file

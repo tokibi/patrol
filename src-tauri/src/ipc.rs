@@ -5,7 +5,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::polling_loop::Refresher;
 use crate::revision::Revisions;
-use crate::{login_item, panel, settings_dialog, shortcut, tray, CoreState};
+use crate::{display, login_item, settings_dialog, shortcut, tray, CoreState};
 
 /// The name of the event that the UI subscribes to
 pub const STATE_EVENT: &str = "state";
@@ -60,6 +60,7 @@ pub fn run_effects(app: &AppHandle, effects: Vec<Effect>) {
             Effect::RefreshNow => app.state::<Refresher>().request(),
             Effect::SetLaunchAtLogin(enabled) => set_launch_at_login(app, enabled),
             Effect::RegisterShortcut(shortcut) => shortcut::register(app, shortcut),
+            Effect::ApplyDisplayMode(mode) => display::apply(app, mode),
             Effect::ExportSettings { text } => settings_dialog::export(app, text),
             Effect::ImportSettingsRequested => settings_dialog::import(app),
             Effect::ApplyLocale(locale) => tray::apply_locale(app, locale),
@@ -101,16 +102,16 @@ fn on_off(enabled: bool) -> &'static str {
     }
 }
 
-/// Sends the core's current state to the UI (the `state` event), the menu bar label and the panel width.
+/// Sends the core's current state to the UI (the `state` event), the menu bar label and the window frame.
 /// A selection change or a finished fetch changes both the panel's counts and the label, so the three are always updated together.
 /// It is called concurrently from the IPC thread, the tray and the polling loop. It attaches a revision number when it takes the state,
-/// and the receivers (the UI bridge, `tray::set_label` and `panel::fit_to_width`) drop stale revisions. It holds no lock across calls
+/// and the receivers (the UI bridge, `tray::set_label` and `display::fit_to_frame`) drop stale revisions. It holds no lock across calls
 pub fn publish(app: &AppHandle) -> Result<(), String> {
     let snapshot = app
         .state::<Revisions>()
         .snapshot(&app.state::<CoreState>().0);
     tray::set_label(app, snapshot.revision, snapshot.menu_bar);
-    panel::fit_to_width(app, snapshot.revision, snapshot.view.layout.panel_width);
+    display::fit_to_frame(app, snapshot.revision, &snapshot.view.layout.frame);
     let update = ViewStateUpdate {
         revision: snapshot.revision,
         view: snapshot.view,
