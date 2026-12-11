@@ -1,12 +1,12 @@
-//! メニューバーのチャンネル別表示(Swift版の `MenuBarLabel.swift` と `AppController.statusItemClicked`)。
-//! バッジ対象チャンネルをアイコン+件数で並べ、NSStatusItemのボタン画像(テンプレート画像)として1枚に描く。
-//! Swift版が先頭に出していたCI失敗の警告アイコンは出さない(失敗は各PRの行で分かる)。
-//! 画像と一緒に各チャンネルセグメントのX範囲を返す。ボタンは1個で画像も1枚のため、
-//! 「どのチャンネルのセグメントをクリックしたか」はこの範囲へのヒットテストで解決する。
+//! The per-channel display in the menu bar (the Swift app's `MenuBarLabel.swift` and `AppController.statusItemClicked`).
+//! It lines up the badge channels as icon + count and draws them as one image, the button image (a template image) of the NSStatusItem.
+//! It does not show the CI failure warning icon that the Swift app put at the front (a failure is visible on each PR row).
+//! It returns the X range of each channel segment together with the image. There is one button and one image,
+//! so "which channel's segment was clicked" is resolved by a hit test against these ranges.
 //!
-//! このファイルは並べ方とクリックの解釈だけを持つ(OSに依存しない)。AppKitでの描画は `appkit`。
-// 描画する `appkit` がmacOS専用で、この中の関数はそこからしか呼ばれない。
-// macOS以外のビルドでは、未使用の警告になるので許可する
+//! This file holds only the layout and the interpretation of clicks (it does not depend on the OS). The drawing in AppKit is in `appkit`.
+// `appkit`, which draws, is macOS only, and the functions in this file are called only from there.
+// Builds for other platforms would warn about unused code, so the warning is allowed
 #![cfg_attr(
     not(target_os = "macos"),
     allow(
@@ -22,32 +22,32 @@ use patrol_core::ids::ChannelId;
 #[cfg(target_os = "macos")]
 pub mod appkit;
 
-/// チャンネルセグメントの間隔(pt)
+/// The gap between channel segments (pt)
 pub const PART_SPACING: f64 = 6.0;
-/// セグメント内の、アイコンと件数の間隔(pt)
+/// The gap between the icon and the count inside a segment (pt)
 pub const SYMBOL_COUNT_SPACING: f64 = 2.0;
-/// ラベル画像の高さ(pt)
+/// The height of the label image (pt)
 pub const HEIGHT: f64 = 18.0;
-/// 文字とアイコンのフォントサイズ(pt)。ウェイトはmedium
+/// The font size of the text and the icon (pt). The weight is medium
 pub const FONT_SIZE: f64 = 13.0;
-/// 表示するものがない場合の既定のアイコン
+/// The default icon when there is nothing to show
 pub const FALLBACK_SYMBOL: &str = "tray";
 
-/// チャンネルセグメントのクリック判定範囲(画像座標系のX、pt単位)
+/// The click hit range of a channel segment (X in the image coordinate system, in pt)
 #[derive(Debug, Clone, PartialEq)]
 pub struct SegmentHit {
     pub channel_id: ChannelId,
     pub range: Range<f64>,
 }
 
-/// 画像を構成するパートの列挙(表示とヒットテストで同じ列挙を使い、ズレを防ぐ)
+/// The list of parts that make up the image (the display and the hit test use the same list, so they cannot drift apart)
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PartWidth {
     pub channel_id: ChannelId,
     pub width: f64,
 }
 
-/// 各パートの幅から、画像全体の幅と各セグメントのX範囲を積算する
+/// From the width of each part, accumulates the width of the whole image and the X range of each segment
 pub fn layout(parts: &[PartWidth]) -> (f64, Vec<SegmentHit>) {
     let mut hits = Vec::new();
     let mut cursor = 0.0;
@@ -64,9 +64,9 @@ pub fn layout(parts: &[PartWidth]) -> (f64, Vec<SegmentHit>) {
     (cursor, hits)
 }
 
-/// ボタン内のクリック位置(ボタンの左端からのX、pt)をチャンネルセグメントに解決する。
-/// 範囲外(余白)は `None` = チャンネル選択を変更しない。
-/// 画像はボタン内で中央寄せされる
+/// Resolves the click position inside the button (X from the left edge of the button, in pt) to a channel segment.
+/// Outside the ranges (the margin), it returns `None`, which means the channel selection does not change.
+/// The image is centered inside the button
 pub fn hit_test(
     hits: &[SegmentHit],
     image_width: f64,
@@ -82,19 +82,19 @@ pub fn hit_test(
         .map(|hit| hit.channel_id)
 }
 
-/// 左クリックで起こすこと
+/// What a left click causes
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClickOutcome {
-    /// クリックされたセグメントのチャンネルを選択する
+    /// Selects the channel of the clicked segment
     pub select: Option<ChannelId>,
-    /// パネルの表示を切り替える
+    /// Toggles the panel
     pub toggle_panel: bool,
 }
 
-/// `statusItemClicked` の左クリックの解釈。
-/// セグメント上のクリックはそのチャンネルを選択する。パネルが開いた状態で別チャンネルの
-/// セグメントをクリックした場合は、閉じると「見たい」意図に反するため、閉じずに表示スコープの切り替えのみを行う。
-/// それ以外はパネルを切り替える
+/// The interpretation of a left click in `statusItemClicked`.
+/// A click on a segment selects that channel. When the panel is open and the user clicks the segment of another channel,
+/// closing it would go against the intent to look at that channel, so it only switches the display scope and does not close the panel.
+/// Any other click toggles the panel
 pub fn resolve_click(
     clicked: Option<ChannelId>,
     previous: Option<ChannelId>,
@@ -152,20 +152,20 @@ mod tests {
     #[test]
     fn hit_test_resolves_the_segment_under_a_centered_image() {
         let (width, hits) = layout(&[part(channel(1), 30.0), part(channel(2), 24.0)]);
-        // ボタンは画像より左右に4ptずつ広い
+        // The button is 4 pt wider than the image on each side
         let button = width + 8.0;
 
-        // 画像の左端はボタンのx=4
+        // The left edge of the image is at x=4 in the button
         assert_eq!(hit_test(&hits, width, button, 4.0), Some(channel(1)));
         assert_eq!(hit_test(&hits, width, button, 4.0 + 29.9), Some(channel(1)));
-        // 範囲の終端は含まない。セグメントの間の余白
+        // The end of a range is excluded. The margin between segments
         assert_eq!(hit_test(&hits, width, button, 4.0 + 30.0), None);
         assert_eq!(hit_test(&hits, width, button, 4.0 + 33.0), None);
         assert_eq!(hit_test(&hits, width, button, 4.0 + 40.0), Some(channel(2)));
-        // 画像の外(ボタンの余白)
+        // Outside the image (the margin of the button)
         assert_eq!(hit_test(&hits, width, button, 1.0), None);
         assert_eq!(hit_test(&hits, width, button, button - 1.0), None);
-        // 画像がない
+        // There is no image
         assert_eq!(hit_test(&hits, 0.0, button, 10.0), None);
     }
 
@@ -191,7 +191,7 @@ mod tests {
                 toggle_panel: false
             }
         );
-        // 選択がまだない場合も、別のチャンネルとして扱う
+        // Even when there is no selection yet, it counts as a different channel
         let outcome = resolve_click(Some(channel(1)), None, true);
         assert!(!outcome.toggle_panel);
     }

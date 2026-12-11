@@ -1,7 +1,7 @@
-//! UIが表示するアプリ状態(Swift版の `AppState.swift`)。
+//! App state the UI shows (the Swift `AppState.swift`).
 //!
-//! Swift版は `@Observable` クラスをビューが直接読むが、ここでは状態とロジックだけを持つ素の構造体にする。
-//! `ViewState` への変換は別の段階で行う。
+//! The Swift version has views read an `@Observable` class directly. Here this is a plain struct that holds only state and logic.
+//! The conversion to `ViewState` happens in a separate step.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -17,8 +17,8 @@ use crate::models::{Snapshot, WorkItem};
 use crate::queries::QueryConfig;
 use crate::timeline::{TimelineEntry, TimelineEvent, TimelineEventKind};
 
-/// 取得状態の種類。表示する文言はUI側が持つため、コアは種類だけを保持する
-/// (Swift版の `authError(message:)` は文言を抱えていたが、再ログインの案内文はUIの責務)
+/// The kind of fetch state. The UI side owns the text to show, so the core holds only the kind
+/// (the Swift `authError(message:)` carried text, but the re-login guidance is the UI's job)
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppStatus {
     SettingUp,
@@ -28,8 +28,8 @@ pub enum AppStatus {
     RateLimited { until: Option<DateTime<Utc>> },
 }
 
-/// メニューバーに並べるセグメント(アイコン+件数)。
-/// `channel_id` はセグメントクリック→チャンネル選択の対応付けに使う
+/// A segment (icon + count) in the menu bar.
+/// `channel_id` maps a segment click to a channel selection
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BadgeSegment {
     pub channel_id: ChannelId,
@@ -37,7 +37,7 @@ pub struct BadgeSegment {
     pub count: usize,
 }
 
-/// UI層が表示する唯一のアプリ状態。
+/// The only app state the UI layer shows.
 pub struct AppState {
     store: Arc<dyn KeyValueStore>,
     collapsed_query_ids: HashSet<QueryId>,
@@ -45,18 +45,18 @@ pub struct AppState {
     pub snapshot: Option<Snapshot>,
     pub last_updated: Option<DateTime<Utc>>,
     pub status: AppStatus,
-    /// 現在のクエリ定義。コントローラーが毎tick更新する(表示・バッジ計算に使う)
+    /// The current query definitions. The controller updates them every tick (used for display and badge counts)
     pub configs: Vec<QueryConfig>,
-    /// 現在のチャンネル定義。コントローラーが起動時・毎tick・設定変更時に更新する
-    /// (メニューバーのセグメントと通知のルーティングに使う)
+    /// The current channel definitions. The controller updates them at startup, every tick and on settings changes
+    /// (used for menu bar segments and notification routing)
     pub channels: Vec<ChannelConfig>,
-    /// 現在のAPIホスト一覧。コントローラーが起動時・毎tick・設定変更時に更新する
-    /// (サイドバーのホスト別グループ表示に使う)
+    /// The current list of API hosts. The controller updates it at startup, every tick and on settings changes
+    /// (used to group by host in the sidebar)
     pub hosts: Vec<GitHubHost>,
-    /// タイムラインのイベント履歴(新しい順)。コントローラーが起動時・毎tickに更新する
+    /// The timeline event history (newest first). The controller updates it at startup and every tick
     pub timeline_events: Vec<TimelineEvent>,
-    /// サイドバーで選択中のチャンネルid(表示スコープ)。起動間で保持される。
-    /// 生の保存値であり削除済みチャンネルを指し得るため、表示側は `effective_selected_channel_id` を使う
+    /// The id of the channel selected in the sidebar (the display scope). It persists across launches.
+    /// It is the raw stored value and can point to a deleted channel, so display code uses `effective_selected_channel_id`
     selected_channel_id: Option<ChannelId>,
 }
 
@@ -65,7 +65,7 @@ impl AppState {
     const COLLAPSED_QUERY_IDS_KEY: &'static str = "collapsedSections";
 
     pub fn new(store: Arc<dyn KeyValueStore>) -> Self {
-        // UserDefaultsの `stringArray` / `string` に合わせ、型の違う値や壊れた値は未保存として扱う
+        // Matching UserDefaults `stringArray` / `string`, a value of another type or a broken value is treated as not stored
         let collapsed_query_ids = store
             .get(Self::COLLAPSED_QUERY_IDS_KEY)
             .and_then(|json| serde_json::from_str::<Vec<String>>(&json).ok())
@@ -96,23 +96,23 @@ impl AppState {
         self.selected_channel_id
     }
 
-    /// チャンネル選択を更新して永続化する。存在しないid・Noneは先頭のチャンネルに置き換える
-    /// (チャンネルが1つも存在しない場合は未選択に戻す)
+    /// Updates the channel selection and persists it. An unknown id or None is replaced by the first channel
+    /// (if there is no channel at all, goes back to no selection)
     pub fn set_selected_channel(&mut self, id: Option<ChannelId>) {
         let resolved = match id {
             Some(id) if self.channels.iter().any(|channel| channel.id == id) => Some(id),
             _ => self.channels.first().map(|channel| channel.id),
         };
         self.selected_channel_id = resolved;
-        // 未選択はJSONのnullで書く(`KeyValueStore` にはキーの削除がない。読み込みでは未保存と同じ扱い)
+        // No selection is written as JSON null (`KeyValueStore` has no key deletion. When loaded, it is treated the same as not stored)
         if let Ok(json) = serde_json::to_string(&resolved) {
             self.store.set(Self::SELECTED_CHANNEL_KEY, &json);
         }
     }
 
-    /// 表示スコープの実効チャンネルid。未選択・削除済み参照は先頭のチャンネルに読み替える。
-    /// チャンネルが1つも存在しない場合は、どのチャンネルとも一致しない番兵(デフォルトチャンネルのid)を
-    /// 返すため、参照側の照合・絞り込みの結果は自然に空になる(サイドバー無選択・フィード空・件数0)
+    /// The effective channel id of the display scope. No selection and a reference to a deleted channel are read as the first channel.
+    /// If there is no channel at all, returns a sentinel that matches no channel (the id of the default channel),
+    /// so matching and filtering by the caller naturally give an empty result (no sidebar selection, empty feed, count 0)
     pub fn effective_selected_channel_id(&self) -> ChannelId {
         if let Some(id) = self.selected_channel_id {
             if self.channels.iter().any(|channel| channel.id == id) {
@@ -124,7 +124,7 @@ impl AppState {
             .map_or(ChannelConfig::DEFAULT_CHANNEL_ID, |channel| channel.id)
     }
 
-    /// 指定チャンネル所属のクエリ(保存順を保つ)
+    /// The queries that belong to the given channel (keeps the stored order)
     pub fn query_configs_in_channel(&self, channel_id: ChannelId) -> Vec<QueryConfig> {
         self.configs
             .iter()
@@ -133,13 +133,13 @@ impl AppState {
             .collect()
     }
 
-    /// クエリグループの開閉状態。クエリidはチャンネルをまたいで一意であるため、選択中の
-    /// チャンネルが変わっても同じクエリの状態を復元できる
+    /// The open or closed state of query groups. Query ids are unique across channels, so the state of the same query
+    /// is restored even when the selected channel changes
     pub fn is_query_collapsed(&self, id: QueryId) -> bool {
         self.collapsed_query_ids.contains(&id)
     }
 
-    /// クエリグループの開閉を切り替えて永続化する
+    /// Toggles a query group open or closed and persists it
     pub fn toggle_query_collapsed(&mut self, id: QueryId) {
         if !self.collapsed_query_ids.insert(id) {
             self.collapsed_query_ids.remove(&id);
@@ -147,16 +147,16 @@ impl AppState {
         self.persist_collapsed_query_ids();
     }
 
-    /// ジャンプ先のクエリグループを開いて永続化する
+    /// Opens the query group that is the jump target and persists it
     pub fn expand_query(&mut self, id: QueryId) {
         if self.collapsed_query_ids.remove(&id) {
             self.persist_collapsed_query_ids();
         }
     }
 
-    /// 指定チャンネルにスコープしたアクティビティ(畳み前)。イベントはクエリに関連付けられ、
-    /// チャンネルへの帰属はクエリの「現在の」所属で解決する(クエリのチャンネル移動に過去の
-    /// イベントも追従する)。削除済みクエリのイベントは含めない。None指定はデフォルト扱い
+    /// The activity scoped to the given channel (before folding). An event is linked to a query,
+    /// and its channel is resolved from the query's current membership (past events follow when a query moves to
+    /// another channel). Events of deleted queries are not included. None means the default
     pub fn timeline_events_in_channel(
         &self,
         channel_id: Option<ChannelId>,
@@ -181,8 +181,8 @@ impl AppState {
             .collect()
     }
 
-    /// 表示の1行(`timeline_entries` が畳んだもの)にまとめられるイベントのID。行は先頭のイベントのIDで指す。
-    /// 指定チャンネルの中で、同じ検知(同時刻・同種・同一アイテム)のイベントを集める
+    /// The ids of the events folded into one displayed row (what `timeline_entries` folds). A row is identified by the id of its first event.
+    /// Collects events of the same detection (same time, same kind, same item) within the given channel
     pub fn timeline_entry_event_ids(
         &self,
         channel_id: Option<ChannelId>,
@@ -203,9 +203,9 @@ impl AppState {
             .collect()
     }
 
-    /// 指定チャンネルのアクティビティを表示1行単位に畳む。同じ検知(同時刻・同種・
-    /// 同一アイテム)を複数クエリが検出した場合は1行にまとめ、クエリの現在名を併記する。
-    /// 時刻が異なる場合は別の出来事とみなし、畳まない
+    /// Folds the activity of the given channel into one displayed row each. When several queries detect the same thing (same time,
+    /// same kind, same item), they become one row, with the current query names listed together.
+    /// Different times count as different events and are not folded
     pub fn timeline_entries(
         &self,
         channel_id: Option<ChannelId>,
@@ -242,8 +242,8 @@ impl AppState {
         groups
     }
 
-    /// メニューバー表示がONのチャンネルを並び順に、それぞれの件数で並べる。
-    /// 件数は所属クエリ横断のユニークなアイテム数(複数クエリの同一アイテムは1件)
+    /// Lists the channels whose menu bar display is ON, in order, each with its count.
+    /// The count is the number of unique items across the queries of the channel (the same item in several queries counts once)
     pub fn badge_segments(&self) -> Vec<BadgeSegment> {
         let Some(snapshot) = &self.snapshot else {
             return Vec::new();
@@ -260,7 +260,7 @@ impl AppState {
             .collect()
     }
 
-    /// 指定チャンネルのユニークなアイテム数(バッジと同じ数え方)。スナップショット未取得は0
+    /// The number of unique items in the given channel (counted the same way as the badge). 0 if no snapshot has been fetched
     pub fn channel_item_count(&self, channel_id: ChannelId) -> usize {
         self.snapshot.as_ref().map_or(0, |snapshot| {
             self.unique_item_count(channel_id, &items_by_query_id(snapshot))
@@ -301,8 +301,8 @@ fn items_by_query_id(snapshot: &Snapshot) -> HashMap<QueryId, &Vec<WorkItem>> {
         .collect()
 }
 
-/// 「同じ検知」の判定キー(クエリ違いの重複畳みに使う)。GitHubのPR/issue番号は
-/// 同一リポジトリ内で番号空間を共有するため、repository+numberでアイテムが定まる
+/// The key that decides "the same detection" (used to fold duplicates across queries). GitHub PR/issue numbers
+/// share a number space within a repository, so repository+number identifies an item
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct TimelineDedupKey {
     occurred_at: DateTime<Utc>,

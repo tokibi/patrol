@@ -35,7 +35,7 @@ fn opens_in_raw_mode_without_a_hint_when_the_search_query_cannot_be_a_form() {
 
 #[test]
 fn opening_rewrites_a_search_query_that_differs_from_the_default_form_into_canonical_form() {
-    // 解析したフォームが既定のフォームと違うと、組み立て直しが走る(Swift版の `onChange(of: form)`)
+    // If the parsed form differs from the default form, a rebuild runs (`onChange(of: form)` in the Swift version)
     let session = session("is:open  is:issue   assignee:@me");
 
     assert_eq!(session.query.search_query, "is:open is:issue assignee:@me");
@@ -43,7 +43,7 @@ fn opening_rewrites_a_search_query_that_differs_from_the_default_form_into_canon
 
 #[test]
 fn opening_keeps_a_non_canonical_search_query_that_parses_to_the_default_form() {
-    // 解析結果が既定のフォームと同じなら `onChange` は発火せず、検索式はそのまま残る
+    // If the parse result equals the default form, `onChange` does not fire, and the search expression stays as it is
     let session = session("is:open  is:pr review-requested:@me");
 
     assert_eq!(
@@ -66,7 +66,7 @@ fn opening_expands_a_comma_exclude_label_into_separate_labels() {
 
 #[test]
 fn opening_expands_a_comma_label_into_separate_labels() {
-    // 保持しているのはテキストなので、`a,b` は読み込み直しで2ラベルに分かれる(ORがANDに変わる)
+    // What is held is text, so `a,b` splits into 2 labels on reload (OR becomes AND)
     let session = session("is:open is:pr review-requested:@me label:a,b");
 
     assert_eq!(session.include_labels_text, "a,b");
@@ -272,7 +272,7 @@ fn switching_to_form_with_a_parsable_query_loads_the_form_and_canonicalizes_a_ch
 
 #[test]
 fn switching_back_to_form_with_an_unchanged_form_keeps_the_typed_search_query() {
-    // 前のフォームと同じ内容に解析されると `onChange` が発火しないため、空白違いの検索式が残る
+    // If it parses to the same content as the previous form, `onChange` does not fire, so a search expression with different whitespace stays
     let mut session = session("is:open is:pr review-requested:@me");
     edit(
         &mut session,
@@ -340,7 +340,7 @@ fn editing_the_raw_search_query_clears_the_hint() {
     );
     assert!(session.shows_form_unavailable_hint);
 
-    // 同じ文字列では検索式が変わらないため、ヒントは消えない
+    // The search expression does not change for the same string, so the hint does not disappear
     edit(
         &mut session,
         QueryEdit::SearchQuery {
@@ -407,7 +407,7 @@ fn parse_labels_splits_on_commas_trims_blanks_and_drops_empty_items() {
     );
     assert_eq!(parse_labels(""), Vec::<String>::new());
     assert_eq!(parse_labels(" a b , c"), ["a b", "c"]);
-    // 全角スペースとタブは削る。改行は空白として扱わない
+    // Drops full-width spaces and tabs. Line breaks are not treated as whitespace
     assert_eq!(parse_labels("\u{3000}a\t, b\n"), ["a", "b\n"]);
     assert_eq!(parse_labels("\u{00A0}x\u{2003}"), ["x"]);
 }

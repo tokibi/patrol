@@ -7,9 +7,9 @@
 use serde::Deserialize;
 use ts_rs::TS;
 
-/// カード外周のchrome色の帯の幅(サイドバーの右・カードの右)
+/// The width of the chrome-colored band around the card (right of the sidebar, right of the card)
 pub const CARD_INSET: f64 = 8.0;
-/// 導出される全体幅の上限
+/// The upper limit of the derived total width
 pub const MAX_PANEL_WIDTH: f64 = 1680.0;
 
 pub const SIDEBAR_DEFAULT_WIDTH: f64 = 200.0;
@@ -19,21 +19,21 @@ pub const FEED_MIN_WIDTH: f64 = 300.0;
 pub const ACTIVITY_DEFAULT_WIDTH: f64 = 390.0;
 pub const ACTIVITY_WIDTH_RANGE: (f64, f64) = (260.0, 700.0);
 
-/// フィードとアクティビティの間のDividerの幅
+/// The width of the Divider between the feed and the activity
 const DIVIDER_WIDTH: f64 = 1.0;
 
-/// リサイズのハンドル。ドラッグ量は、ドラッグ開始からの累積移動量(右が正)
+/// A resize handle. The drag amount is the cumulative movement since the drag started (positive to the right)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub enum PaneHandle {
-    /// サイドバーとフィードの境界。隣接2ペイン間で幅を移す(全体幅は変わらない)
+    /// The border between the sidebar and the feed. Moves width between the two adjacent panes (the total width does not change)
     SidebarFeed,
-    /// フィードとアクティビティの境界。同上
+    /// The border between the feed and the activity. Same as above
     FeedActivity,
-    /// ウィンドウ左端。フィードの幅だけを増減する(左へのドラッグが増)
+    /// The left edge of the window. Changes only the feed width (dragging left increases it)
     LeftEdge,
-    /// ウィンドウ右端。フィードの幅だけを増減する(右へのドラッグが増)
+    /// The right edge of the window. Changes only the feed width (dragging right increases it)
     RightEdge,
 }
 
@@ -54,7 +54,7 @@ impl Default for PaneWidths {
     }
 }
 
-/// ドラッグ開始時点の、動かすペイン幅の基準値。ドラッグの確定まで保持する
+/// The base value of the pane width being moved, at the start of the drag. Kept until the drag is committed
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DragBase {
     pub handle: PaneHandle,
@@ -63,10 +63,10 @@ pub struct DragBase {
 }
 
 impl PaneWidths {
-    /// 全体幅 = 各ペイン幅 + サイドバーとカードの間のchrome帯 + カード右のchrome余白
-    ///   + (アクティビティ表示中はDivider1px + アクティビティ幅)。
+    /// Total width = each pane width + the chrome band between the sidebar and the card + the chrome margin right of the card
+    ///   + (while the activity is shown, a 1px Divider + the activity width).
     ///
-    /// アクティビティの開閉は全体幅の増減として現れ、他ペインの幅には影響しない
+    /// Toggling the activity shows up as a change in the total width, and does not affect the widths of other panes
     pub fn panel_width(&self, activity_visible: bool) -> f64 {
         self.sidebar
             + CARD_INSET
@@ -79,7 +79,7 @@ impl PaneWidths {
             + CARD_INSET
     }
 
-    /// そのハンドルのドラッグの基準値
+    /// The base value of the drag of that handle
     pub fn base_for(&self, handle: PaneHandle) -> DragBase {
         let (first, second) = match handle {
             PaneHandle::SidebarFeed => (self.sidebar, self.feed),
@@ -93,8 +93,8 @@ impl PaneWidths {
         }
     }
 
-    /// 基準値と累積移動量から幅を決める。移動量は整数ポイントに丸め、許容範囲に収める。
-    /// `activity_visible` が偽のときのフィードとアクティビティの境界は動かさない(境界が存在しない)
+    /// Decides the width from the base value and the cumulative movement. The movement is rounded to whole points and kept within the allowed range.
+    /// When `activity_visible` is false, the border between the feed and the activity does not move (it does not exist)
     pub fn resized(&self, base: DragBase, dx: f64, activity_visible: bool) -> Self {
         let dx = dx.round();
         match base.handle {
@@ -145,7 +145,7 @@ impl PaneWidths {
     }
 }
 
-/// 下限を優先する(上限が下限を下回るときは下限に収める)
+/// The lower bound takes priority (if the upper bound is below the lower bound, it is clamped to the lower bound)
 fn clamp(value: f64, lower: f64, upper: f64) -> f64 {
     value.max(lower).min(lower.max(upper))
 }
@@ -190,7 +190,7 @@ mod tests {
         let base = current.base_for(PaneHandle::SidebarFeed);
 
         assert_eq!(current.resized(base, -500.0, true).sidebar, 160.0);
-        // 上限は400だが、フィードの最小幅(300)が先に効く
+        // The upper bound is 400, but the feed's minimum width (300) takes effect first
         assert_eq!(
             current.resized(base, 500.0, true),
             widths(290.0, 300.0, 390.0)
@@ -224,12 +224,12 @@ mod tests {
         let current = widths(200.0, 390.0, 390.0);
         let base = current.base_for(PaneHandle::FeedActivity);
 
-        // 左へ: フィードは300まで(アクティビティは480)
+        // To the left: the feed goes down to 300 (the activity is 480)
         assert_eq!(
             current.resized(base, -999.0, true),
             widths(200.0, 300.0, 480.0)
         );
-        // 右へ: アクティビティは260まで(フィードは520)
+        // To the right: the activity goes down to 260 (the feed is 520)
         assert_eq!(
             current.resized(base, 999.0, true),
             widths(200.0, 520.0, 260.0)
@@ -273,9 +273,9 @@ mod tests {
         let base = current.base_for(PaneHandle::RightEdge);
 
         assert_eq!(current.resized(base, -999.0, true).feed, 300.0);
-        // 他ペインの幅 = 200 + 8 + 1 + 390 + 8 = 607。1680 - 607 = 1073
+        // Width of the other panes = 200 + 8 + 1 + 390 + 8 = 607. 1680 - 607 = 1073
         assert_eq!(current.resized(base, 9999.0, true).feed, 1073.0);
-        // アクティビティ非表示なら他ペインは216ぶん少ない
+        // When the activity is hidden, the other panes are 216 less
         assert_eq!(current.resized(base, 9999.0, false).feed, 1680.0 - 216.0);
     }
 
@@ -291,7 +291,7 @@ mod tests {
 
     #[test]
     fn a_base_outside_the_range_snaps_to_the_nearest_allowed_value() {
-        // 範囲外の保存値(読み込みではクランプしない)から動かすと、許容範囲の端に収まる
+        // Moving from a stored value out of range (reading does not clamp) lands at the edge of the allowed range
         let current = widths(1000.0, 390.0, 390.0);
         let base = current.base_for(PaneHandle::SidebarFeed);
 
@@ -355,7 +355,7 @@ mod tests {
             let current = widths(f64::from(sidebar), f64::from(feed), f64::from(activity));
             let base = current.base_for(PaneHandle::SidebarFeed);
             let moved = current.resized(base, dx, true);
-            // 基準値は固定のため、累積移動量が0に戻れば元の幅に戻る
+            // The base value is fixed, so when the cumulative movement returns to 0 the width returns to the original
             prop_assert_eq!(moved.resized(base, 0.0, true), current);
         }
     }

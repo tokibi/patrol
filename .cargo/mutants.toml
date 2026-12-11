@@ -1,4 +1,4 @@
-# cargo-mutants の設定。`pnpm mutate` が読む。
-# 移植したモジュール(models, channels, queries, hosts, query_form, settings_file, ids, date, kv_store, github, auth, polling, timeline, notifier, app_state, collections)と、
-# それらを結線するコア(core, action, view_state)と、パネルのモジュール(layout, sidebar_tree, dialog, panel_state, shell_settings)が対象。
+# The configuration of cargo-mutants. `pnpm mutate` reads it.
+# The targets are the ported modules (models, channels, queries, hosts, query_form, settings_file, ids, date, kv_store, github, auth, polling, timeline, notifier, app_state, collections),
+# the core that wires them together (core, action, view_state), and the panel modules (layout, sidebar_tree, dialog, panel_state, shell_settings).
 exclude_globs = []

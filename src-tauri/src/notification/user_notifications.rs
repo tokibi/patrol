@@ -1,6 +1,6 @@
-//! UNUserNotificationCenterの直接の実装(Swift版の `UserNotificationPresenter`)。
-//! Swift版と同じく、通知の内容に既定の音を付け、許可は `[.alert, .sound]` で求め、
-//! アプリが前面にあるときも `[.banner, .sound]` で表示する。
+//! The direct implementation of UNUserNotificationCenter (the Swift app's `UserNotificationPresenter`).
+//! As in the Swift app, it adds the default sound to the notification content, asks for permission with `[.alert, .sound]`,
+//! and shows notifications with `[.banner, .sound]` even while the app is in the foreground.
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, ProtocolObject};
 use objc2::{define_class, msg_send, MainThreadMarker, MainThreadOnly};
@@ -14,17 +14,17 @@ use objc2_user_notifications::{
 
 use super::{url_to_open, Notification, URL_KEY};
 
-/// 通知の許可で求める項目(Swift版の `[.alert, .sound]`)
+/// The options to request in the notification permission (the Swift app's `[.alert, .sound]`)
 const AUTHORIZATION_OPTIONS: UNAuthorizationOptions =
     UNAuthorizationOptions::Alert.union(UNAuthorizationOptions::Sound);
-/// アプリが前面にあるときの表示(Swift版の `[.banner, .sound]`)
+/// The presentation while the app is in the foreground (the Swift app's `[.banner, .sound]`)
 const FOREGROUND_PRESENTATION: UNNotificationPresentationOptions =
     UNNotificationPresentationOptions::Banner.union(UNNotificationPresentationOptions::Sound);
 
 define_class!(
     // SAFETY:
-    // - スーパークラスのNSObjectに、サブクラス化の条件はない。
-    // - `PatrolNotificationDelegate` は `Drop` を実装しない。
+    // - The superclass NSObject has no condition on subclassing.
+    // - `PatrolNotificationDelegate` does not implement `Drop`.
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "PatrolNotificationDelegate"]
@@ -33,7 +33,7 @@ define_class!(
     unsafe impl NSObjectProtocol for NotificationDelegate {}
 
     unsafe impl UNUserNotificationCenterDelegate for NotificationDelegate {
-        /// アプリが前面にあってもバナーと音を出す
+        /// Shows the banner and sound even when the app is in the foreground
         #[unsafe(method(userNotificationCenter:willPresentNotification:withCompletionHandler:))]
         fn will_present_notification(
             &self,
@@ -44,7 +44,7 @@ define_class!(
             completion_handler.call((FOREGROUND_PRESENTATION,));
         }
 
-        /// 通知のクリックで、userInfoのURLをブラウザで開く
+        /// When a notification is clicked, opens the URL in userInfo in the browser
         #[unsafe(method(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:))]
         fn did_receive_notification_response(
             &self,
@@ -60,13 +60,13 @@ define_class!(
 
 impl NotificationDelegate {
     fn new(mtm: MainThreadMarker) -> Retained<Self> {
-        // SAFETY: ivarのない `NSObject` のサブクラスで、`init` は引数なしの標準の初期化子
+        // SAFETY: a subclass of `NSObject` with no ivars, and `init` is the standard initializer with no arguments
         unsafe { msg_send![Self::alloc(mtm), init] }
     }
 }
 
-/// バンドルIDがある(バンドル化したアプリ)なら、デリゲートを登録して許可を求め、`true` を返す。
-/// バンドルがないプロセスでUNUserNotificationCenterを使うと例外になるため、何もせず `false` を返す
+/// If there is a bundle ID (a bundled app), registers the delegate, asks for permission and returns `true`.
+/// Using UNUserNotificationCenter in a process without a bundle raises an exception, so it does nothing and returns `false`
 pub(super) fn start() -> bool {
     if NSBundle::mainBundle().bundleIdentifier().is_none() {
         return false;
@@ -78,11 +78,11 @@ pub(super) fn start() -> bool {
     let center = UNUserNotificationCenter::currentNotificationCenter();
     let delegate = NotificationDelegate::new(mtm);
     center.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-    // センターはデリゲートを弱く参照するため、プロセスが終わるまで解放しないよう意図して手放す(起動時に1回だけ作る)
+    // The center holds the delegate weakly, so it is intentionally leaked to keep it alive until the process ends (it is created only once, at startup)
     std::mem::forget(delegate);
 
     let block = block2::RcBlock::new(|_granted: Bool, error: *mut NSError| {
-        // SAFETY: OSがブロックを呼ぶ間、`error` はnullか有効な `NSError` を指す
+        // SAFETY: while the OS calls the block, `error` is null or points to a valid `NSError`
         if let Some(error) = unsafe { error.as_ref() } {
             eprintln!(
                 "[patrol] 通知の許可を求められない: {}",
@@ -94,7 +94,7 @@ pub(super) fn start() -> bool {
     true
 }
 
-/// 通知を1つ出す。トリガーなしで、すぐ配信される
+/// Shows one notification. It has no trigger, so it is delivered at once
 pub(super) fn present(notification: &Notification) {
     let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
         &NSString::from_str(&uuid::Uuid::new_v4().to_string()),
@@ -102,7 +102,7 @@ pub(super) fn present(notification: &Notification) {
         None,
     );
     let block = block2::RcBlock::new(|error: *mut NSError| {
-        // SAFETY: OSがブロックを呼ぶ間、`error` はnullか有効な `NSError` を指す
+        // SAFETY: while the OS calls the block, `error` is null or points to a valid `NSError`
         if let Some(error) = unsafe { error.as_ref() } {
             eprintln!("[patrol] 通知を出せない: {}", error.localizedDescription());
         }
@@ -111,7 +111,7 @@ pub(super) fn present(notification: &Notification) {
         .addNotificationRequest_withCompletionHandler(&request, Some(&block));
 }
 
-/// タイトル、本文、既定の音、userInfoを持つ通知の内容
+/// The notification content with the title, body, default sound and userInfo
 fn content(notification: &Notification) -> Retained<UNMutableNotificationContent> {
     let content = UNMutableNotificationContent::new();
     content.setTitle(&NSString::from_str(&notification.title));
@@ -128,17 +128,17 @@ fn content(notification: &Notification) -> Retained<UNMutableNotificationContent
             &key_refs,
             &values.iter().map(|value| &**value).collect::<Vec<_>>(),
         );
-        // SAFETY: NSDictionaryのキーと値の型は注釈だけで、実体は同じ。キーと値はどちらもNSStringで、
-        // `UNNotificationContent` のuserInfoはplistに書ける型(NSString)だけを要求する
+        // SAFETY: the key and value types of NSDictionary are only annotations, and the actual objects are the same. Both keys and values are NSString,
+        // and the userInfo of `UNNotificationContent` accepts only types that can be written to a plist (NSString)
         let user_info =
             unsafe { Retained::cast_unchecked::<NSDictionary<AnyObject, AnyObject>>(user_info) };
-        // SAFETY: userInfoの値は、plistに書けるNSStringだけ
+        // SAFETY: the userInfo values are only NSStrings, which can be written to a plist
         unsafe { content.setUserInfo(&user_info) };
     }
     content
 }
 
-/// userInfoの `url`。文字列でなければ `None`
+/// The `url` in userInfo. `None` if it is not a string
 fn url_in(user_info: &NSDictionary<AnyObject, AnyObject>) -> Option<String> {
     let key = NSString::from_str(URL_KEY);
     let value = user_info.objectForKey(&key)?;
@@ -148,7 +148,7 @@ fn url_in(user_info: &NSDictionary<AnyObject, AnyObject>) -> Option<String> {
 }
 
 fn open_url_of(response: &UNNotificationResponse) {
-    // SAFETY: `UNNotificationDefaultActionIdentifier` はUserNotificationsが定義する定数のNSString
+    // SAFETY: `UNNotificationDefaultActionIdentifier` is an NSString constant that UserNotifications defines
     let is_default = response
         .actionIdentifier()
         .isEqualToString(unsafe { UNNotificationDefaultActionIdentifier });
@@ -186,7 +186,7 @@ mod tests {
 
         assert_eq!(content.title().to_string(), "レビューに追加");
         assert_eq!(content.body().to_string(), "owner/repo #12 fix the thing");
-        // 音を付けないと `sound` が `nil` になり、無音で出る
+        // Without a sound, `sound` is `nil` and the notification appears silently
         let sound = content.sound().expect("既定の音が付いていない");
         assert!(sound.isEqual(Some(&UNNotificationSound::defaultSound())));
     }
@@ -214,7 +214,7 @@ mod tests {
         let key = NSString::from_str(URL_KEY);
         let number = NSNumber::new_i32(1);
         let user_info = NSDictionary::from_slices(&[&*key], &[&*number]);
-        // SAFETY: キーと値の型は注釈だけで、読み取りは値の型を確かめてから使う
+        // SAFETY: the key and value types are only annotations, and the read checks the value type before using it
         let user_info =
             unsafe { Retained::cast_unchecked::<NSDictionary<AnyObject, AnyObject>>(user_info) };
 
@@ -223,7 +223,7 @@ mod tests {
 
     #[test]
     fn the_delegate_class_registers_with_both_delegate_methods() {
-        // クラスの登録時に、メソッドの型がプロトコルの宣言と合うかをobjc2が確かめる(メインスレッドは要らない)
+        // When the class is registered, objc2 checks that the method types match the protocol declaration (the main thread is not needed)
         let class = NotificationDelegate::class();
 
         assert!(class.responds_to(sel!(
@@ -236,7 +236,7 @@ mod tests {
 
     #[test]
     fn authorization_and_foreground_presentation_match_the_swift_app() {
-        // Swift版: requestAuthorization(options: [.alert, .sound]) と willPresent の [.banner, .sound]
+        // Swift app: requestAuthorization(options: [.alert, .sound]) and willPresent's [.banner, .sound]
         assert_eq!(
             AUTHORIZATION_OPTIONS,
             UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound

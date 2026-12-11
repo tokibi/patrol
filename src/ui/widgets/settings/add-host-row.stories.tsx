@@ -33,7 +33,7 @@ export const OpenEmpty: Story = {
   args: { view: addHost("settings-add-host") },
 };
 
-/** URLを貼ると、ホスト名を取り出して見せる */
+/** When a URL is pasted, the host name is extracted and shown */
 export const OpenWithHostname: Story = {
   args: { view: addHost("settings-add-host-typed") },
 };

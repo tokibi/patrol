@@ -8,15 +8,15 @@ import { applyPushOut } from "./typography";
 interface TitleLinkProps {
   text: string;
   url: string;
-  /** Draft PRなど、タイトルを一段沈める */
+  /** Such as a Draft PR, sinks the title one step */
   dimmed?: boolean;
   className?: string;
 }
 
 /**
- * 行タイトル（PR・issue・アクティビティ）。2行まで表示し、日本語の文末に要点が来ても読めるようにする。
- * 2行目が1文字だけにならないよう、折り返しをCore Textに合わせる（`applyPushOut`）。
- * 文字列はReactではなく測定の処理が書き込む。タイトルを描き直すとDOMが食い違うため、子は持たない
+ * A row title (PR, issue, activity). Shows up to two lines so that the point can still be read when it comes at the end of a Japanese sentence.
+ * The wrapping is matched to Core Text so the second line is not just one character (`applyPushOut`).
+ * The measuring code writes the string, not React. Redrawing the title would make the DOM disagree, so it has no children
  */
 export const TitleLink = ({ text, url, dimmed, className }: TitleLinkProps) => {
   const ref = useRef<HTMLAnchorElement>(null);
@@ -32,7 +32,7 @@ export const TitleLink = ({ text, url, dimmed, className }: TitleLinkProps) => {
 
   return (
     <span
-      // 2行のタイトルだけが、Core Textの和欧文の自動間隔を受ける。1行のTextは受けない
+      // Only the two-line title gets Core Text's automatic spacing between Japanese and Latin text. A one-line Text does not
       className={cx(
         "text-title relative line-clamp-2 min-w-0 font-medium [text-autospace:normal]",
         dimmed ? "text-ink-secondary" : "text-ink",

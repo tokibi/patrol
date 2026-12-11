@@ -23,7 +23,7 @@ fn strings(items: &[&str]) -> PlistValue {
     PlistValue::Array(items.iter().map(|item| string(item)).collect())
 }
 
-/// `Data` で保存されたJSONは、そのままのJSON文字列になる
+/// JSON stored as `Data` becomes the JSON string as it is
 #[test]
 fn data_keys_pass_the_json_through() {
     let json = r#"[{"id":"9DA9DE28-0000-4000-8000-000000000001","query":"is:open \/ is:pr"}]"#;
@@ -46,7 +46,7 @@ fn data_keys_reject_broken_or_mistyped_values() {
         convert("channels.v1", &PlistValue::Data(vec![0xff, 0xfe])),
         None
     );
-    // Dataで書くキーに文字列が入っていても、Swift版の `data(forKey:)` は読めない
+    // Even if a key written as Data holds a string, the Swift app's `data(forKey:)` cannot read it
     assert_eq!(convert("channels.v1", &string("[]")), None);
 }
 
@@ -77,7 +77,7 @@ fn the_selected_channel_becomes_a_json_string() {
         .as_deref(),
         Some(r#""5C7A11E1-0000-4000-8000-000000000001""#)
     );
-    // 引用符などは JSON として正しくエスケープする
+    // Quotes and the like are escaped correctly as JSON
     assert_eq!(
         convert("selectedChannelID", &string("a\"b")).as_deref(),
         Some(r#""a\"b""#)
@@ -97,7 +97,7 @@ fn string_arrays_become_json_arrays() {
     );
 }
 
-/// `stringArray(forKey:)` と同じく、文字列以外が混じる配列は取り込まない
+/// As with `stringArray(forKey:)`, an array that mixes in non-strings is not imported
 #[test]
 fn string_arrays_reject_other_element_types() {
     let mixed = PlistValue::Array(vec![string("a"), int(1)]);
@@ -168,7 +168,7 @@ fn dates_and_dictionaries_are_never_converted() {
     }
 }
 
-/// Swift版が削除するだけの旧キーと、使われない旧キー、OSのキーは取り込まない
+/// Old keys the Swift app only deletes, unused old keys and OS keys are not imported
 #[test]
 fn keys_outside_the_allowlist_are_not_converted() {
     for key in [
@@ -199,7 +199,7 @@ fn the_allowlist_has_no_duplicates() {
     assert_eq!(keys.len(), 18);
 }
 
-/// 読み取り専用のテストダブル
+/// A read-only test double
 #[derive(Default)]
 struct FakeSource {
     values: HashMap<String, PlistValue>,
@@ -235,9 +235,9 @@ fn sample_source() -> FakeSource {
             string("5C7A11E1-0000-4000-8000-000000000001"),
         ),
         ("sidebarWidth", real(200.0)),
-        // 型が合わないキー
+        // A key whose type does not match
         ("hosts.v1", string("[]")),
-        // 許可リストにないキー
+        // A key not in the allow list
         ("pollInterval", real(60.0)),
         ("AppleShowScrollBars", string("WhenScrolling")),
     ])
@@ -272,7 +272,7 @@ fn first_launch_writes_each_converted_key_then_the_marker() {
     );
     assert_eq!(store.get("sidebarWidth").as_deref(), Some("200.0"));
     assert_eq!(store.get(MARKER_KEY).as_deref(), Some("true"));
-    // 変換できなかったキーと許可リスト外のキーは書かない
+    // Keys that could not be converted and keys outside the allow list are not written
     assert_eq!(store.get("hosts.v1"), None);
     assert_eq!(store.get("pollInterval"), None);
     assert_eq!(store.get("AppleShowScrollBars"), None);
@@ -308,7 +308,7 @@ fn running_again_does_nothing() {
     assert_eq!(store.get("sidebarWidth").as_deref(), Some("250.0"));
 }
 
-/// マーカーがあれば、取り込み対象のキーが消えていても取り込み直さない
+/// If the marker exists, it does not import again even if the keys to import are gone
 #[test]
 fn the_marker_alone_blocks_the_import() {
     let store = MemoryStore::new();
@@ -320,7 +320,7 @@ fn the_marker_alone_blocks_the_import() {
     assert_eq!(store.get("channels.v1"), None);
 }
 
-/// Tauri版のデータが1つでもあれば、どのキーも上書きしない。マーカーも書かない
+/// If even one piece of the Tauri app's data exists, no key is overwritten. The marker is not written either
 #[test]
 fn existing_tauri_data_is_never_overwritten() {
     for existing in import_keys() {
@@ -337,7 +337,7 @@ fn existing_tauri_data_is_never_overwritten() {
     }
 }
 
-/// n回目の書き込みで落ちる(panicする)ストア。マーカーとキーの書き込みの途中で終了した状況を作る
+/// A store that crashes (panics) on the n-th write. Reproduces a run that ended midway through writing the marker and keys
 struct CrashingStore {
     inner: MemoryStore,
     writes_left: std::sync::atomic::AtomicUsize,
@@ -357,10 +357,10 @@ impl KeyValueStore for CrashingStore {
     }
 }
 
-/// キーを書いている途中で落ちても、次の起動で最初から取り込み直して完了する
+/// Even if it crashes while writing keys, the next launch starts over from the beginning and finishes
 #[test]
 fn a_crash_between_the_keys_is_finished_by_the_next_launch() {
-    // 書き込みの順番は、マーカー(importing)、channels.v1、...。3回目で落ちると channels.v1 だけが残る
+    // The write order is the marker (importing), channels.v1, ... Crashing on the third write leaves only channels.v1
     let crashing = CrashingStore {
         inner: MemoryStore::new(),
         writes_left: std::sync::atomic::AtomicUsize::new(2),
@@ -381,7 +381,7 @@ fn a_crash_between_the_keys_is_finished_by_the_next_launch() {
     assert_eq!(store.get(MARKER_KEY).as_deref(), Some(MARKER_DONE));
 }
 
-/// 書き込み途中のマーカーが残っていれば、書き込み済みのキーも元の値で上書きして取り込み直す
+/// If the in-progress marker remains, keys that were already written are also overwritten with the original values and imported again
 #[test]
 fn an_importing_marker_restarts_the_import_and_overwrites() {
     let store = MemoryStore::new();
@@ -396,14 +396,14 @@ fn an_importing_marker_restarts_the_import_and_overwrites() {
         Some(r#"[{"name":"a"}]"#)
     );
     assert_eq!(store.get(MARKER_KEY).as_deref(), Some(MARKER_DONE));
-    // 完了後はもう取り込まない
+    // After completion, it does not import again
     assert_eq!(
         import_on_first_launch(&sample_source(), &store),
         ImportOutcome::AlreadyImported
     );
 }
 
-/// 取り込み中は、マーカーが最初のキーより前に書かれている
+/// During the import, the marker is written before the first key
 #[test]
 fn the_importing_marker_is_written_before_the_first_key() {
     struct Recording(std::sync::Mutex<Vec<String>>, MemoryStore);
@@ -431,7 +431,7 @@ fn the_importing_marker_is_written_before_the_first_key() {
     );
 }
 
-/// 値のあるキーでも、ドメインのキー一覧になければ読まない(CFPreferencesの大域ドメインへのフォールバックを避ける)
+/// Even a key with a value is not read if it is not in the domain's key list (avoids the fallback to CFPreferences' global domain)
 #[test]
 fn only_keys_listed_by_the_source_are_read() {
     struct Hiding(FakeSource);

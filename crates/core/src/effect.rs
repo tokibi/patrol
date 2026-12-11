@@ -1,29 +1,29 @@
-//! 操作の結果としてシェルが実行する処理。
+//! Work the shell runs as a result of an operation.
 //!
-//! コアは判断だけを行い、OSに触れる処理(ポーリングの起動、ログイン項目、ショートカットの登録、
-//! ファイルダイアログ)はシェルが担う。`Core::dispatch` などが、実行する順に並べて返す。
+//! The core only decides. Work that touches the OS (starting polling, login items, registering shortcuts,
+//! file dialogs) is the shell's job. `Core::dispatch` and others return these in the order to run them.
 
 use crate::locale::Locale;
 use crate::shell_settings::Shortcut;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Effect {
-    /// `PollingService::invalidate_schedule` を呼んでから、待機中のsleepを中断して次のtickを即座に実行する。
-    /// ホスト別スケジュールを無効化するのは、期限前のホストも取得し直すため
+    /// Calls `PollingService::invalidate_schedule`, then interrupts the sleeping wait and runs the next tick at once.
+    /// The per-host schedule is invalidated so that hosts whose time has not come are fetched again too
     RefreshNow,
-    /// ログイン時の自動起動を登録・解除する。失敗したときは、シェルが実際の状態を
-    /// `Action::SyncLaunchAtLogin` で報告し、表示を戻す
+    /// Registers or removes auto-launch at login. When it fails, the shell reports the actual state
+    /// with `Action::SyncLaunchAtLogin` and the display is reverted
     SetLaunchAtLogin(bool),
-    /// グローバルショートカットを登録する。`None` は解除
+    /// Registers the global shortcut. `None` removes it
     RegisterShortcut(Option<Shortcut>),
-    /// 設定ファイルの内容を、保存ダイアログで選んだ場所へ書き出す。
-    /// 書き込みに失敗したら `Action::SettingsFileFailed` で報告する
+    /// Writes the content of the settings file to the location chosen in the save dialog.
+    /// If the write fails, reports it with `Action::SettingsFileFailed`
     ExportSettings { text: String },
-    /// 読み込む設定ファイルを開くダイアログで選ばせ、内容を `Action::SettingsFileRead` で渡す。
-    /// 読めなければ `Action::SettingsFileFailed` で報告する。選ばずに閉じたら何も渡さない
+    /// Has the user choose the settings file to import in an open dialog, and passes the content with `Action::SettingsFileRead`.
+    /// If it cannot be read, reports it with `Action::SettingsFileFailed`. If the dialog is closed without a choice, passes nothing
     ImportSettingsRequested,
-    /// 言語が変わった。シェルが、ネイティブのメニューの表示を新しい言語にする
+    /// The language changed. The shell switches the display of native menus to the new language
     ApplyLocale(Locale),
-    /// アプリを終了する
+    /// Quits the app
     Quit,
 }

@@ -1,12 +1,12 @@
-//! シェルが言語ごとに持つ文言。コアは文言を持たないため、UIを通らない次の3つはここで決める。
-//! - 初回起動時に作るチャンネルとクエリの名前
-//! - macOS通知の件名
-//! - ステータスアイテムの右クリックメニュー
+//! The text that the shell holds for each language. The core holds no text, so the shell decides these three, which do not go through the UI:
+//! - the names of the channels and queries created on the first launch
+//! - the titles of macOS notifications
+//! - the right-click menu of the status item
 
 use patrol_core::locale::{InitialNames, Locale};
 use patrol_core::notifier::NotificationTitle;
 
-/// 初回起動時に作るチャンネルとクエリの名前。言語はコアが決めて渡す(`Core::new` の引数)
+/// The names of the channels and queries created on the first launch. The core decides the language and passes it in (the argument of `Core::new`)
 pub fn initial_names(locale: Locale) -> InitialNames {
     let [default_channel, muted_channel, review_requests, my_pull_requests, assigned_issues] =
         match locale {
@@ -51,7 +51,7 @@ pub fn notification_title(locale: Locale, title: &NotificationTitle) -> String {
     }
 }
 
-/// 右クリックメニューの文言
+/// The text of the right-click menu
 pub struct MenuText {
     pub refresh: &'static str,
     pub quit: &'static str,

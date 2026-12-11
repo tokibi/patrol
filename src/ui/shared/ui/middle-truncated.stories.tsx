@@ -6,7 +6,7 @@ const meta = {
   title: "shared/ui/MiddleTruncated",
   component: MiddleTruncated,
   decorators: [
-    // 測るのは、親の幅
+    // What it measures is the parent's width
     (Story) => (
       <div className="text-body flex w-[260px]">
         <Story />
@@ -20,7 +20,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Fits: Story = { args: { text: "CI / lint" } };
 
-/** 1行に収まらないとき、中央が「…」になる */
+/** When it does not fit on one line, the middle becomes "…" */
 export const Truncated: Story = {
   args: {
     text: "CI / build / very-long-workflow-name-that-needs-the-middle-to-be-truncated-by-the-layout",

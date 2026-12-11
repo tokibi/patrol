@@ -18,7 +18,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 設定ファイルに、未登録のホストがある。追加されるホストと、トークンの取得方法を続ける */
+/** The settings file has a host that is not yet registered. The hosts to be added and how to get a token follow */
 export const WithNewHosts: Story = {};
 
 export const WithoutNewHosts: Story = {

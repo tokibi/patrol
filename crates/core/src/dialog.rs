@@ -1,8 +1,8 @@
-//! パネル内モーダルダイアログ(Swift版 `PanelView` の `editingQueryID` / `editingChannelID` と、
-//! `SettingsView` のアラート)。同時に開くダイアログは1つで、種類ごとの状態を判別可能な和で持つ。
+//! A modal dialog inside the panel (`editingQueryID` / `editingChannelID` of the Swift `PanelView`, and
+//! the alert of `SettingsView`). Only one dialog is open at a time, and the state of each kind is held as a discriminated union.
 //!
-//! クエリエディタは、開いた時点のクエリの作業コピーとフォームの状態を持ち、編集のたびに保存先へ書く
-//! (Swift版の `InlineQueryEditor` と `QueryEditorView` の `@State` に当たる)。
+//! The query editor holds a working copy of the query at the time it was opened and the form state, and writes to the store on every edit
+//! (this corresponds to `InlineQueryEditor` and the `@State` of `QueryEditorView` in the Swift version).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -16,28 +16,28 @@ use crate::settings_file::{ImportedSettings, SettingsFileError};
 pub enum Dialog {
     QueryEditor(QueryEditorSession),
     ChannelEditor(ChannelEditorSession),
-    /// 設定ファイルの読み込みの確認(Swift版は `NSAlert`)。確定するまで何も保存しない
+    /// Confirmation of importing a settings file (`NSAlert` in the Swift version). Nothing is stored until it is confirmed
     ImportConfirm(ImportedSettings),
-    /// 設定ファイルの書き出し・読み込みの失敗の通知(Swift版は `NSAlert`)
+    /// Notice of a failure to export or import a settings file (`NSAlert` in the Swift version)
     Notice(Notice),
 }
 
-/// 設定ファイルの書き出し・読み込みの失敗の通知。文言はUIが持つ
+/// Notice of a failure to export or import a settings file. The UI owns the text
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Notice {
-    /// 現在の設定をYAMLにできなかった
+    /// The current settings could not be turned into YAML
     ExportFailed { error: SettingsFileError },
-    /// 書き出したYAMLをファイルに保存できなかった。文言はOSが返したもの
+    /// The exported YAML could not be saved to a file. The text is what the OS returned
     FileWriteFailed { message: String },
-    /// 選んだファイルを読めなかった。文言はOSが返したもの
+    /// The chosen file could not be read. The text is what the OS returned
     FileReadFailed { message: String },
-    /// ファイルの内容が設定ファイルとして不正だった
+    /// The file content was invalid as a settings file
     ImportInvalid { error: SettingsFileError },
 }
 
-// MARK: - チャンネルエディタ
+// MARK: - Channel editor
 
-/// チャンネルのアイコンに選べるSF Symbol(メニューバーでも判別しやすい、塗りの少ない図像)
+/// SF Symbols that can be chosen as a channel icon (shapes with little fill, which are easy to tell apart in the menu bar)
 pub const SYMBOL_PALETTE: [&str; 32] = [
     "tray.full",
     "eye",
@@ -73,7 +73,7 @@ pub const SYMBOL_PALETTE: [&str; 32] = [
     "sparkles",
 ];
 
-/// チャンネル設定ダイアログ。名前やトグルの値は保存先(`AppState::channels`)が持ち、ここには削除の段階だけを置く
+/// The channel settings dialog. The name and toggle values are held by the store (`AppState::channels`), and only the deletion step is kept here
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChannelEditorSession {
     pub channel_id: ChannelId,
@@ -83,15 +83,15 @@ pub struct ChannelEditorSession {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeleteStage {
     Idle,
-    /// 所属クエリの移動先を選んでいる(削除の1段階目)
+    /// Choosing the destination of the channel's queries (the first step of deletion)
     ChoosingDestination {
         destination: Option<ChannelId>,
     },
 }
 
-// MARK: - クエリエディタ
+// MARK: - Query editor
 
-/// 条件の編集モード。フォームか、検索式の直書き(詳細)か
+/// The edit mode of the condition. Either the form or direct entry of the search expression (advanced)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
@@ -100,7 +100,7 @@ pub enum EditorMode {
     Raw,
 }
 
-/// クエリエディタへの編集。値は保存先へ即時反映する
+/// An edit to the query editor. The value is applied to the store at once
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
 #[serde(
     tag = "type",
@@ -117,7 +117,7 @@ pub enum QueryEdit {
     Name {
         name: String,
     },
-    /// 取得元ホスト。`null` はgithub.com(Swift版は `hostID` の未設定で表す)
+    /// The host to fetch from. `null` is github.com (the Swift version represents this with an unset `hostID`)
     Host {
         #[ts(type = "string | null")]
         host_id: Option<HostId>,
@@ -126,30 +126,30 @@ pub enum QueryEdit {
         #[ts(type = "string")]
         channel_id: ChannelId,
     },
-    /// フォームモードの種別
+    /// The kind in form mode
     Kind {
         kind: Kind,
     },
-    /// フォームモードの対象。`null` は指定なし
+    /// The target in form mode. `null` means unspecified
     Involvement {
         involvement: Option<Involvement>,
     },
-    /// フォームモードのラベル(カンマ区切りの入力テキストそのまま)
+    /// The labels in form mode (the comma-separated input text as it is)
     IncludeLabels {
         text: String,
     },
     ExcludeLabels {
         text: String,
     },
-    /// フォームモードのリポジトリ
+    /// The repository in form mode
     Repo {
         repo: String,
     },
-    /// 詳細モードの検索式
+    /// The search expression in advanced mode
     SearchQuery {
         text: String,
     },
-    /// 条件の編集モードの切り替え。詳細からフォームへは、検索式を解析できる場合だけ切り替わる
+    /// Switches the edit mode of the condition. Switching from advanced to form works only when the search expression can be parsed
     Mode {
         mode: EditorMode,
     },
@@ -157,18 +157,18 @@ pub enum QueryEdit {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct QueryEditorSession {
-    /// 編集中のクエリの作業コピー(保存先と同じ内容)
+    /// The working copy of the query being edited (the same content as the store)
     pub query: QueryConfig,
     pub mode: EditorMode,
     pub form: QueryForm,
     pub include_labels_text: String,
     pub exclude_labels_text: String,
-    /// フォームに切り替えようとして、検索式を解析できなかった
+    /// The search expression could not be parsed when switching to the form
     pub shows_form_unavailable_hint: bool,
 }
 
 impl QueryEditorSession {
-    /// ダイアログを開く。検索式を解析できればフォームモード、できなければ詳細モードで始める
+    /// Opens the dialog. Starts in form mode if the search expression can be parsed, and in advanced mode if not
     pub fn open(query: QueryConfig) -> Self {
         let mut session = Self {
             query,
@@ -182,7 +182,7 @@ impl QueryEditorSession {
         session
     }
 
-    /// 編集を適用する。フォームモードでの変更は、検索式を組み立て直して作業コピーへ反映する
+    /// Applies the edit. A change in form mode rebuilds the search expression and applies it to the working copy
     pub fn apply(&mut self, edit: QueryEdit) {
         match edit {
             QueryEdit::Name { name } => self.query.name = name,
@@ -202,7 +202,7 @@ impl QueryEditorSession {
             }),
             QueryEdit::Repo { repo } => self.edit_form(|session| session.form.repo = repo),
             QueryEdit::SearchQuery { text } => {
-                // 検索式は1行。改行はフォームの解析(空白区切り)とYAMLの書き出しを壊すので、空白にする
+                // The search expression is one line. Line breaks would break the form parsing (whitespace-separated) and the YAML export, so they become spaces
                 let text = text.replace(['\r', '\n'], " ");
                 if self.mode == EditorMode::Raw && self.query.search_query != text {
                     self.query.search_query = text;
@@ -213,7 +213,7 @@ impl QueryEditorSession {
         }
     }
 
-    /// フォームの項目を編集する。フォームを表示していないモードでは何もしない
+    /// Edits a form item. Does nothing in a mode that does not show the form
     fn edit_form(&mut self, edit: impl FnOnce(&mut Self)) {
         if self.mode != EditorMode::Form {
             return;
@@ -223,7 +223,7 @@ impl QueryEditorSession {
         self.rebuild_if_form_changed(&previous);
     }
 
-    /// フォームが変わったら、検索式を組み立て直す(Swift版の `onChange(of: form)`)
+    /// When the form changes, rebuilds the search expression (`onChange(of: form)` in the Swift version)
     fn rebuild_if_form_changed(&mut self, previous: &QueryForm) {
         if self.mode == EditorMode::Form && self.form != *previous {
             self.query.search_query = self.form.build_query();
@@ -237,7 +237,7 @@ impl QueryEditorSession {
         match mode {
             EditorMode::Raw => self.mode = EditorMode::Raw,
             EditorMode::Form => {
-                // 詳細→フォーム: 解析できない検索式はフォームで表現できないため、詳細に留める
+                // Advanced to form: a search expression that cannot be parsed cannot be represented in the form, so it stays in advanced mode
                 if QueryForm::parsing(&self.query.search_query).is_some() {
                     self.load_form_from_query();
                     self.shows_form_unavailable_hint = false;
@@ -248,10 +248,10 @@ impl QueryEditorSession {
         }
     }
 
-    /// 検索式をフォームに読み込む(Swift版の `loadFormFromQuery`)。
-    /// 読み込んだフォームが直前のフォームと違うと、`onChange(of: form)` が検索式を組み立て直すため、
-    /// 解析結果が既定のフォームと違う検索式は、開いた時点で正規形に書き換わる。
-    /// ラベルの入力テキストは、変わったときだけ `onChange` がフォームへ反映し直す
+    /// Loads the search expression into the form (`loadFormFromQuery` in the Swift version).
+    /// If the loaded form differs from the previous form, `onChange(of: form)` rebuilds the search expression,
+    /// so a search expression whose parse result differs from the default form is rewritten to its canonical form when opened.
+    /// The label input text is applied to the form again by `onChange` only when it changes
     fn load_form_from_query(&mut self) {
         let Some(parsed) = QueryForm::parsing(&self.query.search_query) else {
             self.mode = EditorMode::Raw;
@@ -277,7 +277,7 @@ impl QueryEditorSession {
     }
 }
 
-/// カンマ区切りのラベルを分ける。空の要素は捨て、前後の空白(スペース・タブ)を削る
+/// Splits comma-separated labels. Drops empty elements and trims surrounding whitespace (spaces and tabs)
 pub fn parse_labels(text: &str) -> Vec<String> {
     text.split(',')
         .map(|label| label.trim_matches(is_inline_whitespace).to_owned())
@@ -285,7 +285,7 @@ pub fn parse_labels(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Foundationの `CharacterSet.whitespaces`(スペース類とタブ。改行は含まない)
+/// Foundation's `CharacterSet.whitespaces` (space characters and tab; no line breaks)
 fn is_inline_whitespace(c: char) -> bool {
     matches!(
         c,

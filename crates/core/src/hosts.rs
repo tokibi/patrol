@@ -1,4 +1,4 @@
-//! GitHubのホスト(github.com / GHES)の定義とその永続化。
+//! The definition of GitHub hosts (github.com / GHES) and their persistence.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -9,7 +9,7 @@ use url::Url;
 use crate::ids::HostId;
 use crate::kv_store::KeyValueStore;
 
-/// APIのエンドポイント。SwiftではGitHubClient.swiftにあるが、ホストから導出するためここで定義する
+/// The API endpoints. In Swift they are in GitHubClient.swift, but they are derived from the host, so they are defined here
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GitHubEndpoint {
     pub graphql_url: Url,
@@ -25,24 +25,24 @@ impl GitHubEndpoint {
     }
 }
 
-/// 固定の文字列リテラルのURL。パースに失敗しないことはテストで確認している
+/// URLs from fixed string literals. A test verifies that parsing does not fail
 fn fixed_url(literal: &str) -> Url {
     Url::parse(literal).unwrap_or_else(|_| unreachable!("固定のURLリテラルは常にパースできる"))
 }
 
-/// 名前付きAPIホスト。クエリはこれを参照してGitHub.com/GHESを使い分ける。
+/// A named API host. A query refers to it to choose between GitHub.com and GHES.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", from = "GitHubHostWire")]
 pub struct GitHubHost {
     pub id: HostId,
-    /// スキーム・パスなしのホスト名(例: "github.com" / "ghes.example.com")
+    /// The host name with no scheme or path (for example "github.com" / "ghes.example.com")
     pub hostname: String,
-    /// このホストのポーリング間隔(秒)
+    /// The polling interval of this host (seconds)
     #[serde(serialize_with = "serialize_seconds")]
     pub poll_interval: f64,
 }
 
-/// `GitHubHost` の読み込み用。旧データのキー欠落・nullの補完をここで行う
+/// For reading `GitHubHost`. Fills in missing or null keys of old data here
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct GitHubHostWire {
@@ -56,8 +56,8 @@ impl From<GitHubHostWire> for GitHubHost {
         Self {
             id: wire.id,
             hostname: wire.hostname,
-            // ホスト別設定(Phase 12)導入以前の保存データにはキーがないため、デフォルト値で補完する。
-            // 撤廃済みの旧キー(notifyOnNewNotification)は読み込まずに破棄する
+            // Data saved before the per-host settings (Phase 12) has no key, so it is filled with the default value.
+            // The retired old key (notifyOnNewNotification) is discarded without reading
             poll_interval: wire
                 .poll_interval
                 .unwrap_or(GitHubHost::DEFAULT_POLL_INTERVAL),
@@ -65,9 +65,9 @@ impl From<GitHubHostWire> for GitHubHost {
     }
 }
 
-/// 整数の秒数は、Swiftの `JSONEncoder`(`60`)と同じく整数として書く(serde_jsonの既定は `60.0`)
+/// An integer number of seconds is written as an integer, the same as Swift's `JSONEncoder` (`60`) (serde_json's default is `60.0`)
 fn serialize_seconds<S: Serializer>(seconds: &f64, serializer: S) -> Result<S::Ok, S::Error> {
-    // 2^53未満の整数値だけを整数として書く。f64として正確に表せる範囲
+    // Writes as an integer only an integer value below 2^53. This is the range f64 represents exactly
     if seconds.fract() == 0.0 && seconds.abs() < 9_007_199_254_740_992.0 {
         serializer.serialize_i64(*seconds as i64)
     } else {
@@ -78,7 +78,7 @@ fn serialize_seconds<S: Serializer>(seconds: &f64, serializer: S) -> Result<S::O
 impl GitHubHost {
     pub const DEFAULT_POLL_INTERVAL: f64 = 60.0;
 
-    /// `QueryConfig.hostID == nil` の解決先として常に同一になるよう、idを固定する。
+    /// The id is fixed so that the target of `QueryConfig.hostID == nil` is always the same.
     pub const DOT_COM_ID: HostId = HostId::from_u128(0x9DA9DE28_0001_4000_8000_000000000001);
     pub const DOT_COM_HOSTNAME: &'static str = "github.com";
 
@@ -94,14 +94,14 @@ impl GitHubHost {
         Self::new(Self::DOT_COM_ID, Self::DOT_COM_HOSTNAME)
     }
 
-    /// URLに安全に埋め込めるホスト名のみを許可する(小文字英数字・ドット・ハイフン、任意で :ポート)。
-    /// userinfo(@)やパス区切り等が紛れ込むと、URLパーサの解釈次第で意図しないホストへ
-    /// リクエストが向かい得るため、UI層だけでなくモデル層でも拒否する
+    /// Allows only host names that can be embedded safely in a URL (lowercase letters and digits, dots, hyphens, and an optional :port).
+    /// If userinfo (@) or path separators slip in, a request could go to an unintended host
+    /// depending on how the URL parser reads it, so the model layer rejects them too, not only the UI layer
     pub fn is_valid_hostname(hostname: &str) -> bool {
         Self::split_host_and_port(hostname).is_some()
     }
 
-    /// 検証済みのホスト名を、ホスト部とポートに分ける
+    /// Splits a validated host name into the host part and the port
     fn split_host_and_port(hostname: &str) -> Option<(&str, Option<u16>)> {
         let mut parts = hostname.split(':');
         let host = parts.next()?;
@@ -121,7 +121,7 @@ impl GitHubHost {
         }
         let port = match port {
             Some(text) => {
-                // Swiftの `Int(_:)` と同じく、先頭の "+" は受け付ける
+                // A leading "+" is accepted, the same as Swift's `Int(_:)`
                 let number: i64 = text.parse().ok()?;
                 Some(u16::try_from(number).ok().filter(|port| *port != 0)?)
             }
@@ -130,9 +130,9 @@ impl GitHubHost {
         Some((host, port))
     }
 
-    /// エンドポイントURLはホスト名から規約で導出する(個別入力はさせない)。
-    /// 不正なホスト名は、必ず失敗する予約ドメイン(RFC 2606)に置き換える
-    /// (通常は保存前の検証で拒否されている)
+    /// The endpoint URLs are derived from the host name by convention (individual input is not allowed).
+    /// An invalid host name is replaced with a reserved domain that always fails (RFC 2606)
+    /// (normally it has already been rejected by validation before saving)
     pub fn endpoint(&self) -> GitHubEndpoint {
         if self.hostname == Self::DOT_COM_HOSTNAME {
             return GitHubEndpoint::dot_com();
@@ -160,7 +160,7 @@ impl GitHubHost {
     }
 }
 
-/// ホスト一覧の永続化。
+/// Persistence of the host list.
 pub struct HostStore {
     store: Arc<dyn KeyValueStore>,
 }
@@ -172,10 +172,10 @@ impl HostStore {
         Self { store }
     }
 
-    /// 常にdotComを先頭に含める(未保存の場合は[dotCom]のみ)。
-    /// 破損・旧データへの防御として、また同一ホストの二重ポーリングと通知の重複を防ぐため、
-    /// 不正なホスト名と重複ホスト名(dotComとの重複を含む)は読み込み時に除外する。
-    /// 保存済みdotComエントリからはホスト別設定のみを引き継ぎ、id・hostnameは固定する
+    /// Always includes dotCom first (only [dotCom] if nothing is saved).
+    /// As a defense against broken or old data, and to prevent double polling and duplicate notifications for the same host,
+    /// invalid host names and duplicate host names (including duplicates of dotCom) are dropped when loading.
+    /// From a saved dotCom entry, only the per-host settings are carried over, and the id and hostname are fixed
     pub fn load(&self) -> Vec<GitHubHost> {
         let Some(hosts) = self
             .store
@@ -249,7 +249,7 @@ mod tests {
 
     #[test]
     fn hostname_git_hub_com_always_uses_dot_com_endpoint() {
-        // dotComと異なるidでも、hostnameがgithub.comならエンドポイントはapi.github.com
+        // Even with an id different from dotCom, if the hostname is github.com the endpoint is api.github.com
         let endpoint = host("github.com").endpoint();
 
         assert_eq!(endpoint.graphql_url, GitHubEndpoint::dot_com().graphql_url);
@@ -281,13 +281,13 @@ mod tests {
     fn is_valid_hostname_rejects_unsafe_strings() {
         assert!(!GitHubHost::is_valid_hostname(""));
         assert!(!GitHubHost::is_valid_hostname("bad host"));
-        // userinfoの紛れ込み
+        // userinfo slipping in
         assert!(!GitHubHost::is_valid_hostname("ghes.example.com@evil.com"));
         assert!(!GitHubHost::is_valid_hostname("ghes.example.com/path"));
         assert!(!GitHubHost::is_valid_hostname("ghes.example.com?x"));
         assert!(!GitHubHost::is_valid_hostname("-lead.example.com"));
         assert!(!GitHubHost::is_valid_hostname("trail.example.com-"));
-        // 小文字化はUI側の責務
+        // Lowercasing is the UI side's job
         assert!(!GitHubHost::is_valid_hostname("Upper.Example.com"));
         assert!(!GitHubHost::is_valid_hostname("ghes.example.com:"));
         assert!(!GitHubHost::is_valid_hostname("ghes.example.com:abc"));
@@ -297,7 +297,7 @@ mod tests {
 
     #[test]
     fn endpoint_with_invalid_hostname_falls_back_without_crashing() {
-        // 検証をすり抜けた保存データがあってもクラッシュせず、必ず失敗するホストに落ちる
+        // Even with stored data that slipped past validation, it does not crash, and falls back to a host that always fails
         let endpoint = host("ghes.example.com@evil.com").endpoint();
 
         assert_eq!(endpoint.graphql_url.host_str(), Some("invalid.invalid"));
@@ -328,25 +328,25 @@ mod tests {
             serde_json::to_string(&host).unwrap()
         };
 
-        // 整数の秒数は整数として、小数は小数として書く
+        // An integer number of seconds is written as an integer, and a fraction as a fraction
         assert!(json(60.0).ends_with(r#""pollInterval":60}"#));
         assert!(json(0.0).ends_with(r#""pollInterval":0}"#));
         assert!(json(-30.0).ends_with(r#""pollInterval":-30}"#));
         assert!(json(90.5).ends_with(r#""pollInterval":90.5}"#));
-        // 2^53 - 1までは整数。それ以上は浮動小数点として書く(i64へ変換すると意味が変わりうる)
+        // Up to 2^53 - 1 it is an integer. Beyond that it is written as floating point (converting to i64 could change the meaning)
         assert!(json(9_007_199_254_740_991.0).ends_with(r#""pollInterval":9007199254740991}"#));
         assert!(json(9_007_199_254_740_992.0).ends_with(r#""pollInterval":9007199254740992.0}"#));
         let huge: GitHubHost = serde_json::from_str(&json(1e300)).unwrap();
         assert_eq!(huge.poll_interval, 1e300);
-        // 読み込みは整数も小数も受け付ける
+        // Reading accepts both integers and fractions
         let decoded: GitHubHost = serde_json::from_str(&json(90.5)).unwrap();
         assert_eq!(decoded.poll_interval, 90.5);
     }
 
     #[test]
     fn decode_legacy_data_without_per_host_settings_uses_defaults() {
-        // pollInterval(Phase 12)導入以前の保存データ。
-        // 撤廃済みの旧キー(notifyOnNewNotification)が残っていても無視して読める
+        // Data saved before pollInterval (Phase 12).
+        // Can be read even if the retired old key (notifyOnNewNotification) remains, ignoring it
         let json = r#"
         {"id":"11111111-0000-4000-8000-000000000001","hostname":"ghes.example.com",
          "notifyOnNewNotification":false}
@@ -428,7 +428,7 @@ mod tests {
 
         store.save(&[ghes.clone(), ghes_again, dot_com_again]);
 
-        // 同じホスト名の重複登録は先勝ち(二重ポーリング・通知の重複を防ぐ)
+        // Registering the same host name twice keeps the first (prevents double polling and duplicate notifications)
         assert_eq!(store.load(), vec![GitHubHost::dot_com(), ghes]);
     }
 
@@ -457,7 +457,7 @@ mod tests {
 
     #[test]
     fn load_forces_dot_com_identity_while_keeping_settings() {
-        // dotCom idのエントリのhostnameが書き換わっていても、設定だけ引き継いでid・hostnameは固定する
+        // Even if the hostname of the dotCom id entry was rewritten, only the settings carry over, and the id and hostname are fixed
         let (_, store) = new_store();
         let tampered = GitHubHost {
             hostname: "evil.example.com".to_owned(),

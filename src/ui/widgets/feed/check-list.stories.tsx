@@ -4,7 +4,7 @@ import { pullRequest } from "../../shared/storybook/core-states";
 import { onCard } from "../../shared/storybook/surfaces";
 import { CheckList } from "./check-list";
 
-/** 展開したPRのcheck一覧 */
+/** The check list of an expanded PR */
 const expanded = (id: string) => {
   const { checks } = pullRequest("panel-checks-expanded", id);
   if (checks.type !== "expanded") {
@@ -31,7 +31,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 要行動の状態から順に、塊ごとに並ぶ。長い名前は中央を省略する。取得上限で切れた分は、末尾のリンク */
+/** Groups are lined up in order, starting with the states that need action. Long names are truncated in the middle. The items cut off by the fetch limit are a link at the end */
 export const WithOverflow: Story = {};
 
 export const Complete: Story = { args: { checks: expanded("PR_demo_3") } };

@@ -2,10 +2,10 @@
 
 export type MoreChecks = { 
 /**
- * 取得できなかったcheckの数
+ * The number of checks that could not be fetched
  */
 count: number, 
 /**
- * PRのChecksタブ
+ * The PR's Checks tab
  */
 url: string, };

@@ -1,6 +1,6 @@
-//! HTTP通信の抽象。コアは通信しない(Swift版でURLSessionを直接使っていた箇所)ため、
-//! `GitHubClient` はこのtraitだけに依存する。実際の通信はシェルが実装する(reqwestなど)。
-//! テストでは、Swift版がURLProtocolでスタブしていたレスポンスをテストダブルで返す。
+//! An abstraction of HTTP communication. The core does not communicate (this is where the Swift version used URLSession directly), so
+//! `GitHubClient` depends only on this trait. The shell implements the real communication (with reqwest, for example).
+//! In tests, a test double returns the responses that the Swift version stubbed with URLProtocol.
 
 use std::fmt;
 
@@ -17,13 +17,13 @@ pub enum HttpMethod {
 pub struct HttpRequest {
     pub method: HttpMethod,
     pub url: Url,
-    /// 設定した順。名前の大文字小文字は呼び出し側が決めた綴りのまま
+    /// In the order they were set. The case of a name stays as the caller spelled it
     pub headers: Vec<(String, String)>,
     pub body: Option<Vec<u8>>,
 }
 
 impl HttpRequest {
-    /// ヘッダーの値(名前の大文字小文字は区別しない)
+    /// The value of a header (the name is case-insensitive)
     pub fn header(&self, name: &str) -> Option<&str> {
         find_header(&self.headers, name)
     }
@@ -37,7 +37,7 @@ pub struct HttpResponse {
 }
 
 impl HttpResponse {
-    /// ヘッダーの値(名前の大文字小文字は区別しない。`HTTPURLResponse.value(forHTTPHeaderField:)` と同じ)
+    /// The value of a header (the name is case-insensitive. The same as `HTTPURLResponse.value(forHTTPHeaderField:)`)
     pub fn header(&self, name: &str) -> Option<&str> {
         find_header(&self.headers, name)
     }
@@ -50,8 +50,8 @@ fn find_header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a st
         .map(|(_, value)| value.as_str())
 }
 
-/// 通信自体の失敗(接続できない、タイムアウトなど)。Swift版の `URLError` に相当する。
-/// HTTPのステータスが成功でなくても、レスポンスが返っていればこれではない
+/// A failure of the communication itself (cannot connect, timeout, and so on). Corresponds to `URLError` in the Swift version.
+/// If a response came back, it is not this, even if the HTTP status is not a success
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TransportError(pub String);
 
@@ -61,8 +61,8 @@ impl fmt::Display for TransportError {
     }
 }
 
-/// リクエストを1回送り、ステータス・ヘッダー・本文をそのまま返す。
-/// リダイレクトの追従やタイムアウトなどは実装側が決める。ステータスの判定はここではしない
+/// Sends a request once, and returns the status, headers and body as they are.
+/// Following redirects, timeouts and so on are decided by the implementation. It does not judge the status here
 #[async_trait]
 pub trait HttpTransport: Send + Sync {
     async fn send(&self, request: HttpRequest) -> Result<HttpResponse, TransportError>;
@@ -76,7 +76,7 @@ pub(crate) mod test_double {
 
     type Handler = Box<dyn Fn(&HttpRequest) -> Result<HttpResponse, TransportError> + Send + Sync>;
 
-    /// Swift版のStubURLProtocol。リクエストごとにハンドラが返したレスポンスを返し、受け取ったリクエストを記録する
+    /// The Swift version's StubURLProtocol. Returns the response the handler returned for each request, and records the requests it received
     pub struct StubTransport {
         handler: Handler,
         requests: Mutex<Vec<HttpRequest>>,
@@ -95,7 +95,7 @@ pub(crate) mod test_double {
             }
         }
 
-        /// 常に同じステータスと本文を返す
+        /// Always returns the same status and body
         pub fn responding(status: u16, body: &str) -> Self {
             let body = body.as_bytes().to_vec();
             Self::new(move |_| Ok(response(status, &[], body.clone())))

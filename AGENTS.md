@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Patrol is a macOS menu bar app that watches GitHub. It has a Rust core (`crates/core`), a React UI (`src/ui`) and a Tauri shell (`src-tauri`). `pnpm verify` checks the layering, the design tokens, the bindings and the core's injected I/O. This file holds only the rules that no check can catch.
+Patrol is a macOS menu bar app that watches GitHub. It has a Rust core (`crates/core`), a React UI (`src/ui`) and a Tauri shell (`src-tauri`). `pnpm verify` checks the layering, the design tokens, the bindings, the comment language and the core's injected I/O. This file holds only the rules that no check can catch.
 
 ## Rules
 

@@ -1,11 +1,11 @@
 /**
- * ダイアログと設定画面の、描画を確かめる状態の一覧。状態は、実際のコアが、フィクスチャに操作を適用して作る。
- * ベースライン画像との比較(`baseline.spec.ts`)も、同じ一覧を使う
+ * The list of states for checking how dialogs and the settings screen render. The real core builds each state by applying actions to a fixture.
+ * The baseline image comparison (`baseline.spec.ts`) uses the same list
  */
 import type { Action } from "../src/ui/shared/core/generated/Action.ts";
 
 export const FIXTURE = "e2e/fixtures/demo-fixture.json";
-/** フィクスチャの `demoNow`(Swiftの参照日からの秒数818478000)に当たるUNIX時刻(ms) */
+/** The UNIX time (ms) that matches the fixture's `demoNow` (818478000 seconds from the Swift reference date) */
 export const NOW_MS = (818_478_000 + 978_307_200) * 1000;
 
 export const CHANNEL_REVIEW = "00000000-0000-4000-8000-000000000101";
@@ -19,9 +19,9 @@ export const HOST_GHES = "00000000-0000-4000-8000-000000000301";
 export interface DialogState {
   name: string;
   actions: Action[];
-  /** フィクスチャの差し替え */
+  /** Fixture override */
   patch?: Record<string, unknown>;
-  /** 描画されているはずの文字 */
+  /** Text that must be rendered */
   text: string;
 }
 
@@ -56,7 +56,7 @@ const edit = (change: Extract<Action, { type: "editQuery" }>["edit"]) =>
 const SETTINGS: Action = { type: "openSettings" };
 
 export const DIALOG_STATES: DialogState[] = [
-  // クエリエディタ
+  // Query editor
   {
     name: "query-form",
     actions: [{ type: "openQueryEditor", queryId: QUERY_REVIEW }],
@@ -102,7 +102,7 @@ export const DIALOG_STATES: DialogState[] = [
     ],
     text: "クエリ設定",
   },
-  // チャンネルエディタ
+  // Channel editor
   {
     name: "channel",
     actions: [{ type: "openChannelEditor", channelId: CHANNEL_REVIEW }],
@@ -142,11 +142,11 @@ export const DIALOG_STATES: DialogState[] = [
       ...removeChannel(CHANNEL_MAINTENANCE, CHANNEL_REVIEW),
       { type: "openChannelEditor", channelId: CHANNEL_REVIEW },
     ],
-    // このフィクスチャは旧形式で、読み込むと「通知なし」が補われる。補われないようにする
+    // This fixture has the old format, so loading it fills in the no-notification setting. Keep that from happening
     patch: { "channels.v1.mutedSeeded": true },
     text: "チャンネル設定",
   },
-  // 確認と通知
+  // Confirmations and notices
   {
     name: "import-confirm",
     actions: [
@@ -204,7 +204,7 @@ export const DIALOG_STATES: DialogState[] = [
     ],
     text: "設定を書き出せません",
   },
-  // 設定画面
+  // Settings screen
   { name: "settings", actions: [SETTINGS], text: "パネルの表示 / 非表示" },
   {
     name: "settings-launch-at-login",

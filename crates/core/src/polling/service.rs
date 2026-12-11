@@ -1,4 +1,4 @@
-//! 1tick分のオーケストレーション(Swift版の `Polling/PollingService.swift`)。
+//! Orchestration of one tick (the Swift app's `Polling/PollingService.swift`).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -28,14 +28,14 @@ pub enum TickOutcome {
     Failed(TickError),
 }
 
-/// 401を受けたホストのトークンを更新する。Swift版ではクロージャ(`refreshToken`)で渡していた。
-/// 実行時はシェルがTokenProviderをつなぐ。失敗は `GitHubClientError`(トークン取得失敗は `Token`)で返す
+/// Refreshes the token of a host that returned 401. The Swift app passed this as a closure (`refreshToken`).
+/// At runtime the shell connects the TokenProvider. A failure is returned as `GitHubClientError` (`Token` for a token fetch failure)
 #[async_trait]
 pub trait TokenRefresher: Send + Sync {
     async fn refresh_token(&self, hostname: &str) -> Result<(), GitHubClientError>;
 }
 
-/// 何もしない `TokenRefresher`(Swift版の `refreshToken` の既定値)
+/// A `TokenRefresher` that does nothing (the default of the Swift app's `refreshToken`)
 pub struct NoTokenRefresh;
 
 #[async_trait]
@@ -45,56 +45,56 @@ impl TokenRefresher for NoTokenRefresh {
     }
 }
 
-/// ホストごとのクライアントの生成元(Swift版の `clientFor`)
+/// The source of the per-host client (the Swift app's `clientFor`)
 pub type ClientFactory = Box<dyn Fn(&GitHubHost) -> Arc<dyn GitHubFetching> + Send + Sync>;
 
-/// 現在時刻の取得元(Swift版の `now`)。コアは時刻を直接読まないため、シェルが実時刻を渡す
+/// The source of the current time (the Swift app's `now`). The core never reads the clock directly, so the shell passes the real time
 pub type Clock = Box<dyn Fn() -> DateTime<Utc> + Send + Sync>;
 
-/// 次のtickまでの待ち時間の下限(ビジーループ防止)
+/// The lower bound on the wait until the next tick (prevents a busy loop)
 const MIN_TICK_DELAY_SECONDS: f64 = 1.0;
-/// tick未実行(ホスト不明)のときの待ち時間
+/// The wait when no tick has run yet (the hosts are unknown)
 const UNKNOWN_HOSTS_DELAY_SECONDS: f64 = 60.0;
-/// 浮動小数の丸めで期限ちょうどのホストが漏れないようにする余裕
+/// A margin so that floating-point rounding does not drop a host that is due exactly now
 const DUE_TOLERANCE_SECONDS: f64 = 0.5;
-/// 日時への加算で受け付ける秒数の絶対値の上限(約31年)。i64のナノ秒に収める
+/// The upper bound on the absolute number of seconds accepted when adding to a date (about 31 years). Keeps it within i64 nanoseconds
 const MAX_OFFSET_SECONDS: f64 = 1e9;
 
-/// 1tick分のオーケストレーション: ホスト別に取得 → 前回値補完 → 差分検出 → スナップショット更新。
-/// ホスト単位の失敗(認証・障害・レート制限)はそのホストのクエリのみに閉じ込め、
-/// 他ホストはポーリングを続ける。全ホスト失敗時のみtick全体の失敗にする(スナップショットは保持)。
+/// Orchestration of one tick: fetch per host, fill in from the previous values, detect diffs, update the snapshot.
+/// A per-host failure (auth, outage, rate limit) is confined to the queries of that host,
+/// and the other hosts keep polling. The whole tick fails only when every host fails (the snapshot is kept).
 ///
-/// Swift版のactorに相当する状態を持つ。`&mut self` で呼ぶため、呼び出し側(シェル)が直列化する
+/// Holds the state that corresponds to the Swift app's actor. It is called with `&mut self`, so the caller (the shell) serializes calls
 pub struct PollingService {
     client_for: ClientFactory,
     token_refresher: Arc<dyn TokenRefresher>,
     now: Clock,
 
-    /// ホスト別クライアントのキャッシュ(hostnameが変わった場合は作り直す)
+    /// A cache of the per-host clients (rebuilt when the hostname changes)
     clients: HashMap<String, Arc<dyn GitHubFetching>>,
     previous_snapshot: Option<Snapshot>,
-    /// クエリごとの「最後に取得へ成功したホスト+検索式」(`baseline_key`)。
-    /// 検索式変更・ホスト変更・取得失敗の判定に使う。
+    /// For each query, "the host and search expression of the last successful fetch" (`baseline_key`).
+    /// Used to detect a changed search expression, a changed host and a failed fetch.
     last_fetched_queries: HashMap<QueryId, String>,
-    /// `previous_snapshot` の各クエリのitemsがどのベースラインの取得結果か。
-    /// 取得失敗中に空になったスナップショットを基準に、元のホストへ戻した際に全アイテムを
-    /// 再通知しないよう、差分イベントは「同じベースライン同士」の比較に限定する
+    /// Which baseline's fetch result the items of each query in `previous_snapshot` came from.
+    /// Diff events are limited to comparisons between the same baseline, so that returning to the original host
+    /// after a failure (when the snapshot was emptied) does not notify every item again
     snapshot_baselines: HashMap<QueryId, String>,
-    /// レート制限による取得延期(ホスト単位。他ホストはスキップしない)
+    /// Fetch postponement due to a rate limit (per host; other hosts are not skipped)
     defer_until: HashMap<HostId, DateTime<Utc>>,
-    /// ホスト別の最終取得試行時刻(成功・失敗を問わず)。ホスト別間隔のスケジューリングに使う
+    /// The time of the last fetch attempt per host, whether it succeeded or failed. Used to schedule the per-host intervals
     last_fetched_at: HashMap<HostId, DateTime<Utc>>,
-    /// ホスト別の直近エラー(取得成功で解消)。期限待ちでスキップ中のtickでも
-    /// 障害表示(hostIssues・クエリのエラー行)を維持するために持ち越す
+    /// The latest error per host (cleared by a successful fetch). Carried over so that a tick that skips the host
+    /// while waiting for its deadline still shows the outage (hostIssues and the query's error row)
     last_error: HashMap<HostId, TickError>,
-    /// `next_tick_delay` が計画した「次のtickで取得するホスト」。
-    /// None = 全ホスト対象(初回・強制更新・計画なしの直接呼び出し)
+    /// The "hosts to fetch on the next tick" planned by `next_tick_delay`.
+    /// None means all hosts (the first run, a forced refresh, and a direct call with no plan)
     planned_fetch: Option<HashSet<HostId>>,
-    /// 直近のtickに渡されたホスト一覧(`next_tick_delay` の期限計算に使う)
+    /// The host list passed to the latest tick (used by the deadline calculation of `next_tick_delay`)
     known_hosts: Vec<GitHubHost>,
 }
 
-/// 1ホスト分の取得の依頼
+/// A request to fetch one host
 struct FetchJob {
     host_id: HostId,
     hostname: String,
@@ -124,7 +124,7 @@ impl PollingService {
         }
     }
 
-    /// 単一ホスト(github.com)構成の簡便な生成。どのホストにも同じクライアントを使う
+    /// A simple constructor for a single host (github.com). The same client is used for every host
     pub fn single_host(
         client: Arc<dyn GitHubFetching>,
         token_refresher: Arc<dyn TokenRefresher>,
@@ -134,7 +134,7 @@ impl PollingService {
     }
 
     pub async fn tick(&mut self, configs: &[QueryConfig], hosts: &[GitHubHost]) -> TickOutcome {
-        // 同じidのホストは先頭だけを使う(定義順は維持する)
+        // For hosts with the same id, only the first is used (definition order is kept)
         let mut seen_ids = HashSet::new();
         let hosts: Vec<&GitHubHost> = hosts
             .iter()
@@ -143,8 +143,8 @@ impl PollingService {
         let host_by_id: HashMap<HostId, &GitHubHost> =
             hosts.iter().map(|host| (host.id, *host)).collect();
 
-        // 一覧から削除されたホストの持ち越し状態は破棄する(レート制限延期・スケジュール・
-        // クライアントを残さないため、期限計算も削除済みホストに引きずられなくなる)
+        // Drops the carried-over state of hosts removed from the list (rate limit postponements, schedules and
+        // clients are not kept, so the deadline calculation is no longer dragged along by a removed host)
         self.defer_until.retain(|id, _| host_by_id.contains_key(id));
         self.last_fetched_at
             .retain(|id, _| host_by_id.contains_key(id));
@@ -155,7 +155,7 @@ impl PollingService {
         self.clients
             .retain(|key, _| current_client_keys.contains(key));
 
-        // ホスト別にグループ化する(定義順は維持する)。一覧にないホストのクエリは、applyでエラーを表示する
+        // Groups by host (definition order is kept). For queries of a host not in the list, apply shows an error
         let mut configs_by_host: HashMap<HostId, Vec<QueryConfig>> = HashMap::new();
         for config in configs {
             let host_id = config.host_id.unwrap_or(GitHubHost::DOT_COM_ID);
@@ -168,10 +168,10 @@ impl PollingService {
                 .push(config.clone());
         }
 
-        // 取得対象の選定。レート制限延期中のホストはAPIを呼ばない。
-        // それ以外は「計画対象(next_tick_delayが立てた予定)・期限到来・未取得」のホストのみ取得し、
-        // 期限前のホストはスキップして前回値を保持する。
-        // 計画がない場合(初回・invalidate_schedule後・直接呼び出し)は、従来通り全ホストを取得する
+        // Chooses what to fetch. A host postponed by a rate limit does not call the API.
+        // Of the others, only hosts that are planned (scheduled by next_tick_delay), due or never fetched are fetched,
+        // and hosts before their deadline are skipped and keep their previous values.
+        // With no plan (the first run, after invalidate_schedule, a direct call), all hosts are fetched as before
         let plan = self.planned_fetch.take();
         let mut fetch_targets: Vec<&GitHubHost> = Vec::new();
         for host in &hosts {
@@ -195,7 +195,7 @@ impl PollingService {
             fetch_targets.push(host);
         }
 
-        // ホスト単位で並列取得
+        // Fetch per host in parallel
         let jobs: Vec<FetchJob> = fetch_targets
             .iter()
             .map(|host| FetchJob {
@@ -245,9 +245,9 @@ impl PollingService {
             }
         }
 
-        // 全ホストが失敗状態(今回失敗、または失敗のまま期限・レート制限を待機中)の場合のみ
-        // tick全体の失敗にする(前回スナップショットを保持)。健全なホストがスキップ中の場合は、
-        // 部分障害としてhostIssuesで可視化しつつ Updated を返す
+        // Only when every host is in a failed state (failed now, or still waiting out its deadline or rate limit after a failure)
+        // does the whole tick fail (the previous snapshot is kept). When a healthy host is being skipped,
+        // it is shown as a partial outage in hostIssues and Updated is returned
         if fetches.is_empty()
             && !hosts.is_empty()
             && hosts
@@ -265,9 +265,9 @@ impl PollingService {
         TickOutcome::Updated(snapshot, events)
     }
 
-    /// 次にいずれかのホストの期限(レート制限中は解除時刻との遅い方)が来るまでの秒数。
-    /// 併せて次のtickで取得するホストを計画する(起床時刻までに期限が来るホスト)。
-    /// 下限1秒(ビジーループ防止)。ホスト不明(tick未実行)時は60秒
+    /// The seconds until the next deadline of any host (during a rate limit, the later of the deadline and the reset time).
+    /// It also plans which hosts to fetch on the next tick (hosts whose deadline arrives by the wake-up time).
+    /// The lower bound is 1 second (prevents a busy loop). When the hosts are unknown (no tick yet), it is 60 seconds
     pub fn next_tick_delay(&mut self) -> f64 {
         if self.known_hosts.is_empty() {
             return UNKNOWN_HOSTS_DELAY_SECONDS;
@@ -284,7 +284,7 @@ impl PollingService {
             .min()
             .unwrap_or(reference);
         let wake = earliest.max(offset(reference, MIN_TICK_DELAY_SECONDS));
-        // 浮動小数の丸めで期限ちょうどのホストが漏れないよう、僅かな余裕を持たせる
+        // Leaves a small margin so that floating-point rounding does not drop a host that is due exactly now
         let limit = offset(wake, DUE_TOLERANCE_SECONDS);
         self.planned_fetch = Some(
             attempts
@@ -296,7 +296,7 @@ impl PollingService {
         seconds_between(wake, reference)
     }
 
-    /// 次のtickで全ホストを取得する(クエリ定義・ホスト設定変更の即時反映用)。
+    /// Fetches all hosts on the next tick (for applying a change to the query definitions or host settings immediately).
     pub fn invalidate_schedule(&mut self) {
         self.planned_fetch = None;
     }
@@ -335,13 +335,13 @@ impl PollingService {
             hosts.iter().map(|host| (host.id, *host)).collect();
         let host_errors = self.last_error.clone();
 
-        // クエリ単位の取得結果(取得に成功したホストの分のみ)をconfigに対応付ける
+        // Maps the per-query fetch results (only for hosts that fetched successfully) onto the config
         let mut result_by_config_id: HashMap<QueryId, &QueryFetchResult> = HashMap::new();
         for (host_id, host_configs) in configs_by_host {
             let Some(fetch) = fetches.get(host_id) else {
                 continue;
             };
-            // 件数不一致(GitHubFetching実装の契約違反)の場合は、誤帰属を避けるため前回値での補完に回す
+            // If the counts differ (a violation of the GitHubFetching contract), falls back to filling in from previous values to avoid wrong attribution
             if fetch.len() != host_configs.len() {
                 continue;
             }
@@ -356,7 +356,7 @@ impl PollingService {
                 .flat_map(|snapshot| snapshot.queries.iter()),
             |query: &QuerySnapshot| query.id,
         );
-        // ループ内の更新に影響されないよう、「既知」判定と差分の基準にはこのtick開始時点の値のコピーを使う
+        // So that updates inside the loop do not affect the result, the "known" check and the diff base use a copy of the values at the start of this tick
         let known_queries = self.last_fetched_queries.clone();
         let baselines_at_start = self.snapshot_baselines.clone();
 
@@ -372,7 +372,7 @@ impl PollingService {
                 self.snapshot_baselines.remove(&config.id);
                 continue;
             };
-            // 前tickまでに同じホスト+検索式で取得に成功しているクエリのみが「既知」
+            // Only a query that fetched successfully with the same host and search expression up to the previous tick is "known"
             let key = baseline_key(config);
             let is_known = known_queries.get(&config.id) == Some(&key);
             let previous_items = || {
@@ -388,7 +388,7 @@ impl PollingService {
                     self.snapshot_baselines.insert(config.id, key);
                     fetched.clone()
                 } else if is_known {
-                    // 取得失敗は前回値で補完(ホスト・検索式が変わっていない場合のみ。基準もそのまま)
+                    // A failed fetch is filled in from the previous value (only if the host and search expression are unchanged; the baseline stays as is)
                     previous_items()
                 } else {
                     self.snapshot_baselines.remove(&config.id);
@@ -403,8 +403,8 @@ impl PollingService {
                         .map(|message| QueryError::Search { message }),
                 });
             } else {
-                // ホスト単位の失敗・期限待ちスキップ。前回値で補完し、失敗中はホスト名入りのエラーを表示する
-                // (スキップ中も直近エラーが残っていれば表示を維持する。健全なスキップはエラーなし)
+                // A host-level failure or a skip while waiting for the deadline. Fills in from the previous value and, during a failure, shows an error with the hostname
+                // (A skip also keeps showing the latest error if one remains. A healthy skip has no error)
                 let error = host_errors.get(&host_id).map(|error| QueryError::Host {
                     kind: host_error_kind(error),
                     hostname: host.hostname.clone(),
@@ -424,13 +424,13 @@ impl PollingService {
             }
         }
 
-        // 定義から削除されたクエリの基準は破棄する
+        // Drops the baseline of a query that was removed from the definitions
         let config_ids: HashSet<QueryId> = configs.iter().map(|config| config.id).collect();
         self.snapshot_baselines
             .retain(|id, _| config_ids.contains(id));
 
-        // 失敗中のホストをUI向けに可視化する(該当ホストの表示が前回値であることを示す)。
-        // 期限待ちでスキップ中のホストも、直近エラーが未解消の場合は含める。
+        // Makes a failing host visible to the UI (shows that the host's display is the previous value).
+        // A host skipped while waiting for its deadline is also included if its latest error is unresolved.
         let mut host_issues: Vec<HostIssue> = hosts
             .iter()
             .filter_map(|host| {
@@ -449,9 +449,9 @@ impl PollingService {
             host_issues,
         };
 
-        // 前回スナップショットのitemsが現在のホスト+検索式の取得結果でないクエリは
-        // 差分の対象から外すため、「新しくマッチした」の基準は変更後に初めて成功した取得結果になる。
-        // ホスト・検索式の変更だけでなく、取得失敗中に空になった状態からの復帰もここで除外される
+        // A query whose previous snapshot items are not a fetch result of the current host and search expression is
+        // excluded from the diff, so the base for "newly matched" is the first successful fetch after the change.
+        // This excludes not only a change of host or search expression but also a recovery from the state emptied during a failure
         let effective_old = self.previous_snapshot.clone().map(|mut old| {
             let config_by_id = first_by_key(configs, |config: &QueryConfig| config.id);
             old.queries.retain(|query| {
@@ -473,7 +473,7 @@ fn client_key(host: &GitHubHost) -> String {
     format!("{}:{}", host.id, host.hostname)
 }
 
-/// 1ホスト分の取得。401の場合は、該当ホストのトークンをリフレッシュして1回だけリトライする。
+/// Fetches one host. On 401, refreshes that host's token and retries once.
 async fn fetch_host(
     client: &dyn GitHubFetching,
     hostname: &str,
@@ -499,7 +499,7 @@ async fn fetch_host(
 fn tick_error(error: &GitHubClientError) -> TickError {
     match error {
         GitHubClientError::Unauthorized => TickError::Auth,
-        // トークン取得失敗(gh未ログイン等)も認証エラーとして扱う(クライアントのtokenクロージャから返る)
+        // A token fetch failure (such as not being logged in to gh) is also treated as an auth error (it is returned from the client's token closure)
         GitHubClientError::Token(_) => TickError::Auth,
         GitHubClientError::RateLimited { reset_at } => TickError::RateLimited { until: *reset_at },
         GitHubClientError::Http { .. }
@@ -508,10 +508,10 @@ fn tick_error(error: &GitHubClientError) -> TickError {
     }
 }
 
-/// 全ホスト失敗の代表エラーを選ぶ。呼び出し側はauthを受けるとポーリングを恒久停止するため、
-/// authは全ホストがauthの場合のみ返す(一部ホストのauth失敗は恒常的でも、
-/// 残りのホストの失敗は一時的なことが多く、次のtickで回復し得る)。
-/// 最も早いresetの時点でいずれかのホストが再開できるため、rateLimitedはそのresetを返す。
+/// Chooses the representative error when every host fails. When the caller receives auth, it stops polling permanently,
+/// so auth is returned only when every host has an auth error (an auth failure of some hosts may be permanent, but
+/// the failures of the remaining hosts are often temporary and can recover on the next tick).
+/// Some host can resume at the earliest reset, so rateLimited returns that reset.
 fn worst_error(errors: &[&TickError]) -> TickError {
     if !errors.is_empty() && errors.iter().all(|error| **error == TickError::Auth) {
         return TickError::Auth;
@@ -536,8 +536,8 @@ fn worst_error(errors: &[&TickError]) -> TickError {
     }
 }
 
-/// 「既知クエリ」判定のキー。ホストを含めることで、ホストの付け替えも
-/// 検索式変更と同じ扱い(1tickのイベント抑制+前回値補完の停止)になる
+/// The key for the "known query" check. Including the host makes moving a query to another host
+/// behave like a search expression change (events are suppressed for one tick and filling in from previous values stops)
 fn baseline_key(config: &QueryConfig) -> String {
     format!(
         "{}:{}",
@@ -554,7 +554,7 @@ fn host_error_kind(error: &TickError) -> HostErrorKind {
     }
 }
 
-/// 日時に秒数を足す(Swiftの `addingTimeInterval`)。範囲外はchronoの端に丸める
+/// Adds seconds to a date (the Swift `addingTimeInterval`). Out-of-range values are clamped to chrono's limits
 fn offset(date: DateTime<Utc>, seconds: f64) -> DateTime<Utc> {
     let nanos = (seconds.clamp(-MAX_OFFSET_SECONDS, MAX_OFFSET_SECONDS) * 1e9) as i64;
     date.checked_add_signed(Duration::nanoseconds(nanos))
@@ -565,7 +565,7 @@ fn offset(date: DateTime<Utc>, seconds: f64) -> DateTime<Utc> {
         })
 }
 
-/// `later - earlier` の秒数(Swiftの `timeIntervalSince`)
+/// The seconds of `later - earlier` (the Swift `timeIntervalSince`)
 fn seconds_between(later: DateTime<Utc>, earlier: DateTime<Utc>) -> f64 {
     let delta = later - earlier;
     match delta.num_nanoseconds() {

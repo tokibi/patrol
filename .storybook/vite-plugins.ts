@@ -9,7 +9,7 @@ const BRIDGE = path.join(
 );
 const MOCK_BRIDGE = path.join(import.meta.dirname, "mock-bridge.ts");
 
-/** `shared/core` のbridge.ts(Tauriの `invoke` を呼ぶ)を、操作を記録するだけのモックに差し替える */
+/** Replaces bridge.ts of `shared/core` (which calls Tauri's `invoke`) with a mock that only records actions */
 export const mockBridge = (): Plugin => ({
   name: "patrol-mock-bridge",
   enforce: "pre",

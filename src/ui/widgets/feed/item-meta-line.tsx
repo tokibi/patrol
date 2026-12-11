@@ -11,11 +11,11 @@ interface ItemMetaLineProps {
   number: bigint;
   /** ISO 8601 */
   updatedAt: string;
-  /** 更新時刻の右に並べるもの(PRのCIバー) */
+  /** What goes to the right of the update time (the CI bar of a PR) */
   children?: ReactNode;
 }
 
-/** PR行とIssue行の2行目。`repo#番号` のリンクを左に、更新時刻(と、あれば続くもの)を右端に固定する */
+/** The second line of a PR row and an issue row. Pins the `repo#番号` link to the left and the update time (and what follows it, if any) to the right end */
 export const ItemMetaLine = ({
   url,
   repository,

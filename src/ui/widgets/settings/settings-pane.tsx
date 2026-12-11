@@ -32,8 +32,8 @@ interface SettingsPaneProps {
 }
 
 /**
- * 設定画面。右ワークスペースカードを置き換え、一般・APIホスト・設定ファイルの3セクションを並べる。
- * 設定の値とホスト追加の可否、ショートカットの記録はコアが決める。Escで監視画面に戻る
+ * The settings screen. Replaces the right workspace card and lays out three sections: general, API hosts and settings file.
+ * The core decides the settings values, whether a host can be added, and the shortcut recording. Esc returns to the watch screen
  */
 export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
   const t = useMessages().settings;
@@ -42,7 +42,7 @@ export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {/* ヘッダー（チャンネル見出しと同じ高さ・太さ） */}
+      {/* Header (same height and weight as the channel header) */}
       <header className="border-border h-header flex shrink-0 items-center justify-between gap-3 border-b px-4">
         <div className="flex items-center gap-2">
           <button

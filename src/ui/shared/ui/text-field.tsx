@@ -1,27 +1,27 @@
 import { useEffect, useRef } from "react";
 
 interface TextFieldProps {
-  /** コアが持つ値。入力中は、この欄の下書きが先に進む */
+  /** The value the core owns. While typing, this field's draft goes ahead */
   value: string;
   placeholder?: string;
-  /** 検索式の欄 */
+  /** A search query field */
   monospace?: boolean;
-  /** 複数行のテキストエリアにする */
+  /** Makes it a multi-line textarea */
   multiline?: boolean;
   rows?: number;
   align?: "left" | "right";
   label: string;
   autoFocus?: boolean;
-  /** 1文字ごとに、入力全体を渡す */
+  /** Passes the whole input on every character */
   onChange: (text: string) => void;
-  /** Return。確定の合図として使う欄だけが渡す */
+  /** Return. Only a field used as a confirm signal passes it */
   onSubmit?: () => void;
 }
 
 /**
- * テキスト入力欄。入力は欄自身が持つ下書きで、変更のたびに `onChange` でコアへ渡す。
- * コアの値の返りは非同期のため、入力中(フォーカス中)に値で上書きすると、打った文字が戻ってしまう。
- * そのため、コアの値は、フォーカスがないときだけ欄に反映する
+ * A text input field. The input is a draft owned by the field, and every change is passed to the core with `onChange`.
+ * The core's value comes back asynchronously, so overwriting with the value while the user is typing (focused) would bring back the characters just typed.
+ * So the core's value is reflected in the field only when it does not have focus
  */
 export const TextField = ({
   value,
@@ -79,7 +79,7 @@ export const TextField = ({
       defaultValue={value}
       onChange={(event) => onChange(event.currentTarget.value)}
       onKeyDown={(event) => {
-        // 変換の確定のReturnは、欄の確定として扱わない
+        // Return that confirms an IME composition is not treated as a confirm of the field
         if (
           onSubmit &&
           event.key === "Enter" &&

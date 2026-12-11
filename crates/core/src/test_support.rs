@@ -1,5 +1,5 @@
-//! ポーリング・タイムライン・通知・アプリ状態のテストで使い回すファクトリ(SwiftのTestData)。
-//! 共通の既定値は `test_data` にあり、ここはそれを組み合わせる薄い関数だけを置く。
+//! Factories reused by the tests of polling, timeline, notifications and app state (Swift's TestData).
+//! The shared default values are in `test_data`, and this module holds only thin functions that combine them.
 
 use chrono::{DateTime, Utc};
 
@@ -68,7 +68,7 @@ pub fn query_with(id: u128, name: &str, channel_id: ChannelId) -> QueryConfig {
     }
 }
 
-/// `test_data::channel()` と同じトグルで、idの末尾だけ変える(`id` は `CCCCCCCC-0000-4000-8000-0000000000XX`)
+/// The same toggles as `test_data::channel()`, changing only the end of the id (`id` is `CCCCCCCC-0000-4000-8000-0000000000XX`)
 pub fn channel(id: u128, name: &str) -> ChannelConfig {
     ChannelConfig {
         id: ChannelId::from_u128(0xCCCC_CCCC_0000_4000_8000_0000_0000_0000 + id),

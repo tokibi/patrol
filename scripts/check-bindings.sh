@@ -1,6 +1,6 @@
 #!/bin/sh
-# コミット済みの TS の型が、コアの Rust の型から生成し直したものと一致するかを検証する。
-# git の状態には頼らず、一時ディレクトリに生成して内容を比較する。
+# Verifies that the committed TS types match the ones generated again from the core's Rust types.
+# It does not depend on the git state: it generates into a temporary directory and compares the content.
 set -eu
 cd "$(dirname "$0")/.."
 tmp="$(mktemp -d)"

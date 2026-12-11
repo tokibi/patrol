@@ -12,7 +12,7 @@ import { ItemMetaLine } from "./item-meta-line";
 import { LabelChips } from "./label-chips";
 import { ReviewerStack } from "./reviewer-stack";
 
-/** 行頭のCI状態。失敗は線画の赤い×丸、成功と保留は控えめなグレーで統一する */
+/** The CI state at the row start. Failure is a line-drawn red x in a circle; success and pending are unified in a muted gray */
 const CI_GLYPH: Record<
   CiGlyph,
   { symbol: string; tone: string; pulse?: boolean }
@@ -46,7 +46,7 @@ export const PullRequestRow = ({ pr, onToggleChecks }: PullRequestRowProps) => {
   return (
     <div>
       <div className="group/row hover:bg-hover relative flex items-start gap-2.5 px-3.5 py-2 transition-colors duration-150">
-        {/* 行見出し全体を覆うcheck展開ボタン。リンクはこの手前に重ねる */}
+        {/* The check expand button that covers the whole row heading. Links are layered in front of it */}
         {hasChecks && (
           <button
             aria-expanded={isExpanded}
@@ -60,7 +60,7 @@ export const PullRequestRow = ({ pr, onToggleChecks }: PullRequestRowProps) => {
           <RowSymbol name={glyph.symbol} />
         </ItemGlyph>
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* 1行目: タイトルと18pxレビュワー */}
+          {/* Row 1: the title and the 18px reviewers */}
           <div className="flex items-start gap-2.5">
             <TitleLink dimmed={pr.isDraft} text={pr.title} url={pr.url} />
             <span className="min-w-0 flex-1" />
@@ -68,7 +68,7 @@ export const PullRequestRow = ({ pr, onToggleChecks }: PullRequestRowProps) => {
               <ReviewerStack reviewers={pr.reviewers} />
             )}
           </div>
-          {/* 2行目: repo#番号 ←→ 更新時刻とCIバー（ラベル数で位置がずれない） */}
+          {/* Row 2: repo#number ←→ update time and CI bar (the position does not shift with the number of labels) */}
           <ItemMetaLine
             number={pr.number}
             repository={pr.repository}
@@ -83,7 +83,7 @@ export const PullRequestRow = ({ pr, onToggleChecks }: PullRequestRowProps) => {
               />
             )}
           </ItemMetaLine>
-          {/* 3行目: Draftバッジ（破線）＋ラベル（透明枠線） */}
+          {/* Row 3: Draft badge (dashed) + labels (transparent border) */}
           {hasBadges && (
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               {pr.isDraft && (

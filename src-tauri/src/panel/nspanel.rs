@@ -1,6 +1,6 @@
-//! パネルのウィンドウを、アクティブ化しない NSPanel に変える(全Space・フルスクリーンアプリの上・
-//! アプリをアクティブにせずにキー入力を受ける)。Swift版の CenteredPanelController と同じ振る舞い。
-// tauri_panel! の構文が戻り値の型 `-> ()` を要求するため、clippy の unused_unit が出る
+//! Turns the panel window into a non-activating NSPanel (on all Spaces, above full-screen apps, and
+//! receiving key input without activating the app). The same behavior as the Swift app's CenteredPanelController.
+// The `tauri_panel!` syntax requires the return type `-> ()`, which triggers clippy's unused_unit
 #![allow(
     clippy::unused_unit,
     reason = "The `tauri_panel!` syntax requires the return type `-> ()`"
@@ -13,7 +13,7 @@
 use std::ptr::NonNull;
 
 use block2::RcBlock;
-// MainThreadMarker と NSEvent は tauri_panel! が取り込む
+// `tauri_panel!` pulls in MainThreadMarker and NSEvent
 use objc2_app_kit::{NSCursor, NSEventMask};
 use tauri::{AppHandle, Manager};
 use tauri_nspanel::{
@@ -39,8 +39,8 @@ pub fn convert(app: &AppHandle) -> tauri::Result<()> {
     let window = app.get_webview_window(PANEL).expect("panel window");
     let panel = window.to_panel::<PatrolPanel>()?;
     panel.set_level(PanelLevel::Floating.value());
-    // NSPanelは既定でアプリが非アクティブになると自動で隠れ、`panel::hide` を通らない。
-    // 表示中かどうかは `PanelState::visible` が持つため、隠れる経路を `panel::hide` だけにする
+    // By default an NSPanel hides itself when the app becomes inactive, and that does not go through `panel::hide`.
+    // `PanelState::visible` holds whether the panel is visible, so `panel::hide` is the only path that hides it
     panel.set_hides_on_deactivate(false);
     panel.set_collection_behavior(
         CollectionBehavior::new()
@@ -62,45 +62,45 @@ pub fn convert(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// パネルの上でマウスが動くたびに、WebView が最後に選んだカーソルを設定し直す。
-/// パネルはアプリをアクティブにしないので、開いている間も最前面は別のアプリのままで、マウスが動くとカーソルが
-/// 矢印に戻される。WebKit は最後に設定したカーソル(`NSCursor.currentCursor`)と同じなら設定し直さないため、
-/// 境界線の上でもリサイズのカーソルが矢印に戻ったまま、ドラッグだけが効いていた。
-/// 設定し直すまでの短い間は矢印が見えるので、マウスを動かしている間は少しちらつく。
-/// `SetsCursorInBackground`(CGS の接続プロパティ)を立てても変わらなかった。
-/// Swift版も、ハンドルの上でマウスが動くたびにカーソルを設定し直していた
+/// Every time the mouse moves over the panel, sets the cursor that the WebView chose last again.
+/// The panel does not activate the app, so another app stays frontmost while the panel is open, and when the mouse moves the cursor
+/// goes back to the arrow. WebKit does not set the cursor again when it equals the last one it set (`NSCursor.currentCursor`),
+/// so even over the border the resize cursor stayed an arrow, and only the drag worked.
+/// The arrow is visible for a short time until it is set again, so it flickers a little while the mouse moves.
+/// Turning on `SetsCursorInBackground` (a CGS connection property) did not change anything.
+/// The Swift app also set the cursor again every time the mouse moved over the handle
 fn keep_cursor_while_moving(panel: usize) {
     let handler = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
-        // ローカルモニタはメインスレッドで呼ばれる
+        // The local monitor is called on the main thread
         let mtm = MainThreadMarker::new().expect("local monitor on the main thread");
-        // SAFETY: AppKit が渡すイベントは、ハンドラが返るまで有効
+        // SAFETY: the event that AppKit passes is valid until the handler returns
         let window = unsafe { event.as_ref() }.window(mtm);
         if window.is_some_and(|w| std::ptr::from_ref(&*w).cast::<()>() as usize == panel) {
             NSCursor::currentCursor().set();
         }
         event.as_ptr()
     });
-    // SAFETY: ハンドラは受け取ったイベントをそのまま返し、イベントの流れを変えない
+    // SAFETY: the handler returns the received event as it is and does not change the event flow
     let monitor = unsafe {
         NSEvent::addLocalMonitorForEventsMatchingMask_handler(
             NSEventMask::MouseMoved | NSEventMask::LeftMouseDragged,
             &handler,
         )
     };
-    // アプリが終わるまで外さない
+    // It is never removed until the app ends
     std::mem::forget(monitor);
 }
 
-/// パネルを表示してキーにする。パネルがなければ何もせず偽を返す
+/// Shows the panel and makes it key. If there is no panel, it does nothing and returns false
 pub fn show(app: &AppHandle) -> bool {
     let Ok(p) = app.get_webview_panel(PANEL) else {
         return false;
     };
-    // `show_and_make_key` は使わない。あれは先に contentView を first responder にしようとするが、
-    // contentView は WebView の親(WryWebViewParent)で first responder になれないため、first responder が
-    // いったんウィンドウに移る。キーにしたときに AppKit がキービューを選び直し、WebKit はそれを
-    // キーボードでの移動とみなして最初のボタン(同期)にフォーカスを入れるので、開くたびにフォーカスリングが出た。
-    // WebView はウィンドウを作ったときから first responder なので、前面に出してキーにするだけでよい
+    // It does not use `show_and_make_key`. That tries to make the contentView the first responder first,
+    // but the contentView is the parent of the WebView (WryWebViewParent) and cannot become the first responder, so the first responder
+    // moves to the window for a moment. When the panel becomes key, AppKit chooses the key view again, and WebKit takes that as
+    // keyboard navigation and focuses the first button (sync), so a focus ring appeared every time the panel opened.
+    // The WebView has been the first responder since the window was created, so it is enough to bring the panel to the front and make it key
     p.order_front_regardless();
     p.make_key_window();
     true
@@ -112,7 +112,7 @@ pub fn hide(app: &AppHandle) {
     }
 }
 
-/// モーダルを前面に出すため、アプリを有効化する(パネルは非アクティブ化パネルなので、アプリは非アクティブのことがある)
+/// Activates the app to bring a modal to the front (the panel is a non-activating panel, so the app may be inactive)
 pub fn activate_app() {
     use objc2::MainThreadMarker;
     use objc2_app_kit::NSApplication;
@@ -120,7 +120,7 @@ pub fn activate_app() {
     let Some(mtm) = MainThreadMarker::new() else {
         return;
     };
-    // macOS 14未満にも有効化の要求がある方を使う
+    // Uses the variant that also has an activation request for versions before macOS 14
     #[allow(
         deprecated,
         reason = "Uses `activateIgnoringOtherApps`, because activation is also requested on macOS earlier than 14"
@@ -128,7 +128,7 @@ pub fn activate_app() {
     NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
 }
 
-/// パネルへキーを戻す
+/// Gives the key back to the panel
 pub fn make_key(app: &AppHandle) {
     if let Ok(p) = app.get_webview_panel(PANEL) {
         p.make_key_and_order_front();

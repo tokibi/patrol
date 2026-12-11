@@ -1,7 +1,7 @@
 /**
- * リンタとフォーマッタの対象にしないパス。
- * ビルドの出力、生成物（ts-rs の TS の型は scripts/check-bindings.sh が検証する）を除く。
- * ultracite の既定（node_modules・dist・build・generated など）に足す
+ * Paths that the linter and formatter skip.
+ * Excludes build output and generated files (scripts/check-bindings.sh verifies the TS types from ts-rs).
+ * Adds to the ultracite defaults (node_modules, dist, build, generated and so on)
  */
 export const IGNORE_PATTERNS = [
   "docs/**",

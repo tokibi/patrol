@@ -1,4 +1,4 @@
-//! サイドバーとフィードの操作(Swift版 `PanelView` の Sidebar actions と、`SidebarView` の並び替え)
+//! Sidebar and feed operations (the Sidebar actions of the Swift `PanelView`, and the reordering of `SidebarView`)
 
 use crate::channels::ChannelConfig;
 use crate::ids::{ChannelId, QueryId};
@@ -14,8 +14,8 @@ impl Core {
         self.state.set_selected_channel(Some(channel_id));
     }
 
-    /// クエリ行のクリック: 対象クエリを開いてフィードの該当位置へスクロールさせる。
-    /// 設定画面からはメイン画面に戻る。選択外チャンネルのクエリは、先にそのチャンネルへ選択を切り替える
+    /// Click on a query row: opens the target query and scrolls the feed to the matching position.
+    /// From the settings it returns to the main view. For a query in a channel that is not selected, it first switches the selection to that channel
     pub(super) fn jump_to_query(&mut self, query_id: QueryId) {
         let Some(config) = self
             .state
@@ -36,12 +36,12 @@ impl Core {
         {
             self.state.set_selected_channel(Some(channel_id));
         }
-        // 折りたたまれたままでは、クリックが空振りする
+        // If the group stays folded, the click does nothing
         self.state.expand_query(query_id);
         self.panel.jump_target = Some(JumpTarget::Query { query_id });
     }
 
-    /// クエリをドロップ先へ移動する。保存先は設定ダイアログと同じstore
+    /// Moves a query to the drop target. The store is the same as the settings dialog's
     pub(super) fn move_query(&mut self, query_id: QueryId, target: QueryDropTarget) {
         let queries = self.query_store.load(&self.initial_names());
         let Some(moved) = moved_queries(&self.state.channels, &queries, query_id, target) else {
@@ -51,7 +51,7 @@ impl Core {
         self.state.configs = moved;
     }
 
-    /// チャンネルをドロップ先グループの前後へ移動する(並び順=メニューバーのセグメント順)
+    /// Moves a channel before or after the drop target group (order = menu bar segment order)
     pub(super) fn move_channel(
         &mut self,
         channel_id: ChannelId,
@@ -63,11 +63,11 @@ impl Core {
             return;
         };
         self.channel_store.save(&moved);
-        // store側の正規化(デフォルトチャンネルの補完など)を含めて読み込み直し、反映する
+        // Reads again, including the store's normalization (such as adding the default channel), and applies it
         self.reload_channels();
     }
 
-    /// 見出しの「+」: チャンネルを作成して、すぐ設定ダイアログを開く
+    /// The "+" in the header: creates a channel and opens the settings dialog at once
     pub(super) fn add_channel(&mut self, name: String) {
         let mut channels = self.channel_store.load(&self.initial_names());
         let new = ChannelConfig::new(ChannelId::from(self.ids.new_uuid()), name);
@@ -78,8 +78,8 @@ impl Core {
         self.open_channel_editor(channel_id);
     }
 
-    /// チャンネル行の「+」: そのチャンネル所属でクエリを作成して、すぐエディタを開く。
-    /// クエリは全体で `MAX_QUERIES` まで
+    /// The "+" on a channel row: creates a query in that channel and opens the editor at once.
+    /// There can be at most `MAX_QUERIES` queries in total
     pub(super) fn add_query(&mut self, channel_id: ChannelId, name: String) {
         let mut queries = self.query_store.load(&self.initial_names());
         if queries.len() >= QueryConfig::MAX_QUERIES {

@@ -2,6 +2,6 @@
 
 export type ChannelSummary = { id: string, name: string, 
 /**
- * SF Symbolの名前
+ * An SF Symbol name
  */
 symbol: string, };

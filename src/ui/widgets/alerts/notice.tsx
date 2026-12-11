@@ -12,7 +12,7 @@ const messageOf = (view: NoticeView, locale: Locale): string =>
     ? view.message
     : settingsFileErrorText(view.error, locale);
 
-/** 設定ファイルの書き出し・読み込みの失敗の通知 */
+/** A notice for a failure to export or import a settings file */
 export const Notice = ({
   view,
   onAction,

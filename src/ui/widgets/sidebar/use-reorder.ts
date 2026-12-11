@@ -6,7 +6,7 @@ import type { Band } from "./drop-target";
 import { headerRowId, moveOf, resolveReorder, UNAFFILIATED } from "./reorder";
 import type { Reorder, RowBands } from "./reorder";
 
-/** ドラッグを始めたと見なす移動量(px) */
+/** The movement (px) at which the drag is considered started */
 const DRAG_THRESHOLD = 4;
 const HEADER_PREFIX = headerRowId("");
 
@@ -26,7 +26,7 @@ interface Press {
   started: boolean;
 }
 
-/** 行ごとの帯を、DOMから読む。座標はビューポート */
+/** Reads the band of each row from the DOM. The coordinates are in the viewport */
 const readBands = (container: HTMLElement): RowBands => {
   const bands: RowBands = { headers: [], queries: [] };
   for (const row of container.querySelectorAll<HTMLElement>("[data-row]")) {
@@ -43,10 +43,10 @@ const readBands = (container: HTMLElement): RowBands => {
 };
 
 /**
- * サイドバーの行のドラッグ並び替え。システムのドラッグ&ドロップは使わず、ポインタの動きから、
- * どの行の前後に置くかを決める（Swift版の SidebarReorderHandle）。クリックは行のジャンプなどが受け持つので、
- * 4px動くまでは並び替えを始めず、ドラッグが終わった直後のクリックは捨てる。
- * 未所属グループの見出しは動かせない
+ * Drag reordering of sidebar rows. It does not use the system drag and drop; from the pointer movement, it
+ * decides before or after which row to place the item (SidebarReorderHandle in the Swift version). Clicks are handled by things such as the row jump,
+ * so reordering does not start until the pointer moves 4px, and the click right after a drag ends is discarded.
+ * The heading of the unassigned group cannot be moved
  */
 export const useReorder = ({ onMoveQuery, onMoveChannel }: Callbacks) => {
   const [reorder, setReorder] = useState<Reorder | null>(null);

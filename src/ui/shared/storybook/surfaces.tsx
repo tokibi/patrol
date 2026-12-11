@@ -1,10 +1,10 @@
 /**
- * ストーリーが、部品を載せる面。パネルの中と同じ背景に置くと、色の組み合わせが実際の見た目になる。
- * `decorators` に渡して使う
+ * The surfaces that stories place components on. Putting them on the same background as inside the panel makes the color combinations look as they really do.
+ * Pass them to `decorators`
  */
 import type { Decorator } from "@storybook/react-vite";
 
-/** サイドバーの面(chrome色)。高さは、パネルの内側の高さに近い値 */
+/** The sidebar surface (chrome color). The height is close to the inner height of the panel */
 export const onChrome = (height = 560): Decorator => {
   const Chrome: Decorator = (Story) => (
     <div className="bg-chrome flex pt-2" style={{ height }}>
@@ -14,7 +14,7 @@ export const onChrome = (height = 560): Decorator => {
   return Chrome;
 };
 
-/** フィードやアクティビティの面。chrome色の枠の中に、panel色のカード */
+/** The surface for the feed and activity. A panel-colored card inside a chrome-colored frame */
 export const onCard = (height = 560): Decorator => {
   const Card: Decorator = (Story) => (
     <div className="bg-chrome flex p-2 pt-0" style={{ height: height + 8 }}>
@@ -26,7 +26,7 @@ export const onCard = (height = 560): Decorator => {
   return Card;
 };
 
-/** ダイアログの内容の面。幅は、パネルの中のダイアログの幅 */
+/** The surface for dialog content. The width is the dialog width inside the panel */
 export const onDialog = (width: number, height?: number): Decorator => {
   const Dialog: Decorator = (Story) => (
     <div

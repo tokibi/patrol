@@ -7,8 +7,8 @@ import { TextField } from "../../shared/ui/text-field";
 import { ESCAPE_LAYER, useEscape } from "../../shared/ui/use-escape";
 
 /**
- * ホストの追加行。通常は「ホストを追加」のボタンだけで、押すとインライン入力欄に変わる。
- * 入力が追加できるかはコアが決める(`hostname` が `null` の間は追加ボタンが無効)
+ * The add-host row. Normally only an "ホストを追加" button, and pressing it turns it into an inline input.
+ * The core decides whether the input can be added (while `hostname` is `null`, the add button is disabled)
  */
 export const AddHostRow = ({
   view,

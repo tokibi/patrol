@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-/** 相対時刻を計算し直す間隔。「5秒前」の単位の変わり目に追いつく程度でよい */
+/** The interval for recomputing relative times. It only needs to catch up with the unit changes of "5秒前" */
 const TICK_MS = 15_000;
 
 let now = Date.now();
@@ -14,7 +14,7 @@ const refresh = () => {
   }
 };
 
-/** タブが再び見えたとき、次のtickまで古い時刻を見せない */
+/** When the tab becomes visible again, do not show the old time until the next tick */
 const onVisible = () => {
   if (document.visibilityState === "visible") {
     refresh();
@@ -40,8 +40,8 @@ const subscribe = (listener: () => void) => {
 };
 
 /**
- * 現在時刻(ms)。相対時刻の表示が古くならないよう、一定間隔で更新される。
- * Swift版の `Text(date, format: .relative)` は描画した時点の文字列のままだが、こちらは再計算する
+ * The current time (ms). Updated at a fixed interval so relative time displays do not go stale.
+ * The Swift version's `Text(date, format: .relative)` keeps the string from when it was drawn, but this one recomputes
  */
 export const useNow = (): number =>
   useSyncExternalStore(

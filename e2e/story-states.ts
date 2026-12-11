@@ -1,7 +1,7 @@
 /**
- * パネルと、そのウィジェットの状態の一覧。状態は、実際のコアが、フィクスチャに操作を適用して作る。
- * Storybookが、この一覧の全部をストーリーの入力にする(`.storybook/core-states.ts`)。
- * ダイアログと設定画面の状態は、e2eの描画の確認と共有する(`dialog-states.ts`)
+ * The list of states for the panel and its widgets. The real core builds each state by applying actions to a fixture.
+ * Storybook turns every entry in this list into story input (`.storybook/core-states.ts`).
+ * The dialog and settings screen states are shared with the e2e render checks (`dialog-states.ts`)
  */
 import type { Action } from "../src/ui/shared/core/generated/Action.ts";
 import {
@@ -12,13 +12,13 @@ import {
 
 export { FIXTURE, NOW_MS } from "./dialog-states.ts";
 
-/** コアに作らせる状態の指定 */
+/** Spec of a state the core builds */
 interface StateSpec {
-  /** 状態の名前。ストーリーが、この名前で状態を取り出す */
+  /** The state name. Stories pick the state by this name */
   name: string;
-  /** フィクスチャを読み込んだ後に、順に適用する操作 */
+  /** Actions applied in order after the fixture loads */
   actions: Action[];
-  /** フィクスチャの差し替え(最上位のキーごと) */
+  /** Fixture override (per top-level key) */
   patch?: Record<string, unknown>;
 }
 
@@ -26,19 +26,19 @@ const CHANNEL_REVIEW = "00000000-0000-4000-8000-000000000101";
 const CHANNEL_MUTED = "00000000-0000-4000-8000-000000000103";
 const QUERY_MINE = "00000000-0000-4000-8000-000000000202";
 
-/** 通知なしのチャンネルを補う処理が働かないようにする(旧形式のフィクスチャを読むと補われる) */
+/** Keeps the step that fills in a no-notification channel from running (loading an old-format fixture fills it in) */
 const NO_SEED = { "channels.v1.mutedSeeded": true };
 
 const checks = (...prIds: string[]): Action[] =>
   prIds.map((prId) => ({ type: "toggleChecks", prId }));
 
-/** 取得が失敗した状態。状況カードが出る */
+/** A state where the fetch failed. A status card appears */
 const failure = (failureValue: Record<string, unknown>) => ({
   tickFailure: failureValue,
 });
 
 const PANEL_STATES: StateSpec[] = [
-  // 既定。サイドバー、フィード、アクティビティが並ぶ
+  // Default. The sidebar, feed and activity sit side by side
   { name: "panel", actions: [] },
   {
     name: "panel-checks-expanded",
@@ -53,7 +53,7 @@ const PANEL_STATES: StateSpec[] = [
     actions: [{ type: "selectChannel", channelId: CHANNEL_MAINTENANCE }],
   },
   {
-    // 取得に失敗したクエリと、結果が空のクエリ
+    // A query that failed to fetch and a query with an empty result
     name: "panel-muted-channel",
     actions: [{ type: "selectChannel", channelId: CHANNEL_MUTED }],
   },
@@ -67,7 +67,7 @@ const PANEL_STATES: StateSpec[] = [
     ],
   },
   {
-    // チャンネルが消えたクエリは、未所属のグループに入る
+    // A query whose channel is gone goes into the unassigned group
     name: "panel-unaffiliated",
     actions: [],
     patch: {
@@ -90,7 +90,7 @@ const PANEL_STATES: StateSpec[] = [
     name: "panel-jump-target",
     actions: [{ type: "jumpToQuery", queryId: QUERY_MINE }],
   },
-  // アクティビティ
+  // Activity
   {
     name: "panel-activity-archived",
     actions: [{ type: "setActivityTab", tab: "archived" }],
@@ -104,7 +104,7 @@ const PANEL_STATES: StateSpec[] = [
     actions: [{ type: "toggleActivity" }],
   },
   { name: "panel-no-activity", actions: [], patch: { "timeline.v1": [] } },
-  // 状況カード
+  // Status card
   {
     name: "panel-auth-error",
     actions: [],
@@ -113,7 +113,7 @@ const PANEL_STATES: StateSpec[] = [
   {
     name: "panel-rate-limited",
     actions: [],
-    // 再開の見込み時刻(UNIX秒)
+    // Expected resume time (UNIX seconds)
     patch: failure({ type: "rateLimited", until: 1_796_788_800 }),
   },
   {
@@ -126,7 +126,7 @@ const PANEL_STATES: StateSpec[] = [
     actions: [],
     patch: failure({ type: "network" }),
   },
-  // 空のフィード
+  // Empty feed
   {
     name: "panel-no-queries",
     actions: [],

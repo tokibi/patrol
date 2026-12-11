@@ -1,15 +1,15 @@
-//! ツールチップが出るまでの待ち時間。WebViewの `title` は AppKit のツールチップとして出るので、
-//! 待ち時間は Web 側では変えられず、AppKit が UserDefaults の `NSInitialToolTipDelay`(ミリ秒)から読む。
-//! 既定の待ち時間ではアイコンの説明が出るのが遅いため、起動時に短い値を登録する。
-//! 登録はメモリ上の既定値(registration domain)だけで、UserDefaults のファイルには書かない
+//! The wait time before a tooltip appears. The WebView's `title` shows up as an AppKit tooltip,
+//! so the web side cannot change the wait time, and AppKit reads it from `NSInitialToolTipDelay` in UserDefaults (milliseconds).
+//! With the default wait time, the explanation of an icon appears late, so a short value is registered at startup.
+//! The registration goes only into the in-memory defaults (the registration domain) and is not written to the UserDefaults file
 
-/// アイコンにホバーしてからツールチップが出るまで(ms)
+/// From hovering over an icon until the tooltip appears (ms)
 pub const INITIAL_DELAY_MS: i32 = 400;
 
 #[cfg(target_os = "macos")]
 const KEY: &str = "NSInitialToolTipDelay";
 
-/// AppKit がツールチップを初めて出す前に呼ぶ
+/// Called before AppKit shows a tooltip for the first time
 #[cfg(target_os = "macos")]
 pub fn shorten_initial_delay() {
     use objc2::rc::Retained;
@@ -19,8 +19,8 @@ pub fn shorten_initial_delay() {
     let key = NSString::from_str(KEY);
     let value = NSNumber::new_i32(INITIAL_DELAY_MS);
     let defaults = NSDictionary::from_slices(&[&*key], &[&*value]);
-    // SAFETY: NSDictionaryの値の型は注釈だけで、実体は同じ。registerDefaultsは値にplistの型を求め、
-    // 値はNSNumberだけ
+    // SAFETY: the value type of NSDictionary is only an annotation, and the actual objects are the same. registerDefaults requires plist types for values,
+    // and the values are only NSNumber
     unsafe {
         let defaults = Retained::cast_unchecked::<NSDictionary<NSString, AnyObject>>(defaults);
         NSUserDefaults::standardUserDefaults().registerDefaults(&defaults);

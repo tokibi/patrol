@@ -1,6 +1,6 @@
-//! ポーリングのループ。コアの tick の手順(`begin_tick` → `PollingService::tick` → `finish_tick`)を
-//! ロックの外で回し、結果をUIとメニューバーと通知へ流す。
-//! `Core` のロックは `begin_tick` と `finish_tick` の間だけ外す(tick中のネットワーク待ちで IPC を止めない)。
+//! The polling loop. It runs the core's tick steps (`begin_tick` → `PollingService::tick` → `finish_tick`)
+//! outside the lock and sends the result to the UI, the menu bar and notifications.
+//! The `Core` lock is released only between `begin_tick` and `finish_tick` (waiting for the network during a tick does not stall IPC).
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -16,9 +16,9 @@ use tokio::sync::Notify;
 use crate::notification::NotificationPresenter;
 use crate::{ipc, CoreState};
 
-/// 「今すぐ同期」の要求。ループの待機を中断して、次の tick で全ホストを取得し直させる。
-/// `PollingService` はループだけが持つため、`invalidate_schedule` はループが起きた直後に呼ぶ。
-/// 要求を印とセットで残すので、tick の最中に届いた要求も次の周回で取りこぼさない
+/// A request for `今すぐ同期`. It interrupts the loop's wait so that the next tick fetches every host again.
+/// Only the loop holds `PollingService`, so it calls `invalidate_schedule` right after the loop wakes up.
+/// The request is kept together with a mark, so a request that arrives during a tick is not missed on the next round
 #[derive(Default)]
 pub struct Refresher {
     requested: AtomicBool,
@@ -36,17 +36,17 @@ impl Refresher {
     }
 }
 
-/// 1回の tick の結果。配信とログはループが行う
+/// The result of one tick. The loop does the delivery and the logging
 #[derive(Debug, PartialEq)]
 pub struct TickReport {
     pub notifications: Vec<NotificationContent>,
-    /// 通知の件名の言語。`finish_tick` と同じロックの中で読む
+    /// The language of the notification titles. It is read inside the same lock as `finish_tick`
     pub locale: Locale,
-    /// Swift版の `print("polled: ...")` / `print("tick failed: ...")` と同じ内容
+    /// The same content as the Swift app's `print("polled: ...")` / `print("tick failed: ...")`
     pub log: String,
 }
 
-/// 1回分の tick。`core` のロックは tick の間は持たない
+/// One tick. It does not hold the `core` lock during the tick
 pub async fn tick_once(core: &Mutex<Core>, service: &mut PollingService) -> TickReport {
     let input = core.lock().unwrap().begin_tick();
     let outcome = service.tick(&input.configs, &input.hosts).await;
@@ -80,7 +80,7 @@ fn describe(outcome: &TickOutcome) -> String {
     }
 }
 
-/// ポーリングを回し続ける。tick のたびに状態を流し、通知を出し、`next_tick_delay` だけ待つ
+/// Keeps the polling going. On each tick it sends the state, shows notifications, and waits for `next_tick_delay`
 pub async fn run(app: AppHandle, mut service: PollingService, presenter: NotificationPresenter) {
     loop {
         let refresher = app.state::<Refresher>();
@@ -121,7 +121,7 @@ mod tests {
 
     use super::*;
 
-    /// 呼び出しごとに、全クエリへ返すアイテムの数を増やす取得先。1回目は0件、2回目は1件
+    /// A fetch source that returns one more item to every query on each call. 0 items on the first call, 1 on the second
     struct GrowingFetcher {
         calls: AtomicUsize,
     }
@@ -206,7 +206,7 @@ mod tests {
 
         let report = tick_once(&core, &mut service).await;
 
-        // 既定のチャンネルに属するクエリ(レビュー依頼)の新着だけが通知になる
+        // Only new items of a query in the default channel (review requests) become notifications
         assert_eq!(report.log, "polled: queries=[1/1/1] events=3");
         assert_eq!(report.notifications.len(), 1, "{:?}", report.notifications);
         assert!(report.notifications[0].body.contains("owner/repo"));
@@ -221,7 +221,7 @@ mod tests {
 
         refresher.request();
 
-        // 待機の前に届いた要求でも、待機はすぐに終わる
+        // Even for a request that arrived before the wait, the wait ends at once
         tokio::time::timeout(Duration::from_secs(1), refresher.wake.notified())
             .await
             .expect("要求で起きる");

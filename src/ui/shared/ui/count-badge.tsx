@@ -6,8 +6,8 @@ interface CountBadgeProps {
 }
 
 /**
- * 件数のバッジ。数字だけを丸いチップに入れる。
- * サイドバーの行、折りたたんだクエリの見出し、チャンネルの見出しの未読数で同じ見た目にする。0のときに出すかどうかは使う側が決める
+ * A count badge. Puts only the number in a round chip.
+ * It looks the same for the unread count on a sidebar row, a collapsed query header and a channel header. The caller decides whether to show it at 0
  */
 export const CountBadge = ({ count, className }: CountBadgeProps) => (
   <span

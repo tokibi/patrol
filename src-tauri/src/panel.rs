@@ -1,4 +1,4 @@
-//! パネルの表示と非表示。位置は「マウスのあるディスプレイの中央、上端は表示領域の1/4」(Swift版と同じ)。
+//! Showing and hiding the panel. The position is "the center of the display with the mouse, with the top edge at 1/4 of the visible area" (the same as the Swift app).
 #[cfg(target_os = "macos")]
 mod nspanel;
 
@@ -11,25 +11,25 @@ use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize};
 use crate::revision::LatestRevision;
 use crate::PANEL;
 
-/// パネルの高さ(pt)。Swift版の `Metrics.contentHeight`。幅だけがペイン幅に応じて変わる
+/// The height of the panel (pt). The Swift app's `Metrics.contentHeight`. Only the width changes with the pane width
 const PANEL_HEIGHT: f64 = 600.0;
 
-/// フォーカス喪失で隠した直後のトレイクリックは同じ操作の続きとして扱う。
-/// トレイのアイコンを押した時点でフォーカスが外れてパネルが隠れ、離したときに開き直してはならない。
+/// A tray click right after the panel was hidden by losing focus counts as the rest of the same operation.
+/// Pressing the tray icon takes the focus away and hides the panel, and releasing the button must not open it again.
 const BLUR_CLICK_GRACE: Duration = Duration::from_millis(400);
 
 #[derive(Default)]
 pub struct PanelState {
-    /// パネルが表示中か。AppKitのウィンドウの状態はメインスレッドからしか読めないため、
-    /// 表示と非表示を行うこのモジュールの関数(`show` / `hide`)が更新し、どのスレッドからでも読む。
-    /// ほかの経路で隠れないよう、`nspanel::convert` でフォーカスを失っても自動では隠れない設定にしている
+    /// Whether the panel is visible. The AppKit window state can be read only from the main thread, so
+    /// the functions of this module that show and hide (`show` / `hide`) update it, and any thread can read it.
+    /// So that no other path hides the panel, `nspanel::convert` sets the panel not to hide automatically when it loses focus
     visible: AtomicBool,
     blur_hidden_at: Mutex<Option<Instant>>,
-    /// `run_modal` の入れ子の深さ。0より大きい間はフォーカスを失ってもパネルを閉じない
+    /// The nesting depth of `run_modal`. While it is above 0, losing focus does not close the panel
     modal_depth: AtomicUsize,
-    /// 最後に反映したパネルの幅(pt)。変わっていなければウィンドウに触らない
+    /// The panel width applied last (pt). If it has not changed, the window is not touched
     fitted_width: Mutex<Option<f64>>,
-    /// 最後に幅へ反映した版。メインスレッドの上で確認し、古い版の幅でウィンドウを戻さない
+    /// The revision applied to the width last. It is checked on the main thread, so a width from an older revision never resets the window
     applied_revision: LatestRevision,
 }
 
@@ -38,7 +38,7 @@ pub fn convert_to_nspanel(app: &AppHandle) -> tauri::Result<()> {
     nspanel::convert(app)
 }
 
-/// パネルが表示中か。どのスレッドからでも呼べる(`PanelState::visible`)
+/// Whether the panel is visible. Any thread can call it (`PanelState::visible`)
 pub fn is_visible(app: &AppHandle) -> bool {
     app.state::<PanelState>().visible.load(Ordering::SeqCst)
 }
@@ -85,23 +85,23 @@ pub fn show(app: &AppHandle, why: &str) {
     app.state::<PanelState>()
         .visible
         .store(shown, Ordering::SeqCst);
-    // 一度も表示していないウィンドウは、表示後でないと実際の大きさが分からない場合があるため、置き直す
+    // A window that has never been shown may not report its real size until after it is shown, so it is placed again
     if let Err(e) = place(app) {
         eprintln!("[patrol] 位置を決められない: {e}");
     }
     eprintln!("[patrol] show ({why})");
 }
 
-/// `toggle` がすること
+/// What `toggle` does
 #[derive(Debug, PartialEq, Eq)]
 enum Toggle {
     Hide,
     Show,
-    /// フォーカス喪失の直後のトレイクリックなので、閉じたままにする
+    /// It is a tray click right after losing focus, so the panel stays closed
     StayClosed,
 }
 
-/// 表示中なら隠す。隠れていれば開く。ただしトレイの押下でフォーカスを失って隠れた直後は、同じ操作の続きとして開かない
+/// Hides the panel if it is visible, and opens it if it is hidden. Right after it was hidden because the tray press took the focus, though, it does not open, as the click is the rest of the same operation
 fn decide_toggle(visible: bool, source: &str, blur_hidden_for: Option<Duration>) -> Toggle {
     if visible {
         return Toggle::Hide;
@@ -136,10 +136,10 @@ pub fn on_blur(app: &AppHandle) {
     hide(app, "focus lost");
 }
 
-/// ファイル選択パネルのように、キーを奪うモーダルを表示している間、パネルを開いたままにする。
-/// モーダルがキーを取ると `on_blur` が呼ばれ、操作の途中でパネルが閉じてしまうため。
-/// アプリは非アクティブのことがあり、モーダルを前面に出すために先に有効化する。
-/// モーダルが閉じたら、パネルが開いていればキーを戻す(Swift版の `runModal`)。メインスレッドで呼ぶ
+/// Keeps the panel open while a modal that takes the key, such as a file chooser, is showing.
+/// When the modal takes the key, `on_blur` is called, and the panel would close in the middle of the operation.
+/// The app may be inactive, so it activates the app first to bring the modal to the front.
+/// When the modal closes, if the panel is open, it gives the key back (the Swift app's `runModal`). Call it on the main thread
 pub fn run_modal<T>(app: &AppHandle, body: impl FnOnce() -> T) -> T {
     struct Depth<'a>(&'a AppHandle);
     impl Drop for Depth<'_> {
@@ -160,10 +160,10 @@ pub fn run_modal<T>(app: &AppHandle, body: impl FnOnce() -> T) -> T {
     body()
 }
 
-/// コアが公開したパネルの幅にウィンドウを合わせる。ペイン幅のドラッグやアクティビティの開閉で幅が変わるたびに、
-/// `ipc::publish` から呼ばれる。どのスレッドからでも呼べ、メインスレッドの完了は待たない。
-/// 反映はメインスレッドへ渡して行い、`revision`(`Revisions::snapshot` が付けた版)の確認もそこで行う。
-/// 反映の順がメインスレッドで決まり、古い版の幅が新しい版の幅を上書きしない
+/// Fits the window to the panel width that the core published. It is called from `ipc::publish` every time the width changes,
+/// for example by dragging a pane width or opening and closing the activity. Any thread can call it, and it does not wait for the main thread to finish.
+/// The application is handed to the main thread, and the check of `revision` (the revision that `Revisions::snapshot` attached) also happens there.
+/// The main thread decides the order of the applications, so a width from an older revision never overwrites a width from a newer one
 pub fn fit_to_width(app: &AppHandle, revision: u64, panel_width: f64) {
     let on_main = app.clone();
     if let Err(e) =
@@ -173,8 +173,8 @@ pub fn fit_to_width(app: &AppHandle, revision: u64, panel_width: f64) {
     }
 }
 
-/// `fit_to_width` の本体。幅は切り上げて整数ptにする(Swift版の `integral`)。
-/// 表示中は、上端の位置を保ったまま、いるディスプレイの横中央に置き直す
+/// The body of `fit_to_width`. The width is rounded up to an integer pt (the Swift app's `integral`).
+/// While the panel is visible, it moves it to the horizontal center of the display it is on, keeping the top edge position
 fn fit_on_main_thread(app: &AppHandle, revision: u64, panel_width: f64) {
     if !app.state::<PanelState>().applied_revision.admit(revision) {
         return;
@@ -196,7 +196,7 @@ fn fit_on_main_thread(app: &AppHandle, revision: u64, panel_width: f64) {
     let Some(win) = app.get_webview_window(PANEL) else {
         return;
     };
-    // 非表示のパネルは、次に表示するときの `place` が置く
+    // A hidden panel is placed by `place` the next time it is shown
     if !is_visible(app) {
         return;
     }
@@ -205,10 +205,10 @@ fn fit_on_main_thread(app: &AppHandle, revision: u64, panel_width: f64) {
     }
 }
 
-/// `width` が最後に反映した幅と違うときだけ `resize` を呼び、成功したときにだけ幅を覚える。
-/// 失敗した幅を覚えると、同じ幅での次の呼び出しが何もせず、ウィンドウが違う幅のまま残るため。
-/// `resize` はメインスレッドの完了を待つことがあるので、ロックは持ったまま呼ばない。
-/// 戻り値は、ウィンドウの大きさを変えたかどうか
+/// Calls `resize` only when `width` differs from the width applied last, and remembers the width only when it succeeds.
+/// If a failed width were remembered, the next call with the same width would do nothing and the window would stay at a different width.
+/// `resize` may wait for the main thread to finish, so do not call it while holding the lock.
+/// The return value is whether the window size changed
 fn resize_if_changed(
     fitted: &Mutex<Option<f64>>,
     width: f64,
@@ -222,7 +222,7 @@ fn resize_if_changed(
     Ok(true)
 }
 
-/// 上端のy座標を保ち、いるディスプレイの表示領域の横中央に置き直す
+/// Keeps the y coordinate of the top edge and moves the panel to the horizontal center of the visible area of the display it is on
 fn recenter_keeping_top(win: &tauri::WebviewWindow) -> Result<(), String> {
     let monitor = win
         .current_monitor()
@@ -236,12 +236,12 @@ fn recenter_keeping_top(win: &tauri::WebviewWindow) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// 表示領域の横中央に置いたときの、左端のx座標
+/// The x coordinate of the left edge when the panel is placed at the horizontal center of the visible area
 fn centered_x(area_x: i32, area_width: u32, width: u32) -> i32 {
     area_x + (area_width as i32 - width as i32) / 2
 }
 
-/// マウスのあるディスプレイの中央に、上端を表示領域の1/4の高さで置く。座標は仮想デスクトップの物理ピクセル。
+/// Places the panel at the center of the display with the mouse, with the top edge at 1/4 of the height of the visible area. The coordinates are physical pixels of the virtual desktop.
 fn place(app: &AppHandle) -> Result<(), String> {
     let win = app.get_webview_window(PANEL).ok_or("no panel")?;
     let cursor = app.cursor_position().map_err(|e| e.to_string())?;
@@ -262,14 +262,14 @@ fn place(app: &AppHandle) -> Result<(), String> {
         if size.width > 0 && size.height > 0 {
             return Ok(size);
         }
-        // 実体化前は 0x0 を返すことがあるため、設定の大きさで代用する
+        // Before the window is realized it can return 0x0, so the configured size stands in
         let c = &app.config().app.windows[0];
         Ok(tauri::LogicalSize::new(c.width, c.height).to_physical(monitor.scale_factor()))
     };
     let before = size()?;
     win.set_position(target(before))
         .map_err(|e| e.to_string())?;
-    // 別の倍率のディスプレイへ動かすと大きさが変わることがあるため、動かした後の大きさで置き直す
+    // Moving to a display with a different scale can change the size, so it places the panel again with the size after the move
     let after = size()?;
     if after != before {
         win.set_position(target(after)).map_err(|e| e.to_string())?;
@@ -316,7 +316,7 @@ mod tests {
     fn a_tray_click_right_after_a_blur_hide_keeps_the_panel_closed() {
         let just_now = Some(BLUR_CLICK_GRACE / 2);
         assert_eq!(decide_toggle(false, "tray", just_now), Toggle::StayClosed);
-        // ショートカットは同じ操作の続きではない
+        // A shortcut is not the rest of the same operation
         assert_eq!(decide_toggle(false, "shortcut", just_now), Toggle::Show);
     }
 

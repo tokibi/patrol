@@ -49,7 +49,7 @@ describe("Feed", () => {
   it("shows a non-default host tag and collapsed item count on query cards", () => {
     const text = textOf(renderFeed(keep));
     expect(text).toContain("ghes.example.test");
-    // 折りたたんだクエリの件数は、数字だけのバッジ
+    // The count of a collapsed query is a badge with only the number
     expect(text).toContain("ghes.example.test 1");
     expect(text).not.toContain("1件");
   });

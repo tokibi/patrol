@@ -1,8 +1,8 @@
-//! GraphQLレスポンスの読み取りと、モデル(`PullRequest` / `Issue`)への正規化。
-//! Swift版 `GitHubClient.swift` の `GraphQLEnvelope` 以降に対応する。
+//! Reading a GraphQL response, and normalizing it into models (`PullRequest` / `Issue`).
+//! Corresponds to `GraphQLEnvelope` and later in the Swift `GitHubClient.swift`.
 //!
-//! 読み取りの規則はSwiftのDecodableに合わせる。`Option` のキーは欠落・nullを `None` とし、
-//! 型が合わない値や必須キーの欠落は、レスポンス全体の読み取り失敗になる。
+//! The reading rules follow Swift's Decodable. A missing or null `Option` key becomes `None`,
+//! and a value of the wrong type or a missing required key makes the whole response fail to read.
 
 use std::collections::{HashMap, HashSet};
 
@@ -18,7 +18,7 @@ use crate::models::{
     Reviewer, ReviewerState, WorkItem,
 };
 
-/// GitHubのISO 8601の日時(`2026-07-01T12:00:00Z`)。Swiftの `.iso8601` デコード戦略に対応する
+/// GitHub's ISO 8601 date and time (`2026-07-01T12:00:00Z`). Corresponds to Swift's `.iso8601` decoding strategy
 #[derive(Debug, Clone, Copy)]
 struct IsoDate(DateTime<Utc>);
 
@@ -31,7 +31,7 @@ impl<'de> Deserialize<'de> for IsoDate {
     }
 }
 
-/// 列挙型の生の値(`"SUCCESS"` など)から読み取る。未知の値は `None`
+/// Reads from the raw value of an enum (such as `"SUCCESS"`). An unknown value is `None`
 fn parse_raw<T: DeserializeOwned>(raw: &str) -> Option<T> {
     T::deserialize(IntoDeserializer::<ValueError>::into_deserializer(raw)).ok()
 }
@@ -55,18 +55,18 @@ impl<D> Envelope<D> {
 #[derive(Debug, Deserialize)]
 pub(super) struct GraphQlError {
     pub message: String,
-    /// エラー箇所(先頭はクエリのエイリアス名)。文字列以外の要素(配列インデックス等)はNone
+    /// Where the error is (the first element is the query alias name). Elements that are not strings (such as array indexes) are None
     path: Option<Vec<LenientString>>,
 }
 
 impl GraphQlError {
-    /// `path` の先頭要素(文字列の場合のみ)
+    /// The first element of `path` (only when it is a string)
     pub fn path_head(&self) -> Option<&str> {
         self.path.as_ref()?.first()?.0.as_deref()
     }
 }
 
-/// 文字列でない要素(数値やnull)をエラーにせず `None` として読む
+/// Reads an element that is not a string (a number or null) as `None` instead of an error
 #[derive(Debug)]
 struct LenientString(Option<String>);
 
@@ -89,15 +89,15 @@ pub(super) struct Viewer {
     pub login: String,
 }
 
-/// PRとissueのフィールドを全てoptionalで持つ共用ノード。
-/// インラインフラグメント不一致の `{}` は必須フィールド欠落として除外する。
+/// A shared node that holds all the PR and issue fields as optional.
+/// A `{}` from an inline fragment that did not match is excluded as a missing required field.
 #[derive(Debug, Deserialize)]
 pub(super) struct SearchResult {
     nodes: Option<Vec<Node>>,
 }
 
 impl SearchResult {
-    /// __typename でPR/issueを判別する(Discussion等の未対応タイプは除外)
+    /// Tells PR from issue by __typename (unsupported types such as Discussion are excluded)
     pub fn work_items(&self) -> Vec<WorkItem> {
         self.nodes
             .iter()
@@ -180,7 +180,7 @@ struct CheckContexts {
     nodes: Option<Vec<CheckContextNode>>,
 }
 
-/// CheckRunとStatusContextのフィールドを全てoptionalで持つ共用ノード。
+/// A shared node that holds all the CheckRun and StatusContext fields as optional.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CheckContextNode {
@@ -221,8 +221,8 @@ impl CheckContextNode {
         match self.typename.as_deref() {
             Some("CheckRun") => {
                 let name = self.name.as_deref()?;
-                // GitHubのChecks UIと同じ「ワークフロー名 / ジョブ名」。外部checkアプリは
-                // ジョブ名のみとし、ワークフロー名とジョブ名が同じ場合も1つに畳む
+                // The same "workflow name / job name" as GitHub's Checks UI. For an external check app,
+                // only the job name, and when the workflow name and job name are the same it folds into one
                 let workflow = self
                     .check_suite
                     .as_ref()
@@ -336,7 +336,7 @@ struct ReviewSubmissionNode {
     comments: Option<CommentConnection>,
 }
 
-/// 抜粋の切り詰め(前後の空白を除去して200字まで)。字数はSwiftの `String.prefix` と同じく書記素クラスタで数える
+/// Truncates the excerpt (trims surrounding whitespace, up to 200 characters). Characters are counted as grapheme clusters, the same as Swift's `String.prefix`
 fn excerpt(text: Option<&str>) -> String {
     text.unwrap_or_default()
         .trim()
@@ -360,8 +360,8 @@ impl Node {
             .collect()
     }
 
-    /// レビュー済み(再依頼中を除く)→ 依頼中 の順に統合する。
-    /// 再依頼された人は reviewRequests に現れるため「依頼中」を優先する。
+    /// Merges in this order: reviewed (excluding re-requested), then requested.
+    /// A re-requested person appears in reviewRequests, so "requested" takes priority.
     fn merged_reviewers(&self) -> Vec<Reviewer> {
         let requested: Vec<Reviewer> = self
             .review_requests
@@ -409,7 +409,7 @@ impl Node {
         reviewed.into_iter().chain(requested).collect()
     }
 
-    /// 会話欄の最新コメント。必須フィールド(id/createdAt)が欠けるノードはNone
+    /// The latest comment in the conversation. A node missing a required field (id/createdAt) is None
     fn latest_conversation_comment(&self) -> Option<LatestComment> {
         let node = self.comments.as_ref()?.nodes.as_ref()?.first()?;
         Some(LatestComment {
@@ -426,8 +426,8 @@ impl Node {
         })
     }
 
-    /// 最新レビュー提出のうちstate=COMMENTEDのもの。本文が空の場合(インライン返信の
-    /// 暗黙レビュー)は、内包コメントから抜粋・URLを取得する
+    /// The latest review submission whose state is COMMENTED. If the body is empty (an implicit review
+    /// of an inline reply), takes the excerpt and URL from the contained comment
     fn latest_commented_review(&self) -> Option<LatestComment> {
         let node = self.reviews.as_ref()?.nodes.as_ref()?.first()?;
         if node.state.as_deref() != Some("COMMENTED") {
@@ -491,11 +491,11 @@ impl Node {
             .iter()
             .filter_map(|node| node.check().map(|check| (check, node.occurred_at())))
             .collect();
-        // contextsには同じworkflow/jobの過去runも残るが、表示名はworkflow名を含むため、
-        // 同じ表示名ごとに実行時刻が最新のrunのみを現在のcheckとして扱う。
-        // 候補はAPIの返却順に走査するため、後から来た候補は常にoffsetが大きい
-        // (実行時刻が同じ、または両方とも不明なら後の方を新しいとする)
-        // 表示名の同一性と順序はSwiftのStringと同じく、正準等価(NFC)で扱う
+        // contexts also keeps past runs of the same workflow/job, but the display name includes the workflow name, so
+        // only the run with the latest execution time for each display name is treated as the current check.
+        // Candidates are scanned in the API's return order, so a later candidate always has a larger offset
+        // (if the execution times are the same, or both unknown, the later one counts as newer).
+        // Identity and order of display names are handled with canonical equivalence (NFC), the same as Swift's String
         let mut latest_by_name: HashMap<String, (&Check, Option<DateTime<Utc>>)> = HashMap::new();
         for (check, occurred_at) in &decoded_checks {
             let is_newer = match latest_by_name.get(&canonical_name(&check.name)) {
@@ -511,8 +511,8 @@ impl Node {
                 latest_by_name.insert(canonical_name(&check.name), (check, *occurred_at));
             }
         }
-        // 要行動順(失敗→実行中→キャンセル→成功→スキップ)。同順位は表示名順にする。
-        // 表示名はNFCで重複しないため、これで順序が一意に決まる
+        // Action-needed order (failure, running, cancelled, success, skipped). The same rank is ordered by display name.
+        // Display names do not duplicate under NFC, so this decides the order uniquely
         let mut checks: Vec<Check> = latest_by_name
             .values()
             .map(|(check, _)| (*check).clone())
@@ -526,8 +526,8 @@ impl Node {
         let has_all_checks = total_count == i64::try_from(context_nodes.len()).ok()
             && decoded_checks.len() == context_nodes.len();
         let has_check = |state: CheckState| checks.iter().any(|check| check.state == state);
-        // 再実行前のCANCELLEDが残ると、明示的な失敗がなくてもrollupのみが失敗に
-        // なることがあるため、全内訳を解釈できた場合に限り、内訳の進行状態へ補正する
+        // If the pre-rerun CANCELLED remains, the rollup alone can become a failure even without an explicit failure,
+        // so only when the whole breakdown could be interpreted, the state is corrected to the progress state of the breakdown
         let ci_state = if matches!(reported_ci_state, CiState::Failure | CiState::Error)
             && has_all_checks
             && !has_check(CheckState::Failure)
@@ -584,9 +584,9 @@ impl Node {
     }
 }
 
-/// Swiftの `String` の比較と同一性は、NFCに正規化したUnicodeスカラー値の並びで決まる(ロケールの照合順ではない)。
-/// 正規化した文字列のRustの `str` の順序はスカラー値順に一致する。
-/// 正規化しないと、分解形の「é」(`e` + U+0301)が `f` より前、合成形(U+00E9)が後ろになり、Swiftの順序とずれる
+/// Comparison and identity of Swift's `String` are decided by the sequence of Unicode scalar values normalized to NFC (not the locale's collation order).
+/// The order of Rust's `str` on a normalized string matches scalar value order.
+/// Without normalizing, a decomposed "é" (`e` + U+0301) would sort before `f` and the composed form (U+00E9) after it, which differs from Swift's order
 fn canonical_name(name: &str) -> String {
     name.nfc().collect()
 }

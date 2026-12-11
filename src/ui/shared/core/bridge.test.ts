@@ -54,13 +54,13 @@ const view = (name: string): ViewState => ({
   status: { kind: "ok" },
 });
 
-/** シェルが版番号を付けて流す更新 */
+/** An update that the shell sends with a version number */
 const update = (revision: number, name: string): ViewStateUpdate => ({
   revision,
   view: view(name),
 });
 
-/** listen の購読を手元で操作できるようにする。unlisten は購読を解除した回数の確認に使う */
+/** Lets the test drive the `listen` subscription by hand. `unlisten` is used to check how many times the subscription was cancelled */
 const fakeEvents = () => {
   const unlisten = vi.fn();
   const handlers: Handler[] = [];
@@ -76,7 +76,7 @@ const fakeEvents = () => {
   return { emit, unlisten };
 };
 
-/** 購読の確立と初期状態の読み込みが終わるまで待つ */
+/** Waits until the subscription is set up and the initial state is loaded */
 const ready = () => vi.waitFor(() => expect(tauri.invoke).toHaveBeenCalled());
 
 describe("dispatch", () => {
@@ -137,7 +137,7 @@ describe("subscribeViewState", () => {
     const seen: (string | undefined)[] = [];
     subscribeViewState((s) => seen.push(s.sidebar.groups[0]?.channel?.name));
     await vi.waitFor(() => expect(seen).toEqual(["default"]));
-    // 別のスレッドが流した2つの更新が、逆の順で届く
+    // Two updates sent by different threads arrive in reverse order
     events.emit(update(3, "newest"));
     events.emit(update(2, "older"));
     expect(seen).toEqual(["default", "newest"]);

@@ -140,7 +140,7 @@ fn decodes_multiple_queries_from_one_request() {
     assert_eq!(
         pr.reviewers,
         vec![
-            // レビュー済み(再依頼されていない人)が先、待ちが後。再依頼(bob)は待ち扱い
+            // Reviewed (not re-requested) reviewers come first, and waiting ones after. A re-request (bob) counts as waiting
             Reviewer {
                 login: "alice".to_owned(),
                 avatar_url: avatar("alice"),
@@ -364,7 +364,7 @@ fn check(name: &str, state: CheckState, url: &str) -> Check {
 
 #[test]
 fn decodes_check_contexts_into_checks() {
-    // API順に関係なく、表示は要行動順。同じ状態では表示名順に並べ替える
+    // Regardless of API order, display is in action-needed order. Within the same state, sorted by display name
     let body = r#"
     {"data": {
       "q0": {"nodes": [{
@@ -428,8 +428,8 @@ fn decodes_check_contexts_into_checks() {
 
 #[test]
 fn successful_checks_override_failing_rollup_only_when_all_contexts_are_fetched() {
-    // GitHubは再実行前のCANCELLEDと再実行後のSUCCESSを両方contextsへ残しつつ、
-    // statusCheckRollup.stateをFAILUREにすることがある(sakurainc/eureco#2216)。
+    // GitHub can keep both the pre-rerun CANCELLED and the post-rerun SUCCESS in contexts, while
+    // making statusCheckRollup.state FAILURE (sakurainc/eureco#2216).
     let body = r#"
     {"data": {
       "q0": {"nodes": [{
@@ -502,8 +502,8 @@ fn successful_checks_override_failing_rollup_only_when_all_contexts_are_fetched(
 
 #[test]
 fn keeps_only_latest_check_run_for_same_workflow_and_job() {
-    // statusCheckRollup.contextsは同じworkflow/jobの過去runも返すことがある
-    // (sakurainc/eureco#2237)。API順ではなくstartedAtで最新を選ぶ。
+    // statusCheckRollup.contexts can also return past runs of the same workflow/job
+    // (sakurainc/eureco#2237). Picks the latest by startedAt, not by API order.
     let body = r#"
     {"data": {
       "q0": {"nodes": [{
@@ -600,7 +600,7 @@ fn pending_check_does_not_become_successful_when_correcting_failing_rollup() {
 
 #[test]
 fn checks_are_empty_when_rollup_has_no_contexts() {
-    // 旧レスポンス形(contextsなし)やcheck未設定のPRでも壊れない
+    // Does not break for the old response shape (no contexts) or a PR with no check configured
     let body = r#"
     {"data": {
       "q0": {"nodes": [{
@@ -692,7 +692,7 @@ fn rate_limited_on403_with_reset_header() {
     );
 }
 
-// MARK: - Rust版で追加したテスト(リクエストの形、ステータスの判定、エラーの対応付け)
+// MARK: - Tests added in the Rust version (request shape, status decisions, error mapping)
 
 #[test]
 fn viewer_request_posts_only_the_query_to_the_graphql_url() {

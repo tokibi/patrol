@@ -1,4 +1,4 @@
-//! 設定画面(`SettingsView`)。ログイン時の自動起動・ショートカット・APIホスト・設定ファイル
+//! The settings screen (`SettingsView`). Launch at login, the shortcut, API hosts and the settings file
 
 use serde::Serialize;
 use ts_rs::TS;
@@ -10,22 +10,22 @@ use crate::shortcut_keys;
 
 use super::ViewContext;
 
-/// ホストのポーリング間隔の選択肢(秒)
+/// The choices for a host's polling interval (seconds)
 pub const POLL_INTERVAL_CHOICES: [f64; 3] = [30.0, 60.0, 300.0];
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct SettingsView {
-    /// 設定画面で選んだ言語。`system` のときの実際の言語は `ViewState.locale`
+    /// The language chosen on the settings screen. When it is `system`, the actual language is `ViewState.locale`
     pub language: Language,
     pub launch_at_login: bool,
-    /// グローバルショートカット。未設定ならnull
+    /// The global shortcut. null if not set
     pub shortcut: Option<ShortcutView>,
-    /// ショートカット欄がキー入力を待っている
+    /// The shortcut field is waiting for a key press
     pub recording_shortcut: bool,
     pub hosts: Vec<HostView>,
-    /// ポーリング間隔の選択肢(秒)。文言はUIが決める
+    /// The choices for the polling interval (seconds). The UI decides the wording
     pub poll_interval_choices: Vec<f64>,
     pub add_host: AddHostView,
 }
@@ -34,7 +34,7 @@ pub struct SettingsView {
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct ShortcutView {
-    /// キートップ1つずつの表記。修飾キーの記号(⌃⌥⇧⌘の順)のあとにキー。例: `["⌥", "⌘", "P"]`
+    /// The notation of each key cap. The key after the modifier symbols (in the order ⌃⌥⇧⌘). Example: `["⌥", "⌘", "P"]`
     pub keys: Vec<String>,
 }
 
@@ -45,9 +45,9 @@ pub struct HostView {
     #[ts(type = "string")]
     pub id: HostId,
     pub hostname: String,
-    /// github.com。「デフォルト」と表示し、削除できない
+    /// github.com. Shown as "Default" and cannot be deleted
     pub is_default: bool,
-    /// ポーリング間隔(秒)。選択肢にない値(設定ファイルから来たものなど)もそのまま出す
+    /// The polling interval (seconds). A value that is not among the choices (such as one from a settings file) is shown as it is
     pub poll_interval: f64,
 }
 
@@ -64,12 +64,12 @@ pub struct HostView {
     rename_all_fields = "camelCase"
 )]
 pub enum AddHostView {
-    /// 「ホストを追加」のボタンだけを出す
+    /// Shows only the "Add Host" button
     Closed,
     Open {
-        /// 入力中のテキスト
+        /// The text being typed
         text: String,
-        /// 追加されるホスト名(スキームとパスを除いた小文字)。不正・重複ならnullで、追加ボタンは無効
+        /// The hostname to add (lowercase, without scheme and path). null if invalid or duplicate, and the add button is disabled
         hostname: Option<String>,
     },
 }
@@ -106,8 +106,8 @@ impl SettingsView {
     }
 }
 
-/// スキーム・パス・空白を取り除いたホスト名。不正・重複は `None`。
-/// 文字集合の検証は `GitHubHost::is_valid_hostname` に委ねる
+/// The hostname without scheme, path and whitespace. `None` if invalid or duplicate.
+/// The check of the character set is left to `GitHubHost::is_valid_hostname`
 pub fn normalized_hostname(input: &str, hosts: &[GitHubHost]) -> Option<String> {
     let mut name = input.trim().to_lowercase();
     if let Some((_, rest)) = name.split_once("://") {

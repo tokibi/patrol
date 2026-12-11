@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 const COPIED_RESET_MS = 1500;
 
 /**
- * クリップボードへ書き込む。書き込めたときだけ true を返す。
- * クリップボードがない環境(`navigator.clipboard` が未定義)や、書き込みの拒否では false
+ * Writes to the clipboard. Returns true only when the write succeeded.
+ * Returns false in an environment with no clipboard (`navigator.clipboard` is undefined) or when the write is rejected
  */
 export const writeToClipboard = async (text: string): Promise<boolean> => {
   if (!navigator.clipboard) {
@@ -18,7 +18,7 @@ export const writeToClipboard = async (text: string): Promise<boolean> => {
   }
 };
 
-/** クリップボードへのコピーと、一定時間だけ「コピー済み」表示を保つフック */
+/** A hook that copies to the clipboard and keeps the "コピー済み" display for a fixed time */
 export const useCopyFeedback = () => {
   const [copied, setCopied] = useState(false);
 
@@ -30,7 +30,7 @@ export const useCopyFeedback = () => {
     return () => clearTimeout(timer);
   }, [copied]);
 
-  // コピー済みの表示は、書き込めたあとだけ出す(書き込めないのに「済」と出さない)
+  // Shows the copied display only after the write succeeds (it does not show "済" when the write failed)
   const copy = async (text: string) => {
     if (await writeToClipboard(text)) {
       setCopied(true);

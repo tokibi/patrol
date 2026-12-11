@@ -4,7 +4,7 @@ interface SwitchProps {
   onChange: (checked: boolean) => void;
 }
 
-/** スイッチ(SwiftUIのToggle)。行のラベルは `label` で、読み上げにも使う */
+/** A switch (SwiftUI's Toggle). The row label is `label`, and it is also used for screen readers */
 export const Switch = ({ checked, label, onChange }: SwitchProps) => (
   <button
     aria-checked={checked}

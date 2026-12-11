@@ -1,5 +1,5 @@
-//! 各モジュールのテストで使い回す共通ファクトリ(SwiftのTestData)。
-//! Swiftの既定値付き引数に相当するものは、既定値の値を返し、テスト側で構造体の更新構文で上書きする。
+//! Common factories reused by the tests of each module (Swift's TestData).
+//! What corresponds to Swift's arguments with default values returns the default value, and a test overrides it with struct update syntax.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -21,7 +21,7 @@ pub fn url(text: &str) -> Url {
     Url::parse(text).unwrap()
 }
 
-/// 呼び出しごとに別のID(SwiftのテストでいうUUID())
+/// A different ID on each call (like `UUID()` in Swift tests)
 pub fn unique_uuid() -> Uuid {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     Uuid::from_u128(
@@ -120,7 +120,7 @@ pub fn channel() -> ChannelConfig {
     }
 }
 
-/// `ghes.example.com` (pollInterval 300)。設定ファイルのテストで使う
+/// `ghes.example.com` (pollInterval 300). Used by the settings file tests
 pub fn ghes() -> GitHubHost {
     GitHubHost {
         poll_interval: 300.0,

@@ -3,10 +3,10 @@ import type { HostErrorKind } from "./HostErrorKind";
 
 export type SidebarQueryView = { id: string, name: string, 
 /**
- * 取得済みのアイテム数(行の右端に出す。0なら出さない)
+ * The number of fetched items (shown at the right end of the row. Not shown if 0)
  */
 count: number, 
 /**
- * 取得元ホストの障害の注記。あれば控えめなアイコンを出す
+ * A note on an outage of the host it fetches from. If present, a subdued icon is shown
  */
 hostIssue: HostErrorKind | null, };

@@ -1,7 +1,7 @@
-//! メニューバーのステータスアイテム(Swift版の `AppController` のstatus item部分)。
-//! ラベル画像の設定、左クリックの解釈、右クリックのメニュー(今すぐ同期・終了)を担う。
-//! ラベルの並べ方とクリックの解釈は `menu_bar_label`、描画は `menu_bar_label::appkit`。
-//! コアとの接続は `StatusItemCallbacks` で受け取る(配線は呼び出し側が行う)。
+//! The status item in the menu bar (the status item part of the Swift app's `AppController`).
+//! It sets the label image, interprets left clicks, and handles the right-click menu (`今すぐ同期` and quit).
+//! The layout of the label and the interpretation of clicks are in `menu_bar_label`, and the drawing is in `menu_bar_label::appkit`.
+//! It receives the connection to the core through `StatusItemCallbacks` (the caller does the wiring).
 use std::sync::Mutex;
 
 use patrol_core::ids::ChannelId;
@@ -23,19 +23,19 @@ const TRAY_ID: &str = "main";
 const MENU_REFRESH: &str = "refresh";
 const MENU_QUIT: &str = "quit";
 
-/// ステータスアイテムからコアへの接続
+/// The connection from the status item to the core
 pub struct StatusItemCallbacks {
-    /// いま選択中のチャンネル(Swift版の `state.effectiveSelectedChannelID`)。
-    /// パネルが開いた状態で別チャンネルのセグメントをクリックしたかどうかの判定に使う
+    /// The channel that is selected now (the Swift app's `state.effectiveSelectedChannelID`).
+    /// It decides whether the user clicked the segment of another channel while the panel is open
     pub selected_channel: Box<dyn Fn() -> Option<ChannelId> + Send + Sync>,
-    /// セグメントのクリックでチャンネルを選択する(Swift版の `state.setSelectedChannel`)
+    /// Selects the channel when its segment is clicked (the Swift app's `state.setSelectedChannel`)
     pub on_select: Box<dyn Fn(ChannelId) + Send + Sync>,
-    /// 右クリックメニューの「今すぐ同期」(Swift版の `refreshNow`)
+    /// `今すぐ同期` in the right-click menu (the Swift app's `refreshNow`)
     pub on_refresh: Box<dyn Fn() + Send + Sync>,
 }
 
 impl StatusItemCallbacks {
-    /// コアにつなぐ。選択と同期はコアの操作(`SelectChannel` / `RefreshNow`)として呼び出す
+    /// Connects to the core. Selecting and syncing are called as core operations (`SelectChannel` / `RefreshNow`)
     pub fn for_core(app: &AppHandle) -> Self {
         let reader = app.clone();
         let selector = app.clone();
@@ -64,7 +64,7 @@ fn dispatch(app: &AppHandle, action: Action) {
     }
 }
 
-/// 最後に設定したラベルの画像幅と、セグメントのクリック判定範囲
+/// The image width of the label set last, and the click hit ranges of the segments
 #[derive(Default)]
 struct Geometry {
     width: f64,
@@ -76,7 +76,7 @@ struct StatusItem {
     refresh_item: MenuItem<Wry>,
     quit_item: MenuItem<Wry>,
     geometry: Mutex<Geometry>,
-    /// 最後にラベルへ反映した版。メインスレッドの上で確認するので、古い版は新しい版のラベルを上書きしない
+    /// The revision applied to the label last. It is checked on the main thread, so an old revision never overwrites the label of a new one
     applied: LatestRevision,
 }
 
@@ -84,7 +84,7 @@ pub fn build(app: &App, callbacks: StatusItemCallbacks) -> tauri::Result<()> {
     let text = MenuText::of(app.state::<CoreState>().0.lock().unwrap().locale());
     let refresh_item = MenuItem::with_id(app, MENU_REFRESH, text.refresh, true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, MENU_QUIT, text.quit, true, Some("CmdOrCtrl+Q"))?;
-    // statusItem.menuを常設すると左クリックまでメニュー表示になるため、左クリックでは出さない。右クリックでメニューが出る
+    // If `statusItem.menu` were always set, even a left click would show the menu, so a left click does not show it. A right click shows the menu
     let menu = Menu::with_items(
         app,
         &[
@@ -124,7 +124,7 @@ pub fn build(app: &App, callbacks: StatusItemCallbacks) -> tauri::Result<()> {
             }
         })
         .build(app)?;
-    // 保存済みのスナップショットがあれば、最初のポーリングを待たずにその件数を出す
+    // If there is a saved snapshot, it shows its counts without waiting for the first polling
     let initial = app
         .state::<Revisions>()
         .snapshot(&app.state::<CoreState>().0);
@@ -132,7 +132,7 @@ pub fn build(app: &App, callbacks: StatusItemCallbacks) -> tauri::Result<()> {
     Ok(())
 }
 
-/// 右クリックメニューの文言を、言語に合わせて差し替える(`Effect::ApplyLocale`)
+/// Replaces the text of the right-click menu to match the language (`Effect::ApplyLocale`)
 pub fn apply_locale(app: &AppHandle, locale: Locale) {
     let item = app.state::<StatusItem>();
     let text = MenuText::of(locale);
@@ -145,9 +145,9 @@ pub fn apply_locale(app: &AppHandle, locale: Locale) {
     }
 }
 
-/// ラベルを描き直してステータスアイテムに設定する。どのスレッドからでも呼べる。
-/// `revision` は `Revisions::snapshot` が付けた版。反映済みの版より古ければ何もしない(確認はメインスレッドで行う)。
-/// macOS以外には描画がなく、起動時のアイコンのまま
+/// Redraws the label and sets it on the status item. Any thread can call it.
+/// `revision` is the revision that `Revisions::snapshot` attached. If it is older than the revision already applied, it does nothing (the check happens on the main thread).
+/// Outside macOS there is no drawing, and the icon stays as it was at startup
 pub fn set_label(app: &AppHandle, revision: u64, label: MenuBarState) {
     #[cfg(target_os = "macos")]
     if let Err(error) = apply_label(app, revision, label) {
@@ -163,10 +163,10 @@ fn apply_label(app: &AppHandle, revision: u64, label: MenuBarState) -> Result<()
 
     let tray = app.tray_by_id(TRAY_ID).ok_or("トレイがない")?;
     let applier = app.clone();
-    // 描画とボタンへの設定はメインスレッドで行う(`with_inner_tray_icon` がメインスレッドで実行する)。
-    // 版の確認とクリック判定の範囲の更新も、画像の設定と同じメインスレッドの中で行い、反映の順をここで決める。
-    // Tauriのトレイ APIは画像を1ピクセル=1ptで読むため、2xの画像が倍の大きさになり、1xではぼやける。
-    // ラベルはpt単位の大きさを持つNSImageなので、AppKitのボタンへ直接設定する
+    // The drawing and setting it on the button happen on the main thread (`with_inner_tray_icon` runs on the main thread).
+    // The revision check and the update of the click hit ranges also happen inside the same main thread as setting the image, so this code decides the order of the applications.
+    // Tauri's tray API reads an image at 1 pixel = 1 pt, so a 2x image would be twice as large, and a 1x image would be blurry.
+    // The label is an NSImage with a size in pt, so it is set directly on the AppKit button
     let applied = tray
         .with_inner_tray_icon(move |inner| -> Result<bool, String> {
             let item = applier.state::<StatusItem>();
@@ -194,14 +194,14 @@ fn apply_label(app: &AppHandle, revision: u64, label: MenuBarState) -> Result<()
     if !applied {
         return Ok(());
     }
-    // 画像の後に呼ぶ。tray-iconはボタンの上に重ねたビューでクリックを受けていて、そのビューの大きさを
-    // 自身のsetterの中でだけボタンに合わせる。set_titleもsetterの1つなので、幅が変わっても全体がクリックできる
+    // Call it after the image. tray-icon receives clicks in a view laid over the button, and it fits that view to the button
+    // only inside its own setter. `set_title` is also one of the setters, so the whole button stays clickable even when the width changes
     tray.set_title(None::<&str>)
         .map_err(|error| error.to_string())?;
     Ok(())
 }
 
-/// `statusItemClicked` の左クリック。セグメントを選択し、パネルを切り替える(または選択だけにする)
+/// The left click of `statusItemClicked`. It selects the segment and toggles the panel (or only selects)
 fn on_left_click(app: &AppHandle, position: PhysicalPosition<f64>, rect: Rect) {
     let item = app.state::<StatusItem>();
     let clicked = clicked_channel(app, &item, position, rect);
@@ -215,7 +215,7 @@ fn on_left_click(app: &AppHandle, position: PhysicalPosition<f64>, rect: Rect) {
     }
 }
 
-/// クリック位置(画面の物理座標)をボタン→画像座標に変換し、チャンネルセグメントに解決する
+/// Converts the click position (physical screen coordinates) to button then image coordinates, and resolves it to a channel segment
 fn clicked_channel(
     app: &AppHandle,
     item: &StatusItem,

@@ -18,9 +18,9 @@ import { useReorder } from "./use-reorder";
 
 interface SidebarProps {
   view: SidebarView;
-  /** 最終更新時刻(ISO 8601)。同期ボタンのツールチップに添える */
+  /** The last update time (ISO 8601). Added to the tooltip of the sync button */
   lastUpdated: string | null;
-  /** 幅(px)。ペイン幅はコアが決める */
+  /** Width (px). The core decides the pane width */
   width: number;
   onRefresh: () => void;
   onAddChannel: (name: string) => void;
@@ -39,11 +39,11 @@ interface SidebarProps {
   ) => void;
 }
 
-/** グループを識別するキー（チャンネルのid、または `unaffiliated`）。コアの `SidebarGroup::key` と同じ */
+/** The key that identifies a group (a channel id, or `unaffiliated`). Same as `SidebarGroup::key` in the core */
 const groupKey = (group: SidebarGroup) =>
   group.type === "channel" ? group.channelId : "unaffiliated";
 
-/** ドロップ位置の挿入線。対象の上辺か下辺にアクセントカラーで引く */
+/** The insertion line at the drop position. Drawn in the accent color on the top or bottom edge of the target */
 const DropLine = ({ edge }: { edge: "top" | "bottom" }) => (
   <span
     className={cx(
@@ -70,7 +70,7 @@ interface GroupProps extends RowHandlers {
   reorder: Reorder | null;
 }
 
-/** チャンネルの見出し行。クエリを掴んで見出しへ落とすと、グループ先頭への挿入になるので、線は下辺に引く */
+/** The heading row of a channel. Grabbing a query and dropping it on the heading inserts at the head of the group, so the line is drawn on the bottom edge */
 const GroupHeader = ({
   group,
   canAddQuery,
@@ -102,7 +102,7 @@ const GroupHeader = ({
   );
 };
 
-/** 配下のクエリ行と、包含を示すツリーレール */
+/** The query rows under it and a tree rail that shows containment */
 const QueryRows = ({
   group,
   settingsSelected,
@@ -141,7 +141,7 @@ const QueryRows = ({
   );
 };
 
-/** チャンネルのグループ。チャンネルを掴むと、グループごと薄くなり、挿入線はグループの上辺か下辺に引く */
+/** A channel group. When a channel is grabbed, the whole group fades, and the insertion line is drawn on the top or bottom edge of the group */
 const ChannelGroup = (props: GroupProps) => {
   const { group, reorder } = props;
   const key = groupKey(group.group);
@@ -157,8 +157,8 @@ const ChannelGroup = (props: GroupProps) => {
 };
 
 /**
- * サイドバー。最上部にアプリ名と全体操作（今すぐ同期・チャンネル追加・設定）を並べ、
- * その下にチャンネルと配下クエリのツリーを配置する。最終更新時刻は同期ボタンのツールチップに示す
+ * The sidebar. At the top it lines up the app name and app-wide actions (sync now, add channel, settings),
+ * and below that places the tree of channels and their queries. The last update time is shown in the tooltip of the sync button
  */
 export const Sidebar = ({
   view,

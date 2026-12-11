@@ -13,7 +13,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** ポインタを重ねると、面が出る。行をクリックしてもURLは開かない */
+/** A surface appears when the pointer is over it. Clicking the row does not open a URL */
 export const Row: Story = {
   render: (args) => (
     <div className="w-[360px] p-1.5">

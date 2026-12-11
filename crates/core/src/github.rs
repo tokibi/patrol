@@ -1,9 +1,9 @@
-//! GitHubからの取得の契約。Swift版の `GitHubFetching`(PollingService.swift)と
-//! `GitHubClientError` / `QueryFetchResult`(GitHubClient.swift)、`TokenError`(TokenProvider.swift)に対応する。
+//! The contract for fetching from GitHub. Corresponds to `GitHubFetching` (PollingService.swift) of the Swift version,
+//! `GitHubClientError` / `QueryFetchResult` (GitHubClient.swift), and `TokenError` (TokenProvider.swift).
 //!
-//! ポーリングはこのtraitだけに依存し、テストではテストダブルに差し替える。
-//! Swift版のエラーは型を持たないため、Swift版で `URLError` や `DecodingError` として投げられていた失敗は
-//! `GitHubClientError::Transport` にまとめる。
+//! Polling depends only on this trait, and tests replace it with a test double.
+//! Errors in the Swift version have no type, so failures that the Swift version threw as `URLError` or `DecodingError`
+//! are grouped into `GitHubClientError::Transport`.
 pub mod client;
 mod decode;
 pub mod transport;
@@ -14,7 +14,7 @@ use chrono::{DateTime, Utc};
 use crate::models::WorkItem;
 use crate::queries::QueryConfig;
 
-/// `gh auth token` によるトークン取得の失敗
+/// A failure to get a token with `gh auth token`
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TokenError {
     GhNotInstalled,
@@ -30,17 +30,17 @@ pub enum GitHubClientError {
     Http {
         status: u16,
     },
-    /// dataがnullで、errorsのみが返された場合(メッセージ一覧)
+    /// When data is null and only errors are returned (a list of messages)
     GraphQl(Vec<String>),
-    /// トークンの取得に失敗した。ポーリングは認証エラーとして扱う
+    /// Getting the token failed. Polling treats it as an authentication error
     Token(TokenError),
-    /// 通信、またはレスポンスの解析に失敗した。ポーリングはネットワークエラーとして扱う
+    /// The communication or the parsing of the response failed. Polling treats it as a network error
     Transport(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QueryFetchResult {
-    /// None = このクエリの取得失敗(呼び出し側が前回値で補完する)
+    /// None = fetching this query failed (the caller fills in the previous value)
     pub items: Option<Vec<WorkItem>>,
     pub error_message: Option<String>,
 }
@@ -48,7 +48,7 @@ pub struct QueryFetchResult {
 #[async_trait]
 pub trait GitHubFetching: Send + Sync {
     async fn viewer_login(&self) -> Result<String, GitHubClientError>;
-    /// `configs` と同数・同順の結果を返すこと(呼び出し側がzipで対応付ける契約)。
+    /// Returns results in the same number and order as `configs` (a contract so the caller can match them with zip).
     async fn fetch_queries(
         &self,
         configs: &[QueryConfig],

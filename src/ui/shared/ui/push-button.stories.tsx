@@ -14,7 +14,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Normal: Story = {};
 
-/** Returnで押される、アクセントカラーのボタン */
+/** An accent-colored button that Return presses */
 export const Default: Story = { args: { isDefault: true } };
 
 export const Disabled: Story = { args: { disabled: true } };

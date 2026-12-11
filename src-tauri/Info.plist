@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Dockに表示しない。起動直後からDockに出ないよう、実行時の設定(ActivationPolicy::Accessory)とは別にバンドルでも指定する -->
+	<!-- Do not show in the Dock. So that the app never appears in the Dock from the moment it launches, this is set in the bundle too, apart from the runtime setting (ActivationPolicy::Accessory) -->
 	<key>LSUIElement</key>
 	<true/>
-	<!-- アプリに.lprojはないが、このキーでAppKit自身のUI(開く・保存のパネルなど)が、英語と日本語のうちユーザーの言語に従う。アプリの画面の言語は設定で選び、コアが決める -->
+	<!-- The app has no .lproj, but this key makes AppKit's own UI (the open and save panels and so on) follow the user's language, English or Japanese. The language of the app's screens is chosen in the settings, and the core decides it -->
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>

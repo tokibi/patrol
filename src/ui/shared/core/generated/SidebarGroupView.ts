@@ -5,18 +5,18 @@ import type { SidebarQueryView } from "./SidebarQueryView";
 
 export type SidebarGroupView = { group: SidebarGroup, 
 /**
- * 未所属グループはnull
+ * null for the unaffiliated group
  */
 channel: ChannelSummary | null, 
 /**
- * 選択中のチャンネルのグループか。配下のクエリ行も、グループ全体で明暗を揃える
+ * Whether it is the selected channel's group. The query rows under it also share one light or dark shade across the whole group
  */
 selected: boolean, 
 /**
- * 配下のクエリ行を畳んでいるか
+ * Whether the query rows under it are collapsed
  */
 collapsed: boolean, 
 /**
- * グループ配下のアイテム件数(畳んでいるときに行の右端へ出す。チャンネルはユニーク件数)
+ * The number of items under the group (shown at the right end of the row while collapsed. For a channel it is the unique count)
  */
 itemCount: number, queries: Array<SidebarQueryView>, };

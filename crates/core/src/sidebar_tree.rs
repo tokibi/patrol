@@ -1,8 +1,8 @@
-//! サイドバーのツリー(Swift版 `SidebarView` のチャンネルグルーピングとドラッグ並び替え)。
+//! The sidebar tree (the Swift app's `SidebarView` channel grouping and drag reordering).
 //!
-//! チャンネルを最上位とし、配下に所属クエリを並べる。削除済みチャンネルを参照するクエリは、
-//! 末尾の「未所属」グループにまとめる。並び替えはチャンネルの順(=メニューバーのセグメント順)と、
-//! クエリの順(=フィードの順)を同時に決めるため、ここで純粋関数として持つ。
+//! Channels are the top level, with their queries listed under them. Queries that refer to a deleted channel are
+//! collected in an "unaffiliated" group at the end. Reordering decides the channel order (= the menu bar segment order) and
+//! the query order (= the feed order) at the same time, so it is kept here as pure functions
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -11,7 +11,7 @@ use crate::channels::ChannelConfig;
 use crate::ids::{ChannelId, QueryId};
 use crate::queries::QueryConfig;
 
-/// サイドバーのグループ。Swift版のグループキー(チャンネルのuuidString、または `unaffiliated`)に当たる
+/// A sidebar group. Corresponds to the Swift app's group key (the channel's uuidString, or `unaffiliated`)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(
     tag = "type",
@@ -29,12 +29,12 @@ pub enum SidebarGroup {
         #[ts(type = "string")]
         channel_id: ChannelId,
     },
-    /// 削除済みチャンネルを参照するクエリの受け皿。選択・追加・設定・移動はできない
+    /// A place for queries that refer to a deleted channel. It cannot be selected, added to, configured or moved
     Unaffiliated,
 }
 
 impl SidebarGroup {
-    /// 永続化するキー(折りたたみ状態の保存に使う。Swift版の `groupKey`)
+    /// The persisted key (used to store the collapsed state. The Swift app's `groupKey`)
     pub fn key(self) -> String {
         match self {
             Self::Channel { channel_id } => channel_id.to_string(),
@@ -43,10 +43,10 @@ impl SidebarGroup {
     }
 }
 
-/// チャンネル1つ分の表示グループ
+/// The display group for one channel
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChannelGroup<'a> {
-    /// `None` は未所属グループ
+    /// `None` is the unaffiliated group
     pub channel: Option<&'a ChannelConfig>,
     pub configs: Vec<QueryConfig>,
 }
@@ -61,9 +61,9 @@ impl ChannelGroup<'_> {
     }
 }
 
-/// チャンネルごとの表示グループ。クエリの相対順は保存順を維持する。
-/// 空のチャンネルも、ドロップでクエリを所属させる先になるため表示する。
-/// 削除済みチャンネルを参照するクエリは末尾のグループにまとめる
+/// The display groups per channel. The relative order of queries keeps the stored order.
+/// An empty channel is also shown, because it is a place where a drop can assign a query to it.
+/// Queries that refer to a deleted channel are collected in the last group
 pub fn channel_groups<'a>(
     channels: &'a [ChannelConfig],
     configs: &[QueryConfig],
@@ -97,7 +97,7 @@ pub fn channel_groups<'a>(
     groups
 }
 
-/// クエリのドロップ先
+/// The drop target of a query
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
 #[serde(
     tag = "type",
@@ -111,20 +111,20 @@ pub fn channel_groups<'a>(
     rename_all_fields = "camelCase"
 )]
 pub enum QueryDropTarget {
-    /// クエリ行へのドロップ。対象行の上半分は前(`after` が偽)、下半分は後ろに挿入する
+    /// A drop on a query row. Inserts before the target row for the upper half (`after` is false) and after it for the lower half
     Query {
         #[ts(type = "string")]
         query_id: QueryId,
         after: bool,
     },
-    /// チャンネル見出しへのドロップ。そのグループの先頭に挿入する
+    /// A drop on a channel header. Inserts at the start of that group
     GroupHeader { group: SidebarGroup },
 }
 
-/// クエリをドロップ先へ移動した保存順。行へのドロップは前後に挿入し、グループをまたぐ場合は
-/// 所属チャンネルも付け替える。見出しへのドロップはそのグループの先頭に挿入する。
-/// 保存順は表示(チャンネルグループ)の平坦化順に揃えるため、フィードも同じ順になる。
-/// 何も変わらない場合(自分自身へのドロップ、存在しない行など)は `None`
+/// The stored order after moving a query to the drop target. A drop on a row inserts before or after it, and across groups
+/// it also reassigns the channel. A drop on a header inserts at the start of that group.
+/// The stored order is aligned to the flattened display order (the channel groups), so the feed has the same order.
+/// `None` when nothing changes (a drop on itself, a row that does not exist, and so on)
 pub fn moved_queries(
     channels: &[ChannelConfig],
     queries: &[QueryConfig],
@@ -138,7 +138,7 @@ pub fn moved_queries(
     let mut remaining = queries.to_vec();
     let mut moved = remaining.remove(from_index);
 
-    // ドラッグ対象を除いた表示順。この並びに挿入して保存順を表示順に揃える
+    // The display order without the dragged item. The stored order is aligned to the display order by inserting into this sequence
     let groups = channel_groups(channels, &remaining);
     let mut rest: Vec<QueryConfig> = groups
         .iter()
@@ -146,7 +146,7 @@ pub fn moved_queries(
         .collect();
     let insertion_index = match target {
         QueryDropTarget::GroupHeader { group } => {
-            // 見出しにチャンネルが見つからない(削除済みグループ)場合は所属を変更しない
+            // If the channel is not found for the header (a deleted group), the assignment is not changed
             if let SidebarGroup::Channel { channel_id } = group {
                 if let Some(channel) = channels.iter().find(|channel| channel.id == channel_id) {
                     moved.channel_id = channel.id;
@@ -156,7 +156,7 @@ pub fn moved_queries(
         }
         QueryDropTarget::Query { query_id, after } => {
             let target_index = rest.iter().position(|query| query.id == query_id)?;
-            // 削除済みチャンネルへの参照は解決できないため、所属は変更しない
+            // A reference to a deleted channel cannot be resolved, so the assignment is not changed
             if channels
                 .iter()
                 .any(|channel| channel.id == rest[target_index].channel_id)
@@ -174,8 +174,8 @@ pub fn moved_queries(
     Some(rest)
 }
 
-/// グループ先頭の挿入位置(=前方グループの件数の累計)。
-/// 見つからないグループ(空になった未所属など)は全体の末尾に落とす
+/// The insertion position at the start of a group (= the running total of the counts of the groups before it).
+/// A group that is not found (such as an unaffiliated group that became empty) falls to the end of the whole list
 fn start_index(groups: &[ChannelGroup<'_>], target: SidebarGroup) -> usize {
     let mut position = 0;
     for group in groups {
@@ -187,8 +187,8 @@ fn start_index(groups: &[ChannelGroup<'_>], target: SidebarGroup) -> usize {
     position
 }
 
-/// チャンネルをドロップ先グループの前後へ移動した並び。未所属グループ(常に末尾表示)への
-/// ドロップは実チャンネルの末尾に挿入する。自分自身へのドロップや存在しないチャンネルは `None`
+/// The order after moving a channel before or after the drop target group. A drop on the unaffiliated group (always shown last)
+/// inserts at the end of the real channels. A drop on itself or a channel that does not exist gives `None`
 pub fn moved_channels(
     channels: &[ChannelConfig],
     dragged: ChannelId,

@@ -1,8 +1,8 @@
-//! 永続化する日時のserdeアダプタ。
+//! A serde adapter for persisted date and time.
 //!
-//! SwiftのJSONEncoderは `Date` を、2001-01-01T00:00:00Zからの秒数(Appleの参照日)のDoubleで書く。
-//! Rust版は読みやすいISO 8601(RFC 3339、UTC)で書き、読み込みはISO 8601とその参照日のDoubleの両方を受け付ける。
-//! これによりSwift版が保存した値をそのまま読める。使い方は `#[serde(with = "crate::date")]`。
+//! The Swift JSONEncoder writes a `Date` as a Double of seconds since 2001-01-01T00:00:00Z (Apple's reference date).
+//! The Rust version writes readable ISO 8601 (RFC 3339, UTC), and reads both ISO 8601 and that reference-date Double.
+//! So values the Swift version stored can be read as they are. Use it as `#[serde(with = "crate::date")]`.
 
 use std::fmt;
 
@@ -10,14 +10,14 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use serde::de::{self, Visitor};
 use serde::{Deserializer, Serializer};
 
-/// 読み込みを受け付ける参照日からの秒数の絶対値の上限。chronoが表せる範囲(約±2.6e11秒)よりずっと大きい
+/// The upper limit on the absolute number of seconds from the reference date that reading accepts. It is far larger than the range chrono can represent (about ±2.6e11 seconds)
 const MAX_ABS_SECONDS: f64 = 1e15;
 
-/// 参照日(2001-01-01T00:00:00Z)のUnix時刻
+/// The Unix time of the reference date (2001-01-01T00:00:00Z)
 const REFERENCE_DATE_UNIX_SECONDS: i64 = 978_307_200;
 
 pub fn serialize<S: Serializer>(date: &DateTime<Utc>, serializer: S) -> Result<S::Ok, S::Error> {
-    // 秒未満は、0でない桁だけを3桁単位で書く。ナノ秒まで往復できる
+    // For the sub-second part, writes only the non-zero digits, in groups of 3. It round-trips to the nanosecond
     serializer.serialize_str(&date.to_rfc3339_opts(SecondsFormat::AutoSi, true))
 }
 
@@ -25,7 +25,7 @@ pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<DateTim
     deserializer.deserialize_any(DateVisitor)
 }
 
-/// 参照日からの秒数(Swiftの `timeIntervalSinceReferenceDate`)を日時にする
+/// Turns seconds since the reference date (Swift `timeIntervalSinceReferenceDate`) into a date and time
 pub fn from_reference_seconds(seconds: f64) -> Option<DateTime<Utc>> {
     if !seconds.is_finite() {
         return None;
@@ -37,25 +37,25 @@ pub fn from_reference_seconds(seconds: f64) -> Option<DateTime<Utc>> {
         whole += 1.0;
         nanos = 0.0;
     }
-    // i64に収まらない巨大な値はここで弾く(`as` の飽和変換で別の日時にならないように)
+    // Rejects huge values that do not fit in i64 here (so a saturating `as` conversion does not produce a different date and time)
     if !(-MAX_ABS_SECONDS..=MAX_ABS_SECONDS).contains(&whole) {
         return None;
     }
     DateTime::from_timestamp(REFERENCE_DATE_UNIX_SECONDS + whole as i64, nanos as u32)
 }
 
-/// Unix時刻(秒)を日時にする。HTTPヘッダーの `X-RateLimit-Reset` など
+/// Turns Unix time (seconds) into a date and time. For example, the `X-RateLimit-Reset` HTTP header
 pub fn from_unix_seconds(seconds: f64) -> Option<DateTime<Utc>> {
     from_reference_seconds(seconds - REFERENCE_DATE_UNIX_SECONDS as f64)
 }
 
-/// `Option<DateTime<Utc>>` 用。`#[serde(with = "crate::date::option")]` と、
-/// 書き出しを省く `skip_serializing_if = "Option::is_none"`、読み込みの欠落を許す `default` を併用する
+/// For `Option<DateTime<Utc>>`. Use `#[serde(with = "crate::date::option")]` together with
+/// `skip_serializing_if = "Option::is_none"` to omit the write, and `default` to allow a missing value on read
 pub mod option {
     use chrono::{DateTime, Utc};
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-    /// `with = "crate::date"` を通す値の包み
+    /// A wrapper for values that go through `with = "crate::date"`
     #[derive(Serialize, Deserialize)]
     struct Wrapped(#[serde(with = "super")] DateTime<Utc>);
 
@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn reads_swift_reference_date_numbers() {
-        // 721692800 = 2023-11-14T22:13:20Z (Unix時刻 1_700_000_000 - 978_307_200)
+        // 721692800 = 2023-11-14T22:13:20Z (Unix time 1_700_000_000 - 978_307_200)
         let expected = Utc.timestamp_opt(1_700_000_000, 0).unwrap();
         assert_eq!(holder(r#"{"at":721692800}"#).unwrap().at, expected);
         assert_eq!(holder(r#"{"at":721692800.0}"#).unwrap().at, expected);
@@ -171,12 +171,12 @@ mod tests {
 
     #[test]
     fn reads_negative_integers_and_carries_rounded_nanoseconds() {
-        // 参照日の1秒前(整数のDouble)
+        // One second before the reference date (an integer Double)
         assert_eq!(
             holder(r#"{"at":-1}"#).unwrap().at,
             Utc.timestamp_opt(978_307_199, 0).unwrap()
         );
-        // 小数部が丸めで1秒に繰り上がる
+        // The fractional part rounds up to a full second
         assert_eq!(
             from_reference_seconds(0.999_999_999_9),
             Some(Utc.timestamp_opt(978_307_201, 0).unwrap())
@@ -185,7 +185,7 @@ mod tests {
             from_reference_seconds(-0.000_000_000_1),
             Some(Utc.timestamp_opt(978_307_200, 0).unwrap())
         );
-        // 範囲外・非数
+        // Out of range, and not a number
         assert_eq!(from_reference_seconds(f64::NAN), None);
         assert_eq!(from_reference_seconds(f64::INFINITY), None);
         assert_eq!(from_reference_seconds(1e15), None);
@@ -226,7 +226,7 @@ mod tests {
 
         #[test]
         fn reference_seconds_agree_with_unix_time(seconds in -1_000_000_000_i64..4_000_000_000, millis in 0_u32..1000) {
-            // Swiftが書いたDoubleを読んだ結果が、同じ瞬間のISO 8601を読んだ結果と一致する
+            // The result of reading a Double written by Swift matches the result of reading ISO 8601 for the same instant
             let double = seconds as f64 + f64::from(millis) / 1000.0;
             let from_double = from_reference_seconds(double).unwrap();
             let unix = DateTime::from_timestamp(REFERENCE_DATE_UNIX_SECONDS + seconds, millis * 1_000_000).unwrap();

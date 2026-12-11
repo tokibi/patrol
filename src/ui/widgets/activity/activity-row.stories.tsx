@@ -29,7 +29,7 @@ export const CiRecovered: Story = {
   args: { row: activityRow("panel", "ciRecovered") },
 };
 
-/** コメントの抜粋と、書いた人 */
+/** A comment excerpt and its author */
 export const NewComment: Story = {
   args: { row: activityRow("panel", "newComment") },
 };
@@ -46,7 +46,7 @@ export const NewMatch: Story = {
   args: { row: activityRow("panel", "newMatch") },
 };
 
-/** アーカイブ済みのタブの行。アーカイブのボタンは出ない */
+/** A row in the archived tab. The archive button does not appear */
 export const InArchive: Story = {
   args: { onArchive: undefined },
 };

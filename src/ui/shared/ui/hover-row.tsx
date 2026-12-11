@@ -3,15 +3,15 @@ import type { ReactNode } from "react";
 import { cx } from "./cx";
 
 interface HoverRowProps {
-  /** ジャンプ先の目印。フィードがスクロール先を探すのに使う */
+  /** A marker for the jump target. The feed uses it to find where to scroll */
   jumpKey?: string;
   className?: string;
   children: ReactNode;
 }
 
 /**
- * ホバーで面が出る行（Swift版の HoverRow）。行を `group/row` にするので、中の要素はホバーに反応できる。
- * 行をクリックしてもURLは開かない（明示的なリンクはリポジトリ#番号とタイトルが受け持つ）
+ * A row with a surface on hover (HoverRow in the Swift version). The row is a `group/row`, so elements inside can react to hover.
+ * Clicking the row does not open a URL (the explicit links, repository#number and title, handle that)
  */
 export const HoverRow = ({ jumpKey, className, children }: HoverRowProps) => (
   <div

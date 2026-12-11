@@ -3,15 +3,15 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { PanelPage } from "./panel-page";
 
 /**
- * パネル全体。シェルとの通信はモックで、状態は、パラメータ `viewState`(`e2e/story-states.ts` の名前)の、
- * 実際のコアが作った状態。UIの操作は、コアには届かず、Actionsパネルに記録される(状態は変わらない)
+ * The whole panel. Communication with the shell is mocked, and the state is the one the real core built for the parameter `viewState` (a name in `e2e/story-states.ts`).
+ * UI actions do not reach the core; they are recorded in the Actions panel (the state does not change)
  */
 const meta = {
   title: "pages/panel/PanelPage",
   component: PanelPage,
   parameters: { layout: "fullscreen" },
   decorators: [
-    // ウィンドウの高さ(e2eのPANEL_HEIGHTと同じ)
+    // The window height (same as PANEL_HEIGHT in e2e)
     (Story) => (
       <div className="h-[600px]">
         <Story />

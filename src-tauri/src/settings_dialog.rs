@@ -1,7 +1,7 @@
-//! 設定ファイルのダイアログ(`Effect::ExportSettings` / `Effect::ImportSettingsRequested`)。
-//! Swift版と同じく、保存パネルの既定名は `patrol-settings.yaml`、種類はYAML。
-//! パネルが開いている間はフォーカスを奪われても浮遊パネルを閉じない(`panel::run_modal`)。
-//! 結果は `Action::SettingsFileRead` / `Action::SettingsFileFailed` でコアへ返す。
+//! The settings file dialogs (`Effect::ExportSettings` / `Effect::ImportSettingsRequested`).
+//! As in the Swift app, the default name of the save panel is `patrol-settings.yaml` and the type is YAML.
+//! While a panel is open, the floating panel does not close even if it loses focus (`panel::run_modal`).
+//! The result goes back to the core as `Action::SettingsFileRead` / `Action::SettingsFileFailed`.
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -10,10 +10,10 @@ use tauri::AppHandle;
 
 use crate::{ipc, panel};
 
-/// 保存パネルの既定のファイル名
+/// The default file name of the save panel
 const DEFAULT_FILE_NAME: &str = "patrol-settings.yaml";
 
-/// 書き出したファイルの書き込みに失敗したときだけ、コアへ報告する操作になる
+/// Only when writing the exported file fails does it become an action that reports to the core
 fn export_result(result: io::Result<()>) -> Option<Action> {
     result.err().map(|error| Action::SettingsFileFailed {
         failure: FileFailure::Write,
@@ -21,7 +21,7 @@ fn export_result(result: io::Result<()>) -> Option<Action> {
     })
 }
 
-/// 読み込んだ内容、または読み込みの失敗をコアへ渡す操作にする
+/// Makes the action that passes the loaded content, or the load failure, to the core
 fn import_result(result: io::Result<String>) -> Action {
     match result {
         Ok(text) => Action::SettingsFileRead { text },
@@ -32,7 +32,7 @@ fn import_result(result: io::Result<String>) -> Action {
     }
 }
 
-/// 保存パネルで選ばれた場所へ書き出す。選ばずに閉じたら何もしない
+/// Writes to the location chosen in the save panel. If the user closes it without choosing, it does nothing
 pub fn export(app: &AppHandle, text: String) {
     run_on_main(app, move |app| {
         let Some(path) = panel::run_modal(app, pick_save_path) else {
@@ -45,7 +45,7 @@ pub fn export(app: &AppHandle, text: String) {
     });
 }
 
-/// 開くパネルで選ばれたファイルを読み、内容をコアへ渡す。選ばずに閉じたら何もしない
+/// Reads the file chosen in the open panel and passes the content to the core. If the user closes it without choosing, it does nothing
 pub fn import(app: &AppHandle) {
     run_on_main(app, |app| {
         let Some(path) = panel::run_modal(app, pick_open_path) else {
@@ -66,7 +66,7 @@ fn apply(app: &AppHandle, action: Action) {
     }
 }
 
-/// パネルはメインスレッドで開く。呼び出し元(IPCのコマンドの処理の途中)のスタックの外で動かすため、いったんスレッドを挟む
+/// The panel opens on the main thread. To run it outside the stack of the caller (in the middle of an IPC command), it goes through a thread first
 fn run_on_main(app: &AppHandle, f: impl FnOnce(&AppHandle) + Send + 'static) {
     let app = app.clone();
     std::thread::spawn(move || {
@@ -124,7 +124,7 @@ fn pick_open_path() -> Option<PathBuf> {
         .map(|path| PathBuf::from(path.to_string()))
 }
 
-/// 拡張子 yaml と yml
+/// The extensions yaml and yml
 #[cfg(target_os = "macos")]
 fn yaml_types(
 ) -> objc2::rc::Retained<objc2_foundation::NSArray<objc2_uniform_type_identifiers::UTType>> {

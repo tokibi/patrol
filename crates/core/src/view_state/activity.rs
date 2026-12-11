@@ -1,4 +1,4 @@
-//! アクティビティ(`ActivityView`)。選択中チャンネルのイベント履歴
+//! The activity (`ActivityView`). The event history of the selected channel
 
 use chrono::{DateTime, Datelike, FixedOffset, NaiveDate, Utc};
 use serde::Serialize;
@@ -15,13 +15,13 @@ use super::ViewContext;
 #[ts(export, rename_all = "camelCase")]
 pub struct ActivityView {
     pub tab: ActivityTab,
-    /// 未読の行数(同時検知を畳んだ後)
+    /// The number of unread rows (after folding simultaneous detections)
     pub unread_count: usize,
     pub archived_count: usize,
-    /// アーカイブできるか(未読タブで、未読があるとき)。一括のボタンと、行ごとのボタンの両方に使う。
-    /// ボタンの表示(ホバー)はUI
+    /// Whether archiving is possible (on the unread tab, when there is something unread). Used for both the bulk button and the per-row button.
+    /// Showing the button (on hover) is up to the UI
     pub can_archive: bool,
-    /// 選択中のタブの行を、発生日ごとにまとめたもの(新しい順)。空なら「なし」
+    /// The rows of the selected tab, grouped by day of occurrence (newest first). Empty means "none"
     pub groups: Vec<ActivityDayGroup>,
 }
 
@@ -29,13 +29,13 @@ pub struct ActivityView {
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct ActivityDayGroup {
-    /// 日付のまとまりの識別子(Reactのkey用)
+    /// The identifier of a date group (for React's key)
     pub key: String,
     pub day: DayBucket,
     pub entries: Vec<ActivityRow>,
 }
 
-/// 発生日のバケット。ローカルのタイムゾーンの暦日で決める。見出しの文言はUIが整形する
+/// A bucket for the day of occurrence. Decided by the calendar day in the local time zone. The UI formats the heading text
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(
     tag = "type",
@@ -51,11 +51,11 @@ pub struct ActivityDayGroup {
 pub enum DayBucket {
     Today,
     Yesterday,
-    /// 直近6日(今日・昨日を除く)は曜日で示す
+    /// The last 6 days (excluding today and yesterday) are shown by weekday
     Weekday {
         weekday: Weekday,
     },
-    /// それ以前は月日。年をまたぐ場合だけ年も出す
+    /// Before that, the month and day. The year is shown only when it crosses a year boundary
     Date {
         year: i32,
         month: u32,
@@ -92,7 +92,7 @@ impl From<chrono::Weekday> for Weekday {
 }
 
 impl DayBucket {
-    /// 今日・昨日・直近6日の曜日・それ以前の月日の順に判定する(未来の日付は曜日になる)
+    /// Decides in the order of today, yesterday, weekday for the last 6 days, then month and day (a future date becomes a weekday)
     pub fn of(date: DateTime<Utc>, now: DateTime<Utc>, offset: FixedOffset) -> Self {
         let day = date.with_timezone(&offset).date_naive();
         let today = now.with_timezone(&offset).date_naive();
@@ -111,7 +111,7 @@ impl DayBucket {
         }
     }
 
-    /// 同じ見出しになる日を同じバケットとして畳むためのキー
+    /// A key that merges days with the same heading into the same bucket
     fn key(self) -> String {
         match self {
             Self::Today => "today".to_owned(),
@@ -135,7 +135,7 @@ pub struct ActivityRow {
     #[ts(type = "string")]
     pub id: TimelineEventId,
     pub kind: ActivityKind,
-    /// 種別ラベルの右に添える補足(誰が・何件)
+    /// A supplement beside the kind label (who, and how many)
     pub detail: Option<ActivityDetail>,
     #[ts(type = "string")]
     pub occurred_at: DateTime<Utc>,
@@ -144,7 +144,7 @@ pub struct ActivityRow {
     /// "owner/name"
     pub repository: String,
     pub number: Option<i64>,
-    /// コメントの抜粋(空でないときだけ)
+    /// A comment excerpt (only when it is not empty)
     pub comment_excerpt: Option<String>,
     pub comment_author: Option<String>,
 }
@@ -174,14 +174,14 @@ pub enum ActivityKind {
     rename_all_fields = "camelCase"
 )]
 pub enum ActivityDetail {
-    /// 承認・修正リクエストをしたレビュワー、コメントの投稿者
+    /// The reviewer who approved or requested changes, and the comment author
     User { login: String },
-    /// CI失敗のcheck件数
+    /// The number of failed checks for a CI failure
     FailedChecks { count: i64 },
 }
 
 impl ActivityKind {
-    /// 廃止済みの通知由来のイベント(`Notification`)は、読み込みで捨てられるため表示しない
+    /// A retired event from a notification (`Notification`) is not shown, because it is discarded on load
     fn of(kind: TimelineEventKind) -> Option<Self> {
         match kind {
             TimelineEventKind::NewMatch => Some(Self::NewMatch),
@@ -195,8 +195,8 @@ impl ActivityKind {
     }
 }
 
-/// 選択中チャンネルのアクティビティ行(未読か、アーカイブ済みのどちらか)。
-/// アクティビティの表示有無に関わらず、見出しの未読数も同じ行から数える
+/// The activity rows of the selected channel (either unread or archived).
+/// Whether or not the activity is shown, the header's unread count is also counted from the same rows
 pub(super) fn rows(ctx: &ViewContext<'_>, archived: bool) -> Vec<ActivityRow> {
     let channel = Some(ctx.state.effective_selected_channel_id());
     ctx.state
@@ -260,8 +260,8 @@ fn activity_row(entry: &TimelineEntry) -> Option<ActivityRow> {
     })
 }
 
-/// 同じ日のバケットの行を1つのグループにまとめる(グループは最初に現れた順)。
-/// 行が発生日の降順に並ばない場合(時計の巻き戻りなど)でも、keyがグループ間で重複しない
+/// Merges the rows of the same day's bucket into one group (groups are in order of first appearance).
+/// Even when the rows are not in descending order of day (for example, when the clock goes back), keys do not repeat across groups
 fn group_by_day(
     entries: Vec<ActivityRow>,
     now: DateTime<Utc>,

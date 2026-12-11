@@ -4,7 +4,7 @@ import type { Messages } from "../../shared/i18n";
 import { PushButton } from "../../shared/ui/push-button";
 import { AlertLayout } from "./alert-layout";
 
-/** 説明の文。ホストが追加されるときは、トークンの取得方法を続ける */
+/** The description text. When hosts are added, how to get a token follows */
 const messageOf = (
   view: ImportConfirmView,
   t: Messages["alerts"]["importConfirm"]
@@ -16,7 +16,7 @@ const messageOf = (
   return `${replace}\n\n${t.addedHosts(view.addedHostnames)}`;
 };
 
-/** 設定ファイルの読み込みの確認。「置き換える」まで、何も保存されない */
+/** Confirmation for loading a settings file. Nothing is saved until "置き換える" */
 export const ImportConfirm = ({
   view,
   onAction,

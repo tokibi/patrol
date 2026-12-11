@@ -1,19 +1,19 @@
-//! クエリ編集のフォームモードの背後のモデル。
+//! The model behind the form mode of query editing.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// クエリ編集のフォームモードの背後のモデル。
-/// 保存形式はあくまで検索式で、フォームはそれを生成/解析するUIの道具。
-/// フォームで表現できない検索式の場合は `QueryForm::parsing` が `None` を返すため、UIは詳細モードで開く。
+/// The model behind the form mode of query editing.
+/// The stored format is always the search expression, and the form is a UI tool that generates and parses it.
+/// When a search expression cannot be represented by the form, `QueryForm::parsing` returns `None`, so the UI opens it in advanced mode.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QueryForm {
     pub kind: Kind,
-    /// None = 対象指定なし(例: リポジトリ全体のPRを見るクエリ)
+    /// None means no target is specified (for example, a query for the PRs of a whole repository)
     pub involvement: Option<Involvement>,
     pub include_labels: Vec<String>,
     pub exclude_labels: Vec<String>,
-    /// 空 = 指定なし。"owner/name"(repo:になる)または "org:name"(そのまま)
+    /// Empty means not specified. "owner/name" (becomes repo:) or "org:name" (used as is)
     pub repo: String,
 }
 
@@ -36,7 +36,7 @@ pub enum Involvement {
 }
 
 impl Involvement {
-    /// 宣言順(SwiftのCaseIterable)
+    /// Declaration order (Swift's CaseIterable)
     pub const ALL: [Self; 4] = [
         Self::ReviewRequested,
         Self::Authored,
@@ -98,7 +98,7 @@ impl QueryForm {
         parts.join(" ")
     }
 
-    /// 検索式をフォームに解析する。フォームで表現できない検索式は `None`
+    /// Parses a search expression into the form. A search expression the form cannot represent gives `None`
     pub fn parsing(query: &str) -> Option<Self> {
         if query.contains('"') {
             return None;
@@ -254,27 +254,27 @@ mod tests {
 
     #[test]
     fn unrepresentable_queries_return_nil() {
-        // 未知の修飾子
+        // An unknown qualifier
         assert_eq!(
             QueryForm::parsing("is:open is:pr review-requested:@me team:foo"),
             None
         );
-        // 引用符付きラベル
+        // A quoted label
         assert_eq!(
             QueryForm::parsing(r#"is:open is:pr author:@me label:"foo bar""#),
             None
         );
-        // 対象が2つ
+        // Two targets
         assert_eq!(
             QueryForm::parsing("is:open is:pr author:@me assignee:@me"),
             None
         );
-        // is:openなし
+        // No is:open
         assert_eq!(QueryForm::parsing("is:pr author:@me"), None);
     }
 
     fn label() -> impl Strategy<Value = String> {
-        // 空白・引用符を含まない、1文字以上のラベル
+        // A label of at least one character with no whitespace or quotes
         "[a-z0-9_.:/-]{1,8}"
     }
 
@@ -306,7 +306,7 @@ mod tests {
     }
 
     proptest! {
-        /// フォーム → 検索式 → フォーム で元に戻る(保存形式は検索式だけだが、フォームは失われない)
+        /// form -> search expression -> form returns the original (the stored format is only the search expression, but the form is not lost)
         #[test]
         fn form_survives_a_trip_through_the_search_string(form in form()) {
             prop_assert_eq!(QueryForm::parsing(&form.build_query()), Some(form));

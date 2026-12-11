@@ -1,9 +1,9 @@
 import { action } from "storybook/actions";
 /**
- * ストーリーでの、シェルとの通信(`src/ui/shared/core/bridge.ts`)の代わり。
- * 操作とURLはActionsパネルに記録するだけで、コアは動かない。
- * `useViewState` を使うページ(`PanelPage`)には、ストーリーのパラメータ `viewState`(状態の名前)の状態を、最初の状態として渡す。
- * `vite-plugins.ts` が、bridge.ts をこのファイルに差し替える
+ * Stands in for the communication with the shell (`src/ui/shared/core/bridge.ts`) in stories.
+ * It only records actions and URLs in the Actions panel; the core does not run.
+ * For pages that use `useViewState` (`PanelPage`), it passes the state named by the story parameter `viewState` as the initial state.
+ * `vite-plugins.ts` swaps bridge.ts for this file
  */
 import { states } from "virtual:patrol-view-states";
 
@@ -13,7 +13,7 @@ import type { ViewState } from "../src/ui/shared/core/generated/ViewState";
 const logDispatch = action("dispatch");
 const logOpenUrl = action("openUrl");
 
-/** 次に `subscribeViewState` が受け取る状態の名前。プレビューの装飾が、ストーリーごとに決める */
+/** The state name that `subscribeViewState` receives next. The preview decorator sets it for each story */
 let current: string | undefined;
 
 export const setMockViewState = (name: string | undefined) => {
@@ -30,9 +30,9 @@ export const openUrl = (url: string): Promise<void> => {
   return Promise.resolve();
 };
 
-/** 購読を解除する関数。モックには、解除するものがない */
+/** A function that cancels the subscription. The mock has nothing to cancel */
 const stopSubscription = (): void => {
-  // 何もしない
+  // Does nothing
 };
 
 export const subscribeViewState = (

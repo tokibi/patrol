@@ -2,6 +2,6 @@
 
 export type CheckRowView = { name: string, 
 /**
- * ジョブの結果ページ。ないcheckは操作に見せない
+ * The job result page. A check without one does not look actionable
  */
 url: string | null, };

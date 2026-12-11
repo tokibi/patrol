@@ -12,7 +12,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** アバターの枠の色が、レビューの状態(承認、要修正、コメント、待ち)を示す */
+/** The color of the avatar border shows the review state (approved, changes requested, comment, waiting) */
 export const FourStates: Story = {};
 
 export const WithOverflow: Story = {
@@ -23,7 +23,7 @@ export const Single: Story = {
   args: { reviewers: pullRequest("panel", "PR_demo_2").reviewers },
 };
 
-/** レビュワーがいないときは、何も出さない */
+/** When there are no reviewers, nothing is shown */
 export const None: Story = {
   args: { reviewers: pullRequest("panel", "PR_demo_4").reviewers },
 };

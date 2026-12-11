@@ -2,15 +2,15 @@
 import type { ChannelSummary } from "./ChannelSummary";
 
 /**
- * フィード列の固定見出し(チャンネル名見出し)
+ * The feed column's fixed header (the channel name header)
  */
 export type FeedHeader = { 
 /**
- * チャンネルが1つもなければnull
+ * null if there are no channels
  */
 channel: ChannelSummary | null, 
 /**
- * アクティビティの未読タブに出る件数。アクティビティが閉じているときも数える
- * (閉じているときの見出しのバッジ用で、`ScreenView::Main.activity` はnullになる)
+ * The count shown on the activity's unread tab. It is counted even while the activity is closed
+ * (it is for the header badge while closed, and `ScreenView::Main.activity` is null then)
  */
 unreadActivityCount: number, };

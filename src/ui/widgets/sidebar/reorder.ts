@@ -2,14 +2,14 @@ import type { QueryDropTarget, SidebarGroup } from "../../shared/core";
 import { bandAt, groupBands, isAfter } from "./drop-target";
 import type { Band } from "./drop-target";
 
-/** 見出し行の目印の接頭辞。クエリ行の目印はクエリのidそのもの */
+/** The prefix of the marker for heading rows. The marker of a query row is the query's id itself */
 const HEADER_PREFIX = "header:";
-/** 未所属グループのキー（コアのグループキーと同じ） */
+/** The key of the unassigned group (same as the core's group key) */
 export const UNAFFILIATED = "unaffiliated";
 
 export const headerRowId = (groupKey: string) => `${HEADER_PREFIX}${groupKey}`;
 
-/** ドラッグ中の状態。ドロップ先は、行の前後という意味で持つ */
+/** The state during a drag. The drop target is held as before or after a row */
 export type Reorder =
   | { kind: "query"; draggedId: string; dropKey: string | null; after: boolean }
   | {
@@ -19,19 +19,19 @@ export type Reorder =
       after: boolean;
     };
 
-/** グループのキー（チャンネルのid、または `unaffiliated`）をコアの型にする */
+/** Turns a group key (a channel id, or `unaffiliated`) into the core's type */
 const groupOf = (key: string): SidebarGroup =>
   key === UNAFFILIATED
     ? { type: "unaffiliated" }
     : { type: "channel", channelId: key };
 
-/** 行ごとの帯。見出しと、展開中のクエリ行 */
+/** The band of each row. The headings and the expanded query rows */
 export interface RowBands {
   headers: Band[];
   queries: { groupKey: string; band: Band }[];
 }
 
-/** ドラッグ中のY座標から、状態を決める。掴んだ行が見出しならチャンネルの並び替え、クエリ行ならクエリの並び替え */
+/** Decides the state from the Y coordinate during a drag. If the grabbed row is a heading, it reorders channels; if it is a query row, it reorders queries */
 export const resolveReorder = (
   { headers, queries }: RowBands,
   rowId: string,
@@ -60,8 +60,8 @@ export const resolveReorder = (
 };
 
 /**
- * 並び替え中、その行（またはグループ）に挿入線を引く辺。ドロップ先の行の前なら上辺、後ろなら下辺。
- * ドラッグ中の行自身には引かない（ドロップしても移動しないため）
+ * The edge of that row (or group) where the insertion line is drawn during reordering. The top edge if the drop target is before the row, the bottom edge if after.
+ * It is not drawn on the dragged row itself (dropping would not move it)
  */
 export const dropEdge = (
   reorder: Reorder | null,
@@ -79,7 +79,7 @@ export const dropEdge = (
   return reorder.after ? "bottom" : "top";
 };
 
-/** ドロップで、コアに渡す移動。ドロップ先がない、または自分自身の上なら、何も起きない */
+/** The move passed to the core on drop. If there is no drop target, or it is over the row itself, nothing happens */
 type Move =
   | { kind: "query"; queryId: string; target: QueryDropTarget }
   | {

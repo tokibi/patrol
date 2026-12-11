@@ -1,17 +1,17 @@
-//! ログイン時の自動起動(`Effect::SetLaunchAtLogin`)。Swift版と同じく `SMAppService.mainApp` に登録・解除する。
-//! OSが状態を持つため、コアの保存値ではなくここの `is_enabled` が実際の状態になる。
+//! Launch at login (`Effect::SetLaunchAtLogin`). As in the Swift app, it registers and unregisters `SMAppService.mainApp`.
+//! The OS holds the state, so `is_enabled` here, not the core's stored value, is the actual state.
 
 #[cfg(target_os = "macos")]
 mod macos {
     use objc2_service_management::{SMAppService, SMAppServiceStatus};
 
     pub fn is_enabled() -> bool {
-        // SAFETY: 引数のない読み取り専用のメソッド
+        // SAFETY: a read-only method with no arguments
         unsafe { SMAppService::mainAppService().status() == SMAppServiceStatus::Enabled }
     }
 
     pub fn set(enabled: bool) -> Result<(), String> {
-        // SAFETY: 引数のないメソッド。失敗はNSErrorで返る
+        // SAFETY: a method with no arguments. A failure comes back as an NSError
         let result = unsafe {
             let service = SMAppService::mainAppService();
             if enabled {

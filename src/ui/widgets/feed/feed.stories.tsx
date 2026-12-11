@@ -5,7 +5,7 @@ import { mainScreen, viewState } from "../../shared/storybook/core-states";
 import { onCard } from "../../shared/storybook/surfaces";
 import { Feed } from "./feed";
 
-/** コアが作った状態の、フィードに渡す部分 */
+/** The part of the core-built state that goes to the feed */
 const stateArgs = (name: string) => ({
   feed: mainScreen(name).feed,
   width: viewState(name).layout.feedWidth,
@@ -28,10 +28,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** チャンネルの全クエリの結果を、1つのスクロールで並べる */
+/** Lays out the results of all queries of the channel in one scroll */
 export const Default: Story = {};
 
-/** PRの行を押して、checkの一覧を開いた状態(上限で切れた分は、GitHubへのリンク) */
+/** A state where a PR row was pressed to open the check list (the items cut off by the limit are a link to GitHub) */
 export const ChecksExpanded: Story = {
   args: stateArgs("panel-checks-expanded"),
 };
@@ -40,20 +40,20 @@ export const QueriesCollapsed: Story = {
   args: stateArgs("panel-query-collapsed"),
 };
 
-/** issueと、Dependabotの更新PR */
+/** An issue and a Dependabot update PR */
 export const IssuesAndDependencyPullRequests: Story = {
   args: stateArgs("panel-maintenance"),
 };
 
-/** 取得に失敗したクエリは、エラーを出し、結果の欄は空のクエリ */
+/** A query that failed to fetch shows an error, and a query whose result area is empty */
 export const QueryError: Story = { args: stateArgs("panel-muted-channel") };
 
-/** アクティビティを隠すと、見出しに、表示し直すボタンが出る */
+/** When the activity is hidden, a button to show it again appears in the heading */
 export const ActivityHidden: Story = {
   args: stateArgs("panel-activity-hidden"),
 };
 
-/** コアが、サイドバーで選んだクエリへのスクロールを指している。スクロールしたら `onJumpHandled` で知らせる */
+/** The core points at a scroll to the query chosen in the sidebar. After scrolling, it reports through `onJumpHandled` */
 export const JumpTarget: Story = { args: stateArgs("panel-jump-target") };
 
 export const NoQueries: Story = { args: stateArgs("panel-no-queries") };

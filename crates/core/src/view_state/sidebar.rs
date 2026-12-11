@@ -1,4 +1,4 @@
-//! サイドバー(`SidebarView`)。チャンネルを最上位とするツリーと、設定への入口
+//! The sidebar (`SidebarView`). A tree with channels at the top level, and the entry to settings
 
 use std::collections::HashSet;
 
@@ -18,14 +18,14 @@ use super::ViewContext;
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct SidebarView {
-    /// 表示スコープのチャンネル。チャンネルが1つもなければnull(メニューバーのクリックの照合に使う)
+    /// The channel for the display scope. null if there are no channels (used to match a menu bar click)
     #[ts(type = "string | null")]
     pub selected_channel_id: Option<ChannelId>,
-    /// クエリを追加できるか(全体の上限 `QueryConfig::MAX_QUERIES` に達していなければ真)
+    /// Whether a query can be added (true if the overall limit `QueryConfig::MAX_QUERIES` has not been reached)
     pub can_add_query: bool,
-    /// 設定画面を表示中か(「設定」行の選択表示)
+    /// Whether the settings screen is shown (the selected state of the "Settings" row)
     pub settings_selected: bool,
-    /// チャンネルの順。削除済みチャンネルを参照するクエリがあれば、末尾に未所属グループが付く
+    /// The channel order. If a query refers to a deleted channel, an unaffiliated group is added at the end
     pub groups: Vec<SidebarGroupView>,
 }
 
@@ -34,13 +34,13 @@ pub struct SidebarView {
 #[ts(export, rename_all = "camelCase")]
 pub struct SidebarGroupView {
     pub group: SidebarGroup,
-    /// 未所属グループはnull
+    /// null for the unaffiliated group
     pub channel: Option<ChannelSummary>,
-    /// 選択中のチャンネルのグループか。配下のクエリ行も、グループ全体で明暗を揃える
+    /// Whether it is the selected channel's group. The query rows under it also share one light or dark shade across the whole group
     pub selected: bool,
-    /// 配下のクエリ行を畳んでいるか
+    /// Whether the query rows under it are collapsed
     pub collapsed: bool,
-    /// グループ配下のアイテム件数(畳んでいるときに行の右端へ出す。チャンネルはユニーク件数)
+    /// The number of items under the group (shown at the right end of the row while collapsed. For a channel it is the unique count)
     pub item_count: usize,
     pub queries: Vec<SidebarQueryView>,
 }
@@ -52,7 +52,7 @@ pub struct ChannelSummary {
     #[ts(type = "string")]
     pub id: ChannelId,
     pub name: String,
-    /// SF Symbolの名前
+    /// An SF Symbol name
     pub symbol: String,
 }
 
@@ -63,9 +63,9 @@ pub struct SidebarQueryView {
     #[ts(type = "string")]
     pub id: QueryId,
     pub name: String,
-    /// 取得済みのアイテム数(行の右端に出す。0なら出さない)
+    /// The number of fetched items (shown at the right end of the row. Not shown if 0)
     pub count: usize,
-    /// 取得元ホストの障害の注記。あれば控えめなアイコンを出す
+    /// A note on an outage of the host it fetches from. If present, a subdued icon is shown
     pub host_issue: Option<HostErrorKind>,
 }
 
@@ -111,7 +111,7 @@ impl SidebarView {
     }
 }
 
-/// クエリの取得結果。スナップショット未取得や、まだ取得していないクエリはNone
+/// A query's fetch result. None for a query when no snapshot has been fetched, or when the query has not been fetched yet
 fn query_snapshot<'a>(ctx: &'a ViewContext<'_>, config: &QueryConfig) -> Option<&'a QuerySnapshot> {
     ctx.state
         .snapshot
@@ -125,8 +125,8 @@ fn query_item_count(ctx: &ViewContext<'_>, config: &QueryConfig) -> usize {
     query_snapshot(ctx, config).map_or(0, |query| query.items.len())
 }
 
-/// クエリをまたいだユニークなアイテム数。複数のクエリにマッチするアイテムは1件と数える
-/// (チャンネルのバッジ `AppState::channel_item_count` と同じ数え方で、未所属グループにも使う)
+/// The number of unique items across queries. An item that matches several queries counts as one
+/// (it counts the same way as the channel badge `AppState::channel_item_count`, and is also used for the unaffiliated group)
 fn unique_item_count(ctx: &ViewContext<'_>, configs: &[QueryConfig]) -> usize {
     configs
         .iter()
@@ -136,7 +136,7 @@ fn unique_item_count(ctx: &ViewContext<'_>, configs: &[QueryConfig]) -> usize {
         .len()
 }
 
-/// クエリの取得元ホスト(未設定ならgithub.com)に障害があれば、その注記
+/// The note about an outage if the query's host (github.com when unset) has one
 fn host_issue(ctx: &ViewContext<'_>, config: &QueryConfig) -> Option<HostErrorKind> {
     let host_id = config.host_id.unwrap_or(GitHubHost::DOT_COM_ID);
     ctx.state

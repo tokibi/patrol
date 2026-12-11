@@ -4,15 +4,15 @@ import type { ActivityTab } from "./ActivityTab";
 
 export type ActivityView = { tab: ActivityTab, 
 /**
- * 未読の行数(同時検知を畳んだ後)
+ * The number of unread rows (after folding simultaneous detections)
  */
 unreadCount: number, archivedCount: number, 
 /**
- * アーカイブできるか(未読タブで、未読があるとき)。一括のボタンと、行ごとのボタンの両方に使う。
- * ボタンの表示(ホバー)はUI
+ * Whether archiving is possible (on the unread tab, when there is something unread). Used for both the bulk button and the per-row button.
+ * Showing the button (on hover) is up to the UI
  */
 canArchive: boolean, 
 /**
- * 選択中のタブの行を、発生日ごとにまとめたもの(新しい順)。空なら「なし」
+ * The rows of the selected tab, grouped by day of occurrence (newest first). Empty means "none"
  */
 groups: Array<ActivityDayGroup>, };

@@ -1,14 +1,14 @@
-//! 外部コマンドの実行の抽象(Swift版の `CommandRunning`)。コアはプロセスを起動しない(clippyで禁止)ため、
-//! 実行はシェルが実装する。Swift版の `ProcessCommandRunner` が担っていた次の規則は、実装側が守る。
+//! Abstraction for running an external command (the Swift `CommandRunning`). The core does not launch processes (clippy forbids it),
+//! so the shell implements the run. The implementation follows these rules, which the Swift `ProcessCommandRunner` used to handle.
 //!
-//! - PATHの解決を `/usr/bin/env` に任せる。実行ファイルが存在しない(起動できない、またはenvが127で終了する)場合は
-//!   `ExecutableNotFound` とする
-//! - 出力がパイプバッファを超えるとデッドロックするため、終了を待つ前にstdoutとstderrを読み切る
-//! - 非0で終了した場合は、stderrの前後の空白を除いて `Failed` とする
+//! - Leaves PATH resolution to `/usr/bin/env`. If the executable does not exist (it cannot start, or env exits with 127), returns
+//!   `ExecutableNotFound`
+//! - Reads stdout and stderr to the end before waiting for exit, because output beyond the pipe buffer causes a deadlock
+//! - On a non-zero exit, returns `Failed` with the stderr trimmed of surrounding whitespace
 
 use async_trait::async_trait;
 
-/// コマンド実行の失敗。Swift版の `CommandError`(実行ファイルなし)と `CommandFailure`(非0終了)を1つにまとめている
+/// A command execution failure. Merges the Swift `CommandError` (no executable) and `CommandFailure` (non-zero exit) into one
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CommandError {
     ExecutableNotFound,
@@ -17,8 +17,8 @@ pub enum CommandError {
 
 #[async_trait]
 pub trait CommandRunner: Send + Sync {
-    /// 成功時はstdoutを返す。実行ファイルが見つからない場合は `CommandError::ExecutableNotFound`、
-    /// 非0で終了した場合は `CommandError::Failed` を返す。
+    /// On success returns stdout. If the executable is not found, returns `CommandError::ExecutableNotFound`.
+    /// On a non-zero exit, returns `CommandError::Failed`.
     async fn run(&self, executable: &str, arguments: &[&str]) -> Result<String, CommandError>;
 }
 
@@ -35,7 +35,7 @@ pub(crate) mod test_double {
         pub arguments: Vec<String>,
     }
 
-    /// 結果列を順に返し、呼び出しを記録する `CommandRunner` のテストダブル(Swift版のFakeRunner)
+    /// A test double of `CommandRunner` that returns a sequence of results in order and records the calls (the Swift FakeRunner)
     pub struct FakeRunner {
         calls: Mutex<Vec<Call>>,
         results: Mutex<VecDeque<Result<String, CommandError>>>,

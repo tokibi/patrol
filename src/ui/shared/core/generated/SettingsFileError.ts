@@ -2,7 +2,7 @@
 import type { SettingsFileErrorKind } from "./SettingsFileErrorKind";
 
 /**
- * 設定ファイルの読み書きのエラー。特定の行に起因するエラーは、`line` に行番号(1始まり)を保持する。
- * 文言はUIが `kind` から作る
+ * Errors from reading and writing the settings file. An error caused by a specific line keeps the line number (1-based) in `line`.
+ * The UI builds the wording from `kind`
  */
 export type SettingsFileError = { line: number | null, kind: SettingsFileErrorKind, };

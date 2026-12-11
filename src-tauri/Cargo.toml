@@ -16,13 +16,13 @@ tauri = { version = "~2.13", features = [
 ] }
 tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
-# デバッグ用の操作ファイル(debug.rs)の読み取り
+# Reads the debug operation file (`debug.rs`)
 serde_json = "1"
-# コアのtraitを実装するアダプタの依存。ステップ5bで追加
+# Dependencies of the adapters that implement the core's traits. Added in step 5b
 async-trait = "0.1"
 url = "2"
-# TLSはmacOS標準(Security.framework)を使う。システムのキーチェーンの証明書を信頼するため、URLSessionと同じく社内CAのGHESにも繋がる。
-# gzip/deflateはURLSessionが自動で行う圧縮の送受信、http2とsystem-proxyはURLSessionの既定の挙動に合わせる
+# TLS uses the macOS standard (Security.framework). It trusts the certificates in the system keychain, so, like URLSession, it can also connect to a GHES behind an in-house CA.
+# gzip/deflate match the compressed sending and receiving that URLSession does automatically, and http2 and system-proxy match URLSession's default behavior
 reqwest = { version = "0.13", default-features = false, features = [
   "native-tls",
   "http2",
@@ -38,7 +38,7 @@ tokio = { version = "1", features = [
   "sync",
   "macros",
 ] }
-# 実行時の時計(Utc::now)と乱数のUUID(v4)。コアはどちらも持たず、シェルが渡す
+# The runtime clock (`Utc::now`) and the random UUID (v4). The core has neither, and the shell passes them in
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 uuid = { version = "1", features = ["v4"] }
 tauri-plugin-opener = "2"
@@ -49,7 +49,7 @@ tempfile = "3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 tauri-nspanel = "2.1"
-# Tauri 2.13(tray-icon)が使うバージョンに合わせる。ステータスアイテムの画像とSFシンボルの描画に使う
+# Matches the version that Tauri 2.13 (tray-icon) uses. Used to draw the status item image and SF Symbols
 objc2 = "0.6"
 block2 = "0.6"
 objc2-app-kit = { version = "0.3.2", features = [
@@ -81,7 +81,7 @@ objc2-app-kit = { version = "0.3.2", features = [
   "objc2-core-foundation",
   "objc2-uniform-type-identifiers",
 ] }
-# ログイン項目(SMAppService.mainApp)。設定ファイルのダイアログの種類指定(UTType)。バージョンはobjc2-app-kitに合わせる
+# The login item (`SMAppService.mainApp`) and the type specification of the settings file dialog (UTType). The version matches objc2-app-kit
 objc2-service-management = { version = "0.3.2", default-features = false, features = [
   "std",
   "SMAppService",
@@ -93,7 +93,7 @@ objc2-uniform-type-identifiers = { version = "0.3.2", default-features = false, 
   "UTType",
   "UTAdditions",
 ] }
-# UserDefaults(CFPreferences)の読み取り。Swift版のデータの取り込みに使う。バージョンはobjc2-app-kitが引くものに合わせる
+# Reads UserDefaults (CFPreferences). Used to import the Swift app's data. The version matches the one that objc2-app-kit pulls in
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
   "std",
   "CFArray",
@@ -105,7 +105,7 @@ objc2-core-foundation = { version = "0.3.2", default-features = false, features 
   "CFPreferences",
   "CFString",
 ] }
-# 通知(UNUserNotificationCenter)。音を付けるため、user-notifyではなく直接使う。バージョンはobjc2-foundationに合わせる
+# Notifications (UNUserNotificationCenter). It is used directly, not through user-notify, to attach a sound. The version matches objc2-foundation
 objc2-user-notifications = { version = "0.3.2", default-features = false, features = [
   "std",
   "block2",
@@ -129,7 +129,7 @@ objc2-foundation = { version = "0.3.2", features = [
   "NSURL",
   "NSError",
   "NSBundle",
-  # OSの優先言語(NSLocale.preferredLanguages)。起動時の言語を決めるのに使う
+  # The OS's preferred languages (`NSLocale.preferredLanguages`). Used to decide the language at startup
   "NSLocale",
   "NSObject",
   "NSUserDefaults",

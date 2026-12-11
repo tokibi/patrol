@@ -1,20 +1,20 @@
-//! UIのe2eテスト用。フィクスチャをメモリ上のストアへ読み込み、操作を順に適用して、`ViewState` をJSONで標準出力へ出す。
-//! UIのテストは、画面の状態をここで作る(UI側に状態の作り方を持たない)。
+//! For UI e2e tests. Loads a fixture into an in-memory store, applies actions in order, and prints the resulting `ViewState` as JSON to stdout.
+//! UI tests build screen state here (the UI side has no way to build state itself).
 //!
-//! 使い方: `cargo run -p patrol-core --example e2e_view_state -- [--menu-bar] <fixture.json> [<actions.json>]`
+//! Usage: `cargo run -p patrol-core --example e2e_view_state -- [--menu-bar] <fixture.json> [<actions.json>]`
 //!
-//! `--menu-bar` を付けると、`ViewState` の代わりに、シェルがメニューバーに描くセグメント(`Core::menu_bar`)を出す。
-//! READMEのスクリーンショットで、メニューバーを描くのに使う
+//! With `--menu-bar`, prints the segments the shell draws in the menu bar (`Core::menu_bar`) instead of `ViewState`.
+//! The README screenshots use this to draw the menu bar
 //!
-//! フィクスチャは、最上位のキーをストアのキーとして、値のJSONをそのまま入れる(`sections.v1` など)。
-//! 特別なキーは次の5つ。
-//! - `defaults`: ペイン幅や選択中チャンネルなど、キーと値の組をストアへ入れる
-//! - `demoNow`: 現在時刻。Swiftの参照日(2001-01-01)からの秒数
-//! - `tickFailure`: 取得が失敗した状態にする(状況カードの表示)。`{"type": "network" | "auth" | "rateLimited", "until": <UNIX秒>}` で、`until` は省略できる
-//! - `systemLocale`: OSの言語として `Core::new` に渡す値。`"en"` か `"ja"`。省略すると `"ja"`
-//! - `_note`: 無視する
+//! Each top-level key of the fixture is a store key, and its JSON value is stored as is (for example `sections.v1`).
+//! These keys are special.
+//! - `defaults`: puts key and value pairs, such as pane widths and the selected channel, into the store
+//! - `demoNow`: the current time, in seconds since the Swift reference date (2001-01-01)
+//! - `tickFailure`: puts the app in a failed-fetch state (shows the status card). `{"type": "network" | "auth" | "rateLimited", "until": <UNIX seconds>}`; `until` is optional
+//! - `systemLocale`: the value passed to `Core::new` as the OS language. `"en"` or `"ja"`. Defaults to `"ja"`
+//! - `_note`: ignored
 //!
-//! 操作の `actions.json` は、`Action` のJSONの配列。省略すると、何も適用しない。
+//! `actions.json` is a JSON array of `Action`. If omitted, no action is applied.
 use std::sync::Arc;
 
 use chrono::DateTime;
@@ -25,7 +25,7 @@ use patrol_core::polling::{TickError, TickOutcome};
 use patrol_core::{Action, Core};
 use serde_json::{json, Value};
 
-/// Swiftの参照日(2001-01-01T00:00:00Z)のUNIX時刻
+/// The UNIX time of the Swift reference date (2001-01-01T00:00:00Z)
 const SWIFT_REFERENCE_UNIX: i64 = 978_307_200;
 
 fn main() {
@@ -88,7 +88,7 @@ fn main() {
     println!("{output}");
 }
 
-/// メニューバーのセグメントを、描く順に `{"segments": [{"symbol", "count"}]}` で表す
+/// Represents the menu bar segments, in drawing order, as `{"segments": [{"symbol", "count"}]}`
 fn menu_bar_json(core: &Core) -> Value {
     let segments: Vec<Value> = core
         .menu_bar()
@@ -99,7 +99,7 @@ fn menu_bar_json(core: &Core) -> Value {
     json!({ "segments": segments })
 }
 
-/// `tickFailure` の値を `TickError` にする
+/// Turns the value of `tickFailure` into a `TickError`
 fn parse_tick_failure(value: &Value) -> TickError {
     match value["type"].as_str() {
         Some("network") => TickError::Network,

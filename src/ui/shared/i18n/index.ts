@@ -1,4 +1,4 @@
-/** 表示言語と文言の公開API。画面の文字列は、ここのカタログから引く */
+/** The public API for the display language and copy. Screen strings are looked up from the catalogs here */
 export { LocaleProvider, messagesFor, useLocale, useMessages } from "./context";
 export type { Messages } from "./messages/ja";
 export { settingsFileErrorText } from "./settings-file-error";

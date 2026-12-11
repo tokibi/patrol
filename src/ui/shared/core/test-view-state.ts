@@ -1,6 +1,6 @@
 /**
- * テスト用の `ViewState`。パネルの主な表示（選択中のチャンネル、PRとissue、check一覧、アクティビティ）を一通り含む。
- * 値の意味はコアの `view_state` と同じ。テストは、必要な部分だけを `with` で差し替える
+ * A `ViewState` for tests. It covers the panel's main display (the selected channel, PRs and issues, the check list, the activity).
+ * The values mean the same as the core's `view_state`. A test replaces only the parts it needs with `with`
  */
 import type { ActivityView } from "./generated/ActivityView";
 import type { FeedView } from "./generated/FeedView";
@@ -123,7 +123,7 @@ const activity = (): ActivityView => ({
   ],
 });
 
-/** 2チャンネル（要確認が選択中）、アクティビティ表示中のパネル */
+/** A panel with two channels (`要確認` selected) showing the activity */
 export const sampleViewState = (): ViewState => ({
   locale: "ja",
   status: { kind: "ok" },

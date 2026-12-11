@@ -10,7 +10,7 @@ const channelEditor = (name: string) => dialogOf(name, "channelEditor");
 const meta = {
   title: "widgets/channel-editor/ChannelEditor",
   component: ChannelEditor,
-  // パネルの中のダイアログと同じ大きさ(pages/panel/dialog-host.tsx)
+  // The same size as a dialog inside the panel (pages/panel/dialog-host.tsx)
   decorators: [onDialog(480, 440)],
   args: { view: channelEditor("channel"), onAction: fn() },
 } satisfies Meta<typeof ChannelEditor>;
@@ -20,15 +20,15 @@ type Story = StoryObj<typeof meta>;
 
 export const Existing: Story = {};
 
-/** メニューバーに出さないチャンネル */
+/** A channel that is not shown in the menu bar */
 export const MenuBarOff: Story = {
   args: { view: channelEditor("channel-menu-bar-off") },
 };
 
-/** 追加したばかりのチャンネル */
+/** A channel that was just added */
 export const New: Story = { args: { view: channelEditor("channel-new") } };
 
-/** 削除の1段目。所属するクエリの移動先を選ぶ */
+/** First step of deletion. Choose where to move the queries that belong to it */
 export const DeleteChooseDestination: Story = {
   args: { view: channelEditor("channel-delete-choose") },
 };
@@ -37,7 +37,7 @@ export const DeleteDestinationChosen: Story = {
   args: { view: channelEditor("channel-delete-chosen") },
 };
 
-/** ほかにチャンネルがなく、クエリの移動先がない。削除できない */
+/** There is no other channel, so there is nowhere to move the queries. It cannot be deleted */
 export const DeleteBlocked: Story = {
   args: { view: channelEditor("channel-delete-blocked") },
 };

@@ -3,16 +3,16 @@ import { SymbolIcon } from "./symbol-icon";
 
 interface IconButtonProps {
   symbol: string;
-  /** シンボルのフォントサイズ(pt) */
+  /** Symbol font size (pt) */
   symbolSize: number;
   weight?: "regular" | "medium";
-  /** ボタンの一辺(px) */
+  /** One side of the button (px) */
   box: 22 | 24 | 28;
-  /** 常に濃い(ink-secondary)か、ホバーで浮き上がる(ink-tertiary → ink-secondary)か */
+  /** Always dark (ink-secondary), or rises on hover (ink-tertiary → ink-secondary) */
   tone?: "raised" | "quiet";
-  /** ホバーの面。行内の小さな操作は、行のホバーより半歩濃い */
+  /** The hover surface. A small in-row action is half a step darker than the row hover */
   hoverFill?: "row" | "strong";
-  /** 選択・アクティブ状態(ツールバーのトグルボタン用) */
+  /** Selected/active state (for toolbar toggle buttons) */
   active?: boolean;
   title: string;
   onClick: () => void;
@@ -25,7 +25,7 @@ const BOX_CLASS = {
   28: "size-7",
 } as const;
 
-/** アイコンだけのボタン */
+/** An icon-only button */
 export const IconButton = ({
   symbol,
   symbolSize,

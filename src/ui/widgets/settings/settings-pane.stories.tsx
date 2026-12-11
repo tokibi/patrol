@@ -26,7 +26,7 @@ export const ShortcutSet: Story = {
   args: { view: settingsOf("settings-shortcut") },
 };
 
-/** ショートカットのキーを待っている */
+/** Waiting for the shortcut key */
 export const RecordingShortcut: Story = {
   args: { view: settingsOf("settings-recording") },
 };
@@ -43,7 +43,7 @@ export const AddingHostInvalid: Story = {
   args: { view: settingsOf("settings-add-host-invalid") },
 };
 
-/** 選択肢にない間隔(設定ファイルから来た値)は、その値のまま出す */
+/** An interval not among the options (a value from a settings file) is shown as that value */
 export const OddPollInterval: Story = {
   args: { view: settingsOf("settings-odd-interval") },
 };

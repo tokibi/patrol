@@ -1,7 +1,7 @@
-//! ポーリングで取得するPR・issueなどのモデル。保存形式(JSON)はSwift版のCodable出力と同じキー・構造。
+//! Models for PRs, issues and so on fetched by polling. The stored form (JSON) has the same keys and structure as the Swift version's Codable output.
 //!
-//! Swiftの合成Codableに合わせ、`Option` のキーは欠落を `nil` として読み、`nil` のときは書き出さない。
-//! `Option` でないキーの欠落は読み込みの失敗になる。
+//! Following Swift's synthesized Codable, a missing `Option` key is read as `nil`, and a `nil` is not written.
+//! A missing key that is not an `Option` makes reading fail.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -10,36 +10,36 @@ use url::Url;
 
 use crate::ids::{HostId, QueryId};
 
-/// PR/issueに付いたラベル。
+/// A label on a PR/issue.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LabelTag {
     pub name: String,
-    /// GitHubのラベル色(#なしの6桁hex)
+    /// The GitHub label color (6-digit hex without #)
     pub color_hex: String,
 }
 
-/// アイテムに付いた最新コメント1件のスナップショット。新規コメントの差分検出に使う。
-/// 会話コメント(IssueComment)とレビュー提出(PullRequestReview)の両ストリームで共用する。
+/// A snapshot of the one latest comment on an item. Used for diff detection of new comments.
+/// Shared by both streams: conversation comments (IssueComment) and review submissions (PullRequestReview).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LatestComment {
-    /// コメント/レビューのGraphQL global id。差分検出はこのidの変化で行う
+    /// The GraphQL global id of the comment/review. Diff detection works on changes of this id
     pub id: String,
     pub author: String,
-    /// bodyTextをクライアント側で切り詰めた抜粋
+    /// An excerpt of bodyText truncated on the client side
     pub excerpt: String,
-    /// コメント位置(アンカー付き)のURL
+    /// The URL of the comment position (with an anchor)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<Url>,
-    /// 自分が投稿したか(GraphQLのviewerDidAuthor)。真の場合、差分検出は発火しない
+    /// Whether the user posted it (GraphQL viewerDidAuthor). When true, diff detection does not fire
     pub is_mine: bool,
-    /// 両ストリームが同時に変化した場合に、新しい方を選ぶために使う
+    /// Used to choose the newer one when both streams change at the same time
     #[serde(with = "crate::date")]
     pub created_at: DateTime<Utc>,
 }
 
-/// GraphQLの `StatusState` に対応。
+/// Corresponds to GraphQL `StatusState`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum CiState {
@@ -51,7 +51,7 @@ pub enum CiState {
     None,
 }
 
-/// GraphQLの `PullRequestReviewDecision` に対応。
+/// Corresponds to GraphQL `PullRequestReviewDecision`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ReviewDecision {
@@ -61,8 +61,8 @@ pub enum ReviewDecision {
     None,
 }
 
-/// CheckRun(status+conclusion)とStatusContext(state)の両方をこの5値に正規化する。
-/// 彩色方針(色=要行動)に合わせ、対応が必要な結末はすべてfailureに分類する
+/// Normalizes both CheckRun (status+conclusion) and StatusContext (state) into these 5 values.
+/// Following the coloring policy (color = action needed), every outcome that needs action is classified as failure
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
@@ -75,7 +75,7 @@ pub enum CheckState {
 }
 
 impl CheckState {
-    /// CheckRunから。未完了(status != COMPLETED)の場合はconclusionがまだ存在しないため、pendingとする
+    /// From CheckRun. If it is not complete (status != COMPLETED), conclusion does not exist yet, so it is pending
     pub fn from_check_run(status: Option<&str>, conclusion: Option<&str>) -> Self {
         if status != Some("COMPLETED") {
             return Self::Pending;
@@ -84,22 +84,22 @@ impl CheckState {
             Some("SUCCESS") => Self::Success,
             Some("FAILURE" | "TIMED_OUT" | "STARTUP_FAILURE" | "ACTION_REQUIRED") => Self::Failure,
             Some("CANCELLED") => Self::Cancelled,
-            // SKIPPED / NEUTRAL / STALE / 未知
+            // SKIPPED / NEUTRAL / STALE / unknown
             _ => Self::Skipped,
         }
     }
 
-    /// StatusContextから。
+    /// From StatusContext.
     pub fn from_status_context(state: Option<&str>) -> Self {
         match state {
             Some("SUCCESS") => Self::Success,
             Some("FAILURE" | "ERROR") => Self::Failure,
-            // PENDING / EXPECTED / 未知
+            // PENDING / EXPECTED / unknown
             _ => Self::Pending,
         }
     }
 
-    /// 一覧の並び順。展開する動機は「どれが失敗したか」であるため、要行動が先頭に来る
+    /// The order of the list. The reason to expand it is to see which one failed, so action-needed comes first
     pub fn triage_rank(self) -> u8 {
         match self {
             Self::Failure => 0,
@@ -111,15 +111,15 @@ impl CheckState {
     }
 }
 
-/// PRの1つのcheck(GitHub ActionsのCheckRun、または外部CIのcommit status)。
-/// ciStateはrollupの集約値を基本とし、全内訳と矛盾する場合のみ補正する。こちらはその内訳
+/// One check of a PR (a GitHub Actions CheckRun, or an external CI commit status).
+/// ciState is based on the rollup's aggregate value, and corrected only when it contradicts the whole breakdown. This is that breakdown
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Check {
-    /// 表示名。GitHub Actions由来は「ワークフロー名 / ジョブ名」、commit statusはcontext
+    /// The display name. From GitHub Actions it is "workflow name / job name", and for a commit status it is the context
     pub name: String,
     pub state: CheckState,
-    /// ジョブの結果ページ(CheckRunのdetailsUrl / StatusContextのtargetUrl)
+    /// The result page of the job (the detailsUrl of CheckRun / the targetUrl of StatusContext)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<Url>,
 }
@@ -128,14 +128,14 @@ pub struct Check {
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub enum ReviewerState {
-    /// レビュー依頼中(再依頼を含む)
+    /// Review requested (including re-requests)
     Requested,
     Approved,
     ChangesRequested,
     Commented,
 }
 
-/// PRに関わるレビュワー1人分の状態。
+/// The state of one reviewer involved in the PR.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reviewer {
     pub login: String,
@@ -150,25 +150,25 @@ pub struct PullRequest {
     pub id: String,
     pub title: String,
     pub url: Url,
-    /// "owner/name" 形式
+    /// In "owner/name" form
     pub repository: String,
     pub number: i64,
     #[serde(with = "crate::date")]
     pub updated_at: DateTime<Utc>,
     pub is_draft: bool,
     pub ci_state: CiState,
-    /// ciStateの内訳(取得は1PRあたり100件まで)。同じ表示名の過去runを除いた現在のcheck
+    /// The breakdown of ciState (at most 100 are fetched per PR). The current checks, without past runs of the same display name
     pub checks: Vec<Check>,
-    /// 表示できるcheckと未取得・解釈不能なcheckの合計。checks.countより大きい場合は内訳が欠けている
+    /// The total of checks that can be shown and checks that are not fetched or cannot be interpreted. If it is larger than checks.count, the breakdown is missing some
     pub checks_total_count: i64,
     pub review_decision: ReviewDecision,
-    /// レビュー済み(再依頼中を除く)が先、依頼中が後
+    /// Reviewed (excluding re-requested) first, requested after
     pub reviewers: Vec<Reviewer>,
     pub labels: Vec<LabelTag>,
-    /// 会話欄の最新コメント(コメント差分検出用)
+    /// The latest comment in the conversation (for comment diff detection)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latest_comment: Option<LatestComment>,
-    /// 最新のレビュー提出のうちstate=COMMENTEDのもの(まとめコメント・暗黙レビュー)
+    /// The latest review submission whose state is COMMENTED (a summary comment, an implicit review)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latest_commented_review: Option<LatestComment>,
 }
@@ -185,25 +185,25 @@ pub struct Issue {
     pub id: String,
     pub title: String,
     pub url: Url,
-    /// "owner/name" 形式
+    /// In "owner/name" form
     pub repository: String,
     pub number: i64,
     #[serde(with = "crate::date")]
     pub updated_at: DateTime<Utc>,
     pub labels: Vec<LabelTag>,
-    /// 会話欄の最新コメント(コメント差分検出用)
+    /// The latest comment in the conversation (for comment diff detection)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latest_comment: Option<LatestComment>,
 }
 
-/// クエリのアイテム。検索式はPRとissueのどちらもマッチしうる。
+/// An item of a query. A search expression can match both PRs and issues.
 ///
-/// 判別子付きJSON(`{"type": "pullRequest", "value": {...}}`)で保存する。
-/// 保存後にケースを追加/リネームすると旧データを復号できなくなるため、キー名は固定する
+/// Stored as discriminated JSON (`{"type": "pullRequest", "value": {...}}`).
+/// Adding or renaming a case after saving would make old data impossible to decode, so the key names are fixed
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "value", rename_all = "camelCase")]
 pub enum WorkItem {
-    /// どちらも大きいため、`Box` にして列挙体を小さく保つ
+    /// Both are large, so they are boxed to keep the enum small
     PullRequest(Box<PullRequest>),
     Issue(Box<Issue>),
 }
@@ -224,7 +224,7 @@ impl WorkItem {
     }
 }
 
-/// 取得先ホストの障害の種類。文言はUIが決める
+/// The kind of failure of the host being fetched from. The UI decides the text
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
@@ -235,14 +235,14 @@ pub enum HostErrorKind {
 }
 
 impl HostErrorKind {
-    /// Swift版と、移行前のRust版が `snapshot.v1` に書いた、日本語の短い文言との対応
+    /// The mapping to the short Japanese messages that the Swift version and the pre-migration Rust version wrote to `snapshot.v1`
     const LEGACY_LABELS: [(&'static str, Self); 3] = [
         ("認証エラー", Self::Auth),
         ("レート制限中", Self::RateLimited),
         ("接続エラー", Self::Network),
     ];
 
-    /// 旧形式の文言から種類を決める。どれでもなければ `Network`
+    /// Decides the kind from a message in the old format. If it matches none, `Network`
     fn from_legacy_label(label: &str) -> Self {
         Self::LEGACY_LABELS
             .iter()
@@ -251,7 +251,7 @@ impl HostErrorKind {
     }
 }
 
-/// クエリの取得のエラー
+/// A query fetch error
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(
     tag = "type",
@@ -265,20 +265,20 @@ impl HostErrorKind {
     rename_all_fields = "camelCase"
 )]
 pub enum QueryError {
-    /// GitHubが返した、このクエリの検索のエラー。文言はGitHubのもの
+    /// A search error for this query that GitHub returned. The text is GitHub's
     Search { message: String },
-    /// 取得先ホストの障害。前回の結果を表示している
+    /// A failure of the host being fetched from. The previous result is being shown
     Host {
         kind: HostErrorKind,
         hostname: String,
     },
-    /// 取得先ホストがホスト一覧にない
+    /// The host being fetched from is not in the host list
     HostNotFound,
 }
 
 impl QueryError {
-    /// 旧形式(`errorMessage`)の文言から読み替える。
-    /// `ホストが見つかりません` は `HostNotFound`、`<短い文言>(<ホスト名>)` は `Host`、それ以外はGitHubの文言
+    /// Remaps from a message in the old format (`errorMessage`).
+    /// `ホストが見つかりません` is `HostNotFound`, `<short message>(<host name>)` is `Host`, and anything else is GitHub's message
     fn from_legacy_message(message: String) -> Self {
         if message == "ホストが見つかりません" {
             return Self::HostNotFound;
@@ -299,20 +299,20 @@ impl QueryError {
     }
 }
 
-/// あるtickでの1クエリの状態。idは `QueryConfig.id` に対応する。
+/// The state of one query at a tick. The id corresponds to `QueryConfig.id`.
 ///
-/// 書き出しは新形式(`error`)。読み込みは、Swift版と移行前のRust版が書いた旧形式(`errorMessage`)も受け付ける
+/// Writes the new format (`error`). Reading also accepts the old format (`errorMessage`) that the Swift version and the pre-migration Rust version wrote
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", from = "QuerySnapshotWire")]
 pub struct QuerySnapshot {
     pub id: QueryId,
     pub items: Vec<WorkItem>,
-    /// 検索式不正等、このクエリのみの取得エラー(他クエリは動作継続)
+    /// A fetch error of this query only, such as an invalid search expression (other queries keep working)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<QueryError>,
 }
 
-/// `QuerySnapshot` の読み込み用。旧形式のキーをここで読み替える
+/// For reading `QuerySnapshot`. Remaps old-format keys here
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct QuerySnapshotWire {
@@ -336,9 +336,9 @@ impl From<QuerySnapshotWire> for QuerySnapshot {
     }
 }
 
-/// 取得に失敗しているホスト。UIが「前回の内容を表示中」であることを示すのに使う。
+/// A host that is failing to fetch. The UI uses it to show that "the previous content is being shown".
 ///
-/// 書き出しは新形式(`kind`)。読み込みは、旧形式(`message`: 日本語の短い文言)も受け付ける
+/// Writes the new format (`kind`). Reading also accepts the old format (`message`: a short Japanese message)
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "HostIssueWire")]
 pub struct HostIssue {
@@ -348,7 +348,7 @@ pub struct HostIssue {
     pub kind: HostErrorKind,
 }
 
-/// `HostIssue` の読み込み用。旧形式のキーをここで読み替える
+/// For reading `HostIssue`. Remaps old-format keys here
 #[derive(Deserialize)]
 struct HostIssueWire {
     #[serde(rename = "hostID")]
@@ -372,13 +372,13 @@ impl From<HostIssueWire> for HostIssue {
     }
 }
 
-/// 1回のポーリングで取得した監視対象の完全な状態。差分検出の入力になる。
+/// The complete state of what is watched, fetched in one poll. It is the input of diff detection.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
-    /// クエリ定義(configs)の順に並ぶ
+    /// In the order of the query definitions (configs)
     pub queries: Vec<QuerySnapshot>,
-    /// このtickで取得に失敗したホスト(hostname順)。該当ホストのクエリは前回値
+    /// The hosts that failed to fetch in this tick (in hostname order). Queries of those hosts keep the previous value
     pub host_issues: Vec<HostIssue>,
 }
 
@@ -442,12 +442,12 @@ mod tests {
         assert_eq!(completed("FAILURE"), CheckState::Failure);
         assert_eq!(completed("TIMED_OUT"), CheckState::Failure);
         assert_eq!(completed("STARTUP_FAILURE"), CheckState::Failure);
-        // 対応が必要な結末は失敗に寄せる(色=要行動)
+        // An outcome that needs action is classified as a failure (color = action needed)
         assert_eq!(completed("ACTION_REQUIRED"), CheckState::Failure);
         assert_eq!(completed("CANCELLED"), CheckState::Cancelled);
         assert_eq!(completed("SKIPPED"), CheckState::Skipped);
         assert_eq!(completed("NEUTRAL"), CheckState::Skipped);
-        // 未完了はconclusionがまだ無い(信用しない)
+        // When not complete, there is no conclusion yet (not trusted)
         assert_eq!(
             CheckState::from_check_run(Some("IN_PROGRESS"), None),
             CheckState::Pending
@@ -473,7 +473,7 @@ mod tests {
         assert_eq!(CheckState::from_status_context(None), CheckState::Pending);
     }
 
-    /// WorkItemTests(Swift版はQueriesTests.swiftにある)
+    /// WorkItemTests (in the Swift version they are in QueriesTests.swift)
     #[test]
     fn id_and_pull_request_accessor() {
         let pr = test_data::pr();
@@ -488,7 +488,7 @@ mod tests {
         assert_eq!(WorkItem::Issue(Box::new(issue)).pull_request(), None);
     }
 
-    /// 保存されたJSONの構造(キー名・判別子・省略されるキー)がSwift版と同じであること
+    /// The structure of the stored JSON (key names, discriminators, omitted keys) is the same as the Swift version's
     #[test]
     fn work_item_json_shape_matches_swift_codable() {
         let comment = test_data::latest_comment();
@@ -518,7 +518,7 @@ mod tests {
         assert_eq!(value["checksTotalCount"], 1);
         assert_eq!(value["checks"][0]["state"], "cancelled");
         assert_eq!(value["reviewers"][0]["state"], "changesRequested");
-        // nilのOptionalはキーごと省略される(Swiftの合成Encodable)
+        // A nil Optional is omitted along with its key (Swift's synthesized Encodable)
         assert!(value["checks"][0].get("url").is_none());
         assert!(value["reviewers"][0].get("avatarURL").is_none());
         assert!(value.get("latestCommentedReview").is_none());
@@ -689,7 +689,7 @@ mod tests {
         );
     }
 
-    /// Swiftが書いたJSON(日時は参照日からの秒数のDouble、UUIDは大文字)をそのまま読める
+    /// JSON written by Swift (dates as a Double of seconds from the reference date, UUIDs in uppercase) can be read as it is
     #[test]
     fn reads_json_as_written_by_the_swift_encoder() {
         let swift_json = r#"{
@@ -723,7 +723,7 @@ mod tests {
     #[test]
     fn rejects_unknown_work_item_type_and_missing_required_keys() {
         assert!(serde_json::from_str::<WorkItem>(r#"{"type":"discussion","value":{}}"#).is_err());
-        // Optionalでないキー(checksなど)の欠落は、Swiftと同じく読み込みの失敗
+        // A missing non-Optional key (such as checks) makes reading fail, the same as Swift
         let mut value = serde_json::to_value(test_data::pr()).unwrap();
         value.as_object_mut().unwrap().remove("checks");
         assert!(serde_json::from_value::<PullRequest>(value).is_err());

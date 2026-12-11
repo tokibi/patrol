@@ -18,8 +18,8 @@ interface CheckSummaryProps {
 }
 
 /**
- * マイクロCIセグメントバー。全checkの割合を36pxの細いバーで示し、
- * 右側に固定幅の数値（失敗ありは赤の `✕ N`、それ以外は `pass/total`）と開閉シェブロンを並べる
+ * Micro CI segment bar. Shows the proportions of all checks in a thin 36px bar,
+ * with a fixed-width number on the right (a red `✕ N` when there are failures, otherwise `pass/total`) and an expand/collapse chevron
  */
 export const CheckSummary = ({
   segments,

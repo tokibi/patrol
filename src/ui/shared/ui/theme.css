@@ -1,8 +1,8 @@
 /*
- * パネルの見た目のトークン。ライト・ダークとも chrome（外周・サイドバー）と panel（右ワークスペース）の
- * 2トーンを基本とし、階層は不透明度の重ね塗りと1pxの境界線で作る。
- * エラー枠とアクティビティのアイコンノードは、背景色の透けによる濁りを避けるため不透明色を使う。
- * 文字サイズ・角丸・影は値ではなく役割の名前で指定し、pnpm check が値の直接指定を拒否する（lint/design-token-plugin.ts）
+ * Tokens for the panel's look. In both light and dark, the base is two tones: chrome (outer frame and sidebar) and panel (right workspace),
+ * and the hierarchy is made with layered opacity and 1px borders.
+ * The error frame and the activity icon nodes use opaque colors to avoid the muddiness that background color showing through would cause.
+ * Font sizes, border radii and shadows go by role name, not by value, and pnpm check rejects direct values (lint/design-token-plugin.ts)
  */
 :root {
   color-scheme: light dark;
@@ -11,7 +11,7 @@
   --ink: rgb(var(--ink-rgb) / 0.9);
   --ink-secondary: rgb(var(--ink-rgb) / 0.7);
   --ink-tertiary: rgb(var(--ink-rgb) / 0.6);
-  /* 入力欄のプレースホルダー。入力済みの値と見分けられるよう、読み物の文字より一段薄くする */
+  /* The input placeholder. One step lighter than reading text so it can be told apart from entered values */
   --ink-placeholder: rgb(var(--ink-rgb) / 0.4);
   --ink-faint: rgb(var(--ink-rgb) / 0.18);
 
@@ -29,7 +29,7 @@
   --draft-border: rgb(var(--ink-rgb) / 0.16);
   --scroll-thumb: rgb(var(--ink-rgb) / 0.3);
 
-  /* 意味を持つ色（失敗・警告・成功・アクセント） */
+  /* Colors that carry meaning (failure, warning, success, accent) */
   --accent: #2563eb;
   --critical: #dc2626;
   --critical-strong: #b91c1c;
@@ -37,7 +37,7 @@
   --positive: #15803d;
   --muted: #94a3b8;
 
-  /* ステータスバナー・検索式エラーの不透明面（グレー背景と混ざって濁らないよう panel 基準で合成） */
+  /* Opaque surfaces for the status banner and the query error (composited against panel so they do not get muddy mixing with the gray background) */
   --notice-critical: #fdf6f6;
   --notice-critical-border: rgb(220 38 38 / 0.18);
   --notice-critical-badge: rgb(220 38 38 / 0.11);
@@ -48,19 +48,19 @@
   --notice-quiet-border: rgb(15 23 42 / 0.095);
   --notice-quiet-badge: rgb(15 23 42 / 0.055);
 
-  /* アクティビティのタイムラインアイコンノードの不透明面 */
+  /* The opaque surface of the activity timeline icon node */
   --node-critical: #fcebeb;
   --node-caution: #fef3e2;
   --node-positive: #eaf8ef;
   --node-neutral: #f1f3f6;
 
-  /* 削除ボタン */
+  /* Delete button */
   --destructive-border: rgb(220 38 38 / 0.28);
   --destructive-border-hover: rgb(220 38 38 / 0.44);
   --destructive-hover: #fef2f2;
   --destructive-solid: #dc2626;
 
-  /* フォームとコントロール */
+  /* Form and controls */
   --label: var(--ink);
   --form-card: var(--tint);
   --form-separator: var(--separator);
@@ -69,13 +69,13 @@
   --palette-selected: rgb(37 99 235 / 0.14);
   --palette-selected-ring: rgb(37 99 235 / 0.35);
 
-  /* ポップアップメニュー */
+  /* Popup menu */
   --menu: rgb(255 255 255 / 0.92);
   --menu-ink: rgb(15 23 42 / 0.9);
   --shadow-menu:
     0 0 0 1px rgb(15 23 42 / 0.09), 0 10px 28px -4px rgb(15 23 42 / 0.18);
 
-  /* 影の実値（ライト・ダークで切り替える） */
+  /* The actual shadow values (switched between light and dark) */
   --shadow-pill-val:
     0 1px 2px rgb(15 23 42 / 0.06), 0 0 0 1px rgb(15 23 42 / 0.06);
   --shadow-button-val:
@@ -224,51 +224,51 @@
   --shadow-dialog: var(--shadow-dialog-val);
 }
 
-/* 文字サイズの役割。ウェイトは役割に含めず、font-medium などで指定する */
+/* Font size roles. Weight is not part of a role; set it with font-medium and so on */
 @theme {
-  /* チャンネル・設定の大見出し */
+  /* Large headings of channels and settings */
   --text-heading: 16px;
   --text-heading--line-height: 20px;
-  /* 主役。PR/Issueタイトル、ダイアログ見出し */
+  /* The main role. PR/issue titles, dialog headings */
   --text-title: 13.5px;
   --text-title--line-height: 18px;
-  /* 副。サイドバー項目、クエリ見出し、フォーム本文 */
+  /* Secondary. Sidebar items, query headings, form body */
   --text-body: 13px;
   --text-body--line-height: 16px;
-  /* 注釈。メタ行、アクティビティ本文、ボタン */
+  /* Annotation. Meta line, activity body, buttons */
   --text-meta: 12px;
   --text-meta--line-height: 16px;
-  /* 補足。件数、ラベル・ホストのタグ、キートップ、検索式 */
+  /* Supplement. Counts, label and host tags, key tops, search queries */
   --text-micro: 11px;
   --text-micro--line-height: 15px;
 }
 
-/* 見出しの字間(チャンネル名、設定、アプリ名)。見出しのサイズの役割が違っても同じ字間にする */
+/* Letter spacing of headings (channel name, settings, app name). The same spacing even when the heading size role differs */
 @theme {
   --tracking-heading: -0.02em;
 }
 
-/* 各ペインの見出しの行の高さ。サイドバー、フィード、設定の見出しの下端をそろえる */
+/* The row height of each pane's heading. Aligns the bottom edges of the sidebar, feed and settings headings */
 @theme {
   --spacing-header: 44px;
 }
 
-/* 角丸の役割。角を丸めない場合は rounded-none、正円やカプセルは rounded-full を使う */
+/* Border radius roles. Use rounded-none for no rounding, and rounded-full for circles and capsules */
 @theme static {
-  /* 行内の小さなタグ・キートップ */
+  /* Small in-row tags and key tops */
   --radius-nested: 5px;
-  /* 小さな操作ボタン・メニュー項目 */
+  /* Small action buttons and menu items */
   --radius-control: 7px;
-  /* ボーダー付きボタン・入力欄 */
+  /* Bordered buttons and input fields */
   --radius-button: 8px;
-  /* サイドバー・アクティビティの行 */
+  /* Sidebar and activity rows */
   --radius-row: 9px;
-  /* クエリカード・設定カード・ステータスバー */
+  /* Query cards, settings cards and the status bar */
   --radius-surface: 10px;
-  /* 右側のワークスペースカード */
+  /* The workspace card on the right */
   --radius-workspace: 11px;
-  /* ダイアログ */
+  /* Dialog */
   --radius-dialog: 13px;
-  /* パネルのウィンドウ外枠 */
+  /* The outer frame of the panel window */
   --radius-panel: 14px;
 }

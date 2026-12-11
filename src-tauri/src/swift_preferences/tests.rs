@@ -11,7 +11,7 @@ use patrol_core::Core;
 use super::*;
 use crate::file_store::FileStore;
 
-/// Swift版の `JSONEncoder` が書く形の、チャンネル定義1件(架空の値)
+/// One channel definition in the shape that the Swift app's `JSONEncoder` writes (fictional values)
 fn channels_json() -> &'static str {
     r#"[{"id":"CCCCCCCC-0000-4000-8000-000000000001","name":"仕事","symbolName":"flag","showsInMenuBar":true,"notifyOnNewMatch":true,"notifyOnCIChange":true,"notifyOnReviewDecision":false,"notifyOnNewComment":true}]"#
 }
@@ -35,8 +35,8 @@ fn base64(bytes: &[u8]) -> String {
     text
 }
 
-/// Swift版のUserDefaultsと同じ型で値を持つplistファイルを書き、そのドメイン(拡張子なしの絶対パス)を返す。
-/// CFPreferencesは絶対パスをドメインとして読める。実際の `com.tokibi.Patrol` には触れない
+/// Writes a plist file that holds values in the same types as the Swift app's UserDefaults, and returns its domain (an absolute path without the extension).
+/// CFPreferences can read an absolute path as a domain. It does not touch the real `com.tokibi.Patrol`
 fn write_domain(directory: &Path) -> String {
     let plist = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -109,7 +109,7 @@ fn reads_every_plist_type_from_a_domain() {
             PlistValue::Number(PlistNumber::Real(1.5))
         )])))
     );
-    // 2026-01-01T00:00:00Z は 2001-01-01 から 25年(うるう年6回)= 9131日
+    // 2026-01-01T00:00:00Z is 25 years after 2001-01-01 (6 leap years) = 9131 days
     assert_eq!(
         source.value("lastOpened"),
         Some(PlistValue::Date(9131.0 * 86_400.0))
@@ -164,7 +164,7 @@ fn imports_into_a_file_store_that_the_core_reads_and_is_a_no_op_the_second_time(
         crate::copy::initial_names,
     );
     let view = core.view();
-    // チャンネルに属さないクエリは末尾の未所属グループになるため、チャンネルのグループだけを見る
+    // A query that belongs to no channel goes into the unassigned group at the end, so only the channel groups are checked
     let channels: Vec<_> = view
         .sidebar
         .groups
@@ -177,7 +177,7 @@ fn imports_into_a_file_store_that_the_core_reads_and_is_a_no_op_the_second_time(
         Some("仕事")
     );
     assert!(channels[0].selected);
-    // Swiftが小数(200.0)や整数(390)で保存した幅とペインの開閉を、コアがそのまま読む
+    // The core reads the widths and the pane open/close states that Swift saved as a decimal (200.0) or an integer (390) as they are
     assert_eq!(view.layout.sidebar_width, 200.0);
     assert_eq!(view.layout.activity_width, 390.0);
     assert!(!view.layout.activity_visible);

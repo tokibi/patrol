@@ -3,10 +3,10 @@ import type { ChannelDeleteView } from "./ChannelDeleteView";
 
 export type ChannelEditorView = { channelId: string, name: string, symbol: string, 
 /**
- * アイコンの選択肢(SF Symbolの名前)
+ * The icon choices (SF Symbol names)
  */
 symbolPalette: Array<string>, showsInMenuBar: boolean, notifyOnNewMatch: boolean, notifyOnCiChange: boolean, notifyOnReviewDecision: boolean, notifyOnNewComment: boolean, 
 /**
- * このチャンネルに所属するクエリの数
+ * The number of queries that belong to this channel
  */
 memberCount: number, delete: ChannelDeleteView, };

@@ -1,4 +1,4 @@
-//! 設定画面の操作(Swift版 `SettingsView`)
+//! Settings operations (the Swift `SettingsView`)
 
 use crate::action::FileFailure;
 use crate::dialog::{Dialog, Notice};
@@ -36,10 +36,10 @@ impl Core {
         vec![Effect::RegisterShortcut(shortcut)]
     }
 
-    // MARK: - ショートカットの記録
+    // MARK: - Shortcut recording
 
-    /// レコーダーのクリック。記録中は、押したキーがパネルを開閉しないよう、登録を外す
-    /// (`Core::dispatch` が、記録の開始と終了に合わせてシェルに登録を指示する)
+    /// Click on the recorder. While recording, the registration is removed so the pressed key does not toggle the panel
+    /// (`Core::dispatch` tells the shell to do this when recording starts and ends)
     pub(super) fn start_recording_shortcut(&mut self) {
         if let Screen::Settings {
             recording_shortcut, ..
@@ -58,15 +58,15 @@ impl Core {
         }
     }
 
-    /// 記録中に押されたキー。決まらないキー(修飾キーなし、表にないキー)は無視して、記録を続ける
+    /// A key pressed while recording. A key that does not settle (no modifier key, a key not in the table) is ignored and recording continues
     pub(super) fn record_shortcut_key(&mut self, code: &str, modifiers: ModifierKeys) {
         if !self.panel.is_recording_shortcut() {
             return;
         }
         match shortcut_keys::record(code, modifiers) {
             Recorded::Rejected => {}
-            // KeyboardShortcutsは、Deleteで値を消した後も欄にフォーカスを戻し、記録を続ける
-            // (`controlTextDidChange` の `focus()`)。取り消すのはEscだけ
+            // After Delete clears the value, KeyboardShortcuts also puts focus back on the field and continues recording
+            // (`focus()` in `controlTextDidChange`). Only Esc cancels
             Recorded::Clear => self.shell_settings.set_shortcut(None),
             Recorded::Cancel => self.stop_recording_shortcut(),
             Recorded::Shortcut(shortcut) => {
@@ -76,9 +76,9 @@ impl Core {
         }
     }
 
-    // MARK: - ホスト
+    // MARK: - Hosts
 
-    /// 入力欄を常設すると追加ボタンとの関係に気づきにくいため、「ホストを追加」で入力欄を開く
+    /// A permanent input field makes its relation to the add button hard to notice, so "ホストを追加" opens the input field
     pub(super) fn start_adding_host(&mut self) {
         if let Screen::Settings { add_host, .. } = &mut self.panel.screen {
             add_host.get_or_insert_with(String::new);
@@ -101,7 +101,7 @@ impl Core {
         }
     }
 
-    /// 入力中のホスト名を追加する。不正・重複(追加ボタンが無効の状態)のときは何もしない
+    /// Adds the host name being entered. Does nothing if it is invalid or a duplicate (the state where the add button is disabled)
     pub(super) fn add_host(&mut self) -> Vec<Effect> {
         let Screen::Settings {
             add_host: Some(text),
@@ -121,7 +121,7 @@ impl Core {
         self.save_hosts(&hosts)
     }
 
-    /// github.com以外のホストを削除する(参照中のクエリはエラー表示になる)
+    /// Deletes a host other than github.com (queries that refer to it show an error)
     pub(super) fn remove_host(&mut self, host_id: HostId) -> Vec<Effect> {
         if host_id == GitHubHost::DOT_COM_ID {
             return Vec::new();
@@ -135,7 +135,7 @@ impl Core {
         self.save_hosts(&hosts)
     }
 
-    /// ポーリング間隔を選択肢の値に変える。選択肢にない値や、変わらない値は何もしない
+    /// Changes the polling interval to the value of a choice. Does nothing for a value not in the choices or an unchanged value
     pub(super) fn set_host_poll_interval(&mut self, host_id: HostId, seconds: f64) -> Vec<Effect> {
         if !POLL_INTERVAL_CHOICES.contains(&seconds) {
             return Vec::new();
@@ -151,14 +151,14 @@ impl Core {
         self.save_hosts(&hosts)
     }
 
-    /// ホストの変更を保存し、サイドバーのホスト別表示へ即反映して、次のtickを待たずに取得し直す
+    /// Saves the host change, applies it at once to the per-host display in the sidebar, and fetches again without waiting for the next tick
     fn save_hosts(&mut self, hosts: &[GitHubHost]) -> Vec<Effect> {
         self.host_store.save(hosts);
         self.state.hosts = self.host_store.load();
         vec![Effect::RefreshNow]
     }
 
-    // MARK: - 設定ファイル
+    // MARK: - Settings file
 
     pub(super) fn export_settings(&mut self) -> Vec<Effect> {
         match self.export_settings_file() {
@@ -170,7 +170,7 @@ impl Core {
         }
     }
 
-    /// 読み込んだ内容を検証し、通れば確認ダイアログを開く。確定するまで何も保存しない
+    /// Validates the imported content and opens the confirmation dialog if it passes. Nothing is stored until it is confirmed
     pub(super) fn settings_file_read(&mut self, text: &str) {
         match self.decode_settings_file(text) {
             Ok(imported) => self.panel.dialog = Some(Dialog::ImportConfirm(imported)),

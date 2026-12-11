@@ -11,7 +11,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 行頭の記号の列。幅は18pxで、シェブロンの中心と縦に揃う */
+/** The column of symbols at the row start. It is 18px wide and lines up vertically with the center of the chevron */
 export const Neutral: Story = {
   args: { children: <RowSymbol name="circle.dotted" /> },
 };

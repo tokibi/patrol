@@ -1,4 +1,4 @@
-//! ポーリング: 取得 → 前回値補完 → 差分検出 → スナップショット更新(Swift版の `Polling/`)。
+//! Polling: fetch, fill in from the previous values, detect diffs, update the snapshot (the Swift app's `Polling/`).
 
 pub mod service;
 pub mod snapshot_diff;

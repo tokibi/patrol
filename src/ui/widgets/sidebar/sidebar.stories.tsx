@@ -5,7 +5,7 @@ import { viewState } from "../../shared/storybook/core-states";
 import { onChrome } from "../../shared/storybook/surfaces";
 import { Sidebar } from "./sidebar";
 
-/** コアが作った状態の、サイドバーに渡す部分 */
+/** The part of the core-built state that goes to the sidebar */
 const stateArgs = (name: string) => {
   const { sidebar, lastUpdated, layout } = viewState(name);
   return { view: sidebar, lastUpdated, width: layout.sidebarWidth };
@@ -35,10 +35,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** チャンネルのツリー。選択中チャンネルが白いピルで浮き上がる */
+/** The channel tree. The selected channel floats as a white pill */
 export const Default: Story = {};
 
-/** 別のチャンネルを選んだ状態 */
+/** A state where another channel is selected */
 export const OtherChannelSelected: Story = {
   args: stateArgs("panel-maintenance"),
 };
@@ -47,11 +47,11 @@ export const GroupCollapsed: Story = {
   args: stateArgs("panel-sidebar-group-collapsed"),
 };
 
-/** チャンネルが消えたクエリの受け皿。選択も追加もできない */
+/** The catch-all for queries whose channel is gone. It cannot be selected or added to */
 export const Unaffiliated: Story = { args: stateArgs("panel-unaffiliated") };
 
-/** 設定を開いている。右上の歯車アイコンが選択状態になる */
+/** Settings is open. The gear icon at the top right becomes selected */
 export const SettingsOpen: Story = { args: stateArgs("settings") };
 
-/** チャンネルもクエリもない */
+/** No channels and no queries */
 export const NoChannels: Story = { args: stateArgs("panel-no-channels") };

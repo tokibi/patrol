@@ -1,5 +1,5 @@
-//! `IdGenerator` の実行時の実装。乱数のUUID(v4)を返す。
-//! コアは乱数を直接使わない(`uuid` の `v4` を有効にしていない)ため、乱数はここ(シェル)で持つ。
+//! The runtime implementation of `IdGenerator`. It returns a random UUID (v4).
+//! The core does not use randomness directly (it does not enable `v4` of `uuid`), so the randomness lives here, in the shell.
 use patrol_core::ids::IdGenerator;
 use uuid::Uuid;
 

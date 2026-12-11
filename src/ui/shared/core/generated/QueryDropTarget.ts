@@ -2,6 +2,6 @@
 import type { SidebarGroup } from "./SidebarGroup";
 
 /**
- * クエリのドロップ先
+ * The drop target of a query
  */
 export type QueryDropTarget = { "type": "query", queryId: string, after: boolean, } | { "type": "groupHeader", group: SidebarGroup, };

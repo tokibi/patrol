@@ -4,7 +4,7 @@ import type { ActivityKind } from "./ActivityKind";
 
 export type ActivityRow = { id: string, kind: ActivityKind, 
 /**
- * 種別ラベルの右に添える補足(誰が・何件)
+ * A supplement beside the kind label (who, and how many)
  */
 detail: ActivityDetail | null, occurredAt: string, title: string, url: string, 
 /**
@@ -12,6 +12,6 @@ detail: ActivityDetail | null, occurredAt: string, title: string, url: string,
  */
 repository: string, number: bigint | null, 
 /**
- * コメントの抜粋(空でないときだけ)
+ * A comment excerpt (only when it is not empty)
  */
 commentExcerpt: string | null, commentAuthor: string | null, };

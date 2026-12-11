@@ -1,6 +1,6 @@
 import type { CheckState } from "../../shared/core";
 
-/** check一覧の状態ごとのドット色・文字色。表示名はカタログ(`feed.checkStates`) */
+/** Dot color and text color for each state in the check list. The display names are in the catalog (`feed.checkStates`) */
 export const CHECK_STATE = {
   failure: {
     dot: "bg-critical",

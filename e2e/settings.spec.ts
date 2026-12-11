@@ -23,11 +23,11 @@ const open = async (page: Page, name: string) => {
     coreViewState(FIXTURE, state.actions, state.patch),
     NOW_MS
   );
-  // キーの受け手(効果で登録する)と、ダイアログの開く動き(150ms)が整うまで待つ
+  // Wait until the key receiver (registered in an effect) and the dialog's open animation (150ms) are ready
   await page.waitForTimeout(250);
 };
 
-/** 修飾キー自身の押下を除いた、レコーダーへのキー */
+/** The key sent to the recorder, excluding the press of the modifier key itself */
 const MODIFIER_KEY = /^(?:Meta|Alt|Shift|Control)/u;
 
 const recordedKeys = async (page: Page) => {

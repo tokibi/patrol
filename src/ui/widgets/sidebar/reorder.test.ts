@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dropEdge, headerRowId, moveOf, resolveReorder } from "./reorder";
 import type { Reorder, RowBands } from "./reorder";
 
-/** 2つのチャンネル。a は見出しとクエリ2つ、b は見出しとクエリ1つ。30pxの行が1px間隔で並ぶ */
+/** Two channels. a has a heading and two queries, b has a heading and one query. 30px rows lined up with 1px gaps */
 const bands: RowBands = {
   headers: [
     { key: "a", top: 0, bottom: 30 },

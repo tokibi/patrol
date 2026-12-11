@@ -1,4 +1,4 @@
-//! ダイアログ(`DialogView`)。クエリエディタ・チャンネルエディタ・設定ファイル読み込みの確認と失敗の通知
+//! The dialog (`DialogView`). The query editor, the channel editor, and the confirmation and failure notice for importing a settings file
 
 use serde::Serialize;
 use ts_rs::TS;
@@ -30,13 +30,13 @@ pub enum DialogView {
     QueryEditor(QueryEditorView),
     ChannelEditor(ChannelEditorView),
     ImportConfirm(ImportConfirmView),
-    /// `NoticeView` も `type` で種類を表すため、中身はフィールドに入れる(同じキーが重ならないように)
+    /// `NoticeView` also represents its kind with `type`, so its content goes into fields (so the same keys do not collide)
     Notice {
         notice: NoticeView,
     },
 }
 
-// MARK: - クエリエディタ
+// MARK: - Query editor
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -45,9 +45,9 @@ pub struct QueryEditorView {
     #[ts(type = "string")]
     pub query_id: QueryId,
     pub name: String,
-    /// 取得元ホストの選択肢。ホストがgithub.comだけなら選ぶ余地がないためnull
+    /// The choices for the host to fetch from. null when github.com is the only host, since there is nothing to choose
     pub hosts: Option<Vec<HostOption>>,
-    /// 選択中のホスト(`HostOption::value`)。nullはgithub.com
+    /// The selected host (`HostOption::value`). null is github.com
     #[ts(type = "string | null")]
     pub host_id: Option<HostId>,
     pub channels: Vec<ChannelOption>,
@@ -60,7 +60,7 @@ pub struct QueryEditorView {
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct HostOption {
-    /// `EditQuery` の `host` に渡す値。github.comはnull(クエリの `hostID` の未設定)
+    /// The value passed to `host` of `EditQuery`. github.com is null (the query's `hostID` is unset)
     #[ts(type = "string | null")]
     pub value: Option<HostId>,
     pub hostname: String,
@@ -75,7 +75,7 @@ pub struct ChannelOption {
     pub name: String,
 }
 
-/// 条件の編集欄。フォームか、検索式の直書きか
+/// The condition editing area. Either the form or a directly written search expression
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(
     tag = "type",
@@ -91,23 +91,23 @@ pub struct ChannelOption {
 pub enum ConditionView {
     Form {
         kind: Kind,
-        /// 対象。nullは指定なし
+        /// The target. null means not specified
         involvement: Option<Involvement>,
-        /// カンマ区切りの入力テキスト
+        /// Comma-separated input text
         include_labels_text: String,
         exclude_labels_text: String,
         repo: String,
-        /// フォームから組み立てた検索式(読み取り専用の成果物)
+        /// The search expression built from the form (a read-only product)
         search_query: String,
     },
     Raw {
         search_query: String,
-        /// フォームへ切り替えようとして、検索式を解析できなかった
+        /// The search expression could not be parsed when trying to switch to the form
         form_unavailable_hint: bool,
     },
 }
 
-// MARK: - チャンネルエディタ
+// MARK: - Channel editor
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -117,19 +117,19 @@ pub struct ChannelEditorView {
     pub channel_id: ChannelId,
     pub name: String,
     pub symbol: String,
-    /// アイコンの選択肢(SF Symbolの名前)
+    /// The icon choices (SF Symbol names)
     pub symbol_palette: Vec<String>,
     pub shows_in_menu_bar: bool,
     pub notify_on_new_match: bool,
     pub notify_on_ci_change: bool,
     pub notify_on_review_decision: bool,
     pub notify_on_new_comment: bool,
-    /// このチャンネルに所属するクエリの数
+    /// The number of queries that belong to this channel
     pub member_count: usize,
     pub delete: ChannelDeleteView,
 }
 
-/// 削除の段階。所属先のないクエリを作らないため、所属クエリがあるチャンネルは移動先を選ばないと削除できない
+/// The delete stage. To avoid leaving queries with no channel, a channel with queries cannot be deleted until a destination is chosen
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(
     tag = "type",
@@ -143,36 +143,36 @@ pub struct ChannelEditorView {
     rename_all_fields = "camelCase"
 )]
 pub enum ChannelDeleteView {
-    /// 所属クエリがない。2段階クリックで `DeleteChannel` を送る(0件のチャンネルも削除できる)
+    /// It has no queries. Sends `DeleteChannel` after a two-step click (a channel with 0 queries can also be deleted)
     Direct,
-    /// 所属クエリがある。「削除...」で移動先の選択へ進む
+    /// It has queries. "Delete..." moves on to choosing the destination
     NeedsDestination {
-        /// 移動先にできる他のチャンネルがあるか。なければ削除できない
+        /// Whether there is another channel that can be the destination. If not, it cannot be deleted
         can_begin: bool,
     },
     ChoosingDestination {
         destinations: Vec<ChannelOption>,
         #[ts(type = "string | null")]
         selected: Option<ChannelId>,
-        /// 移動先を選び終えている(「移動して削除」を押せる)
+        /// The destination has been chosen (the "Move and Delete" button can be pressed)
         can_confirm: bool,
     },
 }
 
-// MARK: - 設定ファイルの読み込みの確認・失敗の通知
+// MARK: - Confirmation and failure notice for importing a settings file
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct ImportConfirmView {
-    /// ファイルのチャンネル数(現在のものを置き換える)
+    /// The number of channels in the file (they replace the current ones)
     pub channel_count: usize,
     pub query_count: usize,
-    /// 追加される未登録のホスト名
+    /// The unregistered hostnames that will be added
     pub added_hostnames: Vec<String>,
 }
 
-/// 設定ファイルの書き出し・読み込みの失敗。文言はUIが決める
+/// A failure to write or read the settings file. The UI decides the wording
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(
     tag = "type",
@@ -204,7 +204,7 @@ impl From<&Notice> for NoticeView {
 }
 
 impl DialogView {
-    /// 開いているダイアログの対象が見つからない場合は `None`(ダイアログを出さない)
+    /// `None` when the target of the open dialog is not found (no dialog is shown)
     pub(super) fn build(ctx: &ViewContext<'_>, dialog: &Dialog) -> Option<Self> {
         Some(match dialog {
             Dialog::QueryEditor(session) => Self::QueryEditor(query_editor(ctx, session)),

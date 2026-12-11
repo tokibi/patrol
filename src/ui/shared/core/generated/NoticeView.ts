@@ -2,6 +2,6 @@
 import type { SettingsFileError } from "./SettingsFileError";
 
 /**
- * 設定ファイルの書き出し・読み込みの失敗。文言はUIが決める
+ * A failure to write or read the settings file. The UI decides the wording
  */
 export type NoticeView = { "type": "exportFailed", error: SettingsFileError, } | { "type": "fileWriteFailed", message: string, } | { "type": "fileReadFailed", message: string, } | { "type": "importInvalid", error: SettingsFileError, };

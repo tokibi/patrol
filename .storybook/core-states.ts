@@ -1,7 +1,7 @@
 /**
- * 仮想モジュール `virtual:patrol-view-states`。ウィジェットのストーリーに、実際のコアが作った `ViewState` を渡す。
- * 状態の一覧は `e2e/story-states.ts`。ストーリーの読み込みのたびに、コアのexampleでその全部を作り直すため、
- * コードとストーリーのデータはずれない(コアを変えたら、Storybookを再起動する)
+ * Virtual module `virtual:patrol-view-states`. Gives the widget stories a `ViewState` that the real core built.
+ * The list of states is `e2e/story-states.ts`. Every time the stories load, the core example rebuilds all of them,
+ * so the code and the story data cannot drift apart (restart Storybook after you change the core)
  */
 import type { Plugin } from "vite";
 

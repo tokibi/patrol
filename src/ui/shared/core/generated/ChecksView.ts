@@ -3,14 +3,14 @@ import type { CheckGroup } from "./CheckGroup";
 import type { MoreChecks } from "./MoreChecks";
 
 /**
- * PR行のcheck一覧の状態
+ * The state of the PR row's check list
  */
 export type ChecksView = { "type": "none" } | { "type": "collapsed" } | { "type": "expanded", 
 /**
- * 同じ状態が続く範囲ごとの塊
+ * Chunks, one for each run of the same state
  */
 groups: Array<CheckGroup>, 
 /**
- * 取得上限で切れた分がある場合のGitHubへの入口
+ * The entry to GitHub when part of the list was cut at the fetch limit
  */
 more: MoreChecks | null, };

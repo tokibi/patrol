@@ -5,7 +5,7 @@ import { activityOf, viewState } from "../../shared/storybook/core-states";
 import { onCard } from "../../shared/storybook/surfaces";
 import { Activity } from "./activity";
 
-/** コアが作った状態の、アクティビティに渡す部分 */
+/** The part of the core-built state that goes to the activity */
 const stateArgs = (name: string) => ({
   activity: activityOf(name),
   width: viewState(name).layout.activityWidth,
@@ -27,12 +27,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 未読を、日ごとの見出しの下にタイムラインで並べる */
+/** Unread items are laid out as a timeline under the headings for each day */
 export const Unread: Story = {};
 
 export const Archived: Story = { args: stateArgs("panel-activity-archived") };
 
-/** 未読を全部アーカイブした後。未読は空で、アーカイブに溜まっている */
+/** After archiving all unread items. Unread is empty, and the archive has accumulated them */
 export const AllArchived: Story = {
   args: stateArgs("panel-activity-all-archived"),
 };

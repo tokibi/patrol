@@ -25,10 +25,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** 認証が切れた。要行動なので赤 */
+/** Authentication expired. Red because it needs action */
 export const AuthError: Story = {};
 
-/** レート制限。待てば再開するので橙 */
+/** Rate limit. Orange because it resumes if you wait */
 export const RateLimited: Story = {
   args: { status: viewState("panel-rate-limited").status },
 };
@@ -37,10 +37,10 @@ export const RateLimitedUnknownEnd: Story = {
   args: { status: viewState("panel-rate-limited-unknown").status },
 };
 
-/** ネットワーク断。自動で復帰するのでグレー */
+/** Network is down. Gray because it recovers automatically */
 export const NetworkError: Story = {
   args: { status: viewState("panel-network-error").status },
 };
 
-/** 取得できている間は、何も出さない */
+/** While fetching works, nothing is shown */
 export const Hidden: Story = { args: { status: viewState("panel").status } };

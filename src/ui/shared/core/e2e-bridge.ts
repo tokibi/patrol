@@ -1,16 +1,16 @@
 /**
- * e2eのビルド(`vite --mode e2e`)だけに入る、シェルの代わり。本番のビルドには含まれない(bridge.ts)。
- * Playwrightが、実際のコアが作った `ViewState` を `setViewState` で流し込み、UIが渡した操作を `dispatched` から読む。
+ * Stands in for the shell, and exists only in the e2e build (`vite --mode e2e`). The production build does not include it (bridge.ts).
+ * Playwright feeds a `ViewState` built by the real core through `setViewState`, and reads the actions the UI passed from `dispatched`
  */
 import type { Action } from "./generated/Action";
 import type { ViewState } from "./generated/ViewState";
 
 interface PatrolE2e {
-  /** UIから渡された操作。呼び出された順 */
+  /** The actions passed by the UI, in the order they were called */
   dispatched: Action[];
-  /** UIが開こうとしたURL。呼び出された順 */
+  /** The URLs the UI tried to open, in the order they were called */
   opened: string[];
-  /** UIが描く状態を差し替える */
+  /** Replaces the state the UI draws */
   setViewState: (state: ViewState) => void;
 }
 
@@ -31,7 +31,7 @@ export const recordOpenUrl = (url: string) => {
   opened.push(url);
 };
 
-/** `window.__patrolE2e` を公開して、状態の受け取りを始める。戻り値は解除する関数 */
+/** Exposes `window.__patrolE2e` and starts receiving state. The return value is a function that cancels it */
 export const attach = (onState: (state: ViewState) => void): (() => void) => {
   window.__patrolE2e = { dispatched, opened, setViewState: onState };
   return () => {

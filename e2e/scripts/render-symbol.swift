@@ -1,6 +1,6 @@
-// e2eのWebKitには `patrol-symbol` スキームがないため、同じ画像をここで作る(src-tauri/src/appkit_symbol.rs と同じ手順)。
-// SFシンボルは配布できない(Appleのライセンス)ので、出力はコミットせず、手元で作る(e2e/.cache/)。
-// 使い方: render-symbol <name> <size> <weight> <scale> <out.png>
+// The e2e WebKit has no `patrol-symbol` scheme, so the same image is made here (same steps as src-tauri/src/appkit_symbol.rs).
+// SF symbols cannot be distributed (Apple's license), so the output is not committed and is made locally (e2e/.cache/).
+// Usage: render-symbol <name> <size> <weight> <scale> <out.png>
 import AppKit
 
 let args = CommandLine.arguments

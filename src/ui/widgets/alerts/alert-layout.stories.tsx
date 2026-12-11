@@ -25,7 +25,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Single: Story = {};
 
-/** 右から、既定のボタンを先頭にして並べる */
+/** Lined up from the right, with the default button first */
 export const TwoButtons: Story = {
   args: {
     title: "設定を置き換えますか?",
@@ -42,7 +42,7 @@ export const TwoButtons: Story = {
   },
 };
 
-/** 説明は、改行を保ち、長い語は折り返す */
+/** The description keeps its line breaks, and long words wrap */
 export const LongMessage: Story = {
   args: {
     message:

@@ -34,5 +34,5 @@ export const Set: Story = {
   args: { shortcut: settingsOf("settings-shortcut").shortcut },
 };
 
-/** クリックかフォーカスで記録が始まり、押されたキーをコアに渡す */
+/** Recording starts on click or focus, and the pressed key is passed to the core */
 export const Recording: Story = { args: { recording: true } };

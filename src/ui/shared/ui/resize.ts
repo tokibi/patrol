@@ -1,4 +1,4 @@
-/** 要素の大きさの変化を、購読者へ配る。要素ごとにObserverを作らないよう、1つを共有する */
+/** Distributes size changes of elements to subscribers. It shares one Observer instead of creating one per element */
 const subscribers = new WeakMap<Element, Set<() => void>>();
 
 const shared =
@@ -12,7 +12,7 @@ const shared =
         }
       });
 
-/** 要素の大きさが変わるたび(最初の1回を含む)に `onResize` を呼ぶ。戻り値は解除する関数 */
+/** Calls `onResize` every time the element's size changes (including the first time). The return value is a function that cancels */
 export const observeResize = (
   element: Element,
   onResize: () => void
@@ -20,7 +20,7 @@ export const observeResize = (
   const set = subscribers.get(element) ?? new Set();
   subscribers.set(element, set);
   set.add(onResize);
-  // 観察を始め直すと、最初の1回の通知が来る。すでに観察中の要素にも、新しい購読者にも通知させる
+  // Restarting the observation sends the first notification again. Both an element already being observed and a new subscriber get notified
   shared?.unobserve(element);
   shared?.observe(element);
   return () => {

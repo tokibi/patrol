@@ -1,8 +1,8 @@
-//! 設定ファイル用のYAMLの読み書き。
+//! Reading and writing YAML for the settings file.
 //!
-//! Swift版はYams(libyaml)でYAMLを解析・生成している。ユーザーが版をまたいでファイルを持ち回るため、
-//! 同じ入力から同じ解釈・同じバイト列になるよう、同じlibyaml由来のパーサとエミッタ(libyaml-safer)を使い、
-//! その上にYamsの型解決(Resolver・Constructor)とComposerを移植している。
+//! The Swift app parses and generates YAML with Yams (libyaml). Users carry files between versions, so to get
+//! the same interpretation and the same bytes from the same input, this uses the parser and emitter derived from the same libyaml (libyaml-safer)
+//! and ports Yams's type resolution (Resolver and Constructor) and Composer on top of it
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -14,14 +14,14 @@ use libyaml_safer::{
 use regex::Regex;
 
 const STR_TAG: &str = "tag:yaml.org,2002:str";
-/// タグなし(`!`)。Yamsでは `.nonSpecific`。型解決ではstrに解決される
+/// No tag (`!`). It is `.nonSpecific` in Yams. Type resolution resolves it to str
 const NON_SPECIFIC_TAG: &str = "!";
 
-// MARK: - ノード(Yams.Node)
+// MARK: - Node (Yams.Node)
 
 pub type NodeRef = Rc<Node>;
 
-/// YAMLのノード。エイリアスは参照先のノードを共有する(Yamsと同じく、エイリアスの数だけ複製しない)
+/// A YAML node. An alias shares the node it refers to (as in Yams, it is not copied once per alias)
 #[derive(Debug)]
 pub enum Node {
     Scalar(Scalar),
@@ -32,9 +32,9 @@ pub enum Node {
 #[derive(Debug)]
 pub struct Scalar {
     pub value: String,
-    /// 明示されたタグ。引用符付き・ブロックスカラーでタグがないものは、libyamlがstrとして扱う
+    /// The explicit tag. A quoted or block scalar without a tag is treated as str by libyaml
     tag: Option<String>,
-    /// プレーンスカラーか(`"x"` `'x'` `|` `>` ではない)
+    /// Whether it is a plain scalar (not `"x"` `'x'` `|` `>`)
     plain: bool,
     pub line: usize,
 }
@@ -52,7 +52,7 @@ pub struct Mapping {
 }
 
 impl Node {
-    /// ノードの位置(1始まりの行番号)。エイリアスは参照先の位置
+    /// The node's position (1-based line number). An alias has the position of the node it refers to
     pub fn line(&self) -> usize {
         match self {
             Self::Scalar(scalar) => scalar.line,
@@ -82,15 +82,15 @@ impl Node {
         }
     }
 
-    /// 空の値(`key:` / `null` / `~`)。プレーンスカラーだけが対象で、`'null'` や `''` は文字列
+    /// An empty value (`key:` / `null` / `~`). Only plain scalars count, and `'null'` and `''` are strings
     pub fn is_null(&self) -> bool {
         self.as_scalar().is_some_and(|scalar| {
             scalar.plain && matches!(scalar.value.as_str(), "" | "~" | "null" | "Null" | "NULL")
         })
     }
 
-    /// YAML 1.1の真偽値(`true` / `yes` / `on` と `false` / `no` / `off`。大文字小文字は問わない)。
-    /// strのタグが付いた値(引用符付きなど)は真偽値として読まない
+    /// A YAML 1.1 boolean (`true` / `yes` / `on` and `false` / `no` / `off`, case-insensitive).
+    /// A value with a str tag (such as a quoted one) is not read as a boolean
     pub fn as_bool(&self) -> Option<bool> {
         let scalar = self.as_scalar()?;
         if scalar.tag.as_deref() == Some(STR_TAG) {
@@ -103,7 +103,7 @@ impl Node {
         }
     }
 
-    /// 整数。プレーンスカラーだけが対象で、`0x` `0b` `0o` `0` 始まり・`_` 区切り・60進数も読む
+    /// An integer. Only plain scalars count, and it also reads `0x` `0b` `0o` and `0`-prefixed forms, `_` separators and base 60
     pub fn as_int(&self) -> Option<i64> {
         let scalar = self.as_scalar()?;
         if !scalar.plain {
@@ -113,7 +113,7 @@ impl Node {
     }
 }
 
-/// Yamsの `Int.construct(from:)`
+/// Yams's `Int.construct(from:)`
 fn construct_int(text: &str) -> Option<i64> {
     let text = text.replace('_', "");
     if text == "0" {
@@ -134,7 +134,7 @@ fn construct_int(text: &str) -> Option<i64> {
     text.parse().ok()
 }
 
-/// 60進数(`1:30` = 90)
+/// Base 60 (`1:30` = 90)
 fn sexagesimal(text: &str) -> Option<i64> {
     let (sign, digits) = match text.strip_prefix('-') {
         Some(rest) => (-1, rest),
@@ -148,9 +148,9 @@ fn sexagesimal(text: &str) -> Option<i64> {
     Some(sign * value)
 }
 
-// MARK: - 型解決(Yams.Resolver)
+// MARK: - Type resolution (Yams.Resolver)
 
-/// 暗黙のタグを決める規則。Yamsの `Resolver.default` と同じパターンを、同じ順に評価する
+/// The rules that decide the implicit tag. They evaluate the same patterns as Yams's `Resolver.default`, in the same order
 fn resolver_rules() -> &'static [(&'static str, Regex)] {
     static RULES: OnceLock<Vec<(&'static str, Regex)>> = OnceLock::new();
     RULES.get_or_init(|| {
@@ -178,8 +178,8 @@ fn resolver_rules() -> &'static [(&'static str, Regex)] {
         rules
             .into_iter()
             .map(|(tag, pattern)| {
-                // YamsはNSRegularExpression(ICU)の `^...$` を使う。ICUの `$` は入力末尾に加えて、
-                // 末尾の改行(\n \v \f \r \u0085     \r\n)の直前にもマッチするため、同じ振る舞いにする
+                // Yams uses `^...$` of NSRegularExpression (ICU). The ICU `$` matches at the end of input and also
+                // just before a trailing newline (\n \v \f \r \u0085     \r\n), so this behaves the same way
                 let anchored = format!(
                     r"^(?:{pattern})(?:\r\n|[\n\x0B\x0C\r\x{{85}}\x{{2028}}\x{{2029}}])?\z"
                 );
@@ -191,7 +191,7 @@ fn resolver_rules() -> &'static [(&'static str, Regex)] {
     })
 }
 
-/// 暗黙のタグ名(`bool` `int` ...)。どの規則にも合わなければ `str`
+/// The implicit tag name (`bool` `int` ...). `str` if no rule matches
 fn implicit_tag(value: &str) -> &'static str {
     resolver_rules()
         .iter()
@@ -199,13 +199,13 @@ fn implicit_tag(value: &str) -> &'static str {
         .map_or("str", |(tag, _)| tag)
 }
 
-/// 文字列が、別の型として読み戻されるか(書き出すときに引用符で囲む必要があるか)
+/// Whether a string would be read back as another type (whether it needs quotes when written)
 pub fn needs_quoting(value: &str) -> bool {
     implicit_tag(value) != "str"
 }
 
 impl Scalar {
-    /// 解決済みのタグ名。明示タグがあればそれ、なければ値から決める
+    /// The resolved tag name. The explicit tag if there is one, otherwise decided from the value
     fn resolved_tag(&self) -> String {
         match self.tag.as_deref() {
             None => format!("tag:yaml.org,2002:{}", implicit_tag(&self.value)),
@@ -215,7 +215,7 @@ impl Scalar {
     }
 }
 
-/// Yamsの `Node` の等価性(重複キーの検出に使う)。スカラーは文字列と解決済みのタグで比べる
+/// Equality of Yams's `Node` (used to detect duplicate keys). Scalars compare by string and resolved tag
 fn nodes_equal(lhs: &Node, rhs: &Node) -> bool {
     match (lhs, rhs) {
         (Node::Scalar(lhs), Node::Scalar(rhs)) => {
@@ -241,27 +241,27 @@ fn nodes_equal(lhs: &Node, rhs: &Node) -> bool {
     }
 }
 
-// MARK: - 読み込み(Yams.Parser)
+// MARK: - Reading (Yams.Parser)
 
-/// YAMLの読み込みエラー
+/// YAML read errors
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReadError {
-    /// 構文エラーなど。`line` は1始まり(位置を持たないエラーはNone)
+    /// Syntax errors and the like. `line` is 1-based (None for an error with no position)
     Syntax {
         line: Option<usize>,
         problem: String,
     },
-    /// 同じマッピングに重複したキーがある。`line` は重複したキーのうち最初のものの行
+    /// A key is duplicated in the same mapping. `line` is the line of the first of the duplicated keys
     DuplicateKeys { line: usize, keys: Vec<String> },
 }
 
-/// 最初のドキュメントの根ノードを返す。空(コメントのみを含む)ならNone。
-/// ドキュメントが複数あればエラー
+/// Returns the root node of the first document. None if it is empty (only comments).
+/// Several documents are an error
 ///
-/// libyaml-saferのスキャナは、二重引用符の中で入力が `\` で終わっていると(本物のlibyamlはNUL終端で
-/// 「未知のエスケープ」のエラーにする)パニックする。ユーザーのファイルでコアが落ちないよう、
-/// パニックはエラーに変換する。末尾が `\` の場合は、空白を足して読み直す(未終了の文字列のエラーになり、
-/// エラーの行は本物と同じ最終行になる)
+/// The libyaml-safer scanner panics when the input ends with `\` inside double quotes (the real libyaml is NUL-terminated and
+/// reports an "unknown escape" error). So that a user's file cannot crash the core,
+/// the panic is converted to an error. If the input ends with `\`, it reads again with whitespace appended (this gives an unterminated string error,
+/// and the error line is the last line, the same as the real one)
 pub fn compose(text: &str) -> Result<Option<NodeRef>, ReadError> {
     let internal_error = || ReadError::Syntax {
         line: None,
@@ -281,22 +281,22 @@ pub fn compose(text: &str) -> Result<Option<NodeRef>, ReadError> {
 fn compose_unguarded(text: &str) -> Result<Option<NodeRef>, ReadError> {
     let mut input = text.as_bytes();
     let mut parser = Parser::new();
-    // Yamsと同じく、エンコーディングはUTF-8で固定する(BOMによる自動判定はしない)。
-    // 行頭のBOMはスキャナが読み飛ばす(このとき桁が1進むため、BOMの直後にプレーンスカラーが続くと
-    // 構文エラーになる。本物のlibyamlと同じ振る舞い)
+    // As in Yams, the encoding is fixed to UTF-8 (no automatic detection by BOM).
+    // The scanner skips a BOM at the start of a line (this advances the column by 1, so a plain scalar right after the BOM
+    // is a syntax error, the same as the real libyaml)
     parser.set_encoding(Encoding::Utf8);
     parser.set_input_string(&mut input);
     let mut composer = Composer {
         parser,
         anchors: HashMap::new(),
     };
-    composer.parse()?; // STREAM-STARTを捨てる
+    composer.parse()?; // Discards STREAM-START
     if matches!(composer.parse()?.data, EventData::StreamEnd) {
         return Ok(None);
     }
     let first = composer.parse()?;
     let root = composer.load_node(first)?;
-    composer.parse()?; // DOCUMENT-ENDを捨てる
+    composer.parse()?; // Discards DOCUMENT-END
     let next = composer.parse()?;
     if !matches!(next.data, EventData::StreamEnd) {
         return Err(ReadError::Syntax {
@@ -313,14 +313,14 @@ fn line_of(event: &Event) -> usize {
 
 struct Composer<'a, 'b> {
     parser: Parser<&'a mut &'b [u8]>,
-    /// アンカー名からノードへ。同じ名前は後のものが前のものを隠す
+    /// From anchor name to node. A later node with the same name hides the earlier one
     anchors: HashMap<String, NodeRef>,
 }
 
 impl Composer<'_, '_> {
     fn parse(&mut self) -> Result<Event, ReadError> {
         self.parser.parse().map_err(|error| ReadError::Syntax {
-            // 位置を持つエラー(scanner / parser / composer)は問題の位置の行、readerエラーは行なし
+            // An error with a position (scanner / parser / composer) gets the line of the problem, and a reader error gets no line
             line: error.problem_mark().map(|mark| mark.line as usize + 1),
             problem: error.problem().to_owned(),
         })
@@ -357,7 +357,7 @@ impl Composer<'_, '_> {
                 } else {
                     tag
                 };
-                // Yamsはスカラーの値を `String(bytes:encoding: .utf8)` で作り、Foundationが先頭のBOMを落とす
+                // Yams builds the scalar value with `String(bytes:encoding: .utf8)`, and Foundation drops a leading BOM
                 let value = value
                     .strip_prefix('\u{FEFF}')
                     .map_or(value.clone(), str::to_owned);
@@ -404,7 +404,7 @@ impl Composer<'_, '_> {
     }
 }
 
-/// 重複したキーを検出する。複数ある場合は、文字列順で最初のキー(の最初の出現位置)の行を示す
+/// Detects a duplicated key. When there are several, it points to the line of (the first occurrence of) the first key in string order
 fn check_duplicates(pairs: &[(NodeRef, NodeRef)]) -> Result<(), ReadError> {
     let mut groups: Vec<(&NodeRef, usize)> = Vec::new();
     for (key, _) in pairs {
@@ -421,7 +421,7 @@ fn check_duplicates(pairs: &[(NodeRef, NodeRef)]) -> Result<(), ReadError> {
     if duplicates.is_empty() {
         return Ok(());
     }
-    // スカラー同士だけが順序を持つ(Yamsの `Node` の `<`)
+    // Only scalars have an order (Yams's `<` on `Node`)
     duplicates.sort_by(|lhs, rhs| match (lhs.as_scalar(), rhs.as_scalar()) {
         (Some(lhs), Some(rhs)) => lhs.value.cmp(&rhs.value),
         _ => std::cmp::Ordering::Equal,
@@ -440,21 +440,21 @@ fn check_duplicates(pairs: &[(NodeRef, NodeRef)]) -> Result<(), ReadError> {
     })
 }
 
-// MARK: - 書き出し(Yams.Emitter)
+// MARK: - Writing (Yams.Emitter)
 
-/// ブロック形式のYAMLを書き出す。スカラーのスタイル(プレーン・引用符)は、Yamsと同じくlibyamlが決める
+/// Writes block-style YAML. As in Yams, libyaml decides the scalar style (plain or quoted)
 pub struct YamlWriter<'a> {
     emitter: Emitter<'a>,
 }
 
 type WriteResult = Result<(), String>;
 
-/// `YamlWriter` の出力をテキストにする。
+/// Turns the output of `YamlWriter` into text.
 ///
-/// libyaml-saferは、本物のlibyaml 0.2.5と違って、U+10000以上の文字(絵文字など)を印字可能として
-/// そのまま書き出す。本物は `\U0001F600` のようにエスケープするため、バイト列を揃えるために置き換える。
-/// この文字を含む文字列は [`YamlWriter::text`] が必ず二重引用符で書くため、出力中のこの文字は
-/// すべて二重引用符の中にあり、エスケープして構文は変わらない
+/// Unlike the real libyaml 0.2.5, libyaml-safer treats characters of U+10000 and above (such as emoji) as printable
+/// and writes them as they are. The real one escapes them like `\U0001F600`, so this replaces them to make the bytes match.
+/// A string containing such a character is always written in double quotes by [`YamlWriter::text`], so every one of these characters
+/// in the output is inside double quotes, and escaping them does not change the syntax
 pub fn into_text(output: Vec<u8>) -> Option<String> {
     let text = String::from_utf8(output).ok()?;
     let mut escaped = String::with_capacity(text.len());
@@ -469,7 +469,7 @@ pub fn into_text(output: Vec<u8>) -> Option<String> {
 }
 
 impl<'a> YamlWriter<'a> {
-    /// `output` に書き込む。インデントは2、折り返しなし、非ASCII文字はそのまま
+    /// Writes to `output`. Indent of 2, no line folding, and non-ASCII characters as they are
     pub fn new(output: &'a mut Vec<u8>) -> Result<Self, String> {
         let mut emitter = Emitter::new();
         emitter.set_output_string(output);
@@ -509,14 +509,14 @@ impl<'a> YamlWriter<'a> {
         self.emit(Event::sequence_end())
     }
 
-    /// マッピングのキー。固定の語だけを渡す(引用符の判定はしない)
+    /// A mapping key. Pass only fixed words (no quoting decision is made)
     pub fn key(&mut self, name: &str) -> WriteResult {
         self.scalar(name, ScalarStyle::Any)
     }
 
-    /// 文字列。`true` や `123` のように別の型として読み戻される文字列は、単一引用符で囲む。
-    /// U+10000以上の文字を含む文字列は二重引用符で囲む(本物のlibyaml 0.2.5は、これらを印字不可として
-    /// 必ず二重引用符で書き、`\UXXXXXXXX` にエスケープする。エスケープは [`into_text`] が行う)
+    /// A string. A string that would be read back as another type, such as `true` or `123`, is wrapped in single quotes.
+    /// A string containing a character of U+10000 or above is wrapped in double quotes (the real libyaml 0.2.5 treats these as non-printable and
+    /// always writes them in double quotes, escaped as `\UXXXXXXXX`. [`into_text`] does the escaping)
     pub fn text(&mut self, value: &str) -> WriteResult {
         let style = if value.chars().any(|c| c.len_utf8() == 4) {
             ScalarStyle::DoubleQuoted
@@ -537,7 +537,7 @@ impl<'a> YamlWriter<'a> {
     }
 
     fn scalar(&mut self, value: &str, style: ScalarStyle) -> WriteResult {
-        // タグは暗黙(プレーン・引用符のどちらでも省略可)として、出力には現れない
+        // The tag is implicit (it can be omitted for both plain and quoted), so it does not appear in the output
         self.emit(Event::scalar(None, None, value, true, true, style))
     }
 }
@@ -570,17 +570,17 @@ mod tests {
         assert_eq!(int("1:30"), Some(90));
         assert_eq!(int("-1:30"), Some(-90));
         assert_eq!(int("+1:00:00"), Some(3600));
-        // 数として読めないもの
+        // Things that cannot be read as a number
         assert_eq!(int("08"), None);
         assert_eq!(int("0x"), None);
         assert_eq!(int("one"), None);
         assert_eq!(int("1.5"), None);
         assert_eq!(int("1:xx"), None);
         assert_eq!(int("99999999999999999999"), None);
-        // 引用符付きは文字列
+        // A quoted value is a string
         assert_eq!(scalar_of("\"1\"").as_int(), None);
         assert_eq!(scalar_of("'1'").as_int(), None);
-        // 配列やマッピングは整数ではない
+        // Arrays and mappings are not integers
         assert_eq!(root("[1]").as_int(), None);
     }
 
@@ -670,7 +670,7 @@ mod tests {
 
     #[test]
     fn a_trailing_line_break_does_not_hide_the_type() {
-        // YamsはICUの正規表現を使い、`$` が末尾の改行の直前にもマッチする
+        // Yams uses ICU regular expressions, and `$` also matches just before a trailing newline
         for text in [
             "true\n",
             "123\n",
@@ -760,17 +760,17 @@ mod tests {
         else {
             panic!("重複キーのはず");
         };
-        // 文字列順で最初のキー(a)の、最初の出現の行
+        // The line of the first occurrence of the first key (a) in string order
         assert_eq!(line, 2);
         assert_eq!(keys, ["a", "b"]);
-        // 引用符の有無が違っても、同じ文字列は同じキー
+        // The same string is the same key, with or without quotes
         assert!(matches!(
             compose("a: 1\n'a': 2\n").unwrap_err(),
             ReadError::DuplicateKeys { line: 1, .. }
         ));
-        // 型が違えば別のキー(1は整数、'1'は文字列)
+        // A different type is a different key (1 is an integer, '1' is a string)
         assert!(compose("1: a\n'1': b\n").is_ok());
-        // 同じ構造のキー同士も重複(順序付きで比較する)
+        // Keys with the same structure also count as duplicates (compared with order)
         assert!(matches!(
             compose("? [a, b]\n: 1\n? [a, b]\n: 2\n").unwrap_err(),
             ReadError::DuplicateKeys { line: 1, .. }
@@ -788,11 +788,11 @@ mod tests {
         let document = root("a: &x\n  - 1\nb: *x\nc: &x\n  - 2\nd: *x\n");
         let pairs = &document.as_mapping().unwrap().pairs;
         let line_of_value = |index: usize| pairs[index].1.line();
-        // アンカー付きのノードの位置は、アンカーの位置
+        // The position of a node with an anchor is the anchor's position
         assert_eq!(line_of_value(0), 1);
-        // 別名は、参照先の位置(行)を指す
+        // An alias points to the position (line) of the node it refers to
         assert_eq!(line_of_value(1), 1);
-        // 同じ名前のアンカーは後のものが前のものを隠す
+        // An anchor with the same name hides the earlier one
         assert_eq!(line_of_value(3), 4);
         assert!(Rc::ptr_eq(&pairs[0].1, &pairs[1].1));
         assert!(matches!(
@@ -803,10 +803,10 @@ mod tests {
 
     #[test]
     fn a_leading_bom_is_skipped_but_shifts_the_column() {
-        // 先頭のBOMの後にコメントが続けば読める。プレーンスカラーが続く場合は、本物のlibyamlと同じく桁がずれて構文エラー
+        // A comment after a leading BOM can be read. If a plain scalar follows, the column shifts and it is a syntax error, the same as the real libyaml
         assert!(compose("\u{FEFF}# comment\na: 1\n").is_ok());
         assert!(compose("\u{FEFF}a: 1\nb: 2\n").is_err());
-        // スカラーの先頭のBOMはYamsが落とす
+        // Yams drops a BOM at the start of a scalar
         let document = root("a: \"\u{FEFF}x\"\n");
         let value = &document.as_mapping().unwrap().pairs[0].1;
         assert_eq!(value.as_scalar().unwrap().value, "x");
@@ -814,7 +814,7 @@ mod tests {
 
     #[test]
     fn input_that_would_panic_libyaml_safer_becomes_an_error() {
-        // 二重引用符の中で入力が `\` で終わる(本物のlibyamlは「未知のエスケープ」のエラー)。行は最終行
+        // The input ends with `\` inside double quotes (the real libyaml gives an "unknown escape" error). The line is the last line
         for (text, line) in [
             ("a: \"x\\", 1),
             ("a: 1\nb: \"x\\", 2),
@@ -825,12 +825,12 @@ mod tests {
             };
             assert_eq!(found, Some(line), "{text:?}");
         }
-        // 改行のないブロックスカラーで終わるファイル(libyaml-saferがパニックする)は、行なしのエラー
+        // A file ending in a block scalar with no newline (libyaml-safer panics on it) gives an error with no line
         assert!(matches!(
             compose("a: |\n  text").unwrap_err(),
             ReadError::Syntax { line: None, .. }
         ));
-        // 改行があれば読める
+        // It can be read if there is a newline
         let document = root("a: |\n  text\n");
         assert_eq!(
             document.as_mapping().unwrap().pairs[0]

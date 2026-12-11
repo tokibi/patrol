@@ -52,7 +52,7 @@ fn counts(core: &Core) -> Vec<(String, usize, bool)> {
         .collect()
 }
 
-// MARK: - 起動
+// MARK: - Startup
 
 #[test]
 fn new_shows_the_saved_snapshot_and_timeline_before_the_first_tick() {
@@ -529,7 +529,7 @@ fn reload_channels_reads_only_the_channel_definitions() {
     );
 }
 
-// MARK: - 設定ファイル
+// MARK: - Settings file
 
 #[test]
 fn decode_settings_file_saves_nothing_and_takes_ids_from_the_generator() {
@@ -594,7 +594,7 @@ fn apply_imported_settings_replaces_channels_and_queries_and_adds_unknown_hosts(
     assert_eq!(hosts.len(), 2);
     assert_eq!(hosts[0], GitHubHost::dot_com(), "既存のホストは残る");
     assert_eq!(hosts[1].hostname, "ghes.example.com");
-    // 画面とポーリングに即時反映される
+    // Applies at once to the screen and polling
     let names: Vec<_> = counts(&fixture.core).into_iter().map(|row| row.0).collect();
     assert_eq!(names, ["取り込み"]);
     let tick = fixture.core.begin_tick();
@@ -633,7 +633,7 @@ fn export_settings_file_writes_the_stored_definitions() {
 #[test]
 fn export_reads_the_stores_not_the_state_of_the_last_tick() {
     let fixture = two_channel_fixture();
-    // 保存先だけを変える(Swift版はexportの度にストアから読む)
+    // Changes only the store (the Swift version reads from the store on every export)
     ChannelConfigStore::new(fixture.store.clone()).save(&[quiet()]);
 
     let text = fixture.core.export_settings_file().unwrap();
@@ -667,7 +667,7 @@ fn exported_settings_import_into_another_core() {
     assert_eq!(imported.queries, [work_query(), quiet_query()]);
 }
 
-// MARK: - メニューバー
+// MARK: - Menu bar
 
 fn menu_bar_fixture(channels: &[ChannelConfig], queries: &[QueryConfig]) -> Fixture {
     let store = Arc::new(MemoryStore::new());
@@ -713,7 +713,7 @@ fn menu_bar_lists_the_visible_channels_in_channel_order_with_unique_counts() {
     let q_first_2 = td::query_with(0x32, "a2", first.id);
     let q_hidden = td::query_with(0x33, "b", hidden.id);
     let q_last = td::query_with(0x34, "c", last.id);
-    // 保存順は C, A, B。メニューバーはチャンネルの並び順(IDや件数の順ではない)
+    // The stored order is C, A, B. The menu bar follows the channel order (not the order of ids or counts)
     let mut fixture = menu_bar_fixture(
         &[last.clone(), first.clone(), hidden.clone()],
         &[

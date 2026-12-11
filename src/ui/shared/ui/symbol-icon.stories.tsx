@@ -11,7 +11,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** `currentColor` で染まる。画像は、開発サーバーがシステムのSFシンボルから作る(コミットしない) */
+/** Colored by `currentColor`. The dev server makes the image from the system's SF symbol (not committed) */
 export const Single: Story = {};
 
 export const Sizes: Story = {
@@ -36,7 +36,7 @@ export const Weights: Story = {
   ),
 };
 
-/** 文字と同じ色になる */
+/** Has the same color as the text */
 export const Tones: Story = {
   render: (args) => (
     <div className="flex items-center gap-4">
@@ -50,7 +50,7 @@ export const Tones: Story = {
   ),
 };
 
-/** アプリが使うシンボルの一覧 */
+/** The list of symbols the app uses */
 export const Gallery: Story = {
   render: (args) => (
     <div className="text-ink-secondary grid grid-cols-6 gap-4">

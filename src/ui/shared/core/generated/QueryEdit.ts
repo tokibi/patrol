@@ -4,6 +4,6 @@ import type { Involvement } from "./Involvement";
 import type { Kind } from "./Kind";
 
 /**
- * クエリエディタへの編集。値は保存先へ即時反映する
+ * An edit to the query editor. The value is applied to the store at once
  */
 export type QueryEdit = { "type": "name", name: string, } | { "type": "host", hostId: string | null, } | { "type": "channel", channelId: string, } | { "type": "kind", kind: Kind, } | { "type": "involvement", involvement: Involvement | null, } | { "type": "includeLabels", text: string, } | { "type": "excludeLabels", text: string, } | { "type": "repo", repo: string, } | { "type": "searchQuery", text: string, } | { "type": "mode", mode: EditorMode, };

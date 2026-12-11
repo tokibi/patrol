@@ -1,7 +1,7 @@
-//! 画面・通知・初期データの言語の選択。
+//! Choice of the language of the screen, notifications and initial data.
 //!
-//! コアは文言を持たない。言語の選択(永続化する状態)と、OSの言語から決めた結果だけを持ち、
-//! 文言はUI(カタログ)とシェル(通知、メニュー、初期データの名前)が言語ごとに決める。
+//! The core has no text. It holds only the language choice (persisted state) and the result decided from the OS language, and
+//! the text is decided per language by the UI (catalogs) and the shell (notifications, menus, names of initial data).
 
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ use ts_rs::TS;
 
 use crate::kv_store::KeyValueStore;
 
-/// 画面、通知、初期データの言語
+/// The language of the screen, notifications and initial data
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
@@ -20,8 +20,8 @@ pub enum Locale {
 }
 
 impl Locale {
-    /// OSの優先言語(BCP 47 のタグ、優先順)のうち、対応する最初の言語。どれも対応していなければ英語。
-    /// macOSがバンドルのローカライズを選ぶのと同じく、対応しない言語は飛ばして次の言語を見る
+    /// The first supported language among the OS preferred languages (BCP 47 tags, in priority order). English if none is supported.
+    /// As macOS does when it picks a bundle's localization, skips an unsupported language and looks at the next
     pub fn from_preferred_languages<S: AsRef<str>>(tags: &[S]) -> Self {
         tags.iter()
             .find_map(|tag| {
@@ -39,7 +39,7 @@ impl Locale {
     }
 }
 
-/// 設定画面で選ぶ言語。`System` はOSの優先言語に従う
+/// The language chosen in the settings. `System` follows the OS preferred language
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
@@ -60,8 +60,8 @@ impl Language {
     }
 }
 
-/// 言語の選択の永続化。値はJSON文字列(`"system"` / `"en"` / `"ja"`)。
-/// Swift版にはないキーのため、取り込みの対象にはしない
+/// Persistence of the language choice. The value is a JSON string (`"system"` / `"en"` / `"ja"`).
+/// The Swift version has no such key, so it is not imported
 pub struct LanguageStore {
     store: Arc<dyn KeyValueStore>,
 }
@@ -73,7 +73,7 @@ impl LanguageStore {
         Self { store }
     }
 
-    /// 未保存・`null`・読めない値は `System`
+    /// Not stored, `null`, and unreadable values are `System`
     pub fn load(&self) -> Language {
         self.store
             .get(Self::KEY)
@@ -88,7 +88,7 @@ impl LanguageStore {
     }
 }
 
-/// 初回起動時に作るチャンネルとクエリの名前。文言はシェルが言語ごとに渡す
+/// The names of the channels and queries created on first launch. The shell passes the text for each language
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InitialNames {
     pub default_channel: String,

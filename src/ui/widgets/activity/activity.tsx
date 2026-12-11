@@ -8,11 +8,11 @@ import { ActivityRow } from "./activity-row";
 
 interface ActivityProps {
   activity: ActivityView;
-  /** 幅(px)。ペイン幅はコアが決める */
+  /** Width (px). The core decides the pane width */
   width: number;
   onSetTab: (tab: ActivityTab) => void;
   onArchive: () => void;
-  /** 1行をアーカイブする。`id` は行のID */
+  /** Archives one row. `id` is the row ID */
   onArchiveRow: (id: string) => void;
 }
 
@@ -23,7 +23,7 @@ interface TabButtonProps {
   onClick: () => void;
 }
 
-/** 2分割セグメントコントロールの各タブ */
+/** Each tab of the two-way segmented control */
 const TabButton = ({ title, count, selected, onClick }: TabButtonProps) => (
   <button
     aria-pressed={selected}
@@ -49,11 +49,11 @@ const TabButton = ({ title, count, selected, onClick }: TabButtonProps) => (
 );
 
 /**
- * アクティビティ（右ペイン）。共通のチャンネル見出しの下に収まる従属カラムとして、
- * 未読/アーカイブのセグメント切替と一括アーカイブを1行に、その下に日ごとのタイムラインを並べる。
- * ペインの名前はチャンネル見出しの「アクティビティ」ボタンが示すので、小見出しは置かない。
- * 1行に収まるよう、タブは残りの幅を分け合い、一括アーカイブはペインが380px未満ならアイコンだけにする
- * (最小の260pxでは文字付きのボタンとタブが並ばない)
+ * The activity (right pane). As a subordinate column that sits under the shared channel header,
+ * it puts the unread/archive segment switch and the bulk archive on one line, with the day-by-day timeline below.
+ * The pane's name is shown by the "アクティビティ" button of the channel header, so there is no subheading.
+ * To fit on one line, the tabs share the remaining width, and the bulk archive becomes icon-only when the pane is narrower than 380px
+ * (at the minimum 260px, a labeled button and the tabs do not fit side by side)
  */
 export const Activity = ({
   activity,
@@ -120,7 +120,7 @@ export const Activity = ({
                   <span className="bg-separator h-px min-w-0 flex-1" />
                 </div>
                 <div className="relative flex flex-col gap-1">
-                  {/* 最初のノードの中心から、最後の行の中身の下端まで(ホバーで太くなる線と同じ終わり) */}
+                  {/* From the center of the first node to the bottom edge of the last row's content (the same end as the line that thickens on hover) */}
                   <span className="bg-separator pointer-events-none absolute top-3.5 bottom-1.5 left-[9.5px] w-px" />
                   {group.entries.map((row) => (
                     <ActivityRow

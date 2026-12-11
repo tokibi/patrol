@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 /**
- * Escで閉じるものの重なり。`priority` の大きいものが先に受け、同じなら後から開いたものが受ける
- * (SwiftUIで、重なりの手前の `.cancelAction` が効くのと同じ)。
- * ダイアログの上で設定画面は閉じず、ホスト追加の入力欄が開いていれば、画面より先にそれが閉じる。
- * 親と子では効果が子から先に登録されるため、開いた順では決まらない。重なりの層で決める
+ * A stack of things that close on Esc. The one with the larger `priority` receives it first; for equal priority, the one opened later does
+ * (the same as `.cancelAction` of the front layer taking effect in SwiftUI).
+ * The settings screen does not close over a dialog, and if the host-add input is open, it closes before the screen.
+ * Between a parent and a child, effects register child first, so open order does not decide it. The stacking layer decides
  */
 interface Entry {
   priority: number;
@@ -13,14 +13,14 @@ interface Entry {
 
 const entries: Entry[] = [];
 
-/** 重なりの層。大きいほど手前 */
+/** The stacking layer. The larger, the closer to the front */
 export const ESCAPE_LAYER = { screen: 0, field: 1, dialog: 2 } as const;
 
 const onKeyDown = (event: KeyboardEvent) => {
   if (event.key !== "Escape" || event.isComposing) {
     return;
   }
-  // 同じ層なら、後ろ(後から登録されたもの)を取る
+  // For the same layer, takes the last one (registered later)
   let top: Entry | undefined;
   for (const entry of entries) {
     if (!top || entry.priority >= top.priority) {
@@ -33,7 +33,7 @@ const onKeyDown = (event: KeyboardEvent) => {
   }
 };
 
-/** Escが押されたとき、`handler` を呼ぶ。`enabled` が偽の間は重なりに加わらない */
+/** Calls `handler` when Esc is pressed. While `enabled` is false, it does not join the stack */
 export const useEscape = (
   handler: () => void,
   priority: number,

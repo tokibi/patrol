@@ -1,7 +1,7 @@
 /**
- * e2eのビルド(`vite --mode e2e`)とStorybookの開発サーバーで、`/__symbols/<name>?size&weight&scale` にSFシンボルのPNGを返す。
- * 本番は、Tauriのカスタムスキーム `patrol-symbol` が同じ画像を返す(src-tauri/src/symbol_scheme.rs)。
- * 画像はシステムから `e2e/scripts/render-symbol.swift` で作り、`e2e/.cache/` に置く(コミットしない)
+ * In the e2e build (`vite --mode e2e`) and the Storybook dev server, returns an SF symbol PNG at `/__symbols/<name>?size&weight&scale`.
+ * In production, the Tauri custom scheme `patrol-symbol` returns the same image (src-tauri/src/symbol_scheme.rs).
+ * The image is made from the system by `e2e/scripts/render-symbol.swift` and stored in `e2e/.cache/` (not committed)
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
@@ -14,15 +14,15 @@ const CACHE = path.join(ROOT, ".cache");
 const RENDERER = path.join(CACHE, "render-symbol");
 const PREFIX = "/__symbols/";
 
-/** 1x1の透明なPNG。描画できないシンボルは、これで代える */
+/** A 1x1 transparent PNG. It replaces symbols that cannot be rendered */
 const BLANK = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
   "base64"
 );
 
 /**
- * e2eとStorybookの2つの開発サーバーが、同時に初めてのシンボルを求めることがある。
- * 一時ファイルへコンパイルして置き換えるため、コンパイル中の未完成の実行ファイルを、もう一方が起動しない
+ * The e2e and Storybook dev servers can ask for the first symbol at the same time.
+ * The compile goes to a temporary file that is then renamed into place, so one server never launches the other's half-written executable
  */
 const ensureRenderer = () => {
   if (!existsSync(RENDERER)) {
@@ -38,7 +38,7 @@ const ensureRenderer = () => {
   }
 };
 
-/** シンボルを描画する。描画できない名前は、透明な画像にする */
+/** Renders a symbol. A name that cannot be rendered becomes a transparent image */
 const generate = (args: string[], out: string): Buffer => {
   ensureRenderer();
   try {

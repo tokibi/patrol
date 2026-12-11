@@ -1,4 +1,4 @@
-//! クエリ定義とその永続化。
+//! Query definitions and their persistence.
 
 use std::sync::Arc;
 
@@ -9,28 +9,28 @@ use crate::ids::{ChannelId, HostId, QueryId};
 use crate::kv_store::KeyValueStore;
 use crate::locale::InitialNames;
 
-/// ユーザー定義クエリ。検索条件とチャンネルへのルーティングの単位。
-/// 出口(メニューバー表示・macOS通知)の設定は所属チャンネル側が持つ。
+/// A user-defined query. The unit of search conditions and routing to a channel.
+/// The settings for the outputs (menu bar display, macOS notifications) belong to the channel it is in.
 ///
-/// 既存の保存データとの互換性を維持するため、保存キーは旧名(セクション→フィルタ→クエリと
-/// 改名してきた)のままとし、コード上の名前のみを変えている
+/// To stay compatible with existing stored data, the stored keys keep their old names (renamed from section to filter to query),
+/// and only the names in the code have changed
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "QueryConfigWire")]
 pub struct QueryConfig {
     pub id: QueryId,
     pub name: String,
-    /// GitHubの検索式(保存形式はこれに統一。フォームUIはこれを生成する)
+    /// A GitHub search expression (the stored format is unified on this; the form UI generates it)
     #[serde(rename = "query")]
     pub search_query: String,
-    /// 取得先ホスト(`GitHubHost.id`)。None = github.com
+    /// The host to fetch from (`GitHubHost.id`). None means github.com
     #[serde(rename = "hostID", skip_serializing_if = "Option::is_none")]
     pub host_id: Option<HostId>,
-    /// 所属チャンネル(`ChannelConfig.id`)。必須(Phase 17で未所属を廃止)
+    /// The channel it belongs to (`ChannelConfig.id`). Required (Phase 17 removed "unaffiliated")
     #[serde(rename = "channelID")]
     pub channel_id: ChannelId,
 }
 
-/// `QueryConfig` の読み込み用。旧データのキー欠落・nullの補完をここで行う
+/// For loading `QueryConfig`. Fills in missing keys and nulls of old data here
 #[derive(Deserialize)]
 struct QueryConfigWire {
     id: QueryId,
@@ -48,20 +48,20 @@ impl From<QueryConfigWire> for QueryConfig {
             id: wire.id,
             name: wire.name,
             search_query: wire.query,
-            // hostID(Phase 9)導入以前の保存データにはキーがないため、github.com(None)とする
+            // Stored data from before hostID (Phase 9) has no key, so it is github.com (None)
             host_id: wire.host_id,
-            // 旧・未所属(Phase 16はキーなし=導入以前 / null=未所属)は「通知なし」チャンネルへ移行。
-            // 撤廃済みの旧キー(通知・バッジトグル、symbolName)は読み込まずに破棄する
+            // Old "unaffiliated" (Phase 16: no key means before introduction, null means unaffiliated) migrates to the "no notifications" channel.
+            // Retired old keys (the notification and badge toggles, symbolName) are discarded without being read
             channel_id: wire.channel_id.unwrap_or(ChannelConfig::MUTED_CHANNEL_ID),
         }
     }
 }
 
 impl QueryConfig {
-    /// 全クエリをGraphQLの1リクエストにエイリアスで束ねるための上限
+    /// The limit for bundling all queries into one GraphQL request with aliases
     pub const MAX_QUERIES: usize = 10;
 
-    /// ホストは github.com
+    /// The host is github.com
     pub fn new(
         id: QueryId,
         name: impl Into<String>,
@@ -78,9 +78,9 @@ impl QueryConfig {
     }
 }
 
-/// `source` チャンネル所属のクエリを `destination` チャンネルへ付け替える(チャンネル削除時の移動)。
-/// チャンネル内の表示順は保存順に従うため、移したクエリは元の相対順のまま
-/// 移動先チャンネルの末尾に並べる(移動先にクエリが存在しない場合は全体の末尾)
+/// Moves the queries in channel `source` to channel `destination` (the move when a channel is deleted).
+/// The display order within a channel follows the stored order, so the moved queries keep their original relative order
+/// and go at the end of the destination channel (the end of the whole list if the destination has no queries)
 pub fn reassigning_channel(
     queries: &[QueryConfig],
     source: ChannelId,
@@ -110,21 +110,21 @@ pub fn reassigning_channel(
     rest
 }
 
-/// クエリ定義の永続化。
+/// Persistence of the query definitions.
 pub struct QueryConfigStore {
     store: Arc<dyn KeyValueStore>,
 }
 
 impl QueryConfigStore {
-    // 旧名Section時代の保存データとの互換性を維持するため、キーは据え置く
+    // The key stays as it is, to stay compatible with data stored in the days when it was named Section
     const KEY: &'static str = "sections.v1";
 
     pub fn new(store: Arc<dyn KeyValueStore>) -> Self {
         Self { store }
     }
 
-    /// 保存がない初回は、プリセットを保存して返す(チャンネルのシードと同じく、名前は初回の言語のまま残る)。
-    /// 読めない保存データは、上書きして失わないよう、保存せずにプリセットを返す
+    /// On the first run with nothing stored, saves the presets and returns them (as with the channel seed, the names stay in the language of the first run).
+    /// Stored data that cannot be read returns the presets without saving, so it is not overwritten and lost
     pub fn load(&self, names: &InitialNames) -> Vec<QueryConfig> {
         let stored = self.store.get(Self::KEY);
         if let Some(decoded) = stored
@@ -146,8 +146,8 @@ impl QueryConfigStore {
         }
     }
 
-    /// 初回起動時のプリセット(従来の固定3クエリ相当)。
-    /// idを固定し、呼び出しごとに同じ値を返す(差分検出がid対応のため)。
+    /// The presets for the first launch (equivalent to the previous fixed three queries).
+    /// The ids are fixed, and each call returns the same values (diff detection matches by id)
     pub fn presets(names: &InitialNames) -> Vec<QueryConfig> {
         let preset = |index: u128, name: &String, search_query: &str, channel_id: ChannelId| {
             QueryConfig::new(
@@ -204,7 +204,7 @@ mod tests {
         );
         assert_eq!(queries[1].search_query, "is:open is:pr author:@me");
         assert_eq!(queries[2].search_query, "is:open is:issue assignee:@me");
-        // プリセットのidは呼び出しごとに変わらない(差分検出が壊れるため)
+        // The preset ids do not change between calls (that would break diff detection)
         assert_eq!(queries, store.load(&crate::test_support::ja_names()));
         let english = crate::test_support::initial_names(crate::locale::Locale::En);
         assert_eq!(store.load(&english), queries);
@@ -247,7 +247,7 @@ mod tests {
 
     #[test]
     fn decoding_legacy_json_ignores_retired_keys_and_fills_defaults() {
-        // 旧形式の保存データに残る表示・通知トグルやsymbolNameは読み飛ばす
+        // Display and notification toggles and symbolName left in the old stored format are skipped
         let legacy = r#"
         {"id": "00000000-0000-0000-0000-000000000001", "name": "旧クエリ",
          "query": "is:open is:pr author:@me", "symbolName": "flag",
@@ -272,7 +272,7 @@ mod tests {
 
     #[test]
     fn decoding_json_without_retired_toggle_keys() {
-        // Phase 16以降の保存データには通知3トグル・バッジトグルのキーがない
+        // Data stored in Phase 16 or later has no keys for the three notification toggles or the badge toggle
         let json = r#"
         {"id": "00000000-0000-0000-0000-000000000001", "name": "新形式",
          "query": "is:open is:pr author:@me"}
@@ -286,7 +286,7 @@ mod tests {
 
     #[test]
     fn decoding_null_channel_id_falls_back_to_muted_channel() {
-        // Phase 16の未所属クエリは channelID: null で保存されている
+        // An unaffiliated query from Phase 16 is stored with channelID: null
         let json = r#"
         {"id": "00000000-0000-0000-0000-000000000001", "name": "旧・未所属",
          "query": "is:open is:pr author:@me", "channelID": null}
@@ -335,7 +335,7 @@ mod tests {
         );
     }
 
-    /// チャンネル削除時に、所属クエリを移動先チャンネルへ付け替える
+    /// When a channel is deleted, its queries move to the destination channel
     mod channel_reassign {
         use super::*;
 
@@ -343,7 +343,7 @@ mod tests {
         const CHANNEL_B: ChannelId = ChannelId::from_u128(0x0000000B_0000_0000_0000_000000000000);
         const CHANNEL_C: ChannelId = ChannelId::from_u128(0x0000000C_0000_0000_0000_000000000000);
 
-        /// idはクエリごとに別の値にする(増減がないことを `id` の集合で確かめるため)
+        /// Each query gets a different id (to verify with the set of `id`s that none is added or removed)
         fn query(index: u128, name: &str, channel_id: ChannelId) -> QueryConfig {
             QueryConfig::new(QueryId::from_u128(index), name, "is:open", channel_id)
         }
@@ -368,14 +368,14 @@ mod tests {
 
             let result = reassigning_channel(&queries, CHANNEL_B, CHANNEL_A);
 
-            // チャンネル内の表示順 = 保存順をそのチャンネルで絞り込んだ順。
-            // 移したクエリは移動先チャンネルの末尾に、元の相対順のまま並ぶ
+            // Display order within a channel = the stored order filtered to that channel.
+            // Moved queries go at the end of the destination channel and keep their original relative order
             assert_eq!(names_in(CHANNEL_A, &result), ["a1", "a2", "b1", "b2"]);
-            // 他チャンネルの並びは変わらない
+            // The order in other channels does not change
             assert_eq!(names_in(CHANNEL_C, &result), ["c1"]);
-            // 削除するチャンネルに残るクエリはない
+            // No queries remain in the channel being deleted
             assert!(result.iter().all(|query| query.channel_id != CHANNEL_B));
-            // クエリの増減はない
+            // No queries are added or removed
             let ids = |queries: &[QueryConfig]| {
                 let mut ids: Vec<QueryId> = queries.iter().map(|query| query.id).collect();
                 ids.sort();
@@ -396,7 +396,7 @@ mod tests {
 
             assert_eq!(names_in(CHANNEL_C, &result), ["b1"]);
             assert_eq!(names_in(CHANNEL_A, &result), ["a1", "a2"]);
-            // 移動先にクエリがない場合は全体の末尾
+            // If the destination has no queries, they go at the end of the whole list
             assert_eq!(result.last().map(|query| query.name.as_str()), Some("b1"));
         }
 

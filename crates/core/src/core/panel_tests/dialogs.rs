@@ -43,7 +43,7 @@ fn open_query(fixture: &mut Fixture, query: &QueryConfig) {
     act(fixture, Action::OpenQueryEditor { query_id: query.id });
 }
 
-// MARK: - クエリエディタ
+// MARK: - Query editor
 
 #[test]
 fn opening_the_query_editor_shows_the_form_of_the_query() {
@@ -395,7 +395,7 @@ fn closing_the_query_editor_refreshes_and_deleting_the_query_removes_it() {
     );
 }
 
-// MARK: - チャンネルエディタ
+// MARK: - Channel editor
 
 #[test]
 fn opening_the_channel_editor_shows_its_settings() {
@@ -653,7 +653,7 @@ fn a_channel_with_queries_needs_a_destination_before_it_can_be_deleted() {
         },
     );
 
-    // 移動先を選ぶ前は削除できない
+    // Cannot delete before a destination is chosen
     act(&mut fixture, Action::DeleteChannel);
     assert_eq!(
         ChannelConfigStore::new(fixture.store.clone())
@@ -661,7 +661,7 @@ fn a_channel_with_queries_needs_a_destination_before_it_can_be_deleted() {
             .len(),
         2
     );
-    // 2段階目でない間は移動先を受け付けない
+    // A destination is not accepted unless in the second step
     act(
         &mut fixture,
         Action::ChooseDeleteDestination {

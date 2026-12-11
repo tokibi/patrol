@@ -7,22 +7,22 @@ import { QueryGroup } from "./query-group";
 
 interface FeedProps {
   feed: FeedView;
-  /** 幅(px)。ペイン幅はコアが決める */
+  /** Width (px). The core decides the pane width */
   width: number;
   onToggleQueryCollapsed: (queryId: string) => void;
   onToggleChecks: (prId: string) => void;
   onEditQuery: (queryId: string) => void;
-  /** ジャンプ先へスクロールし終えた */
+  /** Finished scrolling to the jump target */
   onJumpHandled: () => void;
 }
 
-/** スクロールの着地を待つ時間(ms)。着地後に、周辺のレイアウトが確定してずれた分を直す */
+/** The time (ms) to wait for the scroll to land. After landing, it corrects the offset caused by the surrounding layout settling */
 const SETTLE_MS = 350;
 
-/** ジャンプ先の要素の目印。QueryGroup の `data-jump` に対応する */
+/** The marker of the jump target element. Corresponds to `data-jump` of QueryGroup */
 const jumpKey = (target: JumpTarget) => `query:${target.queryId}`;
 
-/** ジャンプ先が、スクロール領域の上端に来る位置 */
+/** The position where the jump target comes to the top edge of the scroll area */
 const scrollTopFor = (scroller: HTMLElement, key: string): number | null => {
   const element = scroller.querySelector(`[data-jump="${CSS.escape(key)}"]`);
   if (!element) {
@@ -37,8 +37,8 @@ const scrollTopFor = (scroller: HTMLElement, key: string): number | null => {
 };
 
 /**
- * ジャンプ先へスクロールする。まずアニメーションで寄せ、着地後にもう一度正確な位置へ寄せてから、
- * 終わったことを知らせる（コアはそれでジャンプ先を消す）。ジャンプ先がなくても知らせる
+ * Scrolls to the jump target. First it moves close with an animation, and after landing it moves to the exact position again,
+ * then reports that it finished (the core then clears the jump target). It reports even when there is no jump target
  */
 const useJump = (
   scroller: React.RefObject<HTMLDivElement | null>,
@@ -46,7 +46,7 @@ const useJump = (
   onHandled: () => void
 ) => {
   const key = target ? jumpKey(target) : null;
-  // onHandled は呼ぶだけで、変わっても走り直さない
+  // onHandled is only called, and it does not rerun when it changes
   const handled = useEffectEvent(onHandled);
   useEffect(() => {
     const element = scroller.current;
@@ -69,8 +69,8 @@ const useJump = (
 };
 
 /**
- * フィード列。選択中チャンネル配下の全クエリを、それぞれ独立したクエリカードとして単一スクロールで並べる。
- * チャンネル見出しは親のパネルがフィードとアクティビティを横断して描画する
+ * The feed column. Lays out all queries under the selected channel as independent query cards in a single scroll.
+ * The parent panel draws the channel header across the feed and the activity
  */
 export const Feed = ({
   feed,

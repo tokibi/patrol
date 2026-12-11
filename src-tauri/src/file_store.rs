@@ -1,6 +1,6 @@
-//! `KeyValueStore` のファイル実装。キーごとに1ファイルで、アプリのデータディレクトリ
-//! (`~/Library/Application Support/<identifier>/`)に置く。Swift版のUserDefaultsには触れない
-//! (`com.tokibi.Patrol` ドメインはインストール済みのSwift版のもの)。
+//! The file implementation of `KeyValueStore`. It keeps one file per key in the app's data directory
+//! (`~/Library/Application Support/<identifier>/`). It does not touch the Swift app's UserDefaults
+//! (the `com.tokibi.Patrol` domain belongs to the installed Swift app).
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -17,7 +17,7 @@ impl FileStore {
         Self { directory }
     }
 
-    /// アプリのデータディレクトリ(`tauri.conf.json` のidentifier配下)に置く
+    /// It lives under the app's data directory (the identifier in `tauri.conf.json`)
     pub fn for_app(app: &tauri::AppHandle) -> tauri::Result<Self> {
         use tauri::Manager as _;
         Ok(Self::new(app.path().app_data_dir()?))
@@ -40,7 +40,7 @@ impl KeyValueStore for FileStore {
         }
     }
 
-    /// 書き込みの失敗は呼び出し元へ返さず、ログに残す(UserDefaultsの `set` と同じ)
+    /// A write failure is logged, not returned to the caller (the same as UserDefaults' `set`)
     fn set(&self, key: &str, value: &str) {
         if let Err(error) = write_atomically(&self.directory, &file_name(key), value) {
             eprintln!("[patrol] {key} を書き込めない: {error}");
@@ -48,12 +48,12 @@ impl KeyValueStore for FileStore {
     }
 }
 
-/// キーをファイル名にする。Swift版のキー(`snapshot.v1`、`selectedChannelID` など)はそのまま読める形のまま、
-/// 英数字・`.`・`-`・`_` 以外のバイト(`/`、`:`、空白、日本語など)と `%` は `%XX` に、先頭の `.` も `%2E` にする。
-/// こうすると、パスの区切りや `..` によるディレクトリの外への書き込み、隠しファイルができず、
-/// 異なるキーが同じファイルに重ならない(`%` も変換するため)。
-/// なお、macOSの既定のファイルシステムは大文字小文字を区別しないため、大文字小文字だけが違うキーは同じファイルになる。
-/// キーはコアが固定で持つ名前なので、そのような組み合わせは作らない
+/// Turns the key into a file name. The Swift app's keys (`snapshot.v1`, `selectedChannelID` and so on) stay readable as they are.
+/// Bytes other than alphanumerics, `.`, `-` and `_` (`/`, `:`, spaces, Japanese and so on) and `%` become `%XX`, and a leading `.` becomes `%2E`.
+/// This rules out path separators, writes outside the directory through `..`, and hidden files,
+/// and different keys never land on the same file (because `%` is converted too).
+/// The default macOS file system is case-insensitive, so keys that differ only in case share one file.
+/// The keys are fixed names in the core, so such a pair is never created
 fn file_name(key: &str) -> String {
     let mut name = String::with_capacity(key.len() + 5);
     for (index, byte) in key.bytes().enumerate() {
@@ -70,13 +70,13 @@ fn file_name(key: &str) -> String {
     name
 }
 
-/// 同じディレクトリの一時ファイルへ書いてからrenameする。書き込み途中のファイルを読まれず、
-/// 途中で落ちても元の内容が残る
+/// Writes to a temporary file in the same directory and then renames it. A reader never sees a half-written file,
+/// and the old content stays if the process dies midway
 fn write_atomically(directory: &Path, file_name: &str, value: &str) -> std::io::Result<()> {
     static SEQUENCE: AtomicU64 = AtomicU64::new(0);
     fs::create_dir_all(directory)?;
-    // 同じキーへの同時書き込みでも一時ファイルが重ならないよう、プロセスIDと連番を付ける。
-    // `.tmp` で終わる名前は `file_name` の結果(`.json` で終わる)と重ならない
+    // The process ID and a sequence number keep the temporary files apart, even for simultaneous writes to the same key.
+    // A name that ends in `.tmp` never collides with a `file_name` result (which ends in `.json`)
     let temporary = directory.join(format!(
         ".{file_name}.{}-{}.tmp",
         std::process::id(),
@@ -199,7 +199,7 @@ mod tests {
 
     #[test]
     fn different_keys_never_share_a_file() {
-        // `%` も変換するため、エスケープ後の文字列と同じ綴りのキーとも重ならない
+        // `%` is converted too, so a key does not collide with a key that spells the escaped string either
         assert_ne!(file_name("a/b"), file_name("a%2Fb"));
     }
 }

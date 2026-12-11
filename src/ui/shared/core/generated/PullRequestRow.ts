@@ -7,7 +7,7 @@ import type { ReviewersView } from "./ReviewersView";
 
 export type PullRequestRow = { 
 /**
- * `WorkItem::id`。ジャンプ先・check一覧の開閉・行のキーに使う
+ * `WorkItem::id`. Used for the jump target, check list expansion and the row key
  */
 id: string, title: string, url: string, 
 /**
@@ -15,6 +15,6 @@ id: string, title: string, url: string,
  */
 repository: string, number: bigint, updatedAt: string, isDraft: boolean, ciGlyph: CiGlyph, labels: LabelsView, reviewers: ReviewersView, 
 /**
- * check一覧と同じ並び(要行動が先)で、0件の状態は含まない
+ * The same order as the check list (needing action first), and states with 0 items are not included
  */
 checkSummary: Array<CheckSummarySegment>, checks: ChecksView, };

@@ -3,18 +3,18 @@ import type { SidebarGroupView } from "./SidebarGroupView";
 
 export type SidebarView = { 
 /**
- * 表示スコープのチャンネル。チャンネルが1つもなければnull(メニューバーのクリックの照合に使う)
+ * The channel for the display scope. null if there are no channels (used to match a menu bar click)
  */
 selectedChannelId: string | null, 
 /**
- * クエリを追加できるか(全体の上限 `QueryConfig::MAX_QUERIES` に達していなければ真)
+ * Whether a query can be added (true if the overall limit `QueryConfig::MAX_QUERIES` has not been reached)
  */
 canAddQuery: boolean, 
 /**
- * 設定画面を表示中か(「設定」行の選択表示)
+ * Whether the settings screen is shown (the selected state of the "Settings" row)
  */
 settingsSelected: boolean, 
 /**
- * チャンネルの順。削除済みチャンネルを参照するクエリがあれば、末尾に未所属グループが付く
+ * The channel order. If a query refers to a deleted channel, an unaffiliated group is added at the end
  */
 groups: Array<SidebarGroupView>, };

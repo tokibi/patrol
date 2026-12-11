@@ -1,4 +1,4 @@
-//! チャンネルとクエリのYAML設定ファイル(version 1)の書き出しと読み込み。
+//! Writing and reading the YAML settings file (version 1) of channels and queries.
 
 #[cfg(test)]
 mod tests;
@@ -18,8 +18,8 @@ use crate::ids::{parse_uuid_string, uuid_string, ChannelId, HostId, IdGenerator,
 use crate::queries::QueryConfig;
 use yaml::{Node, NodeRef, ReadError, YamlWriter};
 
-/// 設定ファイルの読み書きのエラー。特定の行に起因するエラーは、`line` に行番号(1始まり)を保持する。
-/// 文言はUIが `kind` から作る
+/// Errors from reading and writing the settings file. An error caused by a specific line keeps the line number (1-based) in `line`.
+/// The UI builds the wording from `kind`
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
@@ -34,7 +34,7 @@ impl SettingsFileError {
     }
 }
 
-/// エラーのキーと値は、ファイルに書かれたもの(キー名はファイルのキー名のまま)
+/// The key and value in the error are as written in the file (the key name stays as the file's key name)
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(
     tag = "type",
@@ -48,72 +48,72 @@ impl SettingsFileError {
     rename_all_fields = "camelCase"
 )]
 pub enum SettingsFileErrorKind {
-    /// 書き出し: YAMLの書き込みに失敗した。`detail` はYAMLライブラリのエラー文(英語)
+    /// Write: writing the YAML failed. `detail` is the YAML library's error message (in English)
     WriteFailed { detail: String },
-    /// 書き出し: 生成したYAMLがUTF-8ではなかった
+    /// Write: the generated YAML was not UTF-8
     NotUtf8,
-    /// 書き出し: クエリの取得先ホストが、ホスト一覧に登録されていない
+    /// Write: the host a query fetches from is not registered in the host list
     QueryHostMissing { query: String },
-    /// 読み込み: ファイルが空
+    /// Read: the file is empty
     Empty,
-    /// 読み込み: YAMLとして解析できない。`problem` はlibyamlのエラー文(英語)
+    /// Read: it cannot be parsed as YAML. `problem` is libyaml's error message (in English)
     Syntax { problem: String },
-    /// 読み込み: 同じキーが重複している
+    /// Read: a key is duplicated
     DuplicateKeys { keys: Vec<String> },
-    /// 読み込み: 「キー: 値」の形式(マッピング)ではない
+    /// Read: it is not in the "key: value" form (a mapping)
     NotMapping { context: SettingsFileContext },
-    /// 読み込み: 不明なキーがある。`allowed` は使用できるキー
+    /// Read: there is an unknown key. `allowed` lists the keys that can be used
     UnknownKey {
         context: SettingsFileContext,
         key: String,
         allowed: Vec<String>,
     },
-    /// 読み込み: 必須のキーがない
+    /// Read: a required key is missing
     MissingKey {
         context: SettingsFileContext,
         key: String,
     },
-    /// 読み込み: リストでなければならない値が違う
+    /// Read: a value that must be a list is something else
     NotList { key: String },
-    /// 読み込み: 文字列でなければならない値が違う
+    /// Read: a value that must be a string is something else
     NotString { key: String },
-    /// 読み込み: 空にできない値が空
+    /// Read: a value that cannot be empty is empty
     EmptyValue { key: String },
-    /// 読み込み: 真偽値でなければならない値が違う
+    /// Read: a value that must be a boolean is something else
     NotBool { key: String },
-    /// 読み込み: UUID形式でなければならない値が違う
+    /// Read: a value that must be in UUID format is something else
     NotUuid { key: String },
-    /// 読み込み: idがファイル内で重複している
+    /// Read: an id is duplicated in the file
     DuplicateId { key: String, id: String },
-    /// 読み込み: `version` が整数ではない
+    /// Read: `version` is not an integer
     VersionNotInteger,
-    /// 読み込み: 対応していないバージョン
+    /// Read: an unsupported version
     UnsupportedVersion {
         #[ts(type = "number")]
         version: i64,
         #[ts(type = "number")]
         supported: i64,
     },
-    /// 読み込み: クエリが上限を超えている
+    /// Read: the queries exceed the limit
     TooManyQueries { max: usize },
-    /// 読み込み: ホスト名が無効
+    /// Read: the hostname is invalid
     InvalidHostname { hostname: String },
 }
 
-/// エラーが指すマッピングの場所
+/// The place in the mapping that the error points to
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub enum SettingsFileContext {
-    /// ファイルの最上位
+    /// The top level of the file
     Root,
     Channel,
-    /// チャンネルの `notify`
+    /// The channel's `notify`
     Notify,
     Query,
 }
 
-/// ログ用の英語の説明。UIには使わない(UIは `kind` から文言を作る)
+/// An English description for logs. Not used in the UI (the UI builds the wording from `kind`)
 impl fmt::Display for SettingsFileError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(line) = self.line {
@@ -125,21 +125,21 @@ impl fmt::Display for SettingsFileError {
 
 impl std::error::Error for SettingsFileError {}
 
-/// 設定ファイルから読み込んだ内容。保存形式(`ChannelConfig`・`QueryConfig`・`GitHubHost`)のまま返す
+/// What was read from the settings file. Returned in the stored format (`ChannelConfig`, `QueryConfig`, `GitHubHost`)
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImportedSettings {
     pub channels: Vec<ChannelConfig>,
-    /// チャンネル順に平坦化したクエリ(保存形式)
+    /// The queries flattened in channel order (stored format)
     pub queries: Vec<QueryConfig>,
-    /// 保存するホスト一覧(既存 + `added_hosts`)
+    /// The host list to store (existing hosts + `added_hosts`)
     pub hosts: Vec<GitHubHost>,
-    /// ファイルで参照されている未登録のホスト(確認ダイアログでの表示用)
+    /// Unregistered hosts that the file references (for display in the confirmation dialog)
     pub added_hosts: Vec<GitHubHost>,
 }
 
 // MARK: - Keys
 
-/// マッピングで使えるキー。宣言順がエラーメッセージの「使用できるキー」の順になる
+/// The keys a mapping can use. The declaration order is the order of "allowed keys" in the error message
 trait FieldKey: Copy + Eq + Hash + 'static {
     const ALL: &'static [Self];
     fn raw(self) -> &'static str;
@@ -178,14 +178,14 @@ field_keys!(NotifyKey {
 field_keys!(QueryKey { Id => "id", Name => "name", Query => "query", Host => "host" });
 
 const VERSION: i64 = 1;
-/// 先頭のコメント。言語によらず固定
+/// The leading comment. Fixed regardless of language
 const HEADER: &str = "# Patrol channels and queries\n";
 
 // MARK: - Export
 
-/// `queries` のうち、所属チャンネルが `channels` に存在しないものは書き出さない
-/// (アプリ上に表示されず、UIから修正できないため)。ホスト一覧に存在しないホストを参照するクエリは、
-/// 取得先を特定できず、github.com として書き出すと意味が変わってしまうため、エラーにする
+/// Queries whose channel is not in `channels` are not written
+/// (they are not shown in the app and cannot be fixed from the UI). A query that references a host missing from the host list
+/// is an error, because its host cannot be identified and writing it as github.com would change its meaning
 pub fn export(
     channels: &[ChannelConfig],
     queries: &[QueryConfig],
@@ -278,10 +278,10 @@ fn write_root(
 
 // MARK: - Decode
 
-/// `hosts` は読み込み先の現在のホスト一覧で、ファイルで参照されている未登録のホストは
-/// 初出の順に1つずつ追加して返す。値の型はYAMLの型解決に従う
-/// (`yes` は真偽値、引用符付きの `"true"` は文字列)。
-/// idを省略したチャンネル・クエリと、未登録のホストのidは `ids` から採番する
+/// `hosts` is the current host list of the destination. Unregistered hosts that the file references are
+/// added one at a time in order of first appearance and returned. The type of a value follows YAML type resolution
+/// (`yes` is a boolean, and a quoted `"true"` is a string).
+/// Ids for channels and queries without an id, and ids of unregistered hosts, are numbered from `ids`
 pub fn decode(
     text: &str,
     hosts: &[GitHubHost],
@@ -317,7 +317,7 @@ pub fn decode(
     for channel_node in &channel_nodes {
         let (channel, query_nodes) = decode_channel(channel_node, &mut channel_ids, ids)?;
         for query_node in &query_nodes {
-            // エイリアスで肥大化させたファイルをすべて読み込まないよう、上限は読み込みながら確認する
+            // To avoid reading a whole file bloated with aliases, the limit is checked while reading
             if queries.len() >= QueryConfig::MAX_QUERIES {
                 return Err(SettingsFileError::new(
                     None,
@@ -357,7 +357,7 @@ fn compose(text: &str) -> Result<NodeRef, SettingsFileError> {
     }
 }
 
-/// 位置情報を持つYAMLのエラーは、行番号付きのエラーに変換する
+/// A YAML error with a position is converted to an error with a line number
 fn read_error(error: ReadError) -> SettingsFileError {
     match error {
         ReadError::Syntax { line, problem } => {
@@ -417,13 +417,13 @@ fn decode_query(
 
 // MARK: - Helpers
 
-/// Foundationの `CharacterSet.whitespacesAndNewlines`。Unicodeの空白(White_Space)に、
-/// FoundationだけがU+200B(ゼロ幅スペース)を含める
+/// Foundation's `CharacterSet.whitespacesAndNewlines`. It is Unicode whitespace (White_Space), to which
+/// only Foundation adds U+200B (zero-width space)
 fn is_whitespace_or_newline(c: char) -> bool {
     c.is_whitespace() || c == '\u{200B}'
 }
 
-/// 未登録のホスト名を初出の順に1つずつ登録しながら、ホスト名を `QueryConfig.host_id` に解決する
+/// Resolves a hostname to `QueryConfig.host_id`, registering unregistered hostnames one at a time in order of first appearance
 struct HostResolver<'a> {
     existing: &'a [GitHubHost],
     added: Vec<GitHubHost>,
@@ -437,7 +437,7 @@ impl<'a> HostResolver<'a> {
         }
     }
 
-    /// github.com は None(= github.com)
+    /// github.com is None (meaning github.com)
     fn resolve(
         &mut self,
         raw_hostname: &str,
@@ -471,9 +471,9 @@ impl<'a> HostResolver<'a> {
     }
 }
 
-/// マッピング1つ分のキーを検証し、型付きで値を読み出す。タイプミスを検出するため、不明なキーはエラーにする。
-/// 値が空(`key:` / `null` / `~`)のキーは、任意キーでは未指定、必須キーでは欠落として扱う。
-/// エラーの行番号は、エントリについてはキーの行、値の型が異なる場合は値の行を指す
+/// Validates the keys of one mapping and reads the values with types. An unknown key is an error, to catch typos.
+/// A key with an empty value (`key:` / `null` / `~`) counts as not specified for an optional key and as missing for a required key.
+/// The error's line number points to the key's line for an entry, and to the value's line when the value has the wrong type
 struct Fields<K: FieldKey> {
     context: SettingsFileContext,
     line: usize,
@@ -601,7 +601,7 @@ impl<K: FieldKey> Fields<K> {
             .transpose()
     }
 
-    /// 空白や改行のみの文字列は空とみなして拒否する。値そのものは加工せずに返す
+    /// A string of only whitespace or newlines counts as empty and is rejected. The value itself is returned unchanged
     fn non_empty(&self, entry: &Entry<K>) -> Result<String, SettingsFileError> {
         let text = self.string(entry)?;
         if text.chars().all(is_whitespace_or_newline) {
@@ -615,8 +615,8 @@ impl<K: FieldKey> Fields<K> {
         Ok(text)
     }
 
-    /// YAMLの真偽値(`true` / `yes` / `on` と `false` / `no` / `off`。大文字小文字は問わない)のみを受け付ける。
-    /// 引用符付きの値は文字列として解釈されるため拒否する
+    /// Accepts only YAML booleans (`true` / `yes` / `on` and `false` / `no` / `off`, case-insensitive).
+    /// A quoted value is read as a string, so it is rejected
     fn bool(&self, key: K) -> Result<Option<bool>, SettingsFileError> {
         let Some(entry) = self.optional(key) else {
             return Ok(None);
@@ -631,8 +631,8 @@ impl<K: FieldKey> Fields<K> {
         })
     }
 
-    /// 省略時は新しいUUIDを割り当てる。ファイル内で重複するidは、別々のチャンネル(クエリ)が
-    /// 同じ履歴に関連付けられてしまうため拒否する
+    /// When omitted, a new UUID is assigned. An id that is duplicated in the file is rejected, because separate channels (queries)
+    /// would be linked to the same history
     fn uuid(
         &self,
         key: K,

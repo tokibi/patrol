@@ -1,4 +1,4 @@
-// use-now.ts より先に、現在時刻を固定する
+// Pins the current time before use-now.ts loads
 import "./fixed-clock.ts";
 import "../src/ui/app/app.css";
 import "./preview.css";
@@ -46,7 +46,7 @@ const preview: Preview = {
   decorators: [
     (Story, context) => {
       applyTheme(context.globals.theme as Theme);
-      // `PanelPage` が、モックのシェルから受け取る状態
+      // The state that `PanelPage` receives from the mock shell
       setMockViewState(context.parameters.viewState);
       return (
         <LocaleProvider locale={context.globals.locale as Locale}>

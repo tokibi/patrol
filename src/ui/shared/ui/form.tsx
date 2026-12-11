@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { cx } from "./cx";
 
-/** フォームの外枠。セクションカードを縦に並べる */
+/** The outer frame of a form. Stacks section cards vertically */
 export const FormBody = ({
   className,
   children,
@@ -12,15 +12,15 @@ export const FormBody = ({
 }) => <div className={cx("form-body text-body", className)}>{children}</div>;
 
 interface FormSectionProps {
-  /** 見出し。文字だけなら `FormHeader` の中身にする */
+  /** The heading. If it is only text, make it the content of `FormHeader` */
   header?: ReactNode;
-  /** 脚注 */
+  /** Footnote */
   footer?: ReactNode;
   emptyFooter?: boolean;
   children: ReactNode;
 }
 
-/** カード1枚と、その見出しと脚注 */
+/** One card, with its heading and footnote */
 export const FormSection = ({
   header,
   footer,
@@ -37,7 +37,7 @@ export const FormSection = ({
   </section>
 );
 
-/** カードの見出し。右端に操作を置ける */
+/** The card heading. An action can go at the right end */
 export const FormHeader = ({
   title,
   children,
@@ -52,24 +52,24 @@ export const FormHeader = ({
   </div>
 );
 
-/** カードの脚注。説明文を置く */
+/** The card footnote. Holds explanatory text */
 export const FormFooter = ({ children }: { children: ReactNode }) => (
   <div className="form-foot text-micro leading-[17px]">{children}</div>
 );
 
 interface FormRowProps {
   label?: string;
-  /** ラベル直下に添える短い補足 */
+  /** A short supplement placed directly under the label */
   description?: string;
-  /** 内容が上端に揃う行 */
+  /** A row whose content aligns to the top */
   top?: boolean;
   minHeight?: number;
-  /** 字下げした補助行 */
+  /** An indented helper row */
   indent?: boolean;
   children: ReactNode;
 }
 
-/** カードの1行。左にラベル(と任意の補足)、右にコントロール */
+/** One row of a card. The label (and an optional supplement) on the left, the control on the right */
 export const FormRow = ({
   label,
   description,

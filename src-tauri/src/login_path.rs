@@ -1,7 +1,7 @@
-//! ログインシェルのPATH。Finderやログイン項目から起動したGUIアプリは `PATH=/usr/bin:/bin:/usr/sbin:/sbin` しか
-//! 受け取らないため、Homebrewやmiseに入れた `gh` が見つからない。ターミナルから起動したときと同じ `gh` を使えるように、
-//! 起動時に1回だけユーザーのログインシェルへ PATH を問い合わせ、`ProcessCommandRunner` が子プロセスへ渡す。
-//! Swift版にはない挙動で、意図して変えている(アプリ自身の環境変数は変えない)。
+//! The login shell's PATH. A GUI app launched from Finder or a login item receives only `PATH=/usr/bin:/bin:/usr/sbin:/sbin`,
+//! so it cannot find a `gh` installed with Homebrew or mise. To use the same `gh` as when launched from a terminal,
+//! the app asks the user's login shell for the PATH once at startup, and `ProcessCommandRunner` passes it to child processes.
+//! The Swift app does not do this. The change is intentional (the app's own environment variables are not changed).
 use std::io::Read as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -10,23 +10,23 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::Mutex;
 
-/// シェルへ問い合わせる最長の時間。超えたらシェルを終了して、継承したPATHに戻す
+/// The longest time to wait for the shell. After it, the shell is terminated and the inherited PATH is used again
 const TIMEOUT: Duration = Duration::from_secs(5);
-/// 失敗したあとに問い合わせ直すまでの最短の間隔。rcが壊れていても、毎回のpollで `TIMEOUT` ぶん止まらないようにする
+/// The shortest interval before asking again after a failure. It keeps a broken rc file from stalling every poll for `TIMEOUT`
 const RETRY_INTERVAL: Duration = Duration::from_secs(60);
-/// `SHELL` がない場合に使うシェル
+/// The shell to use when `SHELL` is not set
 const DEFAULT_SHELL: &str = "/bin/zsh";
 
-/// 問い合わせの結果。成功したPATHだけを覚え続け、失敗は時刻だけ覚えて間隔を空けて再試行する
+/// The result of the query. Only a successful PATH is kept for good. For a failure, only the time is kept, and the query is retried after an interval
 #[derive(Default)]
 struct Resolution {
     path: Option<String>,
     failed_at: Option<Instant>,
 }
 
-/// 解決済みのPATH。問い合わせは同時に1つだけ走り、同時に呼んだものは完了を待つ。
-/// 起動時にバックグラウンドで `get` を呼んでおけば、最初のtickが `gh` を起動する時点では解決が済んでいる。
-/// ログイン直後はrcが遅くて時間切れになりやすいので、失敗はセッション中ずっと覚えず、`RETRY_INTERVAL` 後の `get` で再度問い合わせる
+/// The resolved PATH. Only one query runs at a time, and callers that arrive meanwhile wait for it to finish.
+/// If `get` is called in the background at startup, the resolution is done by the time the first tick starts `gh`.
+/// Right after login the rc file is slow and the query tends to time out, so a failure is not remembered for the whole session. The next `get` after `RETRY_INTERVAL` asks again
 pub struct LoginPath {
     resolution: Mutex<Resolution>,
     shell: String,
@@ -36,7 +36,7 @@ pub struct LoginPath {
 }
 
 impl LoginPath {
-    /// `SHELL` のログインシェルに問い合わせる(なければ `/bin/zsh`)
+    /// Asks the login shell in `SHELL` (`/bin/zsh` if it is not set)
     pub fn from_env() -> Self {
         Self::with_shell(
             std::env::var("SHELL").unwrap_or_else(|_| DEFAULT_SHELL.to_owned()),
@@ -61,7 +61,7 @@ impl LoginPath {
         }
     }
 
-    /// 問い合わせずに、PATHを決め打ちにする(テスト用)。`None` は失敗したままで、再試行もしない
+    /// Fixes the PATH without asking (for tests). `None` stays failed and is never retried
     #[cfg(test)]
     pub fn fixed(path: Option<String>) -> Self {
         let now = Instant::now();
@@ -77,7 +77,7 @@ impl LoginPath {
         }
     }
 
-    /// 子プロセスへ渡すPATH。`None` は、解決できなかったので継承したPATHのままにすること
+    /// The PATH to pass to child processes. `None` means it could not be resolved, so the inherited PATH stays
     pub async fn get(&self) -> Option<String> {
         let mut resolution = self.resolution.lock().await;
         if resolution.path.is_some() {
@@ -101,7 +101,7 @@ impl LoginPath {
                 resolution.failed_at = None;
             }
             Err(reason) => {
-                // 時刻は問い合わせの終了後に取る。時間切れの5秒は間隔に数えない
+                // The time is taken after the query ends. The 5 seconds of a timeout do not count toward the interval
                 resolution.failed_at = Some((self.now)());
                 eprintln!(
                     "[patrol] ログインシェルのPATHを取れないため、継承したPATHを使う: {reason}"
@@ -112,11 +112,11 @@ impl LoginPath {
     }
 }
 
-/// `<shell> -i -l -c` でPATHを出力させる。`-i` が要るのは、miseなどの有効化がインタラクティブ用のrcにあるため。
-/// rcファイルが余計な出力をしても読み分けられるよう、PATHは2つの目印で挟む。
-/// コマンドはsh、bash、zsh、fishのどれでも同じ意味になるよう、シェルの構文(`${PATH}` はfishで使えず、fishのPATHはリスト)に
-/// 頼らず、外部コマンドで出力する。シェルの変数ではなく子プロセスに渡る環境変数を読むので、fishでもコロン区切りになる。
-/// `envs` は子プロセスへ足す環境変数で、本番では空(テストがrcファイルの場所を差し替えるのに使う)
+/// Prints the PATH with `<shell> -i -l -c`. `-i` is needed because activation of tools such as mise lives in the interactive rc file.
+/// The PATH is wrapped in two markers so that it can be told apart even if the rc files print extra output.
+/// So that the command means the same in sh, bash, zsh and fish, it does not rely on shell syntax (`${PATH}` does not work in fish, and fish's PATH is a list)
+/// and prints with an external command. It reads the environment variable that reaches the child process, not the shell variable, so even fish gives a colon-separated value.
+/// `envs` is the environment variables added for the child process. It is empty in production (tests use it to swap the location of the rc file)
 fn resolve(shell: &str, timeout: Duration, envs: &[(&str, &Path)]) -> Result<String, String> {
     let marker = uuid::Uuid::new_v4().simple().to_string();
     let (start, end) = (
@@ -134,7 +134,7 @@ fn resolve(shell: &str, timeout: Duration, envs: &[(&str, &Path)]) -> Result<Str
         .map_err(|error| format!("{shell} を起動できない: {error}"))?;
     let mut stdout = child.stdout.take().ok_or("標準出力を取れない")?;
 
-    // 読み取りは別スレッドで行い、時間切れならシェルを終了させる(孫プロセスがパイプを握り続けても待たない)
+    // The read runs on another thread, and on a timeout the shell is terminated (it does not wait even if a grandchild process holds the pipe open)
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
         let mut output = Vec::new();
@@ -158,7 +158,7 @@ fn resolve(shell: &str, timeout: Duration, envs: &[(&str, &Path)]) -> Result<Str
     extract_path(&String::from_utf8_lossy(&output), &start, &end)
 }
 
-/// 目印の間の文字列だけを取り出す。前後にrcファイルの出力があってもよい
+/// Extracts only the string between the markers. There can be rc file output before and after it
 fn extract_path(output: &str, start: &str, end: &str) -> Result<String, String> {
     let from = output.find(start).ok_or("出力に開始の目印がない")? + start.len();
     let length = output[from..].find(end).ok_or("出力に終了の目印がない")?;
@@ -176,7 +176,7 @@ mod tests {
 
     use super::*;
 
-    /// `$SHELL` の代わりになるスクリプトを作る。`-i -l -c <script>` で呼ばれるため、`$4` が実行すべき内容
+    /// Builds a script that stands in for `$SHELL`. It is called with `-i -l -c <script>`, so `$4` is the content to run
     fn fake_shell(directory: &Path, body: &str) -> String {
         let path = directory.join("fake-shell");
         std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
@@ -227,7 +227,7 @@ mod tests {
     #[test]
     fn the_shell_is_asked_for_an_interactive_login_command_with_stdin_closed() {
         let directory = tempfile::tempdir().unwrap();
-        // 引数の並びと、標準入力が空であること(読もうとしてもすぐEOFになること)を確かめる
+        // Verifies the order of the arguments, and that stdin is empty (a read gets EOF at once)
         let shell = fake_shell(
             directory.path(),
             "[ \"$1 $2 $3\" = '-i -l -c' ] || exit 9\nread line && exit 8\nPATH=/ok; eval \"$4\"",
@@ -239,8 +239,8 @@ mod tests {
         );
     }
 
-    /// fishのように、`${PATH}` などのPOSIXシェルの構文や組み込みコマンドを使えないシェルでも読めること。
-    /// `$` を含むスクリプトと、絶対パスで始まらないコマンドを拒否する偽のシェルで、コマンドの形を検証する
+    /// It must be readable even with a shell like fish that cannot use POSIX shell syntax such as `${PATH}` or built-in commands.
+    /// It verifies the shape of the command with a fake shell that rejects a script containing `$` and a command that does not start with an absolute path
     #[test]
     fn the_command_uses_only_external_commands_without_shell_syntax() {
         let directory = tempfile::tempdir().unwrap();
@@ -280,9 +280,9 @@ mod tests {
         assert!(resolve("/nonexistent/shell", Duration::from_secs(1), &[]).is_err());
     }
 
-    /// 本物のシェルで、rcファイルが先頭へ足したPATHを読めるか。ユーザーの実際のrcを読まないよう、
-    /// HOMEなどを空のディレクトリへ向け、そこへ置いたrcだけを読ませる。
-    /// `setup` は一時ディレクトリを受け取り、シェルごとのrcファイルを書いて、追加のPATHを入れたPATHの先頭を返す
+    /// With a real shell, can it read the PATH that the rc file prepends? So as not to read the user's actual rc files,
+    /// it points HOME and similar variables at an empty directory and makes the shell read only the rc file placed there.
+    /// `setup` takes a temporary directory, writes the rc file for each shell, and returns the head of the PATH that contains the extra PATH
     fn assert_real_shell_resolves(shell: &str, rc: &str, rc_file: &str) {
         if !Path::new(shell).exists() {
             eprintln!("skip: {shell} がないため検証しない");
@@ -331,8 +331,8 @@ mod tests {
         );
     }
 
-    /// fishのPATHはリストで、`${PATH}` は構文エラーになる。子プロセスへはコロン区切りで渡る。
-    /// fishが入っていない環境では検証できないため、見つからなければ飛ばす
+    /// fish's PATH is a list, and `${PATH}` is a syntax error. It reaches the child process as a colon-separated value.
+    /// It cannot be verified where fish is not installed, so the test is skipped if fish is not found
     #[test]
     fn a_real_fish_login_shell_resolves_the_path() {
         let Some(fish) = [
@@ -352,7 +352,7 @@ mod tests {
         );
     }
 
-    /// 進められる時計。`LoginPath` の `now` に渡す
+    /// A clock that can be advanced. It goes to `now` of `LoginPath`
     fn fake_clock() -> (
         Arc<std::sync::Mutex<Instant>>,
         Box<dyn Fn() -> Instant + Send + Sync>,
@@ -426,7 +426,7 @@ mod tests {
         assert_eq!(path.get().await, None);
         assert_eq!(runs(&counter), 2);
 
-        // 再試行の失敗でも、次の間隔は改めて数え直す
+        // Even after a failed retry, the next interval is counted again from that time
         advance(&time, Duration::from_secs(59));
         assert_eq!(path.get().await, None);
         assert_eq!(runs(&counter), 2);
@@ -436,7 +436,7 @@ mod tests {
     async fn a_shell_that_recovers_after_a_failure_is_resolved_and_then_cached() {
         let directory = tempfile::tempdir().unwrap();
         let counter = directory.path().join("runs");
-        // 1回目はrcが壊れていて失敗し、2回目から成功する
+        // The first query fails because the rc file is broken, and the second and later succeed
         let shell = fake_shell(
             directory.path(),
             &format!(
@@ -452,7 +452,7 @@ mod tests {
         advance(&time, Duration::from_secs(60));
         assert_eq!(path.get().await.as_deref(), Some("/recovered"));
 
-        // 成功は覚え続け、間隔が過ぎても問い合わせ直さない
+        // A success is kept, and it is not queried again even after the interval has passed
         advance(&time, Duration::from_secs(600));
         assert_eq!(path.get().await.as_deref(), Some("/recovered"));
         assert_eq!(runs(&counter), 2);

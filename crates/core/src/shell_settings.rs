@@ -1,10 +1,10 @@
-//! シェルが適用する設定(ログイン時の自動起動とグローバルショートカット)の永続化。
+//! Persistence of the settings the shell applies (launch at login and the global shortcut).
 //!
-//! 適用はシェルが行う(`Effect::SetLaunchAtLogin` / `Effect::RegisterShortcut`)。コアは値を保存し、
-//! `ViewState` に出すだけで、OSへの登録の成否は知らない。
-//! ショートカットは、Swift版が使う KeyboardShortcuts ライブラリと同じキー・同じ形式で保存する
-//! (値は `{"carbonKeyCode":117,"carbonModifiers":4096}` のJSONを文字列として保存したもの)。
-//! UserDefaultsの値をキーごとにコピーするだけで取り込めるようにするため。
+//! The shell does the applying (`Effect::SetLaunchAtLogin` / `Effect::RegisterShortcut`). The core stores the values
+//! and exposes them in `ViewState`, and it does not know whether registering with the OS succeeded.
+//! The shortcut is stored under the same key and in the same format as the KeyboardShortcuts library the Swift app uses
+//! (the value is the JSON `{"carbonKeyCode":117,"carbonModifiers":4096}` stored as a string).
+//! This lets the values be imported just by copying the UserDefaults values key by key.
 
 use std::sync::Arc;
 
@@ -13,7 +13,7 @@ use ts_rs::TS;
 
 use crate::kv_store::KeyValueStore;
 
-/// グローバルショートカット。値はCarbonのキーコードと修飾キー(KeyboardShortcutsの保存形式)
+/// The global shortcut. The value is a Carbon key code and modifier keys (the KeyboardShortcuts stored format)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
@@ -57,7 +57,7 @@ impl ShellSettings {
         );
     }
 
-    /// 解除(`None`)はJSONの `null` で書く(`KeyValueStore` にはキーの削除がない)
+    /// Clearing (`None`) is written as JSON `null` (`KeyValueStore` cannot delete a key)
     pub fn set_shortcut(&mut self, shortcut: Option<Shortcut>) {
         self.shortcut = shortcut;
         let value = shortcut
@@ -110,7 +110,7 @@ mod tests {
 
         settings.set_shortcut(Some(shortcut()));
 
-        // UserDefaultsの文字列値をそのままコピーしたものと同じ(JSON文字列の中にJSONがある)
+        // The same as copying a UserDefaults string value as it is (JSON inside a JSON string)
         assert_eq!(
             store.get("KeyboardShortcuts_togglePopover").as_deref(),
             Some(r#""{\"carbonKeyCode\":117,\"carbonModifiers\":4096}""#)

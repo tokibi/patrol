@@ -3,22 +3,22 @@ import type { Involvement } from "./Involvement";
 import type { Kind } from "./Kind";
 
 /**
- * 条件の編集欄。フォームか、検索式の直書きか
+ * The condition editing area. Either the form or a directly written search expression
  */
 export type ConditionView = { "type": "form", kind: Kind, 
 /**
- * 対象。nullは指定なし
+ * The target. null means not specified
  */
 involvement: Involvement | null, 
 /**
- * カンマ区切りの入力テキスト
+ * Comma-separated input text
  */
 includeLabelsText: string, excludeLabelsText: string, repo: string, 
 /**
- * フォームから組み立てた検索式(読み取り専用の成果物)
+ * The search expression built from the form (a read-only product)
  */
 searchQuery: string, } | { "type": "raw", searchQuery: string, 
 /**
- * フォームへ切り替えようとして、検索式を解析できなかった
+ * The search expression could not be parsed when trying to switch to the form
  */
 formUnavailableHint: boolean, };

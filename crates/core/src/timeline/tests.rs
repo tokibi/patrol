@@ -12,7 +12,7 @@ fn date() -> DateTime<Utc> {
 }
 
 fn next_id() -> TimelineEventId {
-    // テストごとに別のIDにする(`unique_uuid` は呼び出しごとに連番)
+    // Uses a different ID for each test (`unique_uuid` is a sequence number per call)
     TimelineEventId::new(test_data::unique_uuid())
 }
 
@@ -242,8 +242,8 @@ fn make_records_the_first_reviewer_in_the_matching_state() {
 
 #[test]
 fn legacy_notification_rows_still_decode() {
-    // 通知系統(2026-07廃止)が記録した行。kindを消すと配列全体のデコードが失敗して
-    // 履歴が丸ごと消えるため、デコード互換だけは維持する(行自体はloadが破棄する)
+    // A row recorded by the notification system (retired 2026-07). Removing the kind would make decoding the whole array fail
+    // and lose the whole history, so only decode compatibility is kept (`load` discards the row itself)
     let legacy = r#"[{"id":"22222222-2222-2222-2222-222222222222","occurredAt":700000000,
         "kind":"notification","title":"You were mentioned","repository":"o/r",
         "url":"https://github.com/o/r/pull/1","reason":"mention",
@@ -263,8 +263,8 @@ fn legacy_notification_rows_still_decode() {
 
 #[test]
 fn legacy_rows_without_query_binding_still_decode() {
-    // クエリ紐付け導入(2026-07)前の行。queryIDが無くてもデコード自体は成功する
-    // (channelID等の廃止済みキーは無視され、行はloadが破棄する)
+    // A row from before queries were linked (2026-07). Decoding itself succeeds even without queryID
+    // (retired keys such as channelID are ignored, and `load` discards the row)
     let legacy = r#"[{"id":"11111111-1111-1111-1111-111111111111","occurredAt":700000000,
         "kind":"newMatch","sectionName":"旧クエリ","channelID":"CCCCCCCC-0000-4000-8000-000000000001",
         "channelName":"旧チャンネル","title":"t","repository":"o/r","number":1,
@@ -367,8 +367,8 @@ fn load_returns_empty_for_corrupted_data() {
 
 #[test]
 fn load_drops_rows_without_query_binding() {
-    // クエリ紐付け導入(2026-07)前の行はチャンネル解決ができず、どのチャンネルにも
-    // 表示されないまま残り続けるため、読み込み時に破棄する
+    // A row from before queries were linked (2026-07) cannot resolve its channel and would stay
+    // without being shown in any channel, so it is discarded on load
     let legacy = r#"[{"id":"11111111-1111-1111-1111-111111111111","occurredAt":700000000,
         "kind":"newMatch","sectionName":"旧クエリ","title":"t","repository":"o/r",
         "number":1,"url":"https://github.com/o/r/pull/1"},
@@ -385,8 +385,8 @@ fn load_drops_rows_without_query_binding() {
 
 #[test]
 fn load_drops_retired_notification_rows() {
-    // 廃止済み通知系統の残骸はどのクエリにも属さず表示だけ残り続けるため、
-    // 読み込み時に破棄する(クエリ紐付け済みの行は残す)
+    // Leftovers of the retired notification system belong to no query and would stay only to be displayed,
+    // so they are discarded on load (rows linked to a query are kept)
     let legacy = r#"[{"id":"11111111-1111-1111-1111-111111111111","occurredAt":700000001,
         "kind":"notification","title":"You were mentioned","repository":"o/r",
         "url":"https://github.com/o/r/pull/1","reason":"mention"},
@@ -530,7 +530,7 @@ fn sequential_events(
 }
 
 proptest! {
-    /// どれだけ追加しても新しい順を保ち、上限を超えない
+    /// However much is added, the newest-first order holds and the limit is not exceeded
     #[test]
     fn timeline_stays_newest_first_and_within_the_cap(batch_sizes in proptest::collection::vec(0_i64..120, 1..8)) {
         let (_, store) = store();
@@ -545,7 +545,7 @@ proptest! {
             prop_assert!(returned.len() <= TimelineStore::MAX_EVENTS);
         }
 
-        // 後のバッチが先頭に来る(バッチ内の順序は保つ)。上限で古い側から切る
+        // A later batch comes first (the order within a batch is kept). The older side is cut at the limit
         let expected: Vec<TimelineEvent> = appended
             .into_iter()
             .rev()
@@ -555,7 +555,7 @@ proptest! {
         prop_assert_eq!(store.load(), expected);
     }
 
-    /// アーカイブは件数・順序を変えず、対象の未読だけに時刻を付ける
+    /// Archiving does not change the count or order, and stamps a time only on the targeted unread events
     #[test]
     fn archive_keeps_order_and_only_marks_selected_unread_events(
         count in 1_i64..30,

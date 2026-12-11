@@ -9,7 +9,7 @@ const meta = {
   component: DialogFrame,
   args: { width: 380, onClose: fn() },
   decorators: [
-    // 枠は、親(パネル)いっぱいに広がる。ストーリーでは、パネルの代わりの面に重ねる
+    // The frame fills its parent (the panel). In stories, it is laid over a surface that stands in for the panel
     (Story) => (
       <div className="bg-chrome relative h-[360px] w-[560px] overflow-hidden">
         <Story />
@@ -33,15 +33,15 @@ const Body = () => (
   </div>
 );
 
-/** 見出しと閉じるボタンがある。Escでも閉じる */
+/** Has a heading and a close button. Esc also closes it */
 export const WithTitle: Story = {
   args: { title: "クエリ設定", children: <Body /> },
 };
 
-/** 確認や通知。見出しの行と区切り線を出さない */
+/** A confirmation or notice. It shows no heading row and no divider */
 export const Untitled: Story = { args: { children: <Body /> } };
 
-/** 閉じる動きの間。操作を受けない */
+/** During the close animation. It accepts no input */
 export const Closing: Story = {
   args: { title: "クエリ設定", closing: true, children: <Body /> },
 };

@@ -4,14 +4,14 @@ import { fn } from "storybook/test";
 import { viewState } from "../../shared/storybook/core-states";
 import { DialogHost } from "./dialog-host";
 
-/** コアが開いているダイアログ */
+/** The dialog the core has open */
 const dialogArgs = (name: string) => ({ dialog: viewState(name).dialog });
 
 const meta = {
   title: "pages/panel/DialogHost",
   component: DialogHost,
   decorators: [
-    // ダイアログは、パネルいっぱいに広がる
+    // The dialog spreads to fill the panel
     (Story) => (
       <div className="bg-chrome relative h-[600px] w-[800px] overflow-hidden">
         <Story />
@@ -29,10 +29,10 @@ export const QueryEditor: Story = {};
 
 export const ChannelEditor: Story = { args: dialogArgs("channel") };
 
-/** 見出しを持たない、内容の高さの確認 */
+/** Checks the height with no heading, sized to the content */
 export const ImportConfirm: Story = { args: dialogArgs("import-confirm") };
 
 export const Notice: Story = { args: dialogArgs("notice-write-failed") };
 
-/** ダイアログがないときは、何も描かない */
+/** With no dialog, nothing is drawn */
 export const Closed: Story = { args: { dialog: null } };

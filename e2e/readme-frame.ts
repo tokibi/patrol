@@ -1,6 +1,6 @@
 /**
- * READMEのスクリーンショットの外枠。パネルの画像を、デスクトップの背景とメニューバーの上に置いて撮り直す。
- * メニューバーのセグメントはコアが決めたもの(`coreMenuBar`)。寸法はシェルの `menu_bar_label.rs` に合わせる
+ * The outer frame of the README screenshots. Takes the panel image again and places it over a desktop background and menu bar.
+ * The menu bar segments are decided by the core (`coreMenuBar`). The dimensions match the shell's `menu_bar_label.rs`
  */
 import { execFileSync } from "node:child_process";
 
@@ -11,15 +11,15 @@ import type { MenuBarSegment } from "./core-state.ts";
 type ColorScheme = "light" | "dark";
 
 interface FramedPanel {
-  /** `page.screenshot()` で撮ったパネル。大きさは、いまのビューポート */
+  /** The panel captured with `page.screenshot()`. Its size is the current viewport */
   panel: Buffer;
   scheme: ColorScheme;
   segments: MenuBarSegment[];
-  /** 書き出すWebP */
+  /** The WebP to write */
   path: string;
 }
 
-/** 背景の色。図(`docs/images/*.svg`)と同じアクセントの青から、薄紫へ流す */
+/** Background color. A gradient from the same accent blue as the diagrams (`docs/images/*.svg`) to light purple */
 const WALLPAPER: Record<ColorScheme, string> = {
   light: `radial-gradient(120% 90% at 0% 0%, #c9d9ff 0%, transparent 60%),
     radial-gradient(110% 90% at 100% 100%, #e6d9ff 0%, transparent 60%),
@@ -29,12 +29,12 @@ const WALLPAPER: Record<ColorScheme, string> = {
     linear-gradient(135deg, #0f1629, #171329)`,
 };
 
-/** メニューバーの、Patrol以外の項目。文字を持たないので、どの言語の画像にも置ける */
+/** A menu bar item that is not Patrol. It has no text, so it can go in an image for any language */
 const SYSTEM_ITEMS = ["wifi", "switch.2"];
 
 /**
- * WebPの設定。品質90で、元のPNGとの差はPSNRで約45dB(目では区別できない)、大きさは約15%になる。
- * `-sharp_yuv` は色のついた文字の縁をにじませないため、`-alpha_q 100` は外枠の角の透明を劣化させないため
+ * WebP settings. Quality 90; the difference from the original PNG is about 45dB PSNR (indistinguishable to the eye), and the size is about 15%.
+ * `-sharp_yuv` keeps the edges of colored text from bleeding, and `-alpha_q 100` keeps the transparency at the frame's corners from degrading
  */
 const CWEBP_OPTIONS = [
   "-quiet",
@@ -95,7 +95,7 @@ const stageHtml = (
   </div></body></html>`;
 };
 
-/** パネルを外枠の中に置いて撮り、`path` にWebPで書き出す。外枠の角の外は透明。`cwebp` が要る */
+/** Places the panel inside the frame, captures it, and writes it to `path` as WebP. The area outside the frame's corners is transparent. Needs `cwebp` */
 export const writeFramedPanel = async (
   page: Page,
   { panel, scheme, segments, path }: FramedPanel
@@ -106,7 +106,7 @@ export const writeFramedPanel = async (
     stageHtml(panel.toString("base64"), scheme, segments, width),
     { waitUntil: "load" }
   );
-  // シンボルのPNGは2倍の解像度なので、表示の幅を半分にする
+  // The symbol PNG has twice the resolution, so the display width is halved
   await page.evaluate(() => {
     for (const image of document.querySelectorAll<HTMLImageElement>(
       ".bar img"

@@ -7,7 +7,7 @@ import { cx } from "../../shared/ui/cx";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
 
 interface ChannelRowProps {
-  /** 未所属グループ（削除済みチャンネルを参照するクエリの受け皿）は null。選択・追加・設定はできない */
+  /** null for the unassigned group (the catch-all for queries that refer to a deleted channel). It cannot be selected, added to, or configured */
   channel: ChannelSummary | null;
   selected: boolean;
   collapsed: boolean;
@@ -19,7 +19,7 @@ interface ChannelRowProps {
   onEdit: () => void;
 }
 
-/** 行内の小さな操作。行全体を覆う選択のボタンより手前に置く */
+/** A small in-row action. Placed in front of the selection button that covers the whole row */
 const InlineButton = ({
   title,
   onClick,
@@ -45,7 +45,7 @@ const InlineButton = ({
   </button>
 );
 
-/** ホバーで右端に出る操作。クエリ追加（+）、設定（⚙）、開閉のシェブロン */
+/** Actions that appear at the right end on hover. Add a query (+), settings (⚙), and the expand/collapse chevron */
 const ChannelActions = ({
   collapsed,
   canEdit,
@@ -96,9 +96,9 @@ const ChannelActions = ({
 };
 
 /**
- * チャンネル行。選択中は浮き上がる白いピルで示し、折り畳み時のみ右端に
- * クエリ行と同じ件数のバッジを表示する。ホバー中は操作のボタンに替わる。
- * 行の高さは固定する。中身の高さで決めると、シンボルごとに行の高さが変わり、ホバーで操作のボタンが出たときに行が伸びて下の行がずれる
+ * A channel row. The selected one is shown as a floating white pill, and only when collapsed,
+ * it shows the same count badge as the query row at the right end. On hover it is replaced by the action buttons.
+ * The row height is fixed. If it were decided by the content height, the row height would change per symbol, and when the action buttons appear on hover the row would grow and shift the rows below
  */
 export const ChannelRow = ({
   channel,
@@ -124,7 +124,7 @@ export const ChannelRow = ({
           : "text-ink-secondary hover:bg-hover"
       )}
     >
-      {/* 行全体を覆う選択のボタン。入れ子のボタンは作れないので、小さな操作はこの手前に重ねる */}
+      {/* The selection button that covers the whole row. Nested buttons cannot be made, so the small actions are layered in front of it */}
       {channel && (
         <button
           aria-current={selected || undefined}

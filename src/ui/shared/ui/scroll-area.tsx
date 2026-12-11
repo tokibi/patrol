@@ -4,20 +4,20 @@ import type { ReactNode, Ref } from "react";
 import { cx } from "./cx";
 
 interface ScrollAreaProps {
-  /** スクロールする要素。スクロール位置の操作に使う */
+  /** The scrolling element. Used to control the scroll position */
   ref?: Ref<HTMLDivElement>;
   className?: string;
-  /** 高さが収まらないとき、末尾までスクロールした状態で開く(SwiftUIのFormをダイアログに入れたときの挙動) */
+  /** When the height does not fit, it opens scrolled to the end (the behavior of a SwiftUI Form inside a dialog) */
   startAtEnd?: boolean;
   children: ReactNode;
 }
 
-/** つまみを隠すまでの時間(ms) */
+/** How long (ms) before the thumb hides */
 const FADE_DELAY = 700;
-/** 右端からこの幅(px)にポインタが来たら、つまみを出す。つまみを掴める幅も同じ */
+/** When the pointer comes within this width (px) of the right edge, the thumb appears. The width where the thumb can be grabbed is the same */
 const EDGE = 14;
 
-/** つまみの高さと、動ける距離(px) */
+/** The thumb's height and the distance it can move (px) */
 const thumbGeometry = (scroller: HTMLElement) => {
   const { scrollHeight, clientHeight } = scroller;
   const height = Math.max(18, (clientHeight * clientHeight) / scrollHeight - 4);
@@ -25,11 +25,11 @@ const thumbGeometry = (scroller: HTMLElement) => {
 };
 
 /**
- * 縦にスクロールする領域。ネイティブのスクロールバーは隠し、つまみを自前で描く。
- * SwiftUIのScrollViewはオーバーレイ表示だが、WKWebViewは設定がオーバーレイでも従来型のスクロールバー用に
- * 17px の幅を確保するため、そのままではカードの内側がずれる。
- * つまみは macOS のオーバーレイのスクロールバーと同じく、スクロール中と、ポインタが右端に来たときに出て、
- * 出ている間はドラッグで動かせる。ホバー中とドラッグ中は消さない
+ * A vertically scrolling area. It hides the native scrollbar and draws the thumb itself.
+ * SwiftUI's ScrollView uses overlay scrollbars, but WKWebView reserves 17px for a legacy scrollbar even when the setting is overlay,
+ * so the inside of the card would shift as it is.
+ * Like the macOS overlay scrollbar, the thumb appears while scrolling and when the pointer reaches the right edge,
+ * and can be dragged while shown. It does not disappear during hover or drag
  */
 export const ScrollArea = ({
   ref,
@@ -41,7 +41,7 @@ export const ScrollArea = ({
   const thumbRef = useRef<HTMLDivElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useImperativeHandle(ref, () => scrollerRef.current as HTMLDivElement);
-  // 開いた位置はユーザーのスクロールではないため、つまみは出さない
+  // The opened position is not a user scroll, so the thumb does not appear
   const quiet = useRef(false);
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
@@ -56,9 +56,9 @@ export const ScrollArea = ({
     return () => clearTimeout(timer);
   }, [startAtEnd]);
 
-  // つまみにポインタが乗っているか、ドラッグ中か。この間は消さない
+  // Whether the pointer is on the thumb or dragging. It does not disappear during this
   const held = useRef(false);
-  // ドラッグを始めたときのポインタの位置とスクロール位置
+  // The pointer position and scroll position when the drag started
   const drag = useRef<{ y: number; scrollTop: number } | null>(null);
 
   const scheduleHide = () => {
@@ -111,7 +111,7 @@ export const ScrollArea = ({
       >
         {children}
       </div>
-      {/* 掴める幅は EDGE。見えるつまみは、その右寄りの7px */}
+      {/* The grabbable width is EDGE. The visible thumb is the right 7px of it */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute right-0 z-10 flex justify-end pr-0.5 opacity-0 transition-opacity duration-300 ease-out data-[on=true]:pointer-events-auto data-[on=true]:opacity-100 data-[on=true]:transition-none"
@@ -148,7 +148,7 @@ export const ScrollArea = ({
         }}
         onPointerUp={release}
         onWheel={(event) => {
-          // つまみはスクロールする要素の外にあるので、ホイールを渡す
+          // The thumb is outside the scrolling element, so it forwards the wheel
           const scroller = scrollerRef.current;
           if (scroller) {
             scroller.scrollTop += event.deltaY;
