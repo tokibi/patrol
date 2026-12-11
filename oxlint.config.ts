@@ -4,6 +4,28 @@ import react from "ultracite/oxlint/react";
 
 import { IGNORE_PATTERNS } from "./ignore-patterns.ts";
 
+// no-restricted-imports は、同じファイルに複数の override が当たると後のものがオプションごと置き換える。
+// そのため禁止パターンはここで名前を付け、各 override が必要な分を並べて渡す
+const TAURI_PATTERN = {
+  group: ["@tauri-apps/**"],
+  message:
+    "@tauri-apps/api は src/ui/shared/core/ だけが import できる。コアとの通信は useViewState と dispatch を使う",
+};
+// ウィジェットは props だけを受け取る。型は shared/core から import してよいので、パスではなく import する名前で禁止する
+const WIDGET_CORE_PATTERN = {
+  group: ["**/shared/core", "**/shared/core/*"],
+  importNames: ["dispatch", "useViewState", "openUrl"],
+  message:
+    "ウィジェットは dispatch・useViewState・openUrl を import しない。ページが dispatch を呼び出し、コールバックを props で渡す。ダイアログと設定のウィジェットは onAction を受け取る",
+};
+
+const restrictImports = (...patterns: object[]) => ({
+  "no-restricted-imports": ["error", { patterns }] as [
+    "error",
+    { patterns: object[] },
+  ],
+});
+
 export default defineConfig({
   env: core.env,
   extends: [core, react],
@@ -21,20 +43,11 @@ export default defineConfig({
     {
       // コアとの通信は src/ui/shared/core/ だけが担う。ほかの層は、そこの公開 API（useViewState と dispatch）を使う
       files: ["src/**/*.{ts,tsx}"],
-      rules: {
-        "no-restricted-imports": [
-          "error",
-          {
-            patterns: [
-              {
-                group: ["@tauri-apps/**"],
-                message:
-                  "@tauri-apps/api は src/ui/shared/core/ だけが import できる。コアとの通信は useViewState と dispatch を使う",
-              },
-            ],
-          },
-        ],
-      },
+      rules: restrictImports(TAURI_PATTERN),
+    },
+    {
+      files: ["src/ui/widgets/**/*.{ts,tsx}"],
+      rules: restrictImports(TAURI_PATTERN, WIDGET_CORE_PATTERN),
     },
     {
       files: ["src/ui/shared/core/**"],
