@@ -1,28 +1,28 @@
 .DS_Store
 
-# リリース用のzipとチェックサム(scripts/package-release.sh の出力)
+# Release zip and checksum (output of scripts/package-release.sh)
 dist/
 
-# Tauri 版 (Rust ワークスペース、React UI)
+# Tauri app (Rust workspace, React UI)
 node_modules/
-# Vite の出力は dist-web/(dist/ はリリース用のzip)
+# Vite writes to dist-web/ (dist/ holds the release zip)
 dist-web/
 /target/
 .fallow/
 /src-tauri/gen/
 
-# cargo-mutants の出力
+# cargo-mutants output
 mutants.out/
 mutants.out.old/
-# サブエージェントの作業用worktree(入れ子の設定ファイルをリンタが拾うため、作業後は削除する)
+# Worktrees for subagents (the linter picks up their nested config files, so delete them after use)
 .claude/worktrees/
 
-# e2e (Playwright)。SFシンボルの画像(ライセンス)と、実行の出力
+# e2e (Playwright): SF Symbol images (not distributable under their license) and run output
 /e2e/.cache/
 /test-results/
 /playwright-report/
 
-# Storybook の出力
+# Storybook output
 /storybook-static/
-# Storybook が警告やエラーを書き出す(実行したディレクトリに作られる)
+# Storybook writes warnings and errors here (in the directory it ran from)
 debug-storybook.log
