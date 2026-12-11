@@ -3,27 +3,27 @@ import { describe, expect, it } from "vitest";
 import { en } from "./messages/en";
 import { ja } from "./messages/ja";
 
-// docs/ubiquitous-language.md の「旧称」の表にある、改名済みの用語。UI の文言には現行の用語だけを使う。
-// 表に旧称を足したら、ここにも足す
-const OLD_TERMS = {
-  ja: [
-    "タイムライン",
-    "ポップオーバー",
-    "セクション",
-    "フィルタ",
-    "作業列",
-    "通知列",
-    "未読通知",
-  ],
-  en: [
-    "Timeline",
-    "Popover",
-    "Section",
-    "Filter",
-    "Work column",
-    "Notification column",
-    "Unread notification",
-  ],
+// 改名済みの用語と、その現行の用語。UI の文言には現行の用語だけを使う。
+// 保存キーとコアの型名には旧名が残る(`sections.v1`、`timeline.v1`、`workColumnWidth` など)が、互換のため改名しない
+const OLD_TERMS: Record<"ja" | "en", Record<string, string>> = {
+  ja: {
+    タイムライン: "アクティビティ",
+    ポップオーバー: "パネル",
+    セクション: "クエリ",
+    フィルタ: "クエリ",
+    作業列: "フィード",
+    通知列: "アクティビティ",
+    未読通知: "アクティビティ",
+  },
+  en: {
+    Timeline: "Activity",
+    Popover: "Panel",
+    Section: "Query",
+    Filter: "Query",
+    "Work column": "Feed",
+    "Notification column": "Activity",
+    "Unread notification": "Activity",
+  },
 };
 
 // 文言の関数に渡すダミーの引数。文字列・数値・配列（ホスト名の一覧など）の3通りを試す
@@ -64,15 +64,15 @@ const collectStrings = (node: unknown, path: string): [string, string][] => {
   return [];
 };
 
-const containing = (catalog: unknown, terms: string[]) =>
+const containing = (catalog: unknown, terms: Record<string, string>) =>
   [
     ...new Set(
       collectStrings(catalog, "messages").flatMap(([path, text]) =>
-        terms
-          .filter((term) => text.toLowerCase().includes(term.toLowerCase()))
+        Object.entries(terms)
+          .filter(([old]) => text.toLowerCase().includes(old.toLowerCase()))
           .map(
-            (term) =>
-              `${path}: 「${term}」は旧称。docs/ubiquitous-language.md の現行の用語にする`
+            ([old, current]) =>
+              `${path}: 「${old}」は旧称。「${current}」にする`
           )
       )
     ),
