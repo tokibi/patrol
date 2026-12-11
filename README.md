@@ -8,7 +8,7 @@ The number of matching items appears in the menu bar, while only the changes you
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.webp" />
   <source media="(prefers-color-scheme: light)" srcset="docs/images/panel-light.webp" />
-  <img alt="The Patrol panel below the menu bar: channels and queries in the sidebar, the matching pull requests in the middle, and the activity history on the right" src="docs/images/panel-light.webp" />
+  <img alt="The Patrol app below the menu bar: channels and queries in the sidebar, the matching pull requests in the middle, and the activity history on the right" src="docs/images/panel-light.webp" />
 </picture>
 
 ## Features
@@ -19,7 +19,7 @@ The number of matching items appears in the menu bar, while only the changes you
 - **Diff Events & Activity History**: Automatically detects new matches, CI failures/recoveries, review approvals/change requests, and new comments, recording them in an unread/archived history alongside notifications.
 - **GitHub Enterprise Server Support**: Monitor any number of GHES hosts alongside `github.com` in parallel, each with its own polling interval.
 - **Read-Only**: Never performs write operations. Authentication tokens are obtained from GitHub CLI and kept in memory only.
-- **English and Japanese**: The panel and notifications follow your macOS language, or the language you choose in Settings.
+- **English and Japanese**: The app and its notifications follow your macOS language, or the language you choose in Settings.
 
 ## How It Works (Queries & Channels)
 
@@ -45,7 +45,7 @@ Each poll produces two distinct streams: **currently matching Pull Requests and 
   <img alt="Difference between menu bar display and notifications" src="docs/images/state-and-diff-light.svg" />
 </picture>
 
-- **The menu bar shows the current count**: Each channel with menu bar display enabled appears as an icon paired with the number of currently matching Pull Requests and Issues (not an unread notification count). If the same item matches multiple queries in the same channel, it is counted once. Clicking a channel's icon opens the panel scoped to that channel.
+- **The menu bar shows the current count**: Each channel with menu bar display enabled appears as an icon paired with the number of currently matching Pull Requests and Issues (not an unread notification count). If the same item matches multiple queries in the same channel, it is counted once. Clicking a channel's icon opens the app with that channel selected.
 - **Notifications come from diffs recorded in Activity**: Changes since the last poll (new matches, CI failures/recoveries, approvals/change requests, and new comments) are always recorded in the Activity history regardless of notification settings. Among those recorded changes, only event types enabled on the owning channel trigger macOS notifications. Duplicate changes for the same item within a channel are collapsed into a single notification.
 
 ## Requirements

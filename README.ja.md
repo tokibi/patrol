@@ -8,7 +8,7 @@ Patrolは、GitHubのPull RequestとIssueを検索条件で監視し、CI・レ�
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-ja-dark.webp" />
   <source media="(prefers-color-scheme: light)" srcset="docs/images/panel-ja-light.webp" />
-  <img alt="メニューバーと、Patrolのパネル。左のサイドバーにチャンネルとクエリ、中央に検索式にマッチしたPull Request、右にアクティビティが並ぶ" src="docs/images/panel-ja-light.webp" />
+  <img alt="メニューバーと、Patrolの画面。左のサイドバーにチャンネルとクエリ、中央に検索式にマッチしたPull Request、右にアクティビティが並ぶ" src="docs/images/panel-ja-light.webp" />
 </picture>
 
 ## 主な特徴
@@ -45,7 +45,7 @@ Patrolでは、監視対象を決める**クエリ**と、表示や通知の出�
   <img alt="メニューバー表示と通知の違い" src="docs/images/state-and-diff-ja-light.svg" />
 </picture>
 
-- **メニューバーに表示されるのは「現在の件数」**：メニューバー表示をオンにしたチャンネルごとに、いまクエリに一致しているPull RequestとIssueの件数がアイコンとセットで並びます（未読の通知件数ではありません）。同じチャンネル内の複数クエリに同じ項目が重複して一致しても、件数は1件として数えます。各アイコンをクリックすると、そのチャンネルを開いた状態でパネルが表示されます
+- **メニューバーに表示されるのは「現在の件数」**：メニューバー表示をオンにしたチャンネルごとに、いまクエリに一致しているPull RequestとIssueの件数がアイコンとセットで並びます（未読の通知件数ではありません）。同じチャンネル内の複数クエリに同じ項目が重複して一致しても、件数は1件として数えます。各アイコンをクリックすると、そのチャンネルを選んだ状態でアプリの画面が開きます
 - **通知されるのは「アクティビティに記録された差分」**：新規マッチ、CI失敗・回復、承認・修正リクエスト、新規コメントといった前回からの変化は、通知設定にかかわらずすべてアクティビティ履歴に記録されます。そのうち、所属チャンネルで通知をオンにしている種類だけがmacOS通知として届きます。同じチャンネル内の複数クエリで同じ項目の同じ変化が重なった場合も、通知は1回にまとまります
 
 ## 必要環境
