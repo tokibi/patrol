@@ -33,8 +33,8 @@ cd "$repo_root"
 # A Universal build needs both targets (if they are already installed, this does nothing)
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
-# The version and the build number are layered on top of the release configuration on the command line.
-# The configuration value (`version` in tauri.conf.json) is fixed regardless of the tag, so
+# The version and the build number come from the arguments and are layered on top of the release configuration,
+# so the bundle carries the version of the tag being built and the build number of the CI run.
 overrides="{\"version\":\"$version\",\"bundle\":{\"macOS\":{\"bundleVersion\":\"$build_number\"}}}"
 pnpm tauri build \
   --bundles app \

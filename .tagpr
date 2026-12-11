@@ -1,0 +1,8 @@
+# tagpr settings (https://github.com/Songmu/tagpr). .github/workflows/tagpr.yml runs tagpr on every push to main.
+# The app's version lives only in src-tauri/tauri.conf.json. The release pull request bumps it, and merging that pull request tags it.
+# The GitHub Release starts as a draft. release.yml attaches the built app and publishes it.
+[tagpr]
+	vPrefix = true
+	releaseBranch = main
+	versionFile = src-tauri/tauri.conf.json
+	release = draft
