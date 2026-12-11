@@ -160,7 +160,6 @@ pub enum Action {
     SetShortcut {
         shortcut: Option<Shortcut>,
     },
-    /// "ホストを追加". Opens the input field
     /// Click on the shortcut field. Starts recording key input
     StartRecordingShortcut,
     /// Stops recording (the field lost focus). Leaves the current setting unchanged
@@ -171,6 +170,7 @@ pub enum Action {
         code: String,
         modifiers: ModifierKeys,
     },
+    /// "ホストを追加". Opens the input field
     StartAddingHost,
     /// Change of the input field text
     EditNewHostname {
