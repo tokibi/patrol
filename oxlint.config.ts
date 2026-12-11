@@ -4,25 +4,25 @@ import react from "ultracite/oxlint/react";
 
 import { IGNORE_PATTERNS } from "./ignore-patterns.ts";
 
-// no-restricted-imports は、同じファイルに複数の override が当たると後のものがオプションごと置き換える。
-// そのため禁止パターンはここで名前を付け、各 override が必要な分を並べて渡す
+// When several overrides apply to one file, the later no-restricted-imports replaces the earlier one together with its options.
+// So the banned patterns are named here, and each override passes the ones it needs
 const TAURI_PATTERN = {
   group: ["@tauri-apps/**"],
   message:
-    "@tauri-apps/api は src/ui/shared/core/ だけが import できる。コアとの通信は useViewState と dispatch を使う",
+    "Only src/ui/shared/core/ may import @tauri-apps/api. Talk to the core with useViewState and dispatch",
 };
-// ウィジェットは props だけを受け取る。型は shared/core から import してよいので、パスではなく import する名前で禁止する
+// A widget receives only props. Types may be imported from shared/core, so ban by the imported name, not by the path
 const WIDGET_CORE_PATTERN = {
   group: ["**/shared/core", "**/shared/core/*"],
   importNames: ["dispatch", "useViewState", "openUrl"],
   message:
-    "ウィジェットは dispatch・useViewState・openUrl を import しない。ページが dispatch を呼び出し、コールバックを props で渡す。ダイアログと設定のウィジェットは onAction を受け取る",
+    "A widget does not import dispatch, useViewState or openUrl. The page calls dispatch and passes callbacks as props. Dialog and settings widgets receive onAction",
 };
-// test-view-state.ts は vitest 専用。ストーリーの状態はコアが作る（e2e/story-states.ts と shared/storybook/core-states.ts）
+// test-view-state.ts is for vitest only. The core builds story state (e2e/story-states.ts and shared/storybook/core-states.ts)
 const STORY_PATTERN = {
   group: ["**/test-view-state"],
   message:
-    "ストーリーで ViewState を手で組み立てない。test-view-state は vitest 専用。e2e/story-states.ts に状態を足し、shared/storybook/core-states.ts から読む",
+    "Do not build ViewState by hand in a story. test-view-state is for vitest only. Add the state to e2e/story-states.ts and read it from shared/storybook/core-states.ts",
 };
 
 const restrictImports = (...patterns: object[]) => ({
@@ -60,7 +60,7 @@ export default defineConfig({
       rules: restrictImports(TAURI_PATTERN, STORY_PATTERN),
     },
     {
-      // 上の2つが重なるファイルは、後の override が前を置き換えるので、3つ全部を渡す
+      // For a file matched by both overrides above, the later override replaces the earlier one, so pass all three patterns
       files: ["src/ui/widgets/**/*.stories.tsx"],
       rules: restrictImports(TAURI_PATTERN, WIDGET_CORE_PATTERN, STORY_PATTERN),
     },

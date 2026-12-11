@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Git フックと CI は package.json の scripts だけを呼び出す。
-// .githooks/ は pre-commit だけで、その命令は exec pnpm verify の1行。
-// ci.yml の run: は hooks-policy.mjs の許可リストにあるコマンドだけ
+// Git hooks and CI call only the scripts in package.json.
+// .githooks/ holds only pre-commit, and its only command is the single line exec pnpm verify.
+// A run: in ci.yml may use only commands on the allow list in hooks-policy.mjs
 import { readdirSync, readFileSync } from "node:fs";
 
 import { ciViolations, hookFileViolations, preCommitViolations } from "./hooks-policy.mjs";

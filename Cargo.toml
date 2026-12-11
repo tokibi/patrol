@@ -6,7 +6,7 @@ members = ["crates/core", "src-tauri"]
 edition = "2021"
 publish = false
 
-# allow / expect / ignore には理由を書かせる。抑制の根拠が読めないまま残らないようにするため
+# Require a reason on allow / expect / ignore, so that no suppression stays without a stated ground
 [workspace.lints.clippy]
 allow_attributes_without_reason = "deny"
 ignore_without_reason = "deny"

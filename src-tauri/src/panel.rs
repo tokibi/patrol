@@ -47,7 +47,7 @@ pub fn is_visible(app: &AppHandle) -> bool {
     not(target_os = "macos"),
     expect(
         clippy::disallowed_methods,
-        reason = "macOS以外ではTauriのウィンドウを直接隠す。パネルを隠してよいのはこの関数だけ"
+        reason = "On other platforms than macOS this hides the Tauri window directly. Only this function may hide the panel"
     )
 )]
 pub fn hide(app: &AppHandle, why: &str) {
@@ -67,7 +67,7 @@ pub fn hide(app: &AppHandle, why: &str) {
     not(target_os = "macos"),
     expect(
         clippy::disallowed_methods,
-        reason = "macOS以外ではTauriのウィンドウを直接表示する。パネルを表示してよいのはこの関数だけ"
+        reason = "On other platforms than macOS this shows the Tauri window directly. Only this function may show the panel"
     )
 )]
 pub fn show(app: &AppHandle, why: &str) {

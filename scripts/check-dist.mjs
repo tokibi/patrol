@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 本番のビルド（dist-web/）に e2e 用のブリッジが入っていないことを検証する。
-// shared/core/bridge.ts は import.meta.env.MODE === "e2e" で e2e-bridge.ts に分岐し、
-// Vite が本番のビルドからその分岐を消す。消えずに window.__patrolE2e が残ると、本番のアプリが外から状態を書き換えられる
+// Checks that the production build (dist-web/) does not contain the e2e bridge.
+// shared/core/bridge.ts branches to e2e-bridge.ts when import.meta.env.MODE === "e2e",
+// and Vite removes that branch from the production build. If it stays and window.__patrolE2e remains, the production app's state can be rewritten from outside
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -17,9 +17,9 @@ const walk = (dir) =>
 const leaked = walk(DIST).filter((file) => readFileSync(file, "utf8").includes(FORBIDDEN));
 
 if (leaked.length > 0) {
-  console.error(leaked.map((file) => `${file}: ${FORBIDDEN} が残っている`).join("\n"));
+  console.error(leaked.map((file) => `${file}: ${FORBIDDEN} is still present`).join("\n"));
   console.error(
-    "本番のビルドに e2e 用のブリッジが入っている。shared/core/bridge.ts の import.meta.env.MODE === \"e2e\" の分岐が、本番のビルドから消えるようにする",
+    "The production build contains the e2e bridge. Make sure the import.meta.env.MODE === \"e2e\" branch in shared/core/bridge.ts is removed from the production build",
   );
   process.exit(1);
 }

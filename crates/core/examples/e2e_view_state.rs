@@ -115,7 +115,7 @@ fn parse_tick_failure(value: &Value) -> TickError {
 
 #[expect(
     clippy::disallowed_methods,
-    reason = "e2eの状態生成ツールはコアの外側の実行ファイルで、フィクスチャのJSONを直接読む"
+    reason = "The e2e state generator is an executable outside the core and reads the fixture JSON directly"
 )]
 fn read_json(path: &str) -> Value {
     let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path} を読めない: {e}"));

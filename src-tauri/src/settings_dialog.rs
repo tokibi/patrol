@@ -88,7 +88,7 @@ fn pick_save_path() -> Option<PathBuf> {
     panel.setCanCreateDirectories(true);
     #[expect(
         clippy::disallowed_methods,
-        reason = "この関数は `export` が `panel::run_modal` に渡しており、モーダルはその中で表示される"
+        reason = "`export` passes this function to `panel::run_modal`, and the modal is shown inside it"
     )]
     let response = panel.runModal();
     if response != NSModalResponseOK {
@@ -112,7 +112,7 @@ fn pick_open_path() -> Option<PathBuf> {
     panel.setCanChooseDirectories(false);
     #[expect(
         clippy::disallowed_methods,
-        reason = "この関数は `import` が `panel::run_modal` に渡しており、モーダルはその中で表示される"
+        reason = "`import` passes this function to `panel::run_modal`, and the modal is shown inside it"
     )]
     let response = panel.runModal();
     if response != NSModalResponseOK {

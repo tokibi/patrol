@@ -45,7 +45,7 @@ impl StatusItemCallbacks {
                 let core = reader.state::<CoreState>();
                 #[expect(
                     clippy::disallowed_methods,
-                    reason = "クリックの判定に選択中のチャンネルを読むだけで、画面には出さない。版の順序は問題にならない"
+                    reason = "Only reads the selected channel to decide on the click and does not show it on screen. Revision order does not matter"
                 )]
                 let view = core.0.lock().unwrap().view();
                 view.sidebar.selected_channel_id

@@ -1,7 +1,7 @@
-// Git フックと CI が呼び出してよいコマンドの規則。check-hooks.mjs から使う
+// The rule for which commands Git hooks and CI may call. Used by check-hooks.mjs
 const HOOK_COMMAND = "exec pnpm verify";
 
-// ci.yml の run: に書いてよいコマンド。検証そのものは pnpm verify に集める
+// Commands allowed in a run: of ci.yml. The checks themselves are collected in pnpm verify
 const CI_COMMANDS = new Set([
   "rustup toolchain install",
   "pnpm install --frozen-lockfile",
@@ -9,33 +9,33 @@ const CI_COMMANDS = new Set([
 ]);
 
 const ADVICE =
-  "新しい検査は package.json の scripts に足し、フックと CI は pnpm verify だけを呼び出す";
+  "Add a new check to the scripts in package.json. Hooks and CI call only pnpm verify";
 
-/** .githooks/ のファイル名の一覧を受け取り、pre-commit 以外があれば違反を返す */
+/** Takes the list of file names in .githooks/ and returns a violation for each file other than pre-commit */
 export const hookFileViolations = (names) =>
   names
     .filter((name) => name !== "pre-commit")
-    .map((name) => `.githooks/${name}: pre-commit 以外のフックは置かない。${ADVICE}`);
+    .map((name) => `.githooks/${name}: do not add a hook other than pre-commit. ${ADVICE}`);
 
-/** pre-commit の本文から、コメントと空行を除いた命令を取り出す（シバンもコメントとして除かれる） */
+/** Extracts the commands from the body of pre-commit, without comments and blank lines (the shebang is removed as a comment too) */
 const commandsOf = (text) =>
   text
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "" && !line.startsWith("#"));
 
-/** pre-commit の命令が exec pnpm verify の1行だけか確認する */
+/** Checks that the only command in pre-commit is the single line exec pnpm verify */
 export const preCommitViolations = (text) => {
   const commands = commandsOf(text);
   if (commands.length === 1 && commands[0] === HOOK_COMMAND) {
     return [];
   }
   return [
-    `.githooks/pre-commit: 命令は「${HOOK_COMMAND}」の1行だけにする（今は ${commands.length} 行）。${ADVICE}`,
+    `.githooks/pre-commit: the only command must be the single line "${HOOK_COMMAND}" (now ${commands.length} lines). ${ADVICE}`,
   ];
 };
 
-/** ci.yml の run: の行を取り出す。ブロック（run: | や run: >）は中身を読めないので、そのまま返して違反にする */
+/** Extracts the run: lines of ci.yml. A block (run: | or run: >) cannot be read, so it is returned as is and counts as a violation */
 const runCommandsOf = (text) =>
   text
     .split("\n")
@@ -43,11 +43,11 @@ const runCommandsOf = (text) =>
     .filter((match) => match !== null)
     .map((match) => match[1]);
 
-/** ci.yml の run: がすべて許可したコマンドか確認する */
+/** Checks that every run: in ci.yml is an allowed command */
 export const ciViolations = (text) =>
   runCommandsOf(text)
     .filter((command) => !CI_COMMANDS.has(command))
     .map(
       (command) =>
-        `.github/workflows/ci.yml: run: ${command} は許可されていない。${ADVICE}（許可: ${[...CI_COMMANDS].join(" / ")}）`,
+        `.github/workflows/ci.yml: run: ${command} is not allowed. ${ADVICE} (allowed: ${[...CI_COMMANDS].join(" / ")})`,
     );

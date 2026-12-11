@@ -11,7 +11,7 @@
     not(target_os = "macos"),
     allow(
         dead_code,
-        reason = "描画する `appkit` がmacOS専用で、この中の関数はそこからしか呼ばれない"
+        reason = "The `appkit` that renders is macOS-only, and the functions here are called only from it"
     )
 )]
 

@@ -32,7 +32,7 @@
       { "name": "e2e", "patterns": ["e2e/**", "playwright.config.ts"] },
       // Storybook の設定。e2e と同じ状態の作り方とSFシンボルの配信を使い、UIの型(コアとの契約)を読み、アプリのスタイル(app.css)を読み込む
       { "name": "storybook", "patterns": [".storybook/**"] },
-      // package.json の check から node で実行する検証スクリプト。ファイルを読むだけで、アプリのコードは import しない
+      // Check scripts that `check` in package.json runs with node. They only read files and never import app code
       { "name": "scripts", "patterns": ["scripts/**"] }
     ],
     "rules": [

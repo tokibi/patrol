@@ -1,10 +1,10 @@
 /*
- * フォームおよびコントロールの共通スタイル。
- * 隣接行の区切り線・スイッチの擬似要素・ダイアログのアニメーションなど、
- * Tailwindのユーティリティでは書きにくい構造セレクタをここに置く。
- * 文字サイズ・角丸・影は役割トークン（theme.css）を参照する。
- * このファイルはTailwindのレイヤーの外にあるため、同じ要素ではここの規則がユーティリティクラスに勝つ。
- * 1つのプロパティは、このファイルかクラスのどちらか一方にだけ書く
+ * Shared styles for forms and controls.
+ * This file holds structural selectors that are hard to write with Tailwind utilities,
+ * such as dividers between adjacent rows, switch pseudo-elements and dialog animations.
+ * Font sizes, radii and shadows refer to the role tokens (theme.css).
+ * This file is outside Tailwind's layers, so on the same element its rules win over utility classes.
+ * Write each property in either this file or a class, never both
  */
 
 /* ---- フォームカード ---- */

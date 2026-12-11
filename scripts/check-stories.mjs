@@ -1,22 +1,22 @@
 #!/usr/bin/env node
-// すべての UI コンポーネントにストーリーがあり、そのタイトルが <層>/<フォルダ>/<コンポーネント名> であることを検証する。
-// src/ui/ 以下の .tsx（*.stories.tsx と *.test.tsx を除く）が対象。
-// 例: src/ui/shared/ui/push-button.tsx → shared/ui/PushButton
+// Checks that every UI component has a story and that its title is <layer>/<folder>/<ComponentName>.
+// It covers the .tsx files under src/ui/ (except *.stories.tsx and *.test.tsx).
+// Example: src/ui/shared/ui/push-button.tsx → shared/ui/PushButton
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 
 const UI_ROOT = "src/ui";
 
-// ストーリーを持たないファイル。足すときは理由を書く
+// Files without a story. Write the reason when you add one
 const NO_STORY = new Map([
-  ["src/ui/app/app.tsx", "アプリのルート。PanelPage のストーリーが同じ画面を描画する"],
+  ["src/ui/app/app.tsx", "The app root. The PanelPage story renders the same screen"],
   [
     "src/ui/shared/storybook/surfaces.tsx",
-    "ストーリー用のデコレータ。UI コンポーネントではなく、描画するものを持たない",
+    "A decorator for stories. It is not a UI component and renders nothing",
   ],
   [
     "src/ui/shared/i18n/context.tsx",
-    "LocaleProvider と useMessages などのフック。見た目を持たない",
+    "LocaleProvider and hooks such as useMessages. It has no visuals",
   ],
 ]);
 
@@ -43,7 +43,7 @@ const components = walk(UI_ROOT)
 
 for (const allowed of NO_STORY.keys()) {
   if (!existsSync(allowed)) {
-    errors.push(`${allowed}: NO_STORY に載っているが存在しない。scripts/check-stories.mjs から消す`);
+    errors.push(`${allowed}: is listed in NO_STORY but does not exist. Remove it from scripts/check-stories.mjs`);
   }
 }
 
@@ -55,7 +55,7 @@ for (const file of components) {
   const story = file.replace(/\.tsx$/u, ".stories.tsx");
   if (!existsSync(story)) {
     errors.push(
-      `${file}: ストーリーがない。${story} を作り、状態ごとにストーリーを足す。見た目を持たないファイルなら scripts/check-stories.mjs の NO_STORY に理由を書いて足す`,
+      `${file}: has no story. Create ${story} and add a story for each state. If the file has no visuals, add it to NO_STORY in scripts/check-stories.mjs with the reason`,
     );
     continue;
   }
@@ -64,13 +64,13 @@ for (const file of components) {
   const actual = /^ {2}title: "([^"]+)"/mu.exec(readFileSync(story, "utf8"))?.[1];
   if (actual !== expected) {
     errors.push(
-      `${story}: title が ${actual === undefined ? "見つからない" : `"${actual}"`}。"${expected}" にする`,
+      `${story}: title is ${actual === undefined ? "missing" : `"${actual}"`}. Make it "${expected}"`,
     );
   }
 }
 
 if (errors.length > 0) {
   console.error(errors.join("\n"));
-  console.error(`\n${errors.length} 件。UI コンポーネントには、同じフォルダに <名前>.stories.tsx を置く`);
+  console.error(`\n${errors.length} error(s). Put <name>.stories.tsx in the same folder as each UI component`);
   process.exit(1);
 }

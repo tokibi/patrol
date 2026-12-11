@@ -25,7 +25,7 @@ impl Revisions {
     /// 戻った後の反映(トレイ・ウィンドウ・イベント)はロックの外で行う
     #[expect(
         clippy::disallowed_methods,
-        reason = "画面に出す状態を版つきで切り出すのがここ。`Core::view` を呼んでよいのはこの関数だけ"
+        reason = "This is where the state shown on screen is cut out with a revision. Only this function may call `Core::view`"
     )]
     pub fn snapshot(&self, core: &Mutex<Core>) -> Snapshot {
         let core = core.lock().unwrap();

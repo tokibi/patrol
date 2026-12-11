@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// コアが UI に渡す型に、can で始まる真偽値を並べていないか確認する。規則は view-bools.mjs
+// Checks that no type the core passes to the UI lists boolean fields starting with can. The rule is in view-bools.mjs
 import { readdirSync, readFileSync } from "node:fs";
 
 import { viewBoolViolations } from "./view-bools.mjs";

@@ -1,43 +1,43 @@
-# シェルが守る約束のうち、呼び出しの形で見分けられるものをclippyで禁止する。
-# 例外にする箇所は、呼び出し側に `#[expect(clippy::disallowed_methods, reason = "...")]` を付けて理由を書く。
+# clippy bans the shell's rules that can be recognised by the shape of a call.
+# To make an exception, put `#[expect(clippy::disallowed_methods, reason = "...")]` on the caller and write the reason.
 disallowed-methods = [
-  # 画面に出す状態は Revisions の版つきの Snapshot から取る。Core::view を直接呼ぶと、古い版が新しい版を上書きしうる
-  { path = "patrol_core::Core::view", reason = "画面に出す状態は `Revisions::snapshot` で版つきの `Snapshot` を取る(revision.rs)" },
+  # The state shown on screen comes from a revisioned Snapshot of Revisions. Calling Core::view directly lets an older revision overwrite a newer one
+  { path = "patrol_core::Core::view", reason = "Get the state shown on screen as a revisioned `Snapshot` from `Revisions::snapshot` (revision.rs)" },
 
-  # Swift版のUserDefaultsのドメイン(com.tokibi.Patrol)は読み取り専用。書き込む関数は一切呼ばない
-  { path = "objc2_core_foundation::CFPreferencesSetAppValue", reason = "Swift版のドメインは読み取り専用。CFPreferencesに書き込まない" },
-  { path = "objc2_core_foundation::CFPreferencesSetValue", reason = "Swift版のドメインは読み取り専用。CFPreferencesに書き込まない" },
-  { path = "objc2_core_foundation::CFPreferencesSetMultiple", reason = "Swift版のドメインは読み取り専用。CFPreferencesに書き込まない" },
-  { path = "objc2_core_foundation::CFPreferencesAppSynchronize", reason = "Swift版のドメインは読み取り専用。同期は書き込みを伴うので呼ばない" },
-  { path = "objc2_core_foundation::CFPreferencesSynchronize", reason = "Swift版のドメインは読み取り専用。同期は書き込みを伴うので呼ばない" },
-  { path = "objc2_foundation::NSUserDefaults::setObject_forKey", reason = "UserDefaultsに書き込まない。永続化はコアのKeyValueStore(FileStore)を使う" },
-  { path = "objc2_foundation::NSUserDefaults::setBool_forKey", reason = "UserDefaultsに書き込まない。永続化はコアのKeyValueStore(FileStore)を使う" },
-  { path = "objc2_foundation::NSUserDefaults::setInteger_forKey", reason = "UserDefaultsに書き込まない。永続化はコアのKeyValueStore(FileStore)を使う" },
-  { path = "objc2_foundation::NSUserDefaults::setDouble_forKey", reason = "UserDefaultsに書き込まない。永続化はコアのKeyValueStore(FileStore)を使う" },
-  { path = "objc2_foundation::NSUserDefaults::setFloat_forKey", reason = "UserDefaultsに書き込まない。永続化はコアのKeyValueStore(FileStore)を使う" },
-  { path = "objc2_foundation::NSUserDefaults::setURL_forKey", reason = "UserDefaultsに書き込まない。永続化はコアのKeyValueStore(FileStore)を使う" },
-  { path = "objc2_foundation::NSUserDefaults::removeObjectForKey", reason = "UserDefaultsから削除しない。永続化はコアのKeyValueStore(FileStore)を使う" },
-  { path = "objc2_foundation::NSUserDefaults::setPersistentDomain_forName", reason = "UserDefaultsのドメインに書き込まない" },
-  { path = "objc2_foundation::NSUserDefaults::removePersistentDomainForName", reason = "UserDefaultsのドメインを削除しない" },
-  { path = "objc2_foundation::NSUserDefaults::synchronize", reason = "UserDefaultsを同期しない。登録だけのregisterDefaultsはメモリ上だけなので使ってよい" },
+  # The Swift app's UserDefaults domain (com.tokibi.Patrol) is read-only. Never call a function that writes to it
+  { path = "objc2_core_foundation::CFPreferencesSetAppValue", reason = "The Swift app's domain is read-only. Do not write to CFPreferences" },
+  { path = "objc2_core_foundation::CFPreferencesSetValue", reason = "The Swift app's domain is read-only. Do not write to CFPreferences" },
+  { path = "objc2_core_foundation::CFPreferencesSetMultiple", reason = "The Swift app's domain is read-only. Do not write to CFPreferences" },
+  { path = "objc2_core_foundation::CFPreferencesAppSynchronize", reason = "The Swift app's domain is read-only. Synchronising writes, so do not call it" },
+  { path = "objc2_core_foundation::CFPreferencesSynchronize", reason = "The Swift app's domain is read-only. Synchronising writes, so do not call it" },
+  { path = "objc2_foundation::NSUserDefaults::setObject_forKey", reason = "Do not write to UserDefaults. Use the core's KeyValueStore (FileStore) to persist" },
+  { path = "objc2_foundation::NSUserDefaults::setBool_forKey", reason = "Do not write to UserDefaults. Use the core's KeyValueStore (FileStore) to persist" },
+  { path = "objc2_foundation::NSUserDefaults::setInteger_forKey", reason = "Do not write to UserDefaults. Use the core's KeyValueStore (FileStore) to persist" },
+  { path = "objc2_foundation::NSUserDefaults::setDouble_forKey", reason = "Do not write to UserDefaults. Use the core's KeyValueStore (FileStore) to persist" },
+  { path = "objc2_foundation::NSUserDefaults::setFloat_forKey", reason = "Do not write to UserDefaults. Use the core's KeyValueStore (FileStore) to persist" },
+  { path = "objc2_foundation::NSUserDefaults::setURL_forKey", reason = "Do not write to UserDefaults. Use the core's KeyValueStore (FileStore) to persist" },
+  { path = "objc2_foundation::NSUserDefaults::removeObjectForKey", reason = "Do not delete from UserDefaults. Use the core's KeyValueStore (FileStore) to persist" },
+  { path = "objc2_foundation::NSUserDefaults::setPersistentDomain_forName", reason = "Do not write to a UserDefaults domain" },
+  { path = "objc2_foundation::NSUserDefaults::removePersistentDomainForName", reason = "Do not delete a UserDefaults domain" },
+  { path = "objc2_foundation::NSUserDefaults::synchronize", reason = "Do not synchronise UserDefaults. registerDefaults only registers in memory, so it is allowed" },
 
-  # パネルの表示と非表示は panel.rs の show / hide だけが行う。PanelState::visible と食い違わせないため
-  { path = "tauri_nspanel::Panel::show", reason = "パネルの表示は `panel::show` だけが行う(panel.rs)" },
-  { path = "tauri_nspanel::Panel::hide", reason = "パネルの非表示は `panel::hide` だけが行う(panel.rs)" },
-  { path = "tauri_nspanel::Panel::show_and_make_key", reason = "パネルの表示は `panel::show` だけが行う(panel.rs)" },
-  { path = "tauri_nspanel::Panel::order_front_regardless", reason = "パネルの表示は `panel::show` だけが行う(panel.rs)" },
-  { path = "tauri_nspanel::Panel::make_key_window", reason = "パネルの表示は `panel::show` だけが行う(panel.rs)" },
-  { path = "tauri_nspanel::Panel::make_key_and_order_front", reason = "パネルの表示は `panel::show` / `panel::run_modal` だけが行う(panel.rs)" },
-  { path = "tauri::WebviewWindow::show", reason = "パネルの表示は `panel::show` だけが行う(panel.rs)" },
-  { path = "tauri::WebviewWindow::hide", reason = "パネルの非表示は `panel::hide` だけが行う(panel.rs)" },
-  { path = "tauri::WebviewWindow::set_focus", reason = "パネルの表示は `panel::show` だけが行う(panel.rs)" },
-  { path = "objc2_app_kit::NSWindow::orderFront", reason = "パネルの表示は `panel::show` だけが行う(panel.rs)" },
-  { path = "objc2_app_kit::NSWindow::orderFrontRegardless", reason = "パネルの表示は `panel::show` だけが行う(panel.rs)" },
-  { path = "objc2_app_kit::NSWindow::orderOut", reason = "パネルの非表示は `panel::hide` だけが行う(panel.rs)" },
-  { path = "objc2_app_kit::NSWindow::makeKeyAndOrderFront", reason = "パネルの表示は `panel::show` だけが行う(panel.rs)" },
+  # Only show / hide in panel.rs show and hide the panel, so that it never disagrees with PanelState::visible
+  { path = "tauri_nspanel::Panel::show", reason = "Only `panel::show` shows the panel (panel.rs)" },
+  { path = "tauri_nspanel::Panel::hide", reason = "Only `panel::hide` hides the panel (panel.rs)" },
+  { path = "tauri_nspanel::Panel::show_and_make_key", reason = "Only `panel::show` shows the panel (panel.rs)" },
+  { path = "tauri_nspanel::Panel::order_front_regardless", reason = "Only `panel::show` shows the panel (panel.rs)" },
+  { path = "tauri_nspanel::Panel::make_key_window", reason = "Only `panel::show` shows the panel (panel.rs)" },
+  { path = "tauri_nspanel::Panel::make_key_and_order_front", reason = "Only `panel::show` / `panel::run_modal` show the panel (panel.rs)" },
+  { path = "tauri::WebviewWindow::show", reason = "Only `panel::show` shows the panel (panel.rs)" },
+  { path = "tauri::WebviewWindow::hide", reason = "Only `panel::hide` hides the panel (panel.rs)" },
+  { path = "tauri::WebviewWindow::set_focus", reason = "Only `panel::show` shows the panel (panel.rs)" },
+  { path = "objc2_app_kit::NSWindow::orderFront", reason = "Only `panel::show` shows the panel (panel.rs)" },
+  { path = "objc2_app_kit::NSWindow::orderFrontRegardless", reason = "Only `panel::show` shows the panel (panel.rs)" },
+  { path = "objc2_app_kit::NSWindow::orderOut", reason = "Only `panel::hide` hides the panel (panel.rs)" },
+  { path = "objc2_app_kit::NSWindow::makeKeyAndOrderFront", reason = "Only `panel::show` shows the panel (panel.rs)" },
 
-  # モーダルはキーを奪い、パネルが閉じてしまう。表示する処理は `panel::run_modal` に渡して呼び出す(NSOpenPanelもNSSavePanelのrunModalを通る)
-  { path = "objc2_app_kit::NSSavePanel::runModal", reason = "ファイル選択パネルは `panel::run_modal` に渡した関数の中で表示する(settings_dialog.rs)" },
-  { path = "objc2_app_kit::NSAlert::runModal", reason = "モーダルは `panel::run_modal` に渡した関数の中で表示する" },
-  { path = "objc2_app_kit::NSApplication::runModalForWindow", reason = "モーダルは `panel::run_modal` に渡した関数の中で表示する" },
+  # A modal takes key focus and closes the panel. Pass the code that shows it to `panel::run_modal` (NSOpenPanel also goes through NSSavePanel's runModal)
+  { path = "objc2_app_kit::NSSavePanel::runModal", reason = "Show the file panel inside the function passed to `panel::run_modal` (settings_dialog.rs)" },
+  { path = "objc2_app_kit::NSAlert::runModal", reason = "Show the modal inside the function passed to `panel::run_modal`" },
+  { path = "objc2_app_kit::NSApplication::runModalForWindow", reason = "Show the modal inside the function passed to `panel::run_modal`" },
 ]

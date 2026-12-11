@@ -1,12 +1,12 @@
-//! デバッグビルドだけの起動時フック。スクリーンショットを、クリックなしで撮るために使う。
-//! - `PATROL_OPEN_ON_LAUNCH=1`: 起動の約1.5秒後にパネルを開く
-//! - `PATROL_DISPATCH_ON_LAUNCH=<channelId>`: 起動の約3秒後に `SelectChannel` を1回 dispatch する(UIが `state` イベントを受けて描画し直すことの確認用)
-//! - `PATROL_REFRESH_ON_LAUNCH=<秒>`: 起動の指定秒後に `RefreshNow` を1回 dispatch する(初回のtickの後に、間隔を待たず2回目のtickが走ることの確認用)
-//! - `PATROL_NOTIFY_ON_LAUNCH=<url>`: 起動の約3秒後に、`<url>` を開く通知を1件出す(クリックでURLが開くことの確認用)
-//! - `PATROL_ACTION_FILE=<パス>`: 起動後、このファイルが現れるたびに中のJSON(`Action` 1件)を読み、ファイルを消してから dispatch する。設定の効果(ログイン項目・ショートカット・設定ファイルのダイアログ)を外から順に動かすために使う。
-//!   `CGEvent` で送るキーは、修飾キーも別のイベントとして送らないとホットキーに届かない。アプリが非アクティブな間はパネルにキーが届かないので、先にダイアログの中をクリックする。
-//!   開発用のデータに触れないよう、`HOME` を作業用のディレクトリにして起動する
-//! - `PATROL_PROBE_COMMAND=<name>`: 起動時に、このアプリが継承したPATHと、`ProcessCommandRunner`(ログインシェルのPATHを渡す)で `<name> --version` を実行した結果を出す
+//! Launch-time hooks for debug builds only. They take screenshots without any clicking.
+//! - `PATROL_OPEN_ON_LAUNCH=1`: open the panel about 1.5 seconds after launch
+//! - `PATROL_DISPATCH_ON_LAUNCH=<channelId>`: dispatch `SelectChannel` once about 3 seconds after launch (to check that the UI redraws on a `state` event)
+//! - `PATROL_REFRESH_ON_LAUNCH=<seconds>`: dispatch `RefreshNow` once after the given number of seconds (to check that a second tick runs after the first one without waiting for the interval)
+//! - `PATROL_NOTIFY_ON_LAUNCH=<url>`: show one notification that opens `<url>` about 3 seconds after launch (to check that a click opens the URL)
+//! - `PATROL_ACTION_FILE=<path>`: after launch, each time this file appears, read the JSON in it (one `Action`), delete the file, then dispatch the action. Use it to drive the effects of settings (login item, shortcut, settings file dialog) from outside, one after another.
+//!   A key sent with `CGEvent` does not reach a hotkey unless the modifier key is also sent as a separate event. While the app is inactive, keys do not reach the panel, so click inside the dialog first.
+//!   Launch with `HOME` set to a scratch directory so that the run does not touch development data.
+//! - `PATROL_PROBE_COMMAND=<name>`: at launch, print the PATH this app inherited and the result of running `<name> --version` through `ProcessCommandRunner` (which passes the login shell's PATH)
 use std::sync::Arc;
 use std::time::Duration;
 

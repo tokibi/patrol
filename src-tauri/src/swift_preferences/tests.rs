@@ -129,7 +129,7 @@ fn a_domain_without_values_has_no_keys() {
 #[test]
 #[expect(
     clippy::disallowed_methods,
-    reason = "テストでコアの状態を直接検証する。画面には出さない"
+    reason = "The test reads the core's state directly. It is not shown on screen"
 )]
 fn imports_into_a_file_store_that_the_core_reads_and_is_a_no_op_the_second_time() {
     let directory = tempfile::tempdir().unwrap();

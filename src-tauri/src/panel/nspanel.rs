@@ -3,11 +3,11 @@
 // tauri_panel! の構文が戻り値の型 `-> ()` を要求するため、clippy の unused_unit が出る
 #![allow(
     clippy::unused_unit,
-    reason = "tauri_panel! の構文が戻り値の型 `-> ()` を要求する"
+    reason = "The `tauri_panel!` syntax requires the return type `-> ()`"
 )]
 #![expect(
     clippy::disallowed_methods,
-    reason = "NSPanelを直接操作するのはこのモジュールだけ。外からは `panel::show` / `panel::hide` を使う"
+    reason = "Only this module operates on NSPanel directly. Outside it, use `panel::show` / `panel::hide`"
 )]
 
 use std::ptr::NonNull;
@@ -123,7 +123,7 @@ pub fn activate_app() {
     // macOS 14未満にも有効化の要求がある方を使う
     #[allow(
         deprecated,
-        reason = "macOS 14未満にも有効化の要求がある `activateIgnoringOtherApps` を使うため"
+        reason = "Uses `activateIgnoringOtherApps`, because activation is also requested on macOS earlier than 14"
     )]
     NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
 }

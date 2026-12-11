@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { en } from "./messages/en";
 import { ja } from "./messages/ja";
 
-// 改名済みの用語と、その現行の用語。UI の文言には現行の用語だけを使う。
-// 保存キーとコアの型名には旧名が残る(`sections.v1`、`timeline.v1`、`workColumnWidth` など)が、互換のため改名しない
+// Terms that were renamed, mapped to their current terms. UI copy uses only the current terms.
+// Store keys and core type names keep the old names (`sections.v1`, `timeline.v1`, `workColumnWidth` and so on), and are not renamed, for compatibility
 const OLD_TERMS: Record<"ja" | "en", Record<string, string>> = {
   ja: {
     タイムライン: "アクティビティ",
@@ -26,10 +26,10 @@ const OLD_TERMS: Record<"ja" | "en", Record<string, string>> = {
   },
 };
 
-// 文言の関数に渡すダミーの引数。文字列・数値・配列（ホスト名の一覧など）の3通りを試す
+// Dummy arguments for the copy functions. Try three kinds: a string, a number and an array (such as a list of host names)
 const PLACEHOLDERS: unknown[] = ["x", 1, ["x"]];
 
-/** 関数の値を、ダミーの引数で呼び出して、返った値を集める。どのダミーでも呼び出せなければ失敗にする */
+/** Calls a function value with the dummy arguments and collects what it returns. Fails if no dummy works */
 const call = (fn: (...args: unknown[]) => unknown, path: string): unknown[] => {
   const results = PLACEHOLDERS.flatMap((placeholder) => {
     try {
@@ -40,13 +40,13 @@ const call = (fn: (...args: unknown[]) => unknown, path: string): unknown[] => {
   });
   if (results.length === 0) {
     throw new Error(
-      `${path}: ダミーの引数では呼び出せない。old-terms.test.ts の PLACEHOLDERS に足す`
+      `${path}: cannot be called with the dummy arguments. Add one to PLACEHOLDERS in old-terms.test.ts`
     );
   }
   return results;
 };
 
-/** カタログをたどり、文字列の値を（パスつきで）すべて集める */
+/** Walks the catalog and collects every string value (with its path) */
 const collectStrings = (node: unknown, path: string): [string, string][] => {
   if (typeof node === "string") {
     return [[path, node]];
@@ -72,22 +72,22 @@ const containing = (catalog: unknown, terms: Record<string, string>) =>
           .filter(([old]) => text.toLowerCase().includes(old.toLowerCase()))
           .map(
             ([old, current]) =>
-              `${path}: 「${old}」は旧称。「${current}」にする`
+              `${path}: "${old}" is an old term. Use "${current}"`
           )
       )
     ),
   ].toSorted();
 
-describe("UI の文言", () => {
-  it("ja.ts に旧称を使わない", () => {
+describe("UI copy", () => {
+  it("does not use an old term in ja.ts", () => {
     expect(containing(ja, OLD_TERMS.ja)).toEqual([]);
   });
 
-  it("en.ts に旧称を使わない", () => {
+  it("does not use an old term in en.ts", () => {
     expect(containing(en, OLD_TERMS.en)).toEqual([]);
   });
 
-  it("カタログの文字列を実際にたどれている", () => {
+  it("actually walks the strings in the catalog", () => {
     expect(collectStrings(ja, "messages").length).toBeGreaterThan(100);
     expect(collectStrings(en, "messages").length).toBeGreaterThan(100);
   });
