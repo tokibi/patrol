@@ -14,14 +14,13 @@ The number of matching items appears in the menu bar, while only the changes you
 ## Features
 
 - **Custom Queries**: Define what to watch using GitHub search syntax, via either a structured form or raw query input.
-- **Channel-Based Output Control**: Group multiple queries into channels to control menu bar visibility and macOS notification rules per channel.
+- **Per-Channel Display & Notifications**: Group multiple queries into channels to control menu bar visibility and macOS notification rules per channel.
 - **YAML Settings Export / Import**: Export and import channel and query configurations as YAML for backups or migrating to another Mac.
 - **Diff Events & Activity History**: Automatically detects new matches, CI failures/recoveries, review approvals/change requests, and new comments, recording them in an unread/archived history alongside notifications.
 - **GitHub Enterprise Server Support**: Monitor any number of GHES hosts alongside `github.com` in parallel, each with its own polling interval.
 - **Read-Only**: Never performs write operations. Authentication tokens are obtained from GitHub CLI and kept in memory only.
-- **English and Japanese**: The app and its notifications follow your macOS language, or the language you choose in Settings.
 
-## How It Works (Queries & Channels)
+## How It Works
 
 Patrol separates **Queries** (what to monitor) from **Channels** (how results are displayed and notified).
 
@@ -45,8 +44,14 @@ Each poll produces two distinct streams: **currently matching Pull Requests and 
   <img alt="Difference between menu bar display and notifications" src="docs/images/state-and-diff-light.svg" />
 </picture>
 
-- **The menu bar shows the current count**: Each channel with menu bar display enabled appears as an icon paired with the number of currently matching Pull Requests and Issues (not an unread notification count). If the same item matches multiple queries in the same channel, it is counted once. Clicking a channel's icon opens the app with that channel selected.
-- **Notifications come from diffs recorded in Activity**: Changes since the last poll (new matches, CI failures/recoveries, approvals/change requests, and new comments) are always recorded in the Activity history regardless of notification settings. Among those recorded changes, only event types enabled on the owning channel trigger macOS notifications. Duplicate changes for the same item within a channel are collapsed into a single notification.
+- **The menu bar shows the current count**
+  - Each channel with menu bar display enabled appears as an icon paired with the number of currently matching Pull Requests and Issues (not an unread notification count).
+  - If the same item matches multiple queries in the same channel, it is counted once.
+  - Clicking a channel's icon opens the app with that channel selected.
+- **Notifications come from diffs recorded in Activity**
+  - Changes since the last poll (new matches, CI failures/recoveries, approvals/change requests, and new comments) are always recorded in the Activity history regardless of notification settings.
+  - Only event types enabled on the owning channel trigger macOS notifications.
+  - Duplicate changes for the same item within a channel are collapsed into a single notification.
 
 ## Requirements
 
