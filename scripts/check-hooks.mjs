@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Git フックと CI は package.json の scripts だけを呼び出す（AGENTS.md の Change rules）。
+// Git フックと CI は package.json の scripts だけを呼び出す。
 // .githooks/ は pre-commit だけで、その命令は exec pnpm verify の1行。
 // ci.yml の run: は hooks-policy.mjs の許可リストにあるコマンドだけ
 import { readdirSync, readFileSync } from "node:fs";
