@@ -298,7 +298,7 @@ test.describe("README screenshots", () => {
           panel: await page.screenshot(),
           scheme,
           segments: coreMenuBar(fixture),
-          path: `docs/images/panel-${name}.png`,
+          path: `docs/images/panel-${name}.webp`,
         });
       });
     }

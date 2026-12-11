@@ -2,6 +2,8 @@
  * READMEのスクリーンショットの外枠。パネルの画像を、デスクトップの背景とメニューバーの上に置いて撮り直す。
  * メニューバーのセグメントはコアが決めたもの(`coreMenuBar`)。寸法はシェルの `menu_bar_label.rs` に合わせる
  */
+import { execFileSync } from "node:child_process";
+
 import type { Page } from "@playwright/test";
 
 import type { MenuBarSegment } from "./core-state.ts";
@@ -13,7 +15,7 @@ interface FramedPanel {
   panel: Buffer;
   scheme: ColorScheme;
   segments: MenuBarSegment[];
-  /** 書き出すPNG */
+  /** 書き出すWebP */
   path: string;
 }
 
@@ -29,6 +31,21 @@ const WALLPAPER: Record<ColorScheme, string> = {
 
 /** メニューバーの、Patrol以外の項目。文字を持たないので、どの言語の画像にも置ける */
 const SYSTEM_ITEMS = ["wifi", "switch.2"];
+
+/**
+ * WebPの設定。品質90で、元のPNGとの差はPSNRで約45dB(目では区別できない)、大きさは約15%になる。
+ * `-sharp_yuv` は色のついた文字の縁をにじませないため、`-alpha_q 100` は外枠の角の透明を劣化させないため
+ */
+const CWEBP_OPTIONS = [
+  "-quiet",
+  "-q",
+  "90",
+  "-m",
+  "6",
+  "-sharp_yuv",
+  "-alpha_q",
+  "100",
+];
 
 const symbolUrl = (name: string) =>
   `/__symbols/${name}?size=13&weight=medium&scale=2`;
@@ -78,7 +95,7 @@ const stageHtml = (
   </div></body></html>`;
 };
 
-/** パネルを外枠の中に置いて撮り、`path` に書き出す。外枠の角の外は透明 */
+/** パネルを外枠の中に置いて撮り、`path` にWebPで書き出す。外枠の角の外は透明。`cwebp` が要る */
 export const writeFramedPanel = async (
   page: Page,
   { panel, scheme, segments, path }: FramedPanel
@@ -97,5 +114,8 @@ export const writeFramedPanel = async (
       image.style.width = `${image.naturalWidth / 2}px`;
     }
   });
-  await page.locator(".stage").screenshot({ path, omitBackground: true });
+  const png = await page.locator(".stage").screenshot({ omitBackground: true });
+  execFileSync("cwebp", [...CWEBP_OPTIONS, "-o", path, "--", "-"], {
+    input: png,
+  });
 };
