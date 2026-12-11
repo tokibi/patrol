@@ -15,6 +15,7 @@ use crate::ids::{ChannelId, QueryId, TimelineEventId};
 use crate::kv_store::KeyValueStore;
 use crate::models::{Snapshot, WorkItem};
 use crate::queries::QueryConfig;
+use crate::settings_file::{self, SettingsFileError};
 use crate::timeline::{TimelineEntry, TimelineEvent, TimelineEventKind};
 
 /// The kind of fetch state. The UI side owns the text to show, so the core holds only the kind
@@ -90,6 +91,10 @@ impl AppState {
             timeline_events: Vec::new(),
             selected_channel_id,
         }
+    }
+
+    pub fn settings_yaml(&self) -> Result<String, SettingsFileError> {
+        settings_file::export(&self.channels, &self.configs, &self.hosts)
     }
 
     pub fn selected_channel_id(&self) -> Option<ChannelId> {

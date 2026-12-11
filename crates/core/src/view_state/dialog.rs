@@ -1,4 +1,4 @@
-//! The dialog (`DialogView`). The query editor, the channel editor, and the confirmation and failure notice for importing a settings file
+//! The dialog (`DialogView`). The query editor, the channel editor, the confirmation of replacing the settings, and the notice of a failure to export or move a settings file
 
 use serde::Serialize;
 use ts_rs::TS;
@@ -189,7 +189,6 @@ pub enum NoticeView {
     ExportFailed { error: SettingsFileError },
     FileWriteFailed { message: String },
     FileReadFailed { message: String },
-    ImportInvalid { error: SettingsFileError },
 }
 
 impl From<&Notice> for NoticeView {
@@ -198,7 +197,6 @@ impl From<&Notice> for NoticeView {
             Notice::ExportFailed { error } => Self::ExportFailed { error },
             Notice::FileWriteFailed { message } => Self::FileWriteFailed { message },
             Notice::FileReadFailed { message } => Self::FileReadFailed { message },
-            Notice::ImportInvalid { error } => Self::ImportInvalid { error },
         }
     }
 }

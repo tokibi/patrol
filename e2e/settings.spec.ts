@@ -160,12 +160,32 @@ test.describe("the settings pane", () => {
 
   test("the file buttons only dispatch", async ({ page }) => {
     await open(page, "settings");
-    await page.getByRole("button", { name: "書き出す…" }).click();
-    await page.getByRole("button", { name: "読み込む…" }).click();
+    const exportButton = page.getByRole("button", {
+      name: "適用中の設定をファイルに書き出す",
+      exact: true,
+    });
+    const importButton = page.getByRole("button", {
+      name: "ファイルから読み込む",
+      exact: true,
+    });
+    await exportButton.click();
+    await importButton.click();
     expect(await dispatched(page)).toEqual([
       { type: "exportSettings" },
       { type: "importSettings" },
     ]);
+  });
+
+  test("the file buttons show their action as a tooltip", async ({ page }) => {
+    await open(page, "settings");
+    const exportName = "適用中の設定をファイルに書き出す";
+    const importName = "ファイルから読み込む";
+    await expect(
+      page.getByRole("button", { name: exportName, exact: true })
+    ).toHaveAttribute("title", exportName);
+    await expect(
+      page.getByRole("button", { name: importName, exact: true })
+    ).toHaveAttribute("title", importName);
   });
 
   test("a dialog over the pane takes Esc, and the pane stays", async ({
@@ -174,6 +194,82 @@ test.describe("the settings pane", () => {
     await open(page, "notice-read-failed");
     await page.keyboard.press("Escape");
     expect(await dispatched(page)).toEqual([{ type: "closeDialog" }]);
+  });
+});
+
+const editor = (page: Page) =>
+  page.getByRole("textbox", { name: "設定ファイル (YAML)" });
+
+test.describe("the YAML editor", () => {
+  test("shows the current YAML with revert and apply disabled", async ({
+    page,
+  }) => {
+    await open(page, "settings");
+    await expect(editor(page)).toHaveValue(/^# Patrol channels and queries/u);
+    await expect(
+      page.getByRole("button", { name: "元に戻す", exact: true })
+    ).toBeDisabled();
+    await expect(
+      page.getByRole("button", { name: "適用", exact: true })
+    ).toBeDisabled();
+  });
+
+  test("typing dispatches only edits, and Return types a line break", async ({
+    page,
+  }) => {
+    await open(page, "settings");
+    await editor(page).click();
+    await page.keyboard.type("a");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("b");
+    const actions = await dispatched(page);
+    expect(actions.length).toBeGreaterThan(0);
+    expect(actions.every((action) => action.type === "editSettingsYaml")).toBe(
+      true
+    );
+    await expect(editor(page)).toHaveValue(/a\nb/u);
+  });
+
+  test("apply and revert dispatch their actions", async ({ page }) => {
+    await open(page, "settings-yaml-edited");
+    await expect(
+      page.getByRole("button", { name: "適用", exact: true })
+    ).toBeEnabled();
+    await page.getByRole("button", { name: "適用", exact: true }).click();
+    await page.getByRole("button", { name: "元に戻す", exact: true }).click();
+    expect(await dispatched(page)).toEqual([
+      { type: "applySettingsYaml" },
+      { type: "revertSettingsYaml" },
+    ]);
+  });
+
+  test("shows why the last apply was rejected", async ({ page }) => {
+    await open(page, "settings-yaml-invalid");
+    await expect(page.getByRole("alert")).toContainText(
+      "version 2 には対応していません"
+    );
+  });
+
+  test("shows that the current settings cannot be written as YAML", async ({
+    page,
+  }) => {
+    await open(page, "settings-yaml-unavailable");
+    await expect(page.getByRole("alert")).toContainText(
+      "現在の設定をYAMLにできません"
+    );
+    await expect(editor(page)).toHaveValue("");
+  });
+
+  test("the first Esc leaves the field and the next one closes the pane", async ({
+    page,
+  }) => {
+    await open(page, "settings-yaml-edited");
+    await editor(page).focus();
+    await page.keyboard.press("Escape");
+    await expect(editor(page)).not.toBeFocused();
+    expect(await dispatched(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+    expect(await dispatched(page)).toEqual([{ type: "closeSettings" }]);
   });
 });
 

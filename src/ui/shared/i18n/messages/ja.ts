@@ -49,7 +49,6 @@ const noticeTitles: Record<NoticeView["type"], string> = {
   exportFailed: "設定を書き出せません",
   fileWriteFailed: "ファイルを保存できませんでした",
   fileReadFailed: "設定ファイルを読み込めません",
-  importInvalid: "設定ファイルを読み込めません",
 };
 
 /**
@@ -261,11 +260,15 @@ export const ja = {
     add: "追加",
     channelsAndQueries: "チャンネルとクエリ",
     importFooter:
-      "読み込むと現在のチャンネルとクエリは置き換えられます（登録済みの API ホストは保持されます）。",
+      "読み込むか適用すると、現在のチャンネルとクエリは置き換えられます（登録済みの API ホストは保持されます）。書き出したファイルはバックアップや別の Mac への移行に利用できます。",
     settingsFile: "設定ファイル (YAML)",
-    settingsFileDescription: "バックアップや別の Mac への移行に利用できます",
-    export: "書き出す…",
-    import: "読み込む…",
+    settingsFileDescription: "編集や貼り付けのあと「適用」で反映します",
+    yamlUnavailable: (detail: string) =>
+      `現在の設定をYAMLにできません: ${detail}`,
+    revert: "元に戻す",
+    apply: "適用",
+    export: "適用中の設定をファイルに書き出す",
+    import: "ファイルから読み込む",
   },
   hostError: hostErrors,
   queryError: {

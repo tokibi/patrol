@@ -204,7 +204,6 @@ export const en: Messages = {
       exportFailed: "Couldn't Export Settings",
       fileWriteFailed: "Couldn't Save the File",
       fileReadFailed: "Couldn't Read the Settings File",
-      importInvalid: "Couldn't Read the Settings File",
     },
   },
   settings: {
@@ -247,11 +246,15 @@ export const en: Messages = {
     add: "Add",
     channelsAndQueries: "Channels and Queries",
     importFooter:
-      "Importing replaces your current channels and queries. Your registered API hosts are kept.",
+      "Importing or applying replaces your current channels and queries. Your registered API hosts are kept. Use an exported file for backups or to move to another Mac.",
     settingsFile: "Settings file (YAML)",
-    settingsFileDescription: "Use it for backups or to move to another Mac",
-    export: "Export…",
-    import: "Import…",
+    settingsFileDescription: "Edit or paste, then apply",
+    yamlUnavailable: (detail) =>
+      `Couldn't write the current settings as YAML: ${detail}`,
+    revert: "Revert",
+    apply: "Apply",
+    export: "Export the applied settings to a file",
+    import: "Import from a file",
   },
   hostError: hostErrors,
   queryError: {

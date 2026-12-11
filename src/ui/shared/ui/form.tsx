@@ -57,6 +57,31 @@ export const FormFooter = ({ children }: { children: ReactNode }) => (
   <div className="form-foot text-micro leading-[17px]">{children}</div>
 );
 
+interface FormLabelProps {
+  label: string;
+  description: string;
+  singleLine?: boolean;
+}
+
+export const FormLabel = ({
+  label,
+  description,
+  singleLine,
+}: FormLabelProps) => (
+  <div className="min-w-0 flex-1">
+    <div className="text-body text-ink font-medium">{label}</div>
+    <div
+      className={cx(
+        "text-micro text-ink-tertiary mt-0.5",
+        singleLine && "truncate"
+      )}
+      title={singleLine ? description : undefined}
+    >
+      {description}
+    </div>
+  </div>
+);
+
 interface FormRowProps {
   label?: string;
   /** A short supplement placed directly under the label */
@@ -66,32 +91,31 @@ interface FormRowProps {
   minHeight?: number;
   /** An indented helper row */
   indent?: boolean;
+  /** Stacks the content under the label, at the full width of the row */
+  stack?: boolean;
   children: ReactNode;
 }
 
-/** One row of a card. The label (and an optional supplement) on the left, the control on the right */
+/** One row of a card. The label (and an optional supplement) on the left and the control on the right, or stacked with `stack` */
 export const FormRow = ({
   label,
   description,
   top,
   minHeight,
   indent,
+  stack,
   children,
 }: FormRowProps) => (
   <div
     className="form-row"
     data-indent={indent || undefined}
+    data-stack={stack || undefined}
     data-top={top || undefined}
     style={minHeight === undefined ? undefined : { minHeight }}
   >
     {label !== undefined &&
       (description ? (
-        <div className="min-w-0 flex-1">
-          <div className="text-body text-ink font-medium">{label}</div>
-          <div className="text-micro text-ink-tertiary mt-0.5">
-            {description}
-          </div>
-        </div>
+        <FormLabel description={description} label={label} />
       ) : (
         <span className="form-label text-body text-ink font-medium">
           {label}

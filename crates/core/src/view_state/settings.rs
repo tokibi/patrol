@@ -1,4 +1,4 @@
-//! The settings screen (`SettingsView`). Launch at login, the shortcut, API hosts and the settings file
+//! The settings screen (`SettingsView`). Launch at login, the shortcut, API hosts and the YAML editor of the channels and queries
 
 use serde::Serialize;
 use ts_rs::TS;
@@ -6,6 +6,8 @@ use ts_rs::TS;
 use crate::hosts::GitHubHost;
 use crate::ids::HostId;
 use crate::locale::Language;
+use crate::panel_state::YamlDraft;
+use crate::settings_file::SettingsFileError;
 use crate::shortcut_keys;
 
 use super::ViewContext;
@@ -28,6 +30,7 @@ pub struct SettingsView {
     /// The choices for the polling interval (seconds). The UI decides the wording
     pub poll_interval_choices: Vec<f64>,
     pub add_host: AddHostView,
+    pub yaml: SettingsYamlView,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -74,11 +77,36 @@ pub enum AddHostView {
     },
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+#[ts(
+    export,
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum SettingsYamlView {
+    /// The current channels and queries. Revert and apply are disabled
+    Current { text: String },
+    /// The current settings cannot be written as YAML (for example a query refers to a removed host). Pasting still works
+    Unavailable { error: SettingsFileError },
+    /// The user's edit. Revert and apply are enabled. `error` is why the last apply was rejected
+    Edited {
+        text: String,
+        error: Option<SettingsFileError>,
+    },
+}
+
 impl SettingsView {
     pub(super) fn build(
         ctx: &ViewContext<'_>,
         add_host: Option<&str>,
         recording_shortcut: bool,
+        yaml_draft: Option<&YamlDraft>,
     ) -> Self {
         let hosts = &ctx.state.hosts;
         Self {
@@ -102,6 +130,16 @@ impl SettingsView {
                 text: text.to_owned(),
                 hostname: normalized_hostname(text, hosts),
             }),
+            yaml: match yaml_draft {
+                Some(draft) => SettingsYamlView::Edited {
+                    text: draft.text.clone(),
+                    error: draft.error.clone(),
+                },
+                None => match ctx.state.settings_yaml() {
+                    Ok(text) => SettingsYamlView::Current { text },
+                    Err(error) => SettingsYamlView::Unavailable { error },
+                },
+            },
         }
     }
 }

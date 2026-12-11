@@ -5,7 +5,7 @@ use crate::dialog::{Dialog, Notice};
 use crate::hosts::GitHubHost;
 use crate::ids::HostId;
 use crate::locale::Language;
-use crate::panel_state::Screen;
+use crate::panel_state::{Screen, YamlDraft};
 use crate::shell_settings::Shortcut;
 use crate::shortcut_keys::{self, ModifierKeys, Recorded};
 use crate::view_state::{normalized_hostname, POLL_INTERVAL_CHOICES};
@@ -161,7 +161,7 @@ impl Core {
     // MARK: - Settings file
 
     pub(super) fn export_settings(&mut self) -> Vec<Effect> {
-        match self.export_settings_file() {
+        match self.state.settings_yaml() {
             Ok(text) => vec![Effect::ExportSettings { text }],
             Err(error) => {
                 self.show_notice(Notice::ExportFailed { error });
@@ -170,11 +170,50 @@ impl Core {
         }
     }
 
-    /// Validates the imported content and opens the confirmation dialog if it passes. Nothing is stored until it is confirmed
-    pub(super) fn settings_file_read(&mut self, text: &str) {
-        match self.decode_settings_file(text) {
+    pub(super) fn apply_settings_file(&mut self, text: String) {
+        self.panel.open_settings();
+        if let Screen::Settings { yaml_draft, .. } = &mut self.panel.screen {
+            *yaml_draft = Some(YamlDraft { text, error: None });
+        }
+        self.apply_settings_yaml();
+    }
+
+    pub(super) fn edit_settings_yaml(&mut self, text: String) {
+        let is_current = self
+            .state
+            .settings_yaml()
+            .is_ok_and(|current| current == text);
+        if let Screen::Settings { yaml_draft, .. } = &mut self.panel.screen {
+            *yaml_draft = (!is_current).then_some(YamlDraft { text, error: None });
+        }
+    }
+
+    pub(super) fn clear_yaml_draft(&mut self) {
+        if let Screen::Settings { yaml_draft, .. } = &mut self.panel.screen {
+            *yaml_draft = None;
+        }
+    }
+
+    pub(super) fn apply_settings_yaml(&mut self) {
+        let Screen::Settings {
+            yaml_draft: Some(draft),
+            ..
+        } = &self.panel.screen
+        else {
+            return;
+        };
+        let text = draft.text.clone();
+        match self.decode_settings_file(&text) {
             Ok(imported) => self.panel.dialog = Some(Dialog::ImportConfirm(imported)),
-            Err(error) => self.show_notice(Notice::ImportInvalid { error }),
+            Err(error) => {
+                if let Screen::Settings {
+                    yaml_draft: Some(draft),
+                    ..
+                } = &mut self.panel.screen
+                {
+                    draft.error = Some(error);
+                }
+            }
         }
     }
 
@@ -189,7 +228,9 @@ impl Core {
         let Some(Dialog::ImportConfirm(imported)) = self.panel.dialog.take() else {
             return Vec::new();
         };
-        self.apply_imported_settings(&imported)
+        let effects = self.apply_imported_settings(&imported);
+        self.clear_yaml_draft();
+        effects
     }
 
     fn show_notice(&mut self, notice: Notice) {

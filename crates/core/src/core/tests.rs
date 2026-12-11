@@ -616,10 +616,10 @@ fn apply_imported_settings_updates_the_state_without_waiting_for_a_tick() {
 }
 
 #[test]
-fn export_settings_file_writes_the_stored_definitions() {
-    let fixture = two_channel_fixture();
+fn export_writes_the_definitions_the_core_holds() {
+    let mut fixture = two_channel_fixture();
 
-    let text = fixture.core.export_settings_file().unwrap();
+    let text = exported_yaml(&mut fixture);
 
     let expected = settings_file::export(
         &[work(), quiet()],
@@ -631,33 +631,39 @@ fn export_settings_file_writes_the_stored_definitions() {
 }
 
 #[test]
-fn export_reads_the_stores_not_the_state_of_the_last_tick() {
-    let fixture = two_channel_fixture();
-    // Changes only the store (the Swift version reads from the store on every export)
+fn export_follows_the_definitions_a_tick_reread_from_the_stores() {
+    let mut fixture = two_channel_fixture();
     ChannelConfigStore::new(fixture.store.clone()).save(&[quiet()]);
+    fixture.core.begin_tick();
 
-    let text = fixture.core.export_settings_file().unwrap();
+    let text = exported_yaml(&mut fixture);
 
     assert!(text.contains("静か"));
     assert!(!text.contains("仕事"));
 }
 
 #[test]
-fn export_settings_file_fails_for_a_query_of_an_unknown_host() {
+fn export_fails_for_a_query_of_an_unknown_host() {
     let store = Arc::new(MemoryStore::new());
     let orphan = QueryConfig {
         host_id: Some(test_data::unique_host_id()),
         ..work_query()
     };
     seed(&store, &[work()], &[orphan], &[GitHubHost::dot_com()]);
+    let mut fixture = new_core(&store);
 
-    assert!(new_core(&store).core.export_settings_file().is_err());
+    assert!(fixture.core.dispatch(Action::ExportSettings).is_empty());
+
+    assert!(matches!(
+        fixture.core.view().dialog,
+        Some(crate::view_state::DialogView::Notice { .. })
+    ));
 }
 
 #[test]
 fn exported_settings_import_into_another_core() {
-    let source = two_channel_fixture();
-    let text = source.core.export_settings_file().unwrap();
+    let mut source = two_channel_fixture();
+    let text = exported_yaml(&mut source);
     let mut target = new_core(&Arc::new(MemoryStore::new()));
 
     let imported = target.core.decode_settings_file(&text).unwrap();

@@ -15,7 +15,7 @@ The menu bar shows how many items match, and only the kinds of changes you choos
 
 - **Custom Queries**: Define what to watch using GitHub search syntax, via either a structured form or raw query input.
 - **Per-Channel Display & Notifications**: Group multiple queries into channels to control menu bar visibility and macOS notification rules per channel.
-- **YAML Settings Export / Import**: Export and import channel and query configurations as YAML for backups or migrating to another Mac.
+- **YAML Settings**: Edit channel and query configurations as YAML in Settings, or paste YAML you copied. Export and import them as a file for backups or migrating to another Mac.
 - **Diff Events & Activity History**: Automatically detect new matches, CI failures/recoveries, approvals/change requests, and new comments. Record every change in an Activity history with unread and archived views, and notify on the kinds you choose.
 - **GitHub Enterprise Server Support**: Monitor any number of GHES hosts alongside `github.com` in parallel, each with its own polling interval.
 - **Read-Only**: Never writes to GitHub. Authentication tokens are obtained from GitHub CLI and kept in memory only.

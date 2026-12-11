@@ -5,7 +5,7 @@ use crate::shell_settings::Shortcut;
 use crate::shortcut_keys::ModifierKeys;
 use crate::test_data;
 use crate::view_state::NoticeView;
-use crate::view_state::{AddHostView, DialogView};
+use crate::view_state::{AddHostView, DialogView, SettingsYamlView};
 
 fn ghes() -> GitHubHost {
     test_data::ghes()
@@ -573,6 +573,8 @@ fn startup_registers_the_saved_shortcut() {
 
 // MARK: - Settings file
 
+const INVALID_YAML: &str = "version: 2\nchannels: []\n";
+
 #[test]
 fn export_hands_the_yaml_text_to_the_shell() {
     let mut fixture = settings_fixture();
@@ -582,7 +584,7 @@ fn export_hands_the_yaml_text_to_the_shell() {
     let [Effect::ExportSettings { text }] = effects.as_slice() else {
         panic!("{effects:?}");
     };
-    assert_eq!(*text, fixture.core.export_settings_file().unwrap());
+    assert!(text.starts_with("# Patrol channels and queries"));
     assert!(text.contains("仕事"));
     assert_eq!(fixture.core.view().dialog, None);
 }
@@ -595,6 +597,7 @@ fn a_failed_export_opens_a_notice() {
         ..work_query()
     };
     QueryConfigStore::new(fixture.store.clone()).save(&[unknown_host]);
+    fixture.core.begin_tick();
 
     let effects = act(&mut fixture, Action::ExportSettings);
 
@@ -605,20 +608,13 @@ fn a_failed_export_opens_a_notice() {
     assert_eq!(
         notice,
         NoticeView::ExportFailed {
-            error: fixture.core.export_settings_file().unwrap_err()
+            error: SettingsFileError::new(
+                None,
+                SettingsFileErrorKind::QueryHostMissing {
+                    query: work_query().name
+                }
+            )
         }
-    );
-    let NoticeView::ExportFailed { error } = notice else {
-        unreachable!()
-    };
-    assert_eq!(
-        error,
-        SettingsFileError::new(
-            None,
-            SettingsFileErrorKind::QueryHostMissing {
-                query: work_query().name
-            }
-        )
     );
 }
 
@@ -656,32 +652,60 @@ fn a_valid_file_opens_the_confirmation_and_saves_nothing_yet() {
         HostStore::new(fixture.store.clone()).load(),
         [GitHubHost::dot_com()]
     );
+    assert_eq!(
+        yaml(&fixture),
+        SettingsYamlView::Edited {
+            text: IMPORT_TEXT.to_owned(),
+            error: None
+        }
+    );
 }
 
 #[test]
-fn an_invalid_file_opens_a_notice_with_the_line_of_the_error() {
+fn an_invalid_file_shows_its_text_and_the_error_in_the_editor_without_a_dialog() {
     let mut fixture = settings_fixture();
 
     act(
         &mut fixture,
         Action::SettingsFileRead {
-            text: "version: 2\nchannels: []\n".to_owned(),
+            text: INVALID_YAML.to_owned(),
         },
     );
 
-    let Some(DialogView::Notice { notice }) = fixture.core.view().dialog else {
-        panic!("通知が出ていない");
-    };
+    assert_eq!(fixture.core.view().dialog, None);
     assert_eq!(
-        notice,
-        NoticeView::ImportInvalid {
-            error: SettingsFileError::new(
-                Some(1),
-                SettingsFileErrorKind::UnsupportedVersion {
-                    version: 2,
-                    supported: 1
-                }
-            )
+        yaml(&fixture),
+        SettingsYamlView::Edited {
+            text: INVALID_YAML.to_owned(),
+            error: Some(unsupported_version())
+        }
+    );
+}
+
+#[test]
+fn a_file_read_on_the_main_screen_opens_settings_with_the_text_and_the_confirmation() {
+    let mut fixture = two_channel_fixture();
+
+    act(
+        &mut fixture,
+        Action::SettingsFileRead {
+            text: IMPORT_TEXT.to_owned(),
+        },
+    );
+
+    assert!(matches!(
+        fixture.core.view().screen,
+        ScreenView::Settings { .. }
+    ));
+    assert!(matches!(
+        fixture.core.view().dialog,
+        Some(DialogView::ImportConfirm(_))
+    ));
+    assert_eq!(
+        yaml(&fixture),
+        SettingsYamlView::Edited {
+            text: IMPORT_TEXT.to_owned(),
+            error: None
         }
     );
 }
@@ -768,7 +792,7 @@ fn confirming_replaces_the_settings_closes_the_dialog_and_refreshes() {
 }
 
 #[test]
-fn closing_the_confirmation_discards_the_file() {
+fn closing_the_confirmation_stores_nothing_and_keeps_the_file_text_as_an_edit() {
     let mut fixture = settings_fixture();
     act(
         &mut fixture,
@@ -780,6 +804,13 @@ fn closing_the_confirmation_discards_the_file() {
     assert!(act(&mut fixture, Action::CloseDialog).is_empty());
 
     assert_eq!(fixture.core.view().dialog, None);
+    assert_eq!(
+        yaml(&fixture),
+        SettingsYamlView::Edited {
+            text: IMPORT_TEXT.to_owned(),
+            error: None
+        }
+    );
     assert!(act(&mut fixture, Action::ConfirmImport).is_empty());
     assert_eq!(
         ChannelConfigStore::new(fixture.store.clone()).load(&crate::test_support::ja_names()),
@@ -792,4 +823,274 @@ fn confirming_without_a_pending_file_does_nothing() {
     let mut fixture = settings_fixture();
 
     assert!(act(&mut fixture, Action::ConfirmImport).is_empty());
+}
+
+fn yaml(fixture: &Fixture) -> SettingsYamlView {
+    settings(fixture).yaml
+}
+
+fn edit_yaml(fixture: &mut Fixture, text: &str) {
+    act(
+        fixture,
+        Action::EditSettingsYaml {
+            text: text.to_owned(),
+        },
+    );
+}
+
+fn current_yaml(fixture: &mut Fixture) -> String {
+    exported_yaml(fixture)
+}
+
+fn unsupported_version() -> SettingsFileError {
+    SettingsFileError::new(
+        Some(1),
+        SettingsFileErrorKind::UnsupportedVersion {
+            version: 2,
+            supported: 1,
+        },
+    )
+}
+
+#[test]
+fn the_editor_shows_the_exported_yaml_when_settings_open() {
+    let mut fixture = settings_fixture();
+
+    let SettingsYamlView::Current { text } = yaml(&fixture) else {
+        panic!("{:?}", yaml(&fixture));
+    };
+
+    assert!(text.starts_with("# Patrol channels and queries"));
+    assert!(text.contains("仕事"));
+    assert_eq!(text, current_yaml(&mut fixture));
+}
+
+#[test]
+fn editing_to_different_text_shows_the_edit() {
+    let mut fixture = settings_fixture();
+
+    edit_yaml(&mut fixture, "version: 1\n");
+
+    assert_eq!(
+        yaml(&fixture),
+        SettingsYamlView::Edited {
+            text: "version: 1\n".to_owned(),
+            error: None
+        }
+    );
+}
+
+#[test]
+fn editing_back_to_the_current_text_shows_the_current_yaml_again() {
+    let mut fixture = settings_fixture();
+    let current = current_yaml(&mut fixture);
+    edit_yaml(&mut fixture, "version: 1\n");
+
+    edit_yaml(&mut fixture, &current);
+
+    assert_eq!(yaml(&fixture), SettingsYamlView::Current { text: current });
+}
+
+#[test]
+fn reverting_returns_to_the_current_yaml() {
+    let mut fixture = settings_fixture();
+    edit_yaml(&mut fixture, "version: 1\n");
+
+    assert!(act(&mut fixture, Action::RevertSettingsYaml).is_empty());
+
+    let text = current_yaml(&mut fixture);
+    assert_eq!(yaml(&fixture), SettingsYamlView::Current { text });
+}
+
+#[test]
+fn the_yaml_actions_change_nothing_on_the_main_screen() {
+    let mut fixture = two_channel_fixture();
+    let before = fixture.core.view();
+
+    for action in [
+        Action::EditSettingsYaml {
+            text: IMPORT_TEXT.to_owned(),
+        },
+        Action::RevertSettingsYaml,
+        Action::ApplySettingsYaml,
+    ] {
+        assert!(act(&mut fixture, action).is_empty());
+    }
+
+    assert_eq!(fixture.core.view(), before);
+    act(&mut fixture, Action::OpenSettings);
+    assert!(matches!(yaml(&fixture), SettingsYamlView::Current { .. }));
+}
+
+#[test]
+fn applying_valid_yaml_opens_the_confirmation_and_saves_nothing_yet() {
+    let mut fixture = settings_fixture();
+    edit_yaml(&mut fixture, IMPORT_TEXT);
+
+    assert!(act(&mut fixture, Action::ApplySettingsYaml).is_empty());
+
+    let Some(DialogView::ImportConfirm(confirm)) = fixture.core.view().dialog else {
+        panic!("the confirmation is not open");
+    };
+    assert_eq!((confirm.channel_count, confirm.query_count), (1, 2));
+    assert_eq!(confirm.added_hostnames, ["ghes.example.com"]);
+    assert_eq!(
+        ChannelConfigStore::new(fixture.store.clone()).load(&crate::test_support::ja_names()),
+        [work(), quiet()]
+    );
+    assert_eq!(
+        HostStore::new(fixture.store.clone()).load(),
+        [GitHubHost::dot_com()]
+    );
+    assert_eq!(
+        yaml(&fixture),
+        SettingsYamlView::Edited {
+            text: IMPORT_TEXT.to_owned(),
+            error: None
+        }
+    );
+}
+
+#[test]
+fn cancelling_the_confirmation_keeps_the_edit() {
+    let mut fixture = settings_fixture();
+    edit_yaml(&mut fixture, IMPORT_TEXT);
+    act(&mut fixture, Action::ApplySettingsYaml);
+
+    act(&mut fixture, Action::CloseDialog);
+
+    assert_eq!(fixture.core.view().dialog, None);
+    assert_eq!(
+        yaml(&fixture),
+        SettingsYamlView::Edited {
+            text: IMPORT_TEXT.to_owned(),
+            error: None
+        }
+    );
+}
+
+#[test]
+fn confirming_an_applied_edit_replaces_the_settings_and_shows_them_as_current() {
+    let mut fixture = settings_fixture();
+    edit_yaml(&mut fixture, IMPORT_TEXT);
+    act(&mut fixture, Action::ApplySettingsYaml);
+
+    let effects = act(&mut fixture, Action::ConfirmImport);
+
+    assert_eq!(effects, [Effect::RefreshNow]);
+    assert_eq!(fixture.core.view().dialog, None);
+    let SettingsYamlView::Current { text } = yaml(&fixture) else {
+        panic!("{:?}", yaml(&fixture));
+    };
+    assert!(text.contains("取り込み"));
+    assert_eq!(text, current_yaml(&mut fixture));
+}
+
+#[test]
+fn applying_invalid_yaml_shows_the_error_in_the_editor_without_a_dialog() {
+    let mut fixture = settings_fixture();
+    edit_yaml(&mut fixture, INVALID_YAML);
+
+    assert!(act(&mut fixture, Action::ApplySettingsYaml).is_empty());
+
+    assert_eq!(fixture.core.view().dialog, None);
+    assert_eq!(
+        yaml(&fixture),
+        SettingsYamlView::Edited {
+            text: INVALID_YAML.to_owned(),
+            error: Some(unsupported_version())
+        }
+    );
+}
+
+#[test]
+fn the_next_edit_clears_the_error() {
+    let mut fixture = settings_fixture();
+    edit_yaml(&mut fixture, INVALID_YAML);
+    act(&mut fixture, Action::ApplySettingsYaml);
+
+    edit_yaml(&mut fixture, "version: 1\n");
+
+    assert_eq!(
+        yaml(&fixture),
+        SettingsYamlView::Edited {
+            text: "version: 1\n".to_owned(),
+            error: None
+        }
+    );
+}
+
+#[test]
+fn applying_without_an_edit_opens_nothing() {
+    let mut fixture = settings_fixture();
+
+    assert!(act(&mut fixture, Action::ApplySettingsYaml).is_empty());
+
+    assert_eq!(fixture.core.view().dialog, None);
+    assert!(matches!(yaml(&fixture), SettingsYamlView::Current { .. }));
+}
+
+#[test]
+fn settings_that_cannot_be_written_as_yaml_show_the_error_and_still_accept_an_edit() {
+    let mut fixture = settings_fixture();
+    let unknown_host = QueryConfig {
+        host_id: Some(HostId::from_u128(0xBAD)),
+        ..work_query()
+    };
+    QueryConfigStore::new(fixture.store.clone()).save(&[unknown_host]);
+    fixture.core.begin_tick();
+    let error = SettingsFileError::new(
+        None,
+        SettingsFileErrorKind::QueryHostMissing {
+            query: work_query().name,
+        },
+    );
+
+    assert_eq!(yaml(&fixture), SettingsYamlView::Unavailable { error });
+
+    edit_yaml(&mut fixture, IMPORT_TEXT);
+    assert_eq!(
+        yaml(&fixture),
+        SettingsYamlView::Edited {
+            text: IMPORT_TEXT.to_owned(),
+            error: None
+        }
+    );
+}
+
+#[test]
+fn leaving_settings_drops_the_edit() {
+    let mut fixture = settings_fixture();
+    edit_yaml(&mut fixture, "version: 1\n");
+
+    act(&mut fixture, Action::CloseSettings);
+    act(&mut fixture, Action::OpenSettings);
+
+    assert!(matches!(yaml(&fixture), SettingsYamlView::Current { .. }));
+}
+
+#[test]
+fn a_file_replaces_the_edit_and_confirming_it_shows_the_new_settings_as_current() {
+    let mut fixture = settings_fixture();
+    edit_yaml(&mut fixture, "version: 1\n");
+
+    act(
+        &mut fixture,
+        Action::SettingsFileRead {
+            text: IMPORT_TEXT.to_owned(),
+        },
+    );
+    assert_eq!(
+        yaml(&fixture),
+        SettingsYamlView::Edited {
+            text: IMPORT_TEXT.to_owned(),
+            error: None
+        }
+    );
+    act(&mut fixture, Action::ConfirmImport);
+
+    let SettingsYamlView::Current { text } = yaml(&fixture) else {
+        panic!("{:?}", yaml(&fixture));
+    };
+    assert!(text.contains("取り込み"));
 }

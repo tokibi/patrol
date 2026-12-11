@@ -76,17 +76,15 @@ test.describe("the language", () => {
     await expect(page.getByTitle(/\(ghes\.example\.test\)$/u)).toBeVisible();
   });
 
-  test("writes a settings file notice in English, with the line prefix", async ({
+  test("writes a settings file error in English, with the line prefix", async ({
     page,
   }) => {
     await showPanel(
       page,
-      coreViewState(FIXTURE, dialogActions("notice-import-invalid"), EN),
+      coreViewState(FIXTURE, dialogActions("settings-yaml-invalid"), EN),
       NOW_MS
     );
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText("Couldn't Read the Settings File");
-    await expect(dialog).toContainText(/Line \d+: /u);
+    await expect(page.getByRole("alert")).toContainText(/^Line \d+: /u);
   });
 
   test("names a new channel in the panel's language", async ({ page }) => {

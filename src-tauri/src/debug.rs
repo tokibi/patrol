@@ -13,7 +13,7 @@ use std::time::Duration;
 use patrol_core::auth::CommandRunner as _;
 use patrol_core::ids::ChannelId;
 use patrol_core::notifier::{NotificationContent, NotificationTitle};
-use patrol_core::{Action, DialogView, ScreenView, ViewState};
+use patrol_core::{Action, DialogView, ScreenView, SettingsYamlView, ViewState};
 use tauri::{AppHandle, Manager};
 
 use crate::command_runner::ProcessCommandRunner;
@@ -92,10 +92,15 @@ fn after(app: &AppHandle, millis: u64, f: impl FnOnce(&AppHandle) + Send + 'stat
 pub fn describe(view: &ViewState) -> String {
     let settings = match &view.screen {
         ScreenView::Settings { settings } => format!(
-            "settings(launchAtLogin={}, shortcut={:?}, recording={})",
+            "settings(launchAtLogin={}, shortcut={:?}, recording={}, yaml={})",
             settings.launch_at_login,
             settings.shortcut.as_ref().map(|s| s.keys.join("")),
-            settings.recording_shortcut
+            settings.recording_shortcut,
+            match settings.yaml {
+                SettingsYamlView::Current { .. } => "current",
+                SettingsYamlView::Edited { .. } => "edited",
+                SettingsYamlView::Unavailable { .. } => "unavailable",
+            }
         ),
         ScreenView::Main { .. } => "main".to_owned(),
     };

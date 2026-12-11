@@ -207,7 +207,8 @@ fn opening_the_settings_screen_resets_the_session_state_of_the_main_screen() {
         panel.screen,
         Screen::Settings {
             add_host: None,
-            recording_shortcut: false
+            recording_shortcut: false,
+            yaml_draft: None
         }
     );
     assert!(!panel.is_checks_expanded("PR_1"));
@@ -221,6 +222,7 @@ fn opening_the_settings_screen_twice_keeps_what_is_being_typed() {
     panel.screen = Screen::Settings {
         add_host: Some("ghes".to_owned()),
         recording_shortcut: false,
+        yaml_draft: None,
     };
 
     panel.open_settings();
@@ -229,7 +231,8 @@ fn opening_the_settings_screen_twice_keeps_what_is_being_typed() {
         panel.screen,
         Screen::Settings {
             add_host: Some("ghes".to_owned()),
-            recording_shortcut: false
+            recording_shortcut: false,
+            yaml_draft: None
         }
     );
     panel.close_settings();

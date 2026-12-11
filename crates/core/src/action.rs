@@ -188,11 +188,21 @@ pub enum Action {
         host_id: HostId,
         seconds: f64,
     },
-    /// "書き出す…"
     ExportSettings,
-    /// "読み込む…"
+    /// Has the shell choose a file, whose content comes back as `SettingsFileRead`
     ImportSettings,
-    /// The shell passes the content of the chosen settings file. If it passes validation, the confirmation dialog opens
+    /// A change in the YAML editor. Ignored outside the settings screen.
+    /// Text equal to the current settings' YAML is not an edit, so the editor shows the current settings again
+    EditSettingsYaml {
+        text: String,
+    },
+    /// Discards the edit in the YAML editor. Ignored outside the settings screen
+    RevertSettingsYaml,
+    /// If the edit in the YAML editor passes validation, the confirmation dialog opens,
+    /// and if not, the editor shows why. Ignored unless there is an edit
+    ApplySettingsYaml,
+    /// The shell passes the content of the chosen settings file. Settings opens if it is not open, the text replaces any edit,
+    /// and it is applied. If it passes validation, the confirmation dialog opens. If not, the text stays in the editor with the reason
     SettingsFileRead {
         text: String,
     },

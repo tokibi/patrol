@@ -11,18 +11,13 @@ const meta = {
   title: "widgets/alerts/Notice",
   component: Notice,
   decorators: [onDialog(380)],
-  args: { view: notice("notice-import-invalid"), onAction: fn() },
+  args: { view: notice("notice-read-failed"), onAction: fn() },
 } satisfies Meta<typeof Notice>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The content of the settings file is invalid. A reason with a line number follows */
-export const ImportInvalid: Story = {};
-
-export const FileReadFailed: Story = {
-  args: { view: notice("notice-read-failed") },
-};
+export const FileReadFailed: Story = {};
 
 export const FileWriteFailed: Story = {
   args: { view: notice("notice-write-failed") },
