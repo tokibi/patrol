@@ -5,7 +5,6 @@
     clippy::unused_unit,
     reason = "tauri_panel! の構文が戻り値の型 `-> ()` を要求する"
 )]
-// パネルの表示・非表示・キー操作は、この中と panel.rs だけが直接呼び出す(src-tauri/clippy.toml)
 #![expect(
     clippy::disallowed_methods,
     reason = "NSPanelを直接操作するのはこのモジュールだけ。外からは `panel::show` / `panel::hide` を使う"
