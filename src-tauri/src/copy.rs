@@ -72,6 +72,32 @@ impl MenuText {
     }
 }
 
+/// Which app is running: Patrol Dev (`make build`) or Patrol (`make install`)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Build {
+    Dev,
+    Release,
+}
+
+impl Build {
+    /// `tauri.conf.json` gives the dev app an identifier ending in `.dev`, and `tauri.release.conf.json` replaces it
+    pub fn of_identifier(identifier: &str) -> Self {
+        if identifier.ends_with(".dev") {
+            Self::Dev
+        } else {
+            Self::Release
+        }
+    }
+}
+
+/// The line right above quit in the right-click menu. It is in English in every language, and only the dev build is marked
+pub fn version_line(build: Build, version: &str) -> String {
+    match build {
+        Build::Dev => format!("Version {version} (Dev)"),
+        Build::Release => format!("Version {version}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,5 +174,24 @@ mod tests {
             assert_distinct_and_non_empty(&[text.refresh.to_owned(), text.quit.to_owned()]);
         }
         assert_ne!(MenuText::of(Locale::En).quit, MenuText::of(Locale::Ja).quit);
+    }
+
+    #[test]
+    fn the_version_line_marks_only_the_dev_build() {
+        assert_eq!(version_line(Build::Dev, "0.1.0"), "Version 0.1.0 (Dev)");
+        assert_eq!(version_line(Build::Release, "0.1.0"), "Version 0.1.0");
+    }
+
+    fn identifier(config: &str) -> String {
+        let config: serde_json::Value = serde_json::from_str(config).unwrap();
+        config["identifier"].as_str().unwrap().to_owned()
+    }
+
+    #[test]
+    fn the_dev_config_is_the_dev_build_and_the_release_config_is_the_release_build() {
+        let dev = identifier(include_str!("../tauri.conf.json"));
+        let release = identifier(include_str!("../tauri.release.conf.json"));
+        assert_eq!(Build::of_identifier(&dev), Build::Dev);
+        assert_eq!(Build::of_identifier(&release), Build::Release);
     }
 }

@@ -1,5 +1,5 @@
 //! The status item in the menu bar (the status item part of the Swift app's `AppController`).
-//! It sets the label image, interprets left clicks, and handles the right-click menu (`今すぐ同期` and quit).
+//! It sets the label image, interprets left clicks, and handles the right-click menu (the version line, `今すぐ同期` and quit).
 //! The layout of the label and the interpretation of clicks are in `menu_bar_label`, and the drawing is in `menu_bar_label::appkit`.
 //! It receives the connection to the core through `StatusItemCallbacks` (the caller does the wiring).
 use std::sync::Mutex;
@@ -14,7 +14,7 @@ use tauri::{
     App, AppHandle, Manager, PhysicalPosition, Rect, Wry,
 };
 
-use crate::copy::MenuText;
+use crate::copy::{self, Build, MenuText};
 use crate::menu_bar_label::{self, SegmentHit};
 use crate::revision::{LatestRevision, Revisions};
 use crate::{ipc, panel, CoreState};
@@ -84,12 +84,21 @@ pub fn build(app: &App, callbacks: StatusItemCallbacks) -> tauri::Result<()> {
     let text = MenuText::of(app.state::<CoreState>().0.lock().unwrap().locale());
     let refresh_item = MenuItem::with_id(app, MENU_REFRESH, text.refresh, true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, MENU_QUIT, text.quit, true, Some("CmdOrCtrl+Q"))?;
+    let build = Build::of_identifier(&app.config().identifier);
+    let version = app.package_info().version.to_string();
+    let version_item = MenuItem::new(
+        app,
+        copy::version_line(build, &version),
+        false,
+        None::<&str>,
+    )?;
     // If `statusItem.menu` were always set, even a left click would show the menu, so a left click does not show it. A right click shows the menu
     let menu = Menu::with_items(
         app,
         &[
             &refresh_item,
             &PredefinedMenuItem::separator(app)?,
+            &version_item,
             &quit_item,
         ],
     )?;
