@@ -5,3 +5,8 @@ members = ["crates/core", "src-tauri"]
 [workspace.package]
 edition = "2021"
 publish = false
+
+# allow / expect / ignore には理由を書かせる。抑制の根拠が読めないまま残らないようにするため
+[workspace.lints.clippy]
+allow_attributes_without_reason = "deny"
+ignore_without_reason = "deny"

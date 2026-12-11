@@ -1,7 +1,10 @@
 //! パネルのウィンドウを、アクティブ化しない NSPanel に変える(全Space・フルスクリーンアプリの上・
 //! アプリをアクティブにせずにキー入力を受ける)。Swift版の CenteredPanelController と同じ振る舞い。
 // tauri_panel! の構文が戻り値の型 `-> ()` を要求するため、clippy の unused_unit が出る
-#![allow(clippy::unused_unit)]
+#![allow(
+    clippy::unused_unit,
+    reason = "tauri_panel! の構文が戻り値の型 `-> ()` を要求する"
+)]
 // パネルの表示・非表示・キー操作は、この中と panel.rs だけが直接呼び出す(src-tauri/clippy.toml)
 #![expect(
     clippy::disallowed_methods,
@@ -119,7 +122,10 @@ pub fn activate_app() {
         return;
     };
     // macOS 14未満にも有効化の要求がある方を使う
-    #[allow(deprecated)]
+    #[allow(
+        deprecated,
+        reason = "macOS 14未満にも有効化の要求がある `activateIgnoringOtherApps` を使うため"
+    )]
     NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
 }
 
