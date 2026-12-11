@@ -31,7 +31,9 @@
       // Playwright のe2e。UIの型(コアとの契約)だけを読む
       { "name": "e2e", "patterns": ["e2e/**", "playwright.config.ts"] },
       // Storybook の設定。e2e と同じ状態の作り方とSFシンボルの配信を使い、UIの型(コアとの契約)を読み、アプリのスタイル(app.css)を読み込む
-      { "name": "storybook", "patterns": [".storybook/**"] }
+      { "name": "storybook", "patterns": [".storybook/**"] },
+      // Check scripts that `check` in package.json runs with node. They only read files and never import app code
+      { "name": "scripts", "patterns": ["scripts/**"] }
     ],
     "rules": [
       { "from": "ui-app", "allow": ["ui-pages", "ui-widgets", "ui-shared"] },
@@ -39,6 +41,7 @@
       { "from": "ui-widgets", "allow": ["ui-shared"] },
       { "from": "ui-shared", "allow": [] },
       { "from": "lint", "allow": [] },
+      { "from": "scripts", "allow": [] },
       { "from": "e2e", "allow": ["ui-shared"] },
       { "from": "storybook", "allow": ["e2e", "ui-shared", "ui-app"] }
     ],

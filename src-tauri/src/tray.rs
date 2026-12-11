@@ -43,6 +43,10 @@ impl StatusItemCallbacks {
         Self {
             selected_channel: Box::new(move || {
                 let core = reader.state::<CoreState>();
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "Only reads the selected channel to decide on the click and does not show it on screen. Revision order does not matter"
+                )]
                 let view = core.0.lock().unwrap().view();
                 view.sidebar.selected_channel_id
             }),

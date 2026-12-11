@@ -43,6 +43,13 @@ pub fn is_visible(app: &AppHandle) -> bool {
     app.state::<PanelState>().visible.load(Ordering::SeqCst)
 }
 
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(
+        clippy::disallowed_methods,
+        reason = "On other platforms than macOS this hides the Tauri window directly. Only this function may hide the panel"
+    )
+)]
 pub fn hide(app: &AppHandle, why: &str) {
     #[cfg(target_os = "macos")]
     nspanel::hide(app);
@@ -56,6 +63,13 @@ pub fn hide(app: &AppHandle, why: &str) {
     eprintln!("[patrol] hide ({why})");
 }
 
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(
+        clippy::disallowed_methods,
+        reason = "On other platforms than macOS this shows the Tauri window directly. Only this function may show the panel"
+    )
+)]
 pub fn show(app: &AppHandle, why: &str) {
     if let Err(e) = place(app) {
         eprintln!("[patrol] 位置を決められない: {e}");

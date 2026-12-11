@@ -23,6 +23,10 @@ impl Revisions {
     /// コアの状態を切り出し、版番号を付ける。採番はコアのロックを持ったまま行う。
     /// 状態を変える処理もそのロックの中で行うので、番号の順が状態の変更の順になる。
     /// 戻った後の反映(トレイ・ウィンドウ・イベント)はロックの外で行う
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "This is where the state shown on screen is cut out with a revision. Only this function may call `Core::view`"
+    )]
     pub fn snapshot(&self, core: &Mutex<Core>) -> Snapshot {
         let core = core.lock().unwrap();
         let revision = self.0.fetch_add(1, Ordering::SeqCst) + 1;

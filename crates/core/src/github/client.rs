@@ -171,7 +171,11 @@ fn decode<T: DeserializeOwned>(data: &[u8]) -> Result<T, GitHubClientError> {
     })
 }
 
-/// 検索のGraphQL文書。クエリごとのエイリアスと変数 `$q0`.. を1文書に束ねる
+/// The search GraphQL document. It bundles a per-query alias and the variables `$q0`.. into one document.
+/// The API's behaviour and rate-limit cost depend on the document, so keep it byte-for-byte identical to the Swift app's (`search_document_matches_the_swift_document`).
+/// Comments come from two streams, `comments(last: 1)` and `reviews(last: 1)`. On GitHub, conversation comments (IssueComment) and reviews (PullRequestReview)
+/// are separate models, and a review body or an inline reply does not appear among the conversation comments. Inline review threads are not covered:
+/// fetching only a few cannot find the latest reply, so they are left out on purpose.
 fn search_document(count: usize) -> String {
     let variable_definitions = (0..count)
         .map(|index| format!("${}: String!", alias(index)))

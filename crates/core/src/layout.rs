@@ -1,8 +1,8 @@
-//! ペイン幅の決定(Swift版 `PanelView` の Pane resizing)。
+//! Pane width decisions (Pane resizing in the Swift app's `PanelView`).
 //!
-//! 各ペインが自分の幅を持ち、パネル全体の幅はその合計から導出する。幅は整数ポイントの `f64`
-//! (UserDefaultsの `Double` と同じ型で保存する)。ドラッグ量は丸めてから適用し、基準値が整数なら結果も整数になる
-//! (小数ピクセルのペイン境界はレイアウトループの誘発条件。`docs/freeze-diagnostics.md`)。
+//! Each pane owns its width, and the width of the whole panel is derived from their sum. A width is an integer number of points held in an `f64`
+//! (stored as the same type as UserDefaults' `Double`). A drag amount is rounded before it is applied, so an integer base value gives an integer result
+//! (a pane boundary at a fractional pixel makes the layout recompute again and again).
 
 use serde::Deserialize;
 use ts_rs::TS;

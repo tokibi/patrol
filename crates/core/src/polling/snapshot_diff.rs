@@ -127,9 +127,10 @@ fn push_pull_request_events(
     }
 }
 
-/// 既知アイテムの新規コメント判定。会話コメントとレビュー提出(COMMENTED)の
-/// 2ストリームそれぞれで最新idの変化を確認し、両方が変化している場合は新しい方を返す。
-/// 自分のコメント(isMine)と消滅(X→None)は変化とみなさない。
+/// Decides whether a known item has a new comment. It checks the latest id of each of the two streams,
+/// conversation comments and review submissions (COMMENTED), and returns the newer one when both changed.
+/// Its own comment (isMine) and a disappearance (X to None) do not count as a change.
+/// If several comments arrive between ticks, only the latest one becomes an event. This is a deliberate choice of notification granularity, not an oversight.
 fn new_comment(previous: &WorkItem, current: &WorkItem) -> Option<LatestComment> {
     fn changed(prev: Option<&LatestComment>, new: Option<&LatestComment>) -> Option<LatestComment> {
         let new = new?;

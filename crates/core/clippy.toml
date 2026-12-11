@@ -1,8 +1,23 @@
-# コアは時刻・プロセス・環境などの外部の値を引数かtraitで受け取る。
-# 直接呼び出すとテストで値を差し替えられないため、clippyで禁止する。
+# The core takes external values (time, processes, environment, files, network) as arguments or through traits.
+# Calling them directly would make them impossible to replace in tests, so clippy bans them.
 disallowed-methods = [
-  { path = "std::time::SystemTime::now", reason = "コアは時刻を引数かtraitで受け取る" },
-  { path = "std::time::Instant::now", reason = "コアは時刻を引数かtraitで受け取る" },
-  { path = "std::process::Command::new", reason = "コアはプロセスの起動をtraitで受け取る" },
-  { path = "std::env::var", reason = "コアは環境変数を引数で受け取る" },
+  { path = "std::time::SystemTime::now", reason = "The core takes the time as an argument or through a trait" },
+  { path = "std::time::Instant::now", reason = "The core takes the time as an argument or through a trait" },
+  { path = "std::process::Command::new", reason = "The core starts processes only through a trait" },
+  { path = "std::env::var", reason = "The core takes environment variables as arguments" },
+  { path = "std::env::var_os", reason = "The core takes environment variables as arguments" },
+  { path = "std::env::vars", reason = "The core takes environment variables as arguments" },
+  { path = "std::fs::read", reason = "The core does not read files. Use KeyValueStore to persist" },
+  { path = "std::fs::read_to_string", reason = "The core does not read files. Use KeyValueStore to persist" },
+  { path = "std::fs::write", reason = "The core does not write files. Use KeyValueStore to persist" },
+  { path = "std::fs::remove_file", reason = "The core does not delete files. Use KeyValueStore to persist" },
+  { path = "std::fs::create_dir_all", reason = "The core does not create directories. Use KeyValueStore to persist" },
+  { path = "std::fs::rename", reason = "The core does not move files. Use KeyValueStore to persist" },
+  { path = "std::fs::copy", reason = "The core does not copy files. Use KeyValueStore to persist" },
+  { path = "std::fs::read_dir", reason = "The core does not read directories. Use KeyValueStore to persist" },
+  { path = "std::fs::File::open", reason = "The core does not open files. Use KeyValueStore to persist" },
+  { path = "std::fs::File::create", reason = "The core does not create files. Use KeyValueStore to persist" },
+  { path = "std::fs::OpenOptions::open", reason = "The core does not open files. Use KeyValueStore to persist" },
+  { path = "std::net::TcpStream::connect", reason = "The core does not connect to the network directly. Use HttpTransport" },
+  { path = "std::thread::sleep", reason = "The core does not wait on its own. The shell waits, and the core takes time from Clock" },
 ]

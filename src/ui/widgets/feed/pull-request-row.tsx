@@ -29,10 +29,12 @@ interface PullRequestRowProps {
 }
 
 /**
- * PR行。3行構成で各要素の視線位置を固定する:
- * - 1行目: CIアイコン + タイトル + 18pxレビュワーアバター
- * - 2行目: repo#番号 ←→ 右端固定の更新時刻 + マイクロCIセグメントバー
- * - 3行目(該当時のみ): 破線Draftバッジ + 透明枠線ラベルチップ
+ * A pull request row. It has three lines, which fix where the eye lands on each element:
+ * - Line 1: CI icon + title + 18px reviewer avatar
+ * - Line 2: repo#number ←→ update time pinned to the right edge + micro CI segment bar
+ * - Line 3 (only when it applies): dashed Draft badge + label chip with a transparent border
+ *
+ * The title decides the height of line 1. If an element in the row, such as the avatar, pushes it taller, a row without labels gets a gap between the title and the meta line
  */
 export const PullRequestRow = ({ pr, onToggleChecks }: PullRequestRowProps) => {
   const t = useMessages();
