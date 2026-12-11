@@ -3,7 +3,9 @@
 //! - `PATROL_DISPATCH_ON_LAUNCH=<channelId>`: 起動の約3秒後に `SelectChannel` を1回 dispatch する(UIが `state` イベントを受けて描画し直すことの確認用)
 //! - `PATROL_REFRESH_ON_LAUNCH=<秒>`: 起動の指定秒後に `RefreshNow` を1回 dispatch する(初回のtickの後に、間隔を待たず2回目のtickが走ることの確認用)
 //! - `PATROL_NOTIFY_ON_LAUNCH=<url>`: 起動の約3秒後に、`<url>` を開く通知を1件出す(クリックでURLが開くことの確認用)
-//! - `PATROL_ACTION_FILE=<パス>`: 起動後、このファイルが現れるたびに中のJSON(`Action` 1件)を読み、ファイルを消してから dispatch する。設定の効果(ログイン項目・ショートカット・設定ファイルのダイアログ)を外から順に動かすために使う
+//! - `PATROL_ACTION_FILE=<パス>`: 起動後、このファイルが現れるたびに中のJSON(`Action` 1件)を読み、ファイルを消してから dispatch する。設定の効果(ログイン項目・ショートカット・設定ファイルのダイアログ)を外から順に動かすために使う。
+//!   `CGEvent` で送るキーは、修飾キーも別のイベントとして送らないとホットキーに届かない。アプリが非アクティブな間はパネルにキーが届かないので、先にダイアログの中をクリックする。
+//!   開発用のデータに触れないよう、`HOME` を作業用のディレクトリにして起動する
 //! - `PATROL_PROBE_COMMAND=<name>`: 起動時に、このアプリが継承したPATHと、`ProcessCommandRunner`(ログインシェルのPATHを渡す)で `<name> --version` を実行した結果を出す
 use std::sync::Arc;
 use std::time::Duration;

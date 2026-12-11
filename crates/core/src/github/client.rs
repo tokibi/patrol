@@ -171,7 +171,11 @@ fn decode<T: DeserializeOwned>(data: &[u8]) -> Result<T, GitHubClientError> {
     })
 }
 
-/// 検索のGraphQL文書。クエリごとのエイリアスと変数 `$q0`.. を1文書に束ねる
+/// 検索のGraphQL文書。クエリごとのエイリアスと変数 `$q0`.. を1文書に束ねる。
+/// APIの挙動とレート制限のコストは文書で決まるため、Swift版と1バイト単位で同じに保つ(`search_document_matches_the_swift_document`)。
+/// コメントは `comments(last: 1)` と `reviews(last: 1)` の2系統で取る。GitHubでは会話のコメント(IssueComment)とレビュー(PullRequestReview)が
+/// 別のモデルで、レビュー本文やインラインの返信は会話のコメントに現れないため。インラインのレビュースレッドは網羅しない。
+/// 少数の取得では最新の返信を見つけられないため、意図して対象外にしている
 fn search_document(count: usize) -> String {
     let variable_definitions = (0..count)
         .map(|index| format!("${}: String!", alias(index)))

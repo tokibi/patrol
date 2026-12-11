@@ -33,6 +33,8 @@ interface PullRequestRowProps {
  * - 1行目: CIアイコン + タイトル + 18pxレビュワーアバター
  * - 2行目: repo#番号 ←→ 右端固定の更新時刻 + マイクロCIセグメントバー
  * - 3行目(該当時のみ): 破線Draftバッジ + 透明枠線ラベルチップ
+ *
+ * 1行目の高さはタイトルで決まる。アバターなど行内の要素で押し広げると、ラベルのない行でタイトルとメタの間が空く
  */
 export const PullRequestRow = ({ pr, onToggleChecks }: PullRequestRowProps) => {
   const t = useMessages();
