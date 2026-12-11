@@ -12,6 +12,7 @@ export default defineConfig(({ mode }) => ({
   // dist/ はリリース用の zip の置き場なので、Vite の出力は別のディレクトリにする（Vite は出力先を空にする）
   build: { outDir: "dist-web", target: "es2022" },
   test: {
-    include: ["src/**/*.test.{ts,tsx}"],
+    // scripts/ の検証スクリプトは、判定の部分をモジュールに分けてここでテストする
+    include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.mjs"],
   },
 }));
