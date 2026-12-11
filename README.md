@@ -2,8 +2,8 @@
 
 English | [日本語](README.ja.md)
 
-Patrol is a macOS app that monitors GitHub Pull Requests and Issues with your search queries, detects changes in CI, reviews, and comments, and records them in an activity history.
-The number of matching items appears in the menu bar, while only the changes you choose trigger macOS notifications.
+Patrol is a macOS app that watches GitHub pull requests and issues matching your search queries and records what changes.
+The menu bar shows how many items match, and only the kinds of changes you choose trigger notifications.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.webp" />
@@ -16,13 +16,13 @@ The number of matching items appears in the menu bar, while only the changes you
 - **Custom Queries**: Define what to watch using GitHub search syntax, via either a structured form or raw query input.
 - **Per-Channel Display & Notifications**: Group multiple queries into channels to control menu bar visibility and macOS notification rules per channel.
 - **YAML Settings Export / Import**: Export and import channel and query configurations as YAML for backups or migrating to another Mac.
-- **Diff Events & Activity History**: Automatically detects new matches, CI failures/recoveries, review approvals/change requests, and new comments, recording them in an unread/archived history alongside notifications.
+- **Diff Events & Activity History**: Automatically detect new matches, CI failures/recoveries, approvals/change requests, and new comments. Record every change in an Activity history with unread and archived views, and notify on the kinds you choose.
 - **GitHub Enterprise Server Support**: Monitor any number of GHES hosts alongside `github.com` in parallel, each with its own polling interval.
-- **Read-Only**: Never performs write operations. Authentication tokens are obtained from GitHub CLI and kept in memory only.
+- **Read-Only**: Never writes to GitHub. Authentication tokens are obtained from GitHub CLI and kept in memory only.
 
 ## How It Works
 
-Patrol separates **Queries** (what to monitor) from **Channels** (how results are displayed and notified).
+Patrol separates **queries**, which decide what to watch, from **channels**, which decide how results are shown and when you are notified.
 
 ### Queries and Channels
 
@@ -36,7 +36,7 @@ Every query belongs to exactly one channel. Grouping multiple queries into a sin
 
 ### Menu Bar vs. Notifications
 
-Each poll produces two distinct streams: **currently matching Pull Requests and Issues (current state)** and **changes since the previous poll (diffs)**.
+Each poll gives two results: the **pull requests and issues that match now** (the current state), shown in the list and the menu bar, and the **changes since the previous poll** (the diffs), which go to Activity and notifications.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/state-and-diff-dark.svg" />
@@ -45,12 +45,12 @@ Each poll produces two distinct streams: **currently matching Pull Requests and 
 </picture>
 
 - **The menu bar shows the current count**
-  - Each channel with menu bar display enabled appears as an icon paired with the number of currently matching Pull Requests and Issues (not an unread notification count).
+  - Each channel with menu bar display enabled appears as an icon paired with the number of currently matching pull requests and issues (not an unread notification count).
   - If the same item matches multiple queries in the same channel, it is counted once.
   - Clicking a channel's icon opens the app with that channel selected.
 - **Notifications come from diffs recorded in Activity**
-  - Changes since the last poll (new matches, CI failures/recoveries, approvals/change requests, and new comments) are always recorded in the Activity history regardless of notification settings.
-  - Only event types enabled on the owning channel trigger macOS notifications.
+  - Changes since the previous poll (new matches, CI failures/recoveries, approvals/change requests, and new comments) are always recorded in the Activity history regardless of notification settings.
+  - Only change types enabled on the query's channel trigger macOS notifications.
   - Duplicate changes for the same item within a channel are collapsed into a single notification.
 
 ## Requirements
@@ -65,7 +65,7 @@ brew install gh
 gh auth login
 ```
 
-If you also use GitHub Enterprise Server, authenticate that host as well:
+If you also use GitHub Enterprise Server, make sure that host is authenticated as well:
 
 ```sh
 gh auth login --hostname github.example.com
@@ -88,7 +88,7 @@ Patrol is not distributed on the App Store. You can install a prebuilt release f
    ```
 
 3. Extract the zip archive and move `Patrol.app` to your `Applications` folder.
-4. Open `Patrol.app`. It does not appear in the Dock; its icon appears in the menu bar.
+4. Open `Patrol.app`. It runs in the menu bar, not in the Dock.
 
 ### Building from Source
 
