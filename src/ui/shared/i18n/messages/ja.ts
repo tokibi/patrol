@@ -262,7 +262,7 @@ export const ja = {
     importFooter:
       "編集を適用するかファイルから読み込むと、現在のチャンネルとクエリは置き換えられます（登録済みの API ホストは保持されます）。書き出したファイルはバックアップや別の Mac への移行に利用できます。",
     yaml: "YAML",
-    yamlDescription: "編集や貼り付けのあと「適用」で反映します",
+    yamlDescription: "編集や貼り付けのあと、適用ボタンで反映します",
     yamlUnavailable: (detail: string) =>
       `現在の設定を YAML として表示できません: ${detail}`,
     revert: "元に戻す",
