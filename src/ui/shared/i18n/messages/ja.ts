@@ -94,8 +94,8 @@ export const ja = {
     showActivity: "アクティビティを表示",
   },
   feed: {
-    noChannels: "チャンネルがありません（サイドバー上部の + で追加できます）",
-    noQueries: "クエリがありません（チャンネル行の + で追加できます）",
+    noChannels: "チャンネルがありません。サイドバー上部の + で追加できます。",
+    noQueries: "クエリがありません。チャンネル行の + で追加できます。",
     searchQueryError: "検索式エラー",
     fix: "修正",
     toggleQuery: (name: string) => `${name}を開閉`,
@@ -200,8 +200,7 @@ export const ja = {
     moveAndDeleteHint: "所属クエリを移動してから、このチャンネルを削除",
     chooseDestinationHint: "移動先を選択すると削除できます",
     deleteChannel: "このチャンネルを削除",
-    beginDeleteHint:
-      "このチャンネルを削除(所属クエリは移動先を選択して移動します)",
+    beginDeleteHint: "所属クエリの移動先を選択して、このチャンネルを削除します",
     noDestinationHint:
       "所属クエリの移動先にできるチャンネルがないため削除できません",
   },
@@ -253,14 +252,15 @@ export const ja = {
     minutes: (count: number) => `${count}分`,
     seconds: (count: number) => `${count}秒`,
     removeHost: (hostname: string) => `${hostname}を削除`,
-    removeHostHint: "このホストを削除（参照中のクエリはエラー表示になります）",
+    removeHostHint:
+      "このホストを削除します。参照中のクエリはエラー表示になります。",
     addHost: "ホストを追加",
     hostname: "ホスト名",
-    hostnamePlaceholder: "ホスト名（例: ghes.example.com）",
+    hostnamePlaceholder: "ホスト名(例: ghes.example.com)",
     add: "追加",
     channelsAndQueries: "チャンネルとクエリ",
     importFooter:
-      "編集を適用するかファイルから読み込むと、現在のチャンネルとクエリは置き換えられます（登録済みのAPIホストは保持されます）。書き出したファイルはバックアップや別のMacへの移行に利用できます。",
+      "編集を適用するかファイルから読み込むと、現在のチャンネルとクエリは置き換えられます。登録済みのAPIホストはそのまま残ります。書き出したファイルはバックアップや別のMacへの移行に利用できます。",
     yaml: "YAML",
     yamlDescription: "編集や貼り付けのあと、適用ボタンで反映します",
     yamlUnavailable: (detail: string) =>
