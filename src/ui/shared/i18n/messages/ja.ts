@@ -243,8 +243,8 @@ export const ja = {
     },
     windowStyle: {
       label: "ウィンドウの種類",
-      floatingDescription: "最前面に開き、フォーカスが外れると閉じます",
-      standardDescription: "Dockに表示されます",
+      description:
+        "フローティングにすると最前面に開き、フォーカスが外れると閉じます",
       floating: "フローティング",
       standard: "通常",
     },

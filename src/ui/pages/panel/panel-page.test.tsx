@@ -69,20 +69,9 @@ describe("Panel", () => {
     );
   });
 
-  it.each([
-    [
-      "floating",
-      "最前面に開き、フォーカスが外れると閉じます",
-      "Dockに表示されます",
-    ],
-    [
-      "standard",
-      "Dockに表示されます",
-      "最前面に開き、フォーカスが外れると閉じます",
-    ],
-  ] as const)(
-    "describes the %s window style in the settings pane",
-    (windowStyle, description, otherDescription) => {
+  it.each(["floating", "standard"] as const)(
+    "keeps the same window style description when %s is chosen",
+    (windowStyle) => {
       const view = sampleViewState();
       view.screen = {
         type: "settings",
@@ -98,9 +87,9 @@ describe("Panel", () => {
           yaml: { type: "current", text: "version: 1\n" },
         },
       };
-      const text = textOf(renderHtml(<Panel view={view} />));
-      expect(text).toContain(description);
-      expect(text).not.toContain(otherDescription);
+      expect(textOf(renderHtml(<Panel view={view} />))).toContain(
+        "フローティングにすると最前面に開き、フォーカスが外れると閉じます"
+      );
     }
   );
 

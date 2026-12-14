@@ -99,11 +99,7 @@ export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
                 />
               </FormRow>
               <FormRow
-                description={
-                  view.windowStyle === "floating"
-                    ? t.windowStyle.floatingDescription
-                    : t.windowStyle.standardDescription
-                }
+                description={t.windowStyle.description}
                 label={t.windowStyle.label}
               >
                 <PopupButton

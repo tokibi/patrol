@@ -230,8 +230,7 @@ export const en: Messages = {
     },
     windowStyle: {
       label: "Window style",
-      floatingDescription: "Opens on top and closes when it loses focus",
-      standardDescription: "Shown in the Dock",
+      description: "Floating opens on top and closes when it loses focus",
       floating: "Floating",
       standard: "Standard",
     },
