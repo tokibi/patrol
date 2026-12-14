@@ -24,7 +24,6 @@ pub fn create(app: &AppHandle) -> Result<WebviewWindow, String> {
     let window = WebviewWindowBuilder::from_config(app, config)
         .and_then(WebviewWindowBuilder::build)
         .map_err(|e| e.to_string())?;
-    let _ = window.center();
     Ok(window)
 }
 
@@ -42,6 +41,11 @@ pub fn reveal(app: &AppHandle, why: &str) {
     let Some(window) = app.get_webview_window(STANDARD) else {
         return;
     };
+    // A hidden app (`hide_app`) keeps its windows invisible, so it is unhidden first
+    #[cfg(target_os = "macos")]
+    if let Err(e) = app.show() {
+        eprintln!("[patrol] アプリを再表示できない: {e}");
+    }
     if window.is_minimized().unwrap_or(false) {
         let _ = window.unminimize();
     }
@@ -58,6 +62,18 @@ pub fn hide(app: &AppHandle, why: &str) {
         let _ = window.hide();
         eprintln!("[patrol] standard window hidden ({why})");
     }
+}
+
+/// Hides the whole app, so the app that was in front before gets the focus back. The close button only hides the window (`hide`).
+/// While the app is hidden, `is_visible` reads false (`NSWindow.isVisible`), so the next toggle reveals
+pub fn hide_app(app: &AppHandle, why: &str) {
+    #[cfg(target_os = "macos")]
+    match app.hide() {
+        Ok(()) => eprintln!("[patrol] app hidden ({why})"),
+        Err(e) => eprintln!("[patrol] アプリを隠せない: {e}"),
+    }
+    #[cfg(not(target_os = "macos"))]
+    hide(app, why);
 }
 
 pub fn is_visible(app: &AppHandle) -> bool {

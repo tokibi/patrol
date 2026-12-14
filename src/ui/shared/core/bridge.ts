@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 import type { Action } from "./generated/Action";
 import type { ViewState } from "./generated/ViewState";
@@ -78,9 +79,15 @@ export const subscribeViewState = (
 
   const start = async () => {
     try {
-      const stop = await listen<ViewStateUpdate>(STATE_EVENT, (event) => {
-        accept(event.payload);
-      });
+      // A listener without a target receives every event, even one the shell sent to the other window's label.
+      // Naming this window's label makes the shell's `emit_to` reach only the surface that is shown
+      const stop = await listen<ViewStateUpdate>(
+        STATE_EVENT,
+        (event) => {
+          accept(event.payload);
+        },
+        { target: getCurrentWebviewWindow().label }
+      );
       // If it is cancelled before the subscription is established, it is cancelled as soon as it is established
       if (!active) {
         stop();

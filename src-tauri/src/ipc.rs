@@ -1,14 +1,25 @@
 //! The bridge between the core and the UI. The UI reads the initial state with `view_state` and passes operations with `dispatch`.
 //! After updating the core, `dispatch` emits the new `ViewState` as the `state` event.
-use patrol_core::{Action, Effect, ViewStateUpdate};
-use tauri::{AppHandle, Emitter, Manager, State};
+use patrol_core::{Action, Effect, FrameView, ViewStateUpdate};
+use tauri::{AppHandle, Emitter, EventTarget, Manager, State};
 
 use crate::polling_loop::Refresher;
 use crate::revision::Revisions;
-use crate::{display, login_item, panel, settings_dialog, shortcut, tray, CoreState};
+use crate::{
+    display, login_item, panel, settings_dialog, shortcut, tray, CoreState, PANEL, STANDARD,
+};
 
 /// The name of the event that the UI subscribes to
 pub const STATE_EVENT: &str = "state";
+
+/// The webview that shows the state of this frame. The other surface is hidden, so it does not need the event.
+/// A webview that loads later reads the state with `view_state`
+fn state_target(frame: &FrameView) -> &'static str {
+    match frame {
+        FrameView::Floating { .. } => PANEL,
+        FrameView::Standard { .. } => STANDARD,
+    }
+}
 
 /// Loads the initial state. It belongs to the same revision sequence as the `state` event, and the UI keeps the newer one
 #[tauri::command]
@@ -127,7 +138,12 @@ pub fn publish(app: &AppHandle) -> Result<(), String> {
         revision: snapshot.revision,
         view: snapshot.view,
     };
-    app.emit(STATE_EVENT, &update).map_err(|e| e.to_string())?;
+    app.emit_to(
+        EventTarget::webview_window(state_target(&update.view.layout.frame)),
+        STATE_EVENT,
+        &update,
+    )
+    .map_err(|e| e.to_string())?;
     #[cfg(debug_assertions)]
     eprintln!(
         "[patrol] state emitted: revision={} selected={:?} {}",
@@ -140,7 +156,23 @@ pub fn publish(app: &AppHandle) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::is_openable;
+    use patrol_core::FrameView;
+
+    use super::{is_openable, state_target};
+    use crate::{PANEL, STANDARD};
+
+    #[test]
+    fn the_state_goes_to_the_webview_of_the_surface_in_the_frame() {
+        let floating = FrameView::Floating {
+            panel_width: 900.0,
+            feed_width: 390.0,
+        };
+        assert_eq!(state_target(&floating), PANEL);
+        assert_eq!(
+            state_target(&FrameView::Standard { min_width: 700.0 }),
+            STANDARD
+        );
+    }
 
     #[test]
     fn opens_http_and_https() {

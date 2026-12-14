@@ -46,18 +46,19 @@ fn apply_on_main_thread(app: &AppHandle, style: WindowStyle) {
         .applied
         .lock()
         .unwrap()
-        .replace(style)
         .is_none();
     let snapshot = app
         .state::<Revisions>()
         .snapshot(&app.state::<CoreState>().0);
     eprintln!("[patrol] window style: {style:?} (startup: {at_startup})");
+    // The style is recorded only after its surface exists, so a failure leaves the previous style and its surface in use
     match style {
         WindowStyle::Floating => {
             if let Err(e) = panel::ensure(app) {
                 eprintln!("[patrol] パネルを作れない: {e}");
                 return;
             }
+            record(app, style);
             set_activation_policy(app, true);
             if let FrameView::Floating { panel_width, .. } = snapshot.view.layout.frame {
                 panel::fit_on_main_thread(app, snapshot.revision, panel_width);
@@ -70,18 +71,28 @@ fn apply_on_main_thread(app: &AppHandle, style: WindowStyle) {
             }
         }
         WindowStyle::Standard => {
+            let window = match standard_window::create(app) {
+                Ok(window) => window,
+                Err(e) => {
+                    eprintln!("[patrol] ウィンドウを作れない: {e}");
+                    return;
+                }
+            };
+            record(app, style);
             panel::hide(app, "window style");
             set_activation_policy(app, false);
-            if let Err(e) = standard_window::create(app) {
-                eprintln!("[patrol] ウィンドウを作れない: {e}");
-                return;
-            }
             if let FrameView::Standard { min_width } = snapshot.view.layout.frame {
                 standard_window::fit_on_main_thread(app, snapshot.revision, min_width);
             }
+            // The window is always new here (a switch to the floating style destroys it), so it is centered at its final width
+            let _ = window.center();
             standard_window::reveal(app, "window style");
         }
     }
+}
+
+fn record(app: &AppHandle, style: WindowStyle) {
+    *app.state::<WindowStyleState>().applied.lock().unwrap() = Some(style);
 }
 
 /// The floating style has no Dock icon and no app menu (`Accessory`), and the standard style has a Dock icon and the app menu (`Regular`)
@@ -123,7 +134,9 @@ pub fn toggle(app: &AppHandle, source: &str) {
                     standard_window::is_visible(app),
                     standard_window::is_focused(app),
                 ) {
-                    StandardToggle::Hide => standard_window::hide(app, &format!("{source} toggle")),
+                    StandardToggle::Hide => {
+                        standard_window::hide_app(app, &format!("{source} toggle"))
+                    }
                     StandardToggle::Reveal => standard_window::reveal(app, &source),
                 }
             });
