@@ -26,6 +26,8 @@ pub enum Effect {
     ImportSettingsRequested,
     /// The language changed. The shell switches the display of native menus to the new language
     ApplyLocale(Locale),
+    /// Hides the floating panel (Esc, the same as the global shortcut does)
+    HidePanel,
     /// Quits the app
     Quit,
 }

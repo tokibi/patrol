@@ -5,7 +5,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::polling_loop::Refresher;
 use crate::revision::Revisions;
-use crate::{display, login_item, settings_dialog, shortcut, tray, CoreState};
+use crate::{display, login_item, panel, settings_dialog, shortcut, tray, CoreState};
 
 /// The name of the event that the UI subscribes to
 pub const STATE_EVENT: &str = "state";
@@ -64,8 +64,19 @@ pub fn run_effects(app: &AppHandle, effects: Vec<Effect>) {
             Effect::ExportSettings { text } => settings_dialog::export(app, text),
             Effect::ImportSettingsRequested => settings_dialog::import(app),
             Effect::ApplyLocale(locale) => tray::apply_locale(app, locale),
+            Effect::HidePanel => hide_panel(app),
             Effect::Quit => app.exit(0),
         }
+    }
+}
+
+/// Hides the floating panel. Effects can run off the main thread, and hiding a panel must happen on it
+fn hide_panel(app: &AppHandle) {
+    if let Err(e) = app.run_on_main_thread({
+        let app = app.clone();
+        move || panel::hide(&app, "escape")
+    }) {
+        eprintln!("[patrol] メインスレッドへ渡せない: {e}");
     }
 }
 

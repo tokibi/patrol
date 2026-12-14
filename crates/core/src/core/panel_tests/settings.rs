@@ -621,6 +621,30 @@ fn choosing_the_current_window_style_does_nothing() {
 }
 
 #[test]
+fn dismissing_hides_the_floating_panel() {
+    let mut fixture = settings_fixture();
+
+    let effects = act(&mut fixture, Action::Dismiss);
+
+    assert_eq!(effects, [Effect::HidePanel]);
+}
+
+#[test]
+fn dismissing_does_nothing_in_the_standard_window() {
+    let mut fixture = settings_fixture();
+    act(
+        &mut fixture,
+        Action::SetWindowStyle {
+            style: WindowStyle::Standard,
+        },
+    );
+
+    let effects = act(&mut fixture, Action::Dismiss);
+
+    assert_eq!(effects, []);
+}
+
+#[test]
 fn the_window_style_is_not_part_of_the_settings_file() {
     let mut fixture = settings_fixture();
     act(

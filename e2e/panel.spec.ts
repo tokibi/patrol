@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 
 import type { Action } from "../src/ui/shared/core/generated/Action.ts";
 import { coreMenuBar, coreViewState } from "./core-state.ts";
+import { QUERY_REVIEW } from "./dialog-states.ts";
 import { dispatched, frameWidth, openedUrls, showPanel } from "./panel.ts";
 import { writeFramedPanel } from "./readme-frame.ts";
 import { STORY_STATES } from "./story-states.ts";
@@ -114,6 +115,44 @@ test.describe("operations", () => {
 
     await page.keyboard.press("Meta+KeyQ");
     expect(await dispatched(page)).toEqual([{ type: "quit" }]);
+  });
+
+  test("Esc on the main screen asks the core to dismiss the panel", async ({
+    page,
+  }) => {
+    await showPanel(page, coreViewState(FIXTURE), NOW_MS);
+    // Wait until the key receiver (registered in an effect) is ready
+    await page.waitForTimeout(250);
+    await page.keyboard.press("Escape");
+    expect(await dispatched(page)).toEqual([{ type: "dismiss" }]);
+  });
+
+  test("Esc on the settings screen goes back, and does not dismiss the panel", async ({
+    page,
+  }) => {
+    await showPanel(
+      page,
+      coreViewState(FIXTURE, [{ type: "openSettings" }]),
+      NOW_MS
+    );
+    await page.waitForTimeout(250);
+    await page.keyboard.press("Escape");
+    expect(await dispatched(page)).toEqual([{ type: "closeSettings" }]);
+  });
+
+  test("Esc with a dialog open closes the dialog, and does not dismiss the panel", async ({
+    page,
+  }) => {
+    await showPanel(
+      page,
+      coreViewState(FIXTURE, [
+        { type: "openQueryEditor", queryId: QUERY_REVIEW },
+      ]),
+      NOW_MS
+    );
+    await page.waitForTimeout(250);
+    await page.keyboard.press("Escape");
+    expect(await dispatched(page)).toEqual([{ type: "closeDialog" }]);
   });
 
   test("clicking a channel selects it", async ({ page }) => {

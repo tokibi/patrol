@@ -29,7 +29,7 @@ use crate::panel_state::PanelState;
 use crate::polling::{Clock, PollingService, SnapshotStore, TickError, TickOutcome};
 use crate::queries::{QueryConfig, QueryConfigStore};
 use crate::settings_file::{self, ImportedSettings, SettingsFileError};
-use crate::shell_settings::ShellSettings;
+use crate::shell_settings::{ShellSettings, WindowStyle};
 use crate::timeline::{TimelineEvent, TimelineStore};
 use crate::view_state::ViewContext;
 use crate::{Action, Effect, ViewState};
@@ -186,6 +186,12 @@ impl Core {
             Action::AddQuery { channel_id, name } => self.add_query(channel_id, name),
             Action::RefreshNow => return vec![Effect::RefreshNow],
             Action::Quit => return vec![Effect::Quit],
+            Action::Dismiss => {
+                return match self.shell_settings.window_style {
+                    WindowStyle::Floating => vec![Effect::HidePanel],
+                    WindowStyle::Standard => Vec::new(),
+                };
+            }
             Action::ToggleQueryCollapsed { query_id } => {
                 self.state.toggle_query_collapsed(query_id);
             }

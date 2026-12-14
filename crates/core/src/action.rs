@@ -71,6 +71,8 @@ pub enum Action {
     RefreshNow,
     /// Quits the app. This is ⌘Q while the panel is in front (the invisible button in the Swift `PanelView`)
     Quit,
+    /// Esc when nothing in front takes it (no dialog, field or settings screen). The floating panel closes, and a standard window stays
+    Dismiss,
 
     // MARK: Feed
     /// Click on a query header. Toggles the query group (persisted)

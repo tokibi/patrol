@@ -4,6 +4,7 @@ import { dispatch, useViewState } from "../../shared/core";
 import type { PaneHandle, ViewState } from "../../shared/core";
 import { LocaleProvider } from "../../shared/i18n";
 import { cx } from "../../shared/ui/cx";
+import { ESCAPE_LAYER, useEscape } from "../../shared/ui/use-escape";
 import { useQuitKey } from "../../shared/ui/use-quit-key";
 import { useSnappedText } from "../../shared/ui/use-typography";
 import { Activity } from "../../widgets/activity/activity";
@@ -22,6 +23,12 @@ const paneDrag = (handle: PaneHandle) => ({
   onEnd: () => dispatch({ type: "endPaneDrag" }),
 });
 
+/** ⌘Q quits. Esc goes to the core only when no dialog, field or settings screen takes it, and the core decides whether it hides the panel */
+const usePanelKeys = () => {
+  useQuitKey(() => dispatch({ type: "quit" }));
+  useEscape(() => dispatch({ type: "dismiss" }), ESCAPE_LAYER.app);
+};
+
 /**
  * The panel. Lays out a full-height sidebar and a workspace area on the right (the app-wide status banner at the top plus
  * the workspace card for the selected channel).
@@ -38,7 +45,7 @@ export const Panel = ({ view }: { view: ViewState }) => {
   useEffect(() => {
     document.documentElement.lang = view.locale;
   }, [view.locale]);
-  useQuitKey(() => dispatch({ type: "quit" }));
+  usePanelKeys();
   const { layout, sidebar, screen } = view;
   // When the selected channel changes, the feed and the activity do not keep their scroll position and show from the top
   const scope = sidebar.selectedChannelId ?? "none";
