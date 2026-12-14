@@ -230,7 +230,7 @@ export const ja = {
     launchAtLogin: "ログイン時に自動起動",
     launchAtLoginDescription: "macOSの起動時にPatrolを自動で立ち上げます",
     shortcut: "Patrolの表示 / 非表示",
-    shortcutDescription: "どの画面からでもPatrolを表示 / 非表示にできます",
+    shortcutDescription: "どの画面からでもPatrolを開閉できます",
     shortcutField: "Patrolの表示/非表示のショートカット",
     shortcutPrompt: "キーを入力…",
     shortcutRecord: "ショートカットを記録",
@@ -243,7 +243,8 @@ export const ja = {
     },
     windowStyle: {
       label: "ウィンドウの種類",
-      description: "フローティングは手前に開き、ほかをクリックすると閉じます",
+      floatingDescription: "最前面に開き、フォーカスが外れると閉じます",
+      standardDescription: "Dockに表示されます",
       floating: "フローティング",
       standard: "通常",
     },

@@ -69,6 +69,41 @@ describe("Panel", () => {
     );
   });
 
+  it.each([
+    [
+      "floating",
+      "最前面に開き、フォーカスが外れると閉じます",
+      "Dockに表示されます",
+    ],
+    [
+      "standard",
+      "Dockに表示されます",
+      "最前面に開き、フォーカスが外れると閉じます",
+    ],
+  ] as const)(
+    "describes the %s window style in the settings pane",
+    (windowStyle, description, otherDescription) => {
+      const view = sampleViewState();
+      view.screen = {
+        type: "settings",
+        settings: {
+          language: "system",
+          windowStyle,
+          launchAtLogin: false,
+          shortcut: null,
+          recordingShortcut: false,
+          hosts: [],
+          pollIntervalChoices: [60],
+          addHost: { type: "closed" },
+          yaml: { type: "current", text: "version: 1\n" },
+        },
+      };
+      const text = textOf(renderHtml(<Panel view={view} />));
+      expect(text).toContain(description);
+      expect(text).not.toContain(otherDescription);
+    }
+  );
+
   it("covers the panel with the dialog the core opened", () => {
     const view = sampleViewState();
     view.dialog = {
