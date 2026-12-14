@@ -153,7 +153,7 @@ fn new_channels_and_queries_use_the_name_the_ui_sends() {
 #[test]
 fn the_exported_file_header_is_the_same_in_every_language() {
     let mut fixture = en_fixture();
-    let english = fixture.core.export_settings_file().unwrap();
+    let english = exported_yaml(&mut fixture);
     assert!(english.starts_with("# Patrol channels and queries\nversion: 1\n"));
 
     act(
@@ -162,6 +162,6 @@ fn the_exported_file_header_is_the_same_in_every_language() {
             language: Language::Ja,
         },
     );
-    let japanese = fixture.core.export_settings_file().unwrap();
+    let japanese = exported_yaml(&mut fixture);
     assert!(japanese.starts_with("# Patrol channels and queries\nversion: 1\n"));
 }

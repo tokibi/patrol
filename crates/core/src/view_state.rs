@@ -29,7 +29,8 @@ pub use feed::{
     QueryGroupView, ReviewerView, ReviewersView,
 };
 pub use settings::{
-    normalized_hostname, AddHostView, HostView, SettingsView, ShortcutView, POLL_INTERVAL_CHOICES,
+    normalized_hostname, AddHostView, HostView, SettingsView, SettingsYamlView, ShortcutView,
+    POLL_INTERVAL_CHOICES,
 };
 pub use sidebar::{ChannelSummary, SidebarGroupView, SidebarQueryView, SidebarView};
 
@@ -158,8 +159,14 @@ impl ViewState {
             Screen::Settings {
                 add_host,
                 recording_shortcut,
+                yaml_draft,
             } => ScreenView::Settings {
-                settings: SettingsView::build(ctx, add_host.as_deref(), *recording_shortcut),
+                settings: SettingsView::build(
+                    ctx,
+                    add_host.as_deref(),
+                    *recording_shortcut,
+                    yaml_draft.as_ref(),
+                ),
             },
         };
         Self {

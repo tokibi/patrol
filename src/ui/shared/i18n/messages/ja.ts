@@ -8,7 +8,7 @@ import type {
 import type { ActivityKind } from "../../core/generated/ActivityKind";
 
 const settingsFileContexts: Record<SettingsFileContext, string> = {
-  root: "ファイルの最上位",
+  root: "YAMLの最上位",
   channel: "チャンネル",
   notify: "notify",
   query: "クエリ",
@@ -49,7 +49,6 @@ const noticeTitles: Record<NoticeView["type"], string> = {
   exportFailed: "設定を書き出せません",
   fileWriteFailed: "ファイルを保存できませんでした",
   fileReadFailed: "設定ファイルを読み込めません",
-  importInvalid: "設定ファイルを読み込めません",
 };
 
 /**
@@ -95,8 +94,8 @@ export const ja = {
     showActivity: "アクティビティを表示",
   },
   feed: {
-    noChannels: "チャンネルがありません（サイドバー上部の + で追加できます）",
-    noQueries: "クエリがありません（チャンネル行の + で追加できます）",
+    noChannels: "チャンネルがありません。サイドバー上部の + で追加できます。",
+    noQueries: "クエリがありません。チャンネル行の + で追加できます。",
     searchQueryError: "検索式エラー",
     fix: "修正",
     toggleQuery: (name: string) => `${name}を開閉`,
@@ -128,11 +127,11 @@ export const ja = {
   },
   statusBanner: {
     authError: {
-      title: "GitHub の認証が切れています",
+      title: "GitHubの認証が切れています",
       detail: "ターミナルで再認証してください",
     },
     rateLimited: {
-      title: "API レート制限中",
+      title: "APIレート制限中",
       resumesAt: (time: string) => `${time}に自動で再開します`,
       resumesLater: "しばらく待ってから自動で再開します",
     },
@@ -155,7 +154,7 @@ export const ja = {
     involvement: "対象",
     involvements,
     repository: "リポジトリ",
-    repositoryPlaceholder: "owner/name または org:name",
+    repositoryPlaceholder: "owner/nameまたはorg:name",
     labels: "ラベル",
     labelsPlaceholder: "カンマ区切り(例: bug, urgent)",
     excludeLabels: "除外ラベル",
@@ -180,11 +179,11 @@ export const ja = {
     notifications: "通知",
     notifyOnNewMatch: {
       label: "新しくマッチしたら通知",
-      description: "クエリに新しい PR / Issue が追加されたとき",
+      description: "クエリに新しいPR / Issueが追加されたとき",
     },
     notifyOnCiChange: {
       label: "チェック失敗・回復で通知",
-      description: "CI の結果が失敗または回復に変わったとき",
+      description: "CIの結果が失敗または回復に変わったとき",
     },
     notifyOnReviewDecision: {
       label: "承認・要修正で通知",
@@ -201,8 +200,7 @@ export const ja = {
     moveAndDeleteHint: "所属クエリを移動してから、このチャンネルを削除",
     chooseDestinationHint: "移動先を選択すると削除できます",
     deleteChannel: "このチャンネルを削除",
-    beginDeleteHint:
-      "このチャンネルを削除(所属クエリは移動先を選択して移動します)",
+    beginDeleteHint: "所属クエリの移動先を選択して、このチャンネルを削除します",
     noDestinationHint:
       "所属クエリの移動先にできるチャンネルがないため削除できません",
   },
@@ -216,21 +214,21 @@ export const ja = {
       title: "設定を置き換えますか?",
       replace: "置き換える",
       message: (channelCount: number, queryCount: number) =>
-        `現在のチャンネルとクエリを、ファイル内のチャンネル${channelCount}件とクエリ${queryCount}件で置き換えます。この操作は取り消せません。`,
+        `現在のチャンネルとクエリを、新しいチャンネル${channelCount}件とクエリ${queryCount}件で置き換えます。この操作は取り消せません。`,
       addedHosts: (hostnames: string[]) =>
-        `次のホストが追加されます: ${hostnames.join("、")}\n追加されたホストを利用するには、gh auth login --hostname <ホスト名> でトークンを取得してください。`,
+        `次のホストが追加されます: ${hostnames.join("、")}\n追加されたホストを利用するには、gh auth login --hostname <ホスト名>でトークンを取得してください。`,
     },
     noticeTitles,
   },
   settings: {
     back: "戻る",
     backToMain: "監視画面に戻る",
-    backToMainWithKey: "監視画面に戻る (Esc)",
+    backToMainWithKey: "監視画面に戻る(Esc)",
     title: "設定",
     toClose: "で閉じる",
     general: "一般",
     launchAtLogin: "ログイン時に自動起動",
-    launchAtLoginDescription: "macOS の起動時に Patrol を自動で立ち上げます",
+    launchAtLoginDescription: "macOSの起動時にPatrolを自動で立ち上げます",
     shortcut: "パネルの表示 / 非表示",
     shortcutDescription: "どの画面からでもメニューバーパネルを開閉できます",
     shortcutField: "パネルの表示/非表示のショートカット",
@@ -243,7 +241,7 @@ export const ja = {
       en: "English",
       ja: "日本語",
     },
-    apiHosts: "API ホスト",
+    apiHosts: "APIホスト",
     hostsFooterBefore:
       "追加したホストはクエリ設定から選択できます。利用するには ",
     hostsFooterCommand: "gh auth login --hostname <ホスト名>",
@@ -254,18 +252,23 @@ export const ja = {
     minutes: (count: number) => `${count}分`,
     seconds: (count: number) => `${count}秒`,
     removeHost: (hostname: string) => `${hostname}を削除`,
-    removeHostHint: "このホストを削除（参照中のクエリはエラー表示になります）",
+    removeHostHint:
+      "このホストを削除します。参照中のクエリはエラー表示になります。",
     addHost: "ホストを追加",
     hostname: "ホスト名",
-    hostnamePlaceholder: "ホスト名（例: ghes.example.com）",
+    hostnamePlaceholder: "ホスト名(例: ghes.example.com)",
     add: "追加",
     channelsAndQueries: "チャンネルとクエリ",
     importFooter:
-      "読み込むと現在のチャンネルとクエリは置き換えられます（登録済みの API ホストは保持されます）。",
-    settingsFile: "設定ファイル (YAML)",
-    settingsFileDescription: "バックアップや別の Mac への移行に利用できます",
-    export: "書き出す…",
-    import: "読み込む…",
+      "編集を適用するかファイルから読み込むと、現在のチャンネルとクエリは置き換えられます。登録済みのAPIホストはそのまま残ります。書き出したファイルはバックアップや別のMacへの移行に利用できます。",
+    yaml: "YAML",
+    yamlDescription: "編集や貼り付けのあと、適用ボタンで反映します",
+    yamlUnavailable: (detail: string) =>
+      `現在の設定をYAMLとして表示できません: ${detail}`,
+    revert: "元に戻す",
+    apply: "適用",
+    export: "適用中の設定をファイルに書き出す",
+    import: "ファイルから読み込む",
   },
   hostError: hostErrors,
   queryError: {
@@ -279,7 +282,7 @@ export const ja = {
     notUtf8: "YAMLの生成に失敗しました(UTF-8ではありません)",
     queryHostMissing: (query: string) =>
       `クエリ「${query}」の取得先ホストが、ホスト一覧に登録されていません`,
-    empty: "ファイルが空です",
+    empty: "内容が空です",
     syntax: (problem: string) => `YAMLとして解析できません(${problem})`,
     duplicateKeys: (keys: string[]) =>
       `キー${keys.map((key) => `「${key}」`).join("")}が重複しています`,
@@ -296,13 +299,12 @@ export const ja = {
     notList: (key: string) => `「${key}」にはリストを指定してください`,
     notString: (key: string) => `「${key}」には文字列を指定してください`,
     emptyValue: (key: string) => `「${key}」は空にできません`,
-    notBool: (key: string) =>
-      `「${key}」には true または false を指定してください`,
+    notBool: (key: string) => `「${key}」にはtrueまたはfalseを指定してください`,
     notUuid: (key: string) => `「${key}」にはUUID形式の値を指定してください`,
     duplicateId: (key: string, id: string) => `${key}「${id}」が重複しています`,
     versionNotInteger: "「version」には整数を指定してください",
     unsupportedVersion: (version: number, supported: number) =>
-      `version ${version} には対応していません(対応しているバージョン: ${supported})`,
+      `version ${version}には対応していません(対応しているバージョン: ${supported})`,
     tooManyQueries: (max: number) => `クエリは合計${max}件まで登録できます`,
     invalidHostname: (hostname: string) =>
       `ホスト名「${hostname}」は無効です(例: ghes.example.com)`,

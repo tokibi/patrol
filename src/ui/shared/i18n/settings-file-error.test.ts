@@ -23,11 +23,11 @@ const CASES: {
     ja: "クエリ「q」の取得先ホストが、ホスト一覧に登録されていません",
     en: "The host of the query “q” isn't in the host list",
   },
-  { kind: { type: "empty" }, ja: "ファイルが空です", en: "The file is empty" },
+  { kind: { type: "empty" }, ja: "内容が空です", en: "The content is empty" },
   {
     kind: { type: "syntax", problem: "p" },
     ja: "YAMLとして解析できません(p)",
-    en: "Couldn't parse the file as YAML (p)",
+    en: "Couldn't parse it as YAML (p)",
   },
   {
     kind: { type: "duplicateKeys", keys: ["a", "b"] },
@@ -41,8 +41,8 @@ const CASES: {
   },
   {
     kind: { type: "notMapping", context: "root" },
-    ja: "ファイルの最上位は「キー: 値」の形式で記述してください",
-    en: "Write the top level of the file as “key: value” pairs",
+    ja: "YAMLの最上位は「キー: 値」の形式で記述してください",
+    en: "Write the top level of the YAML as “key: value” pairs",
   },
   {
     kind: { type: "notMapping", context: "channel" },
@@ -81,7 +81,7 @@ const CASES: {
   },
   {
     kind: { type: "notBool", key: "k" },
-    ja: "「k」には true または false を指定してください",
+    ja: "「k」にはtrueまたはfalseを指定してください",
     en: "“k” must be true or false",
   },
   {
@@ -101,7 +101,7 @@ const CASES: {
   },
   {
     kind: { type: "unsupportedVersion", version: 2, supported: 1 },
-    ja: "version 2 には対応していません(対応しているバージョン: 1)",
+    ja: "version 2には対応していません(対応しているバージョン: 1)",
     en: "Version 2 isn't supported (supported version: 1)",
   },
   {
@@ -125,9 +125,9 @@ describe("settingsFileErrorText", () => {
 
   it("puts the line number first", () => {
     const error: SettingsFileError = { line: 3, kind: { type: "empty" } };
-    expect(settingsFileErrorText(error, "ja")).toBe("3行目: ファイルが空です");
+    expect(settingsFileErrorText(error, "ja")).toBe("3行目: 内容が空です");
     expect(settingsFileErrorText(error, "en")).toBe(
-      "Line 3: The file is empty"
+      "Line 3: The content is empty"
     );
   });
 });

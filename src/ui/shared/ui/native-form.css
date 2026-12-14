@@ -37,6 +37,11 @@
 .form-row[data-top] {
   align-items: flex-start;
 }
+.form-row[data-stack] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
 .form-row[data-indent] {
   padding-left: 24px;
   color: var(--ink-secondary);

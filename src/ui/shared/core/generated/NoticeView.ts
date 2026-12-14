@@ -4,4 +4,4 @@ import type { SettingsFileError } from "./SettingsFileError";
 /**
  * A failure to write or read the settings file. The UI decides the wording
  */
-export type NoticeView = { "type": "exportFailed", error: SettingsFileError, } | { "type": "fileWriteFailed", message: string, } | { "type": "fileReadFailed", message: string, } | { "type": "importInvalid", error: SettingsFileError, };
+export type NoticeView = { "type": "exportFailed", error: SettingsFileError, } | { "type": "fileWriteFailed", message: string, } | { "type": "fileReadFailed", message: string, };

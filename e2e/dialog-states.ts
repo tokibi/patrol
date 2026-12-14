@@ -164,14 +164,6 @@ export const DIALOG_STATES: DialogState[] = [
     text: "設定を置き換えますか?",
   },
   {
-    name: "notice-import-invalid",
-    actions: [
-      SETTINGS,
-      { type: "settingsFileRead", text: "version: 2\nchannels: []\n" },
-    ],
-    text: "設定ファイルを読み込めません",
-  },
-  {
     name: "notice-read-failed",
     actions: [
       SETTINGS,
@@ -247,6 +239,25 @@ export const DIALOG_STATES: DialogState[] = [
       { type: "editNewHostname", text: "bad host" },
     ],
     text: "キャンセル",
+  },
+  {
+    name: "settings-yaml-edited",
+    actions: [SETTINGS, { type: "editSettingsYaml", text: IMPORT_TEXT("") }],
+    text: "YAML",
+  },
+  {
+    name: "settings-yaml-invalid",
+    actions: [
+      SETTINGS,
+      { type: "editSettingsYaml", text: "version: 2\nchannels: []\n" },
+      { type: "applySettingsYaml" },
+    ],
+    text: "version 2には対応していません",
+  },
+  {
+    name: "settings-yaml-unavailable",
+    actions: [SETTINGS, { type: "removeHost", hostId: HOST_GHES }],
+    text: "現在の設定をYAMLとして表示できません",
   },
   {
     name: "settings-odd-interval",

@@ -9,7 +9,6 @@ import {
   FormSection,
 } from "../../shared/ui/form";
 import { PopupButton } from "../../shared/ui/popup-button";
-import { PushButton } from "../../shared/ui/push-button";
 import { ScrollArea } from "../../shared/ui/scroll-area";
 import { Switch } from "../../shared/ui/switch";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
@@ -17,6 +16,7 @@ import { ESCAPE_LAYER, useEscape } from "../../shared/ui/use-escape";
 import { AddHostRow } from "./add-host-row";
 import { HostRows } from "./host-rows";
 import { ShortcutRecorder } from "./shortcut-recorder";
+import { YamlEditor } from "./yaml-editor";
 
 const languageOptions = (
   t: Messages["settings"]
@@ -134,25 +134,7 @@ export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
               footer={<FormFooter>{t.importFooter}</FormFooter>}
               header={<FormHeader title={t.channelsAndQueries} />}
             >
-              <FormRow
-                description={t.settingsFileDescription}
-                label={t.settingsFile}
-              >
-                <div className="flex shrink-0 items-center gap-2">
-                  <PushButton
-                    onClick={() => onAction({ type: "exportSettings" })}
-                  >
-                    <SymbolIcon name="square.and.arrow.up" size={12} />
-                    <span>{t.export}</span>
-                  </PushButton>
-                  <PushButton
-                    onClick={() => onAction({ type: "importSettings" })}
-                  >
-                    <SymbolIcon name="square.and.arrow.down" size={12} />
-                    <span>{t.import}</span>
-                  </PushButton>
-                </div>
-              </FormRow>
+              <YamlEditor onAction={onAction} view={view.yaml} />
             </FormSection>
           </FormBody>
         </div>

@@ -230,7 +230,10 @@ impl Core {
             }
             Action::ExportSettings => return self.export_settings(),
             Action::ImportSettings => return vec![Effect::ImportSettingsRequested],
-            Action::SettingsFileRead { text } => self.settings_file_read(&text),
+            Action::EditSettingsYaml { text } => self.edit_settings_yaml(text),
+            Action::RevertSettingsYaml => self.clear_yaml_draft(),
+            Action::ApplySettingsYaml => self.apply_settings_yaml(),
+            Action::SettingsFileRead { text } => self.apply_settings_file(text),
             Action::SettingsFileFailed { failure, message } => {
                 self.settings_file_failed(failure, message);
             }
@@ -341,15 +344,6 @@ impl Core {
         let ids = self.state.timeline_entry_event_ids(channel, id);
         let at = (self.clock)();
         self.state.timeline_events = self.timeline_store.archive(&ids, at);
-    }
-
-    /// Converts the current channel, query and host settings to YAML text (settings file export)
-    pub fn export_settings_file(&self) -> Result<String, SettingsFileError> {
-        settings_file::export(
-            &self.channel_store.load(&self.initial_names()),
-            &self.query_store.load(&self.initial_names()),
-            &self.host_store.load(),
-        )
     }
 
     /// Validates YAML text and converts it to an import result. It is the step before the confirmation dialog, so nothing is stored yet

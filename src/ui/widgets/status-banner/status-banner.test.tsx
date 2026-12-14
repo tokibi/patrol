@@ -17,7 +17,7 @@ describe("StatusBanner", () => {
 
   it("tells the user to log in again on an auth error, with the command and retry", () => {
     const html = renderBanner({ kind: "authError" });
-    expect(textOf(html)).toContain("GitHub の認証が切れています");
+    expect(textOf(html)).toContain("GitHubの認証が切れています");
     expect(textOf(html)).toContain("gh auth login");
     expect(textOf(html)).toContain("$ gh auth login");
     expect(html).toContain('title="クリックしてコマンドをコピー"');
@@ -40,7 +40,7 @@ describe("StatusBanner", () => {
     expect(textOf(withTime)).toMatch(/\d{1,2}:30に自動で再開します/u);
     expect(textOf(withTime)).not.toContain("再試行");
     const without = renderBanner({ kind: "rateLimited", until: null });
-    expect(textOf(without)).toContain("API レート制限中");
+    expect(textOf(without)).toContain("APIレート制限中");
     expect(textOf(without)).toContain("しばらく待ってから自動で再開します");
   });
 });

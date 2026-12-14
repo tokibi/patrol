@@ -44,6 +44,7 @@ describe("Panel", () => {
         hosts: [],
         pollIntervalChoices: [60],
         addHost: { type: "closed" },
+        yaml: { type: "current", text: "version: 1\n" },
       },
     };
     expect(textOf(renderHtml(<Panel view={view} />))).toContain(

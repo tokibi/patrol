@@ -17,6 +17,7 @@ use crate::layout::{
     DragBase, PaneHandle, PaneWidths, ACTIVITY_DEFAULT_WIDTH, FEED_DEFAULT_WIDTH, FEED_MIN_WIDTH,
     SIDEBAR_DEFAULT_WIDTH,
 };
+use crate::settings_file::SettingsFileError;
 use crate::sidebar_tree::SidebarGroup;
 
 /// The current screen. A dialog overlays the screen independently
@@ -28,7 +29,15 @@ pub enum Screen {
         add_host: Option<String>,
         /// The global shortcut is being recorded (the recorder is waiting for a key press)
         recording_shortcut: bool,
+        /// The user's edit in the YAML editor. `None` shows the current channels and queries
+        yaml_draft: Option<YamlDraft>,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct YamlDraft {
+    pub text: String,
+    pub error: Option<SettingsFileError>,
 }
 
 /// The activity tab
@@ -186,6 +195,7 @@ impl PanelState {
             self.screen = Screen::Settings {
                 add_host: None,
                 recording_shortcut: false,
+                yaml_draft: None,
             };
             self.leave_main_screen();
         }

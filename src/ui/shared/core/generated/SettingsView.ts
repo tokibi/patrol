@@ -2,6 +2,7 @@
 import type { AddHostView } from "./AddHostView";
 import type { HostView } from "./HostView";
 import type { Language } from "./Language";
+import type { SettingsYamlView } from "./SettingsYamlView";
 import type { ShortcutView } from "./ShortcutView";
 
 export type SettingsView = { 
@@ -20,4 +21,4 @@ recordingShortcut: boolean, hosts: Array<HostView>,
 /**
  * The choices for the polling interval (seconds). The UI decides the wording
  */
-pollIntervalChoices: Array<number>, addHost: AddHostView, };
+pollIntervalChoices: Array<number>, addHost: AddHostView, yaml: SettingsYamlView, };

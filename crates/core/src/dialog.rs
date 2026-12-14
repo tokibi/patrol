@@ -16,13 +16,10 @@ use crate::settings_file::{ImportedSettings, SettingsFileError};
 pub enum Dialog {
     QueryEditor(QueryEditorSession),
     ChannelEditor(ChannelEditorSession),
-    /// Confirmation of importing a settings file (`NSAlert` in the Swift version). Nothing is stored until it is confirmed
     ImportConfirm(ImportedSettings),
-    /// Notice of a failure to export or import a settings file (`NSAlert` in the Swift version)
     Notice(Notice),
 }
 
-/// Notice of a failure to export or import a settings file. The UI owns the text
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Notice {
     /// The current settings could not be turned into YAML
@@ -31,8 +28,6 @@ pub enum Notice {
     FileWriteFailed { message: String },
     /// The chosen file could not be read. The text is what the OS returned
     FileReadFailed { message: String },
-    /// The file content was invalid as a settings file
-    ImportInvalid { error: SettingsFileError },
 }
 
 // MARK: - Channel editor

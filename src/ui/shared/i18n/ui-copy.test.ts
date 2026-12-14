@@ -26,8 +26,23 @@ const OLD_TERMS: Record<"ja" | "en", Record<string, string>> = {
   },
 };
 
-// Dummy arguments for the copy functions. Try three kinds: a string, a number and an array (such as a list of host names)
-const PLACEHOLDERS: unknown[] = ["x", 1, ["x"]];
+// Dummy arguments for the copy functions. Try three kinds: a string, a number and an array (such as a list of host names).
+// They are digits, neither English nor Japanese, so JA_RULES checks only the catalog's own text
+const PLACEHOLDERS: unknown[] = ["0", 1, ["0"]];
+
+const JAPANESE = String.raw`[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー]`;
+
+// How Japanese copy is written. A parenthesis is half-width, and only for a short note such as "(例: …)"
+const JA_RULES: [RegExp, string][] = [
+  [
+    /[（）]/u,
+    "has a full-width parenthesis. Write the note as a sentence, or use ( and )",
+  ],
+  [
+    new RegExp(`[A-Za-z] ${JAPANESE}|${JAPANESE} [A-Za-z]`, "u"),
+    'has a space between English and Japanese. Write "APIホスト", not "API ホスト"',
+  ],
+];
 
 /** Calls a function value with the dummy arguments and collects what it returns. Fails if no dummy works */
 const call = (fn: (...args: unknown[]) => unknown, path: string): unknown[] => {
@@ -40,7 +55,7 @@ const call = (fn: (...args: unknown[]) => unknown, path: string): unknown[] => {
   });
   if (results.length === 0) {
     throw new Error(
-      `${path}: cannot be called with the dummy arguments. Add one to PLACEHOLDERS in old-terms.test.ts`
+      `${path}: cannot be called with the dummy arguments. Add one to PLACEHOLDERS in ui-copy.test.ts`
     );
   }
   return results;
@@ -78,6 +93,17 @@ const containing = (catalog: unknown, terms: Record<string, string>) =>
     ),
   ].toSorted();
 
+const breakingJaRules = () =>
+  [
+    ...new Set(
+      collectStrings(ja, "messages").flatMap(([path, text]) =>
+        JA_RULES.filter(([pattern]) => pattern.test(text)).map(
+          ([, problem]) => `${path}: "${text}" ${problem}`
+        )
+      )
+    ),
+  ].toSorted();
+
 describe("UI copy", () => {
   it("does not use an old term in ja.ts", () => {
     expect(containing(ja, OLD_TERMS.ja)).toEqual([]);
@@ -85,6 +111,10 @@ describe("UI copy", () => {
 
   it("does not use an old term in en.ts", () => {
     expect(containing(en, OLD_TERMS.en)).toEqual([]);
+  });
+
+  it("writes ja.ts with half-width parentheses and no space between English and Japanese", () => {
+    expect(breakingJaRules()).toEqual([]);
   });
 
   it("actually walks the strings in the catalog", () => {

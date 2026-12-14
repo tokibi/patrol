@@ -49,6 +49,14 @@ pub(super) fn seed(
     HostStore::new(store.clone()).save(hosts);
 }
 
+pub(super) fn exported_yaml(fixture: &mut Fixture) -> String {
+    let effects = fixture.core.dispatch(Action::ExportSettings);
+    let [Effect::ExportSettings { text }] = effects.as_slice() else {
+        panic!("{effects:?}");
+    };
+    text.clone()
+}
+
 pub(super) fn new_core(store: &Arc<MemoryStore>) -> Fixture {
     new_core_with_locale(store, Locale::Ja)
 }
