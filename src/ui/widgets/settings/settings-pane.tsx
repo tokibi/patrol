@@ -1,4 +1,9 @@
-import type { Action, Language, SettingsView } from "../../shared/core";
+import type {
+  Action,
+  Language,
+  SettingsView,
+  WindowStyle,
+} from "../../shared/core";
 import { useMessages } from "../../shared/i18n";
 import type { Messages } from "../../shared/i18n";
 import {
@@ -24,6 +29,13 @@ const languageOptions = (
   { value: "system", label: t.language.system },
   { value: "en", label: t.language.en },
   { value: "ja", label: t.language.ja },
+];
+
+const windowStyleOptions = (
+  t: Messages["settings"]
+): { value: WindowStyle; label: string }[] => [
+  { value: "floating", label: t.windowStyle.floating },
+  { value: "standard", label: t.windowStyle.standard },
 ];
 
 interface SettingsPaneProps {
@@ -84,6 +96,20 @@ export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
                   }
                   options={languageOptions(t)}
                   value={view.language}
+                />
+              </FormRow>
+              <FormRow
+                description={t.windowStyle.description}
+                label={t.windowStyle.label}
+              >
+                <PopupButton
+                  bordered
+                  label={t.windowStyle.label}
+                  onChange={(style) =>
+                    onAction({ type: "setWindowStyle", style })
+                  }
+                  options={windowStyleOptions(t)}
+                  value={view.windowStyle}
                 />
               </FormRow>
               <FormRow

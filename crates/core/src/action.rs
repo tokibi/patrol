@@ -6,7 +6,7 @@ use crate::ids::{ChannelId, HostId, QueryId, TimelineEventId};
 use crate::layout::PaneHandle;
 use crate::locale::Language;
 use crate::panel_state::ActivityTab;
-use crate::shell_settings::Shortcut;
+use crate::shell_settings::{Shortcut, WindowStyle};
 use crate::shortcut_keys::ModifierKeys;
 use crate::sidebar_tree::{QueryDropTarget, SidebarGroup};
 
@@ -71,6 +71,8 @@ pub enum Action {
     RefreshNow,
     /// Quits the app. This is ⌘Q while the panel is in front (the invisible button in the Swift `PanelView`)
     Quit,
+    /// Esc when nothing in front takes it (no dialog, field or settings screen). The floating panel closes, and a standard window stays
+    Dismiss,
 
     // MARK: Feed
     /// Click on a query header. Toggles the query group (persisted)
@@ -156,6 +158,9 @@ pub enum Action {
     /// Choice of language in the settings. Persists it and makes the shell change the language of native menus
     SetLanguage {
         language: Language,
+    },
+    SetWindowStyle {
+        style: WindowStyle,
     },
     SetShortcut {
         shortcut: Option<Shortcut>,

@@ -22,6 +22,7 @@ export type { QueryEditorView } from "./generated/QueryEditorView";
 export type { AddHostView } from "./generated/AddHostView";
 export type { HostView } from "./generated/HostView";
 export type { SettingsView } from "./generated/SettingsView";
+export type { WindowStyle } from "./generated/WindowStyle";
 export type { SettingsYamlView } from "./generated/SettingsYamlView";
 export type { ShortcutView } from "./generated/ShortcutView";
 export type { CiGlyph } from "./generated/CiGlyph";

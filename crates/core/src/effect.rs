@@ -4,7 +4,7 @@
 //! file dialogs) is the shell's job. `Core::dispatch` and others return these in the order to run them.
 
 use crate::locale::Locale;
-use crate::shell_settings::Shortcut;
+use crate::shell_settings::{Shortcut, WindowStyle};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Effect {
@@ -16,6 +16,8 @@ pub enum Effect {
     SetLaunchAtLogin(bool),
     /// Registers the global shortcut. `None` removes it
     RegisterShortcut(Option<Shortcut>),
+    /// Shows the app as the given surface
+    ApplyWindowStyle(WindowStyle),
     /// Writes the content of the settings file to the location chosen in the save dialog.
     /// If the write fails, reports it with `Action::SettingsFileFailed`
     ExportSettings { text: String },
@@ -24,6 +26,8 @@ pub enum Effect {
     ImportSettingsRequested,
     /// The language changed. The shell switches the display of native menus to the new language
     ApplyLocale(Locale),
+    /// Hides the floating panel (Esc, the same as the global shortcut does)
+    HidePanel,
     /// Quits the app
     Quit,
 }

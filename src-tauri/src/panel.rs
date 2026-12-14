@@ -1,4 +1,4 @@
-//! Showing and hiding the panel. The position is "the center of the display with the mouse, with the top edge at 1/4 of the visible area" (the same as the Swift app).
+//! Creating, showing and hiding the panel (the floating window style). The position is "the center of the display with the mouse, with the top edge at 1/4 of the visible area" (the same as the Swift app).
 #[cfg(target_os = "macos")]
 mod nspanel;
 
@@ -6,10 +6,13 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize};
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindowBuilder};
 
 use crate::revision::LatestRevision;
 use crate::PANEL;
+
+#[cfg(target_os = "macos")]
+pub use nspanel::activate_app;
 
 /// The height of the panel (pt). The Swift app's `Metrics.contentHeight`. Only the width changes with the pane width
 const PANEL_HEIGHT: f64 = 600.0;
@@ -33,9 +36,17 @@ pub struct PanelState {
     applied_revision: LatestRevision,
 }
 
-#[cfg(target_os = "macos")]
-pub fn convert_to_nspanel(app: &AppHandle) -> tauri::Result<()> {
-    nspanel::convert(app)
+pub fn ensure(app: &AppHandle) -> Result<(), String> {
+    if app.get_webview_window(PANEL).is_some() {
+        return Ok(());
+    }
+    let config = crate::window_config(app, PANEL).ok_or("no panel config")?;
+    WebviewWindowBuilder::from_config(app, config)
+        .and_then(WebviewWindowBuilder::build)
+        .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    nspanel::convert(app).map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// Whether the panel is visible. Any thread can call it (`PanelState::visible`)
@@ -160,22 +171,8 @@ pub fn run_modal<T>(app: &AppHandle, body: impl FnOnce() -> T) -> T {
     body()
 }
 
-/// Fits the window to the panel width that the core published. It is called from `ipc::publish` every time the width changes,
-/// for example by dragging a pane width or opening and closing the activity. Any thread can call it, and it does not wait for the main thread to finish.
-/// The application is handed to the main thread, and the check of `revision` (the revision that `Revisions::snapshot` attached) also happens there.
-/// The main thread decides the order of the applications, so a width from an older revision never overwrites a width from a newer one
-pub fn fit_to_width(app: &AppHandle, revision: u64, panel_width: f64) {
-    let on_main = app.clone();
-    if let Err(e) =
-        app.run_on_main_thread(move || fit_on_main_thread(&on_main, revision, panel_width))
-    {
-        eprintln!("[patrol] パネルの大きさをメインスレッドへ渡せない: {e}");
-    }
-}
-
-/// The body of `fit_to_width`. The width is rounded up to an integer pt (the Swift app's `integral`).
 /// While the panel is visible, it moves it to the horizontal center of the display it is on, keeping the top edge position
-fn fit_on_main_thread(app: &AppHandle, revision: u64, panel_width: f64) {
+pub fn fit_on_main_thread(app: &AppHandle, revision: u64, panel_width: f64) {
     if !app.state::<PanelState>().applied_revision.admit(revision) {
         return;
     }
@@ -263,7 +260,7 @@ fn place(app: &AppHandle) -> Result<(), String> {
             return Ok(size);
         }
         // Before the window is realized it can return 0x0, so the configured size stands in
-        let c = &app.config().app.windows[0];
+        let c = crate::window_config(app, PANEL).ok_or("no panel config")?;
         Ok(tauri::LogicalSize::new(c.width, c.height).to_physical(monitor.scale_factor()))
     };
     let before = size()?;

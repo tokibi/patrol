@@ -1,6 +1,6 @@
-//! Persistence of the settings the shell applies (launch at login and the global shortcut).
+//! Persistence of the settings the shell applies.
 //!
-//! The shell does the applying (`Effect::SetLaunchAtLogin` / `Effect::RegisterShortcut`). The core stores the values
+//! The shell does the applying. The core stores the values
 //! and exposes them in `ViewState`, and it does not know whether registering with the OS succeeded.
 //! The shortcut is stored under the same key and in the same format as the KeyboardShortcuts library the Swift app uses
 //! (the value is the JSON `{"carbonKeyCode":117,"carbonModifiers":4096}` stored as a string).
@@ -22,15 +22,28 @@ pub struct Shortcut {
     pub carbon_modifiers: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub enum WindowStyle {
+    /// Opens above other windows from the menu bar and closes when the user clicks elsewhere. No Dock icon
+    #[default]
+    Floating,
+    /// A regular window with a Dock icon and the app menu
+    Standard,
+}
+
 pub struct ShellSettings {
     store: Arc<dyn KeyValueStore>,
     pub launch_at_login: bool,
     pub shortcut: Option<Shortcut>,
+    pub window_style: WindowStyle,
 }
 
 impl ShellSettings {
     const LAUNCH_AT_LOGIN_KEY: &'static str = "launchAtLogin";
     const SHORTCUT_KEY: &'static str = "KeyboardShortcuts_togglePopover";
+    const WINDOW_STYLE_KEY: &'static str = "windowStyle";
 
     pub fn new(store: Arc<dyn KeyValueStore>) -> Self {
         let launch_at_login = store
@@ -42,10 +55,22 @@ impl ShellSettings {
             .and_then(|json| serde_json::from_str::<Option<String>>(&json).ok())
             .flatten()
             .and_then(|text| serde_json::from_str::<Shortcut>(&text).ok());
+        let window_style = store
+            .get(Self::WINDOW_STYLE_KEY)
+            .and_then(|json| serde_json::from_str::<WindowStyle>(&json).ok())
+            .unwrap_or_default();
         Self {
             store,
             launch_at_login,
             shortcut,
+            window_style,
+        }
+    }
+
+    pub fn set_window_style(&mut self, style: WindowStyle) {
+        self.window_style = style;
+        if let Ok(json) = serde_json::to_string(&style) {
+            self.store.set(Self::WINDOW_STYLE_KEY, &json);
         }
     }
 
@@ -149,6 +174,45 @@ mod tests {
             Some("null")
         );
         assert_eq!(ShellSettings::new(store).shortcut, None);
+    }
+
+    #[test]
+    fn the_window_style_defaults_to_floating() {
+        let settings = ShellSettings::new(Arc::new(MemoryStore::new()));
+
+        assert_eq!(settings.window_style, WindowStyle::Floating);
+    }
+
+    #[test]
+    fn the_window_style_is_persisted_as_a_json_string_and_read_back() {
+        let store = Arc::new(MemoryStore::new());
+        let mut settings = ShellSettings::new(store.clone());
+
+        settings.set_window_style(WindowStyle::Standard);
+
+        assert_eq!(store.get("windowStyle").as_deref(), Some("\"standard\""));
+        assert_eq!(
+            ShellSettings::new(store.clone()).window_style,
+            WindowStyle::Standard
+        );
+        settings.set_window_style(WindowStyle::Floating);
+        assert_eq!(store.get("windowStyle").as_deref(), Some("\"floating\""));
+    }
+
+    #[test]
+    fn a_broken_window_style_falls_back_to_floating() {
+        let store = Arc::new(MemoryStore::new());
+        store.set("windowStyle", "\"panel\"");
+        assert_eq!(
+            ShellSettings::new(store.clone()).window_style,
+            WindowStyle::Floating
+        );
+
+        store.set("windowStyle", "7");
+        assert_eq!(
+            ShellSettings::new(store).window_style,
+            WindowStyle::Floating
+        );
     }
 
     #[test]

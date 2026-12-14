@@ -18,6 +18,7 @@ use crate::layout::{
     SIDEBAR_DEFAULT_WIDTH,
 };
 use crate::settings_file::SettingsFileError;
+use crate::shell_settings::WindowStyle;
 use crate::sidebar_tree::SidebarGroup;
 
 /// The current screen. A dialog overlays the screen independently
@@ -281,7 +282,7 @@ impl PanelState {
     /// Updates the width during a drag. The base value is the width at drag start (the first call) and is kept until the drag ends.
     /// Nothing is persisted on each frame of the drag (`end_drag` persists everything together when the drag ends).
     /// If a drag of another handle was in progress, it is treated as a new drag and the base value is taken again
-    pub fn drag_pane(&mut self, handle: PaneHandle, dx: f64) {
+    pub fn drag_pane(&mut self, handle: PaneHandle, dx: f64, style: WindowStyle) {
         if !dx.is_finite() {
             return;
         }
@@ -290,7 +291,13 @@ impl PanelState {
             _ => self.widths.base_for(handle),
         };
         self.drag = Some(base);
-        self.widths = self.widths.resized(base, dx, self.activity_visible);
+        self.widths = match style {
+            WindowStyle::Floating => self.widths.resized(base, dx, self.activity_visible),
+            WindowStyle::Standard => {
+                self.widths
+                    .resized_in_standard(base, dx, self.activity_visible)
+            }
+        };
     }
 
     /// Ends the drag. Discards the base value and persists the three pane widths together
@@ -308,6 +315,10 @@ impl PanelState {
 
     pub fn panel_width(&self) -> f64 {
         self.widths.panel_width(self.activity_visible)
+    }
+
+    pub fn min_width(&self) -> f64 {
+        self.widths.min_width(self.activity_visible)
     }
 }
 

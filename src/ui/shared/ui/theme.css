@@ -251,6 +251,7 @@
 /* The row height of each pane's heading. Aligns the bottom edges of the sidebar, feed and settings headings */
 @theme {
   --spacing-header: 44px;
+  --spacing-titlebar: 28px;
 }
 
 /* Border radius roles. Use rounded-none for no rounding, and rounded-full for circles and capsules */

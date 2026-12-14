@@ -1,14 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 
-import { mainScreen, viewState } from "../../shared/storybook/core-states";
+import {
+  mainScreen,
+  floatingFeedWidth,
+} from "../../shared/storybook/core-states";
 import { onCard } from "../../shared/storybook/surfaces";
 import { Feed } from "./feed";
 
 /** The part of the core-built state that goes to the feed */
 const stateArgs = (name: string) => ({
   feed: mainScreen(name).feed,
-  width: viewState(name).layout.feedWidth,
+  width: floatingFeedWidth(name),
 });
 
 const meta = {

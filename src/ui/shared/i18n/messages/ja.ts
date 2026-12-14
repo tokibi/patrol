@@ -229,9 +229,9 @@ export const ja = {
     general: "一般",
     launchAtLogin: "ログイン時に自動起動",
     launchAtLoginDescription: "macOSの起動時にPatrolを自動で立ち上げます",
-    shortcut: "パネルの表示 / 非表示",
-    shortcutDescription: "どの画面からでもメニューバーパネルを開閉できます",
-    shortcutField: "パネルの表示/非表示のショートカット",
+    shortcut: "キーボードショートカット",
+    shortcutDescription: "どの画面からでもPatrolを開閉できます",
+    shortcutField: "Patrolの表示/非表示のショートカット",
     shortcutPrompt: "キーを入力…",
     shortcutRecord: "ショートカットを記録",
     shortcutClear: "ショートカットを解除",
@@ -240,6 +240,13 @@ export const ja = {
       system: "システムの設定",
       en: "English",
       ja: "日本語",
+    },
+    windowStyle: {
+      label: "表示方法",
+      description:
+        "フローティングにすると最前面に開き、フォーカスが外れると閉じます",
+      floating: "フローティング",
+      standard: "ウィンドウ",
     },
     apiHosts: "APIホスト",
     hostsFooterBefore:

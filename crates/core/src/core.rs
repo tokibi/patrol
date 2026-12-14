@@ -29,7 +29,7 @@ use crate::panel_state::PanelState;
 use crate::polling::{Clock, PollingService, SnapshotStore, TickError, TickOutcome};
 use crate::queries::{QueryConfig, QueryConfigStore};
 use crate::settings_file::{self, ImportedSettings, SettingsFileError};
-use crate::shell_settings::ShellSettings;
+use crate::shell_settings::{ShellSettings, WindowStyle};
 use crate::timeline::{TimelineEvent, TimelineStore};
 use crate::view_state::ViewContext;
 use crate::{Action, Effect, ViewState};
@@ -141,13 +141,15 @@ impl Core {
         (self.initial_names)(self.locale())
     }
 
-    /// Work the shell runs at startup. Has it register the stored global shortcut.
+    /// Work the shell runs at startup.
     /// The OS holds the login item state, so the shell reports it with `Action::SyncLaunchAtLogin`
     pub fn startup_effects(&self) -> Vec<Effect> {
-        self.shell_settings
-            .shortcut
-            .map(|shortcut| Effect::RegisterShortcut(Some(shortcut)))
-            .into_iter()
+        std::iter::once(Effect::ApplyWindowStyle(self.shell_settings.window_style))
+            .chain(
+                self.shell_settings
+                    .shortcut
+                    .map(|shortcut| Effect::RegisterShortcut(Some(shortcut))),
+            )
             .collect()
     }
 
@@ -184,6 +186,12 @@ impl Core {
             Action::AddQuery { channel_id, name } => self.add_query(channel_id, name),
             Action::RefreshNow => return vec![Effect::RefreshNow],
             Action::Quit => return vec![Effect::Quit],
+            Action::Dismiss => {
+                return match self.shell_settings.window_style {
+                    WindowStyle::Floating => vec![Effect::HidePanel],
+                    WindowStyle::Standard => Vec::new(),
+                };
+            }
             Action::ToggleQueryCollapsed { query_id } => {
                 self.state.toggle_query_collapsed(query_id);
             }
@@ -192,7 +200,10 @@ impl Core {
             Action::ArchiveTimeline { channel_id } => self.archive_timeline(Some(channel_id)),
             Action::ArchiveTimelineEntry { id } => self.archive_timeline_entry(id),
             Action::ToggleActivity => self.panel.toggle_activity(),
-            Action::DragPane { handle, dx } => self.panel.drag_pane(handle, dx),
+            Action::DragPane { handle, dx } => {
+                self.panel
+                    .drag_pane(handle, dx, self.shell_settings.window_style);
+            }
             Action::EndPaneDrag => self.panel.end_drag(),
             Action::OpenQueryEditor { query_id } => self.open_query_editor(query_id),
             Action::OpenChannelEditor { channel_id } => self.open_channel_editor(channel_id),
@@ -214,6 +225,7 @@ impl Core {
                 self.shell_settings.set_launch_at_login(enabled);
             }
             Action::SetLanguage { language } => return self.set_language(language),
+            Action::SetWindowStyle { style } => return self.set_window_style(style),
             Action::SetShortcut { shortcut } => return self.set_shortcut(shortcut),
             Action::StartRecordingShortcut => self.start_recording_shortcut(),
             Action::StopRecordingShortcut => self.stop_recording_shortcut(),

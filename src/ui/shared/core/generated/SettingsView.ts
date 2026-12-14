@@ -4,12 +4,13 @@ import type { HostView } from "./HostView";
 import type { Language } from "./Language";
 import type { SettingsYamlView } from "./SettingsYamlView";
 import type { ShortcutView } from "./ShortcutView";
+import type { WindowStyle } from "./WindowStyle";
 
 export type SettingsView = { 
 /**
  * The language chosen on the settings screen. When it is `system`, the actual language is `ViewState.locale`
  */
-language: Language, launchAtLogin: boolean, 
+language: Language, windowStyle: WindowStyle, launchAtLogin: boolean, 
 /**
  * The global shortcut. null if not set
  */

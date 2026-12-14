@@ -13,8 +13,13 @@ interface Entry {
 
 const entries: Entry[] = [];
 
-/** The stacking layer. The larger, the closer to the front */
-export const ESCAPE_LAYER = { screen: 0, field: 1, dialog: 2 } as const;
+/** The stacking layer. The larger, the closer to the front. `app` is the back of all: it gets Esc only when nothing else takes it */
+export const ESCAPE_LAYER = {
+  app: -1,
+  screen: 0,
+  field: 1,
+  dialog: 2,
+} as const;
 
 const onKeyDown = (event: KeyboardEvent) => {
   if (event.key !== "Escape" || event.isComposing) {

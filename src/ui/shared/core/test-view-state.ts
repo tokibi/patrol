@@ -130,10 +130,9 @@ export const sampleViewState = (): ViewState => ({
   lastUpdated: "2026-12-09T10:00:00Z",
   layout: {
     sidebarWidth: 200,
-    feedWidth: 390,
     activityWidth: 390,
     activityVisible: true,
-    panelWidth: 997,
+    frame: { type: "floating", feedWidth: 390, panelWidth: 997 },
   },
   sidebar: {
     selectedChannelId: CHANNEL_A,

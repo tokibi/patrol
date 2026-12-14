@@ -7,9 +7,13 @@ import type { ViewStateUpdate } from "./generated/ViewStateUpdate";
 const tauri = vi.hoisted(() => ({
   invoke: vi.fn(),
   listen: vi.fn(),
+  label: "standard",
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: tauri.invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: tauri.listen }));
+vi.mock("@tauri-apps/api/webviewWindow", () => ({
+  getCurrentWebviewWindow: () => ({ label: tauri.label }),
+}));
 
 type Handler = (event: { payload: ViewStateUpdate }) => void;
 
@@ -20,8 +24,7 @@ const view = (name: string): ViewState => ({
   layout: {
     activityVisible: true,
     activityWidth: 390,
-    feedWidth: 390,
-    panelWidth: 1000,
+    frame: { type: "floating", feedWidth: 390, panelWidth: 1000 },
     sidebarWidth: 200,
   },
   screen: {
@@ -102,7 +105,10 @@ describe("subscribeViewState", () => {
     await vi.waitFor(() => expect(seen).toEqual(["default"]));
     events.emit(update(2, "review"));
     expect(seen).toEqual(["default", "review"]);
-    expect(tauri.listen).toHaveBeenCalledWith("state", expect.any(Function));
+    // Only the events the shell sends to this window's label reach it
+    expect(tauri.listen).toHaveBeenCalledWith("state", expect.any(Function), {
+      target: "standard",
+    });
     expect(tauri.invoke).toHaveBeenCalledWith("view_state");
   });
 

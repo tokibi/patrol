@@ -7,8 +7,7 @@ import { QueryGroup } from "./query-group";
 
 interface FeedProps {
   feed: FeedView;
-  /** Width (px). The core decides the pane width */
-  width: number;
+  width?: number;
   onToggleQueryCollapsed: (queryId: string) => void;
   onToggleChecks: (prId: string) => void;
   onEditQuery: (queryId: string) => void;

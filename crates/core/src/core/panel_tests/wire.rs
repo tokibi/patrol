@@ -6,7 +6,7 @@ use super::*;
 use crate::dialog::{EditorMode, QueryEdit};
 use crate::layout::PaneHandle;
 use crate::panel_state::ActivityTab;
-use crate::shell_settings::Shortcut;
+use crate::shell_settings::{Shortcut, WindowStyle};
 use crate::shortcut_keys::ModifierKeys;
 use crate::sidebar_tree::{QueryDropTarget, SidebarGroup};
 
@@ -19,6 +19,7 @@ fn actions_deserialize_from_the_camel_case_tagged_json() {
     let id = work().id.to_string();
     assert_eq!(parse(json!({"type": "refreshNow"})), Action::RefreshNow);
     assert_eq!(parse(json!({"type": "quit"})), Action::Quit);
+    assert_eq!(parse(json!({"type": "dismiss"})), Action::Dismiss);
     assert_eq!(
         parse(json!({"type": "selectChannel", "channelId": id})),
         Action::SelectChannel {
@@ -104,6 +105,12 @@ fn actions_deserialize_from_the_camel_case_tagged_json() {
         parse(json!({"type": "setShortcut", "shortcut": null})),
         Action::SetShortcut { shortcut: None }
     );
+    assert_eq!(
+        parse(json!({"type": "setWindowStyle", "style": "standard"})),
+        Action::SetWindowStyle {
+            style: WindowStyle::Standard
+        }
+    );
 }
 
 #[test]
@@ -117,9 +124,20 @@ fn the_view_tree_serializes_the_discriminated_unions_with_a_type_tag() {
     let json = serde_json::to_value(fixture.core.view()).unwrap();
     assert_eq!(json["screen"]["type"], "main");
     assert_eq!(json["screen"]["feed"]["body"]["type"], "groups");
-    assert_eq!(json["layout"]["panelWidth"], 997.0);
+    assert_eq!(json["layout"]["frame"]["type"], "floating");
+    assert_eq!(json["layout"]["frame"]["panelWidth"], 997.0);
     assert!(json["dialog"].is_null());
     assert_eq!(json["sidebar"]["selectedChannelId"], work().id.to_string());
+
+    act(
+        &mut fixture,
+        Action::SetWindowStyle {
+            style: WindowStyle::Standard,
+        },
+    );
+    let json = serde_json::to_value(fixture.core.view()).unwrap();
+    assert_eq!(json["layout"]["frame"]["type"], "standard");
+    assert_eq!(json["layout"]["frame"]["minWidth"], 907.0);
 
     act(&mut fixture, Action::OpenSettings);
     act(&mut fixture, Action::StartAddingHost);
@@ -132,6 +150,7 @@ fn the_view_tree_serializes_the_discriminated_unions_with_a_type_tag() {
     let json = serde_json::to_value(fixture.core.view()).unwrap();
     assert_eq!(json["screen"]["type"], "settings");
     assert_eq!(json["screen"]["settings"]["addHost"]["type"], "open");
+    assert_eq!(json["screen"]["settings"]["windowStyle"], "standard");
     assert_eq!(json["dialog"]["type"], "channelEditor");
     assert_eq!(json["dialog"]["delete"]["type"], "needsDestination");
 }

@@ -27,6 +27,14 @@ export const viewState = (name: string): ViewState => {
   return state;
 };
 
+export const floatingFeedWidth = (name: string): number => {
+  const { frame } = viewState(name).layout;
+  if (frame.type !== "floating") {
+    throw new Error(`"${name}" is a standard-style window`);
+  }
+  return frame.feedWidth;
+};
+
 /** The state of the watch screen (feed and activity). It throws if given a settings screen state */
 export const mainScreen = (
   name: string
