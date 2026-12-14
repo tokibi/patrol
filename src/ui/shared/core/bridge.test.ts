@@ -20,7 +20,7 @@ const view = (name: string): ViewState => ({
   layout: {
     activityVisible: true,
     activityWidth: 390,
-    frame: { type: "panel", feedWidth: 390, panelWidth: 1000 },
+    frame: { type: "floating", feedWidth: 390, panelWidth: 1000 },
     sidebarWidth: 200,
   },
   screen: {

@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use patrol_core::ids::ChannelId;
 use patrol_core::locale::Locale;
-use patrol_core::shell_settings::DisplayMode;
+use patrol_core::shell_settings::WindowStyle;
 use patrol_core::{Action, MenuBarState};
 use tauri::{
     image::Image,
@@ -215,11 +215,11 @@ fn apply_label(app: &AppHandle, revision: u64, label: MenuBarState) -> Result<()
 fn on_left_click(app: &AppHandle, position: PhysicalPosition<f64>, rect: Rect) {
     let item = app.state::<StatusItem>();
     let clicked = clicked_channel(app, &item, position, rect);
-    if display::mode(app) == DisplayMode::Window {
+    if display::style(app) == WindowStyle::Standard {
         if let Some(channel_id) = clicked {
             (item.callbacks.on_select)(channel_id);
         }
-        display::reveal_window(app, "tray");
+        display::reveal_standard(app, "tray");
         return;
     }
     let previous = (item.callbacks.selected_channel)();

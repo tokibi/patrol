@@ -1,19 +1,19 @@
 use super::*;
 use crate::layout::PaneHandle;
-use crate::shell_settings::DisplayMode;
+use crate::shell_settings::WindowStyle;
 use crate::view_state::FrameView;
 
 fn layout(fixture: &Fixture) -> crate::view_state::LayoutView {
     fixture.core.view().layout
 }
 
-fn panel_frame(layout: &crate::view_state::LayoutView) -> (f64, f64) {
+fn floating_frame(layout: &crate::view_state::LayoutView) -> (f64, f64) {
     match layout.frame {
-        FrameView::Panel {
+        FrameView::Floating {
             feed_width,
             panel_width,
         } => (feed_width, panel_width),
-        FrameView::Window { .. } => panic!("not the panel frame"),
+        FrameView::Standard { .. } => panic!("not the floating frame"),
     }
 }
 
@@ -30,7 +30,7 @@ fn the_default_layout_has_the_default_widths_and_a_derived_panel_width() {
     assert!(layout.activity_visible);
     assert_eq!(
         layout.frame,
-        FrameView::Panel {
+        FrameView::Floating {
             feed_width: 390.0,
             panel_width: 200.0 + 8.0 + 390.0 + 1.0 + 390.0 + 8.0
         }
@@ -40,7 +40,7 @@ fn the_default_layout_has_the_default_widths_and_a_derived_panel_width() {
 #[test]
 fn a_boundary_drag_moves_width_between_two_panes_without_changing_the_panel_width() {
     let mut fixture = two_channel_fixture();
-    let before = panel_frame(&layout(&fixture)).1;
+    let before = floating_frame(&layout(&fixture)).1;
 
     act(
         &mut fixture,
@@ -59,7 +59,7 @@ fn a_boundary_drag_moves_width_between_two_panes_without_changing_the_panel_widt
 
     let after = layout(&fixture);
     assert_eq!(after.sidebar_width, 240.0);
-    assert_eq!(panel_frame(&after), (350.0, before));
+    assert_eq!(floating_frame(&after), (350.0, before));
 }
 
 #[test]
@@ -84,7 +84,7 @@ fn the_edge_handles_resize_the_feed_and_the_panel() {
 
     let layout = layout(&fixture);
     assert_eq!(
-        panel_frame(&layout),
+        floating_frame(&layout),
         (440.0, 200.0 + 8.0 + 440.0 + 1.0 + 390.0 + 8.0)
     );
 }
@@ -108,7 +108,7 @@ fn widths_are_saved_only_when_the_drag_ends_under_the_swift_keys() {
     assert_eq!(fixture.store.get("workColumnWidth").as_deref(), Some("340"));
     assert_eq!(fixture.store.get("rightPaneWidth").as_deref(), Some("440"));
     let restarted = new_core(&fixture.store);
-    assert_eq!(panel_frame(&restarted.core.view().layout).0, 340.0);
+    assert_eq!(floating_frame(&restarted.core.view().layout).0, 340.0);
 }
 
 #[test]
@@ -147,7 +147,7 @@ fn a_boundary_that_is_not_shown_cannot_be_dragged() {
         },
     );
 
-    assert_eq!(panel_frame(&layout(&fixture)).0, 390.0);
+    assert_eq!(floating_frame(&layout(&fixture)).0, 390.0);
 }
 
 #[test]
@@ -159,7 +159,7 @@ fn toggling_the_activity_changes_only_the_panel_width_and_is_saved() {
     let hidden = layout(&fixture);
     assert!(!hidden.activity_visible);
     assert_eq!(hidden.activity_width, 390.0);
-    assert_eq!(panel_frame(&hidden).1, 200.0 + 8.0 + 390.0 + 8.0);
+    assert_eq!(floating_frame(&hidden).1, 200.0 + 8.0 + 390.0 + 8.0);
     assert_eq!(
         fixture.store.get("rightPaneVisible").as_deref(),
         Some("false")
@@ -168,7 +168,7 @@ fn toggling_the_activity_changes_only_the_panel_width_and_is_saved() {
 
     act(&mut fixture, Action::ToggleActivity);
     assert_eq!(
-        panel_frame(&layout(&fixture)).1,
+        floating_frame(&layout(&fixture)).1,
         200.0 + 8.0 + 390.0 + 1.0 + 390.0 + 8.0
     );
 }
@@ -188,7 +188,7 @@ fn saved_pane_widths_and_visibility_are_restored_from_the_swift_keys() {
     assert_eq!(
         (
             layout.sidebar_width,
-            panel_frame(&layout).0,
+            floating_frame(&layout).0,
             layout.activity_width,
             layout.activity_visible
         ),
@@ -196,39 +196,39 @@ fn saved_pane_widths_and_visibility_are_restored_from_the_swift_keys() {
     );
 }
 
-fn window_fixture() -> Fixture {
+fn standard_fixture() -> Fixture {
     let mut fixture = two_channel_fixture();
     act(
         &mut fixture,
-        Action::SetDisplayMode {
-            mode: DisplayMode::Window,
+        Action::SetWindowStyle {
+            style: WindowStyle::Standard,
         },
     );
     fixture
 }
 
 #[test]
-fn the_window_frame_publishes_the_minimum_width_with_the_feed_at_its_minimum() {
-    let mut fixture = window_fixture();
+fn the_standard_frame_publishes_the_minimum_width_with_the_feed_at_its_minimum() {
+    let mut fixture = standard_fixture();
 
     assert_eq!(
         layout(&fixture).frame,
-        FrameView::Window {
+        FrameView::Standard {
             min_width: 200.0 + 8.0 + 300.0 + 1.0 + 390.0 + 8.0
         }
     );
     act(&mut fixture, Action::ToggleActivity);
     assert_eq!(
         layout(&fixture).frame,
-        FrameView::Window {
+        FrameView::Standard {
             min_width: 200.0 + 8.0 + 300.0 + 8.0
         }
     );
 }
 
 #[test]
-fn in_the_window_a_sidebar_drag_changes_only_the_sidebar() {
-    let mut fixture = window_fixture();
+fn in_the_standard_style_a_sidebar_drag_changes_only_the_sidebar() {
+    let mut fixture = standard_fixture();
 
     act(
         &mut fixture,
@@ -244,15 +244,15 @@ fn in_the_window_a_sidebar_drag_changes_only_the_sidebar() {
     assert_eq!(fixture.store.get("workColumnWidth").as_deref(), Some("390"));
     assert_eq!(
         layout(&fixture).frame,
-        FrameView::Window {
+        FrameView::Standard {
             min_width: 240.0 + 8.0 + 300.0 + 1.0 + 390.0 + 8.0
         }
     );
 }
 
 #[test]
-fn in_the_window_an_activity_drag_changes_only_the_activity() {
-    let mut fixture = window_fixture();
+fn in_the_standard_style_an_activity_drag_changes_only_the_activity() {
+    let mut fixture = standard_fixture();
 
     act(
         &mut fixture,
@@ -272,8 +272,8 @@ fn in_the_window_an_activity_drag_changes_only_the_activity() {
 }
 
 #[test]
-fn in_the_window_the_edge_handles_do_nothing() {
-    let mut fixture = window_fixture();
+fn in_the_standard_style_the_edge_handles_do_nothing() {
+    let mut fixture = standard_fixture();
     let before = layout(&fixture);
 
     for handle in [PaneHandle::LeftEdge, PaneHandle::RightEdge] {
@@ -285,8 +285,8 @@ fn in_the_window_the_edge_handles_do_nothing() {
 }
 
 #[test]
-fn switching_back_to_the_panel_restores_the_panel_frame_from_the_kept_widths() {
-    let mut fixture = window_fixture();
+fn switching_back_to_floating_restores_the_floating_frame_from_the_kept_widths() {
+    let mut fixture = standard_fixture();
     act(
         &mut fixture,
         Action::DragPane {
@@ -298,13 +298,13 @@ fn switching_back_to_the_panel_restores_the_panel_frame_from_the_kept_widths() {
 
     act(
         &mut fixture,
-        Action::SetDisplayMode {
-            mode: DisplayMode::Panel,
+        Action::SetWindowStyle {
+            style: WindowStyle::Floating,
         },
     );
 
     assert_eq!(
-        panel_frame(&layout(&fixture)),
+        floating_frame(&layout(&fixture)),
         (390.0, 240.0 + 8.0 + 390.0 + 1.0 + 390.0 + 8.0)
     );
 }

@@ -1,4 +1,4 @@
-//! Creating, showing and hiding the panel (the Panel display mode). The position is "the center of the display with the mouse, with the top edge at 1/4 of the visible area" (the same as the Swift app).
+//! Creating, showing and hiding the panel (the floating window style). The position is "the center of the display with the mouse, with the top edge at 1/4 of the visible area" (the same as the Swift app).
 #[cfg(target_os = "macos")]
 mod nspanel;
 

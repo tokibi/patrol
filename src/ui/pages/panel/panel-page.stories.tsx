@@ -25,7 +25,9 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { parameters: { viewState: "panel" } };
 
-export const Window: Story = { parameters: { viewState: "panel-window" } };
+export const Standard: Story = {
+  parameters: { viewState: "panel-standard" },
+};
 
 export const ChecksExpanded: Story = {
   parameters: { viewState: "panel-checks-expanded" },

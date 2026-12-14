@@ -67,18 +67,18 @@ test.describe("the settings pane", () => {
     ]);
   });
 
-  test("the display mode row lists both modes and sends the choice", async ({
+  test("the window style row lists both styles and sends the choice", async ({
     page,
   }) => {
     await open(page, "settings");
-    await page.getByRole("button", { name: /^表示モード:/u }).click();
+    await page.getByRole("button", { name: /^ウィンドウの種類:/u }).click();
     await expect(page.getByRole("menuitem")).toHaveText([
-      "✓メニューバー",
-      "ウィンドウ",
+      "✓フローティング",
+      "通常",
     ]);
-    await page.getByRole("menuitem", { name: "ウィンドウ" }).click();
+    await page.getByRole("menuitem", { name: "通常" }).click();
     expect(await dispatched(page)).toEqual([
-      { type: "setDisplayMode", mode: "window" },
+      { type: "setWindowStyle", style: "standard" },
     ]);
   });
 
@@ -294,21 +294,21 @@ test.describe("the shortcut recorder", () => {
   }) => {
     await open(page, "settings");
     await expect(
-      page.getByRole("button", { name: "パネルの表示/非表示のショートカット" })
+      page.getByRole("button", { name: "Patrolの表示/非表示のショートカット" })
     ).toHaveText("ショートカットを記録");
     await setView(
       page,
       coreViewState(FIXTURE, stateActions("settings-shortcut"))
     );
     await expect(
-      page.getByRole("button", { name: "パネルの表示/非表示のショートカット" })
+      page.getByRole("button", { name: "Patrolの表示/非表示のショートカット" })
     ).toHaveText("⌥⌘P");
     await setView(
       page,
       coreViewState(FIXTURE, stateActions("settings-recording"))
     );
     await expect(
-      page.getByRole("button", { name: "パネルの表示/非表示のショートカット" })
+      page.getByRole("button", { name: "Patrolの表示/非表示のショートカット" })
     ).toHaveText("キーを入力…");
   });
 
@@ -317,7 +317,7 @@ test.describe("the shortcut recorder", () => {
   }) => {
     await open(page, "settings");
     const field = page.getByRole("button", {
-      name: "パネルの表示/非表示のショートカット",
+      name: "Patrolの表示/非表示のショートカット",
     });
     await field.click();
     expect(await dispatched(page)).toEqual([
@@ -346,7 +346,7 @@ test.describe("the shortcut recorder", () => {
   }) => {
     await open(page, "settings");
     await page
-      .getByRole("button", { name: "パネルの表示/非表示のショートカット" })
+      .getByRole("button", { name: "Patrolの表示/非表示のショートカット" })
       .click();
     await setView(
       page,
@@ -365,7 +365,7 @@ test.describe("the shortcut recorder", () => {
   }) => {
     await open(page, "settings");
     await page
-      .getByRole("button", { name: "パネルの表示/非表示のショートカット" })
+      .getByRole("button", { name: "Patrolの表示/非表示のショートカット" })
       .click();
     await setView(
       page,
@@ -386,7 +386,7 @@ test.describe("the shortcut recorder", () => {
   test("keys are not sent when the core is not recording", async ({ page }) => {
     await open(page, "settings");
     const field = page.getByRole("button", {
-      name: "パネルの表示/非表示のショートカット",
+      name: "Patrolの表示/非表示のショートカット",
     });
     await field.focus();
     await page.keyboard.press("Alt+Meta+KeyP");
@@ -396,7 +396,7 @@ test.describe("the shortcut recorder", () => {
   test("losing the focus while recording stops it", async ({ page }) => {
     await open(page, "settings-recording");
     await page
-      .getByRole("button", { name: "パネルの表示/非表示のショートカット" })
+      .getByRole("button", { name: "Patrolの表示/非表示のショートカット" })
       .focus();
     await page.getByRole("switch", { name: "ログイン時に自動起動" }).focus();
     expect(await dispatched(page)).toEqual([{ type: "stopRecordingShortcut" }]);
@@ -417,7 +417,7 @@ test.describe("the shortcut recorder", () => {
   }) => {
     await open(page, "settings-recording");
     await page
-      .getByRole("button", { name: "パネルの表示/非表示のショートカット" })
+      .getByRole("button", { name: "Patrolの表示/非表示のショートカット" })
       .focus();
     await page.keyboard.press("Tab");
     expect(await recordedKeys(page)).toEqual([]);

@@ -1,8 +1,8 @@
 import type {
   Action,
-  DisplayMode,
   Language,
   SettingsView,
+  WindowStyle,
 } from "../../shared/core";
 import { useMessages } from "../../shared/i18n";
 import type { Messages } from "../../shared/i18n";
@@ -31,11 +31,11 @@ const languageOptions = (
   { value: "ja", label: t.language.ja },
 ];
 
-const displayModeOptions = (
+const windowStyleOptions = (
   t: Messages["settings"]
-): { value: DisplayMode; label: string }[] => [
-  { value: "panel", label: t.displayMode.panel },
-  { value: "window", label: t.displayMode.window },
+): { value: WindowStyle; label: string }[] => [
+  { value: "floating", label: t.windowStyle.floating },
+  { value: "standard", label: t.windowStyle.standard },
 ];
 
 interface SettingsPaneProps {
@@ -99,17 +99,17 @@ export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
                 />
               </FormRow>
               <FormRow
-                description={t.displayMode.description}
-                label={t.displayMode.label}
+                description={t.windowStyle.description}
+                label={t.windowStyle.label}
               >
                 <PopupButton
                   bordered
-                  label={t.displayMode.label}
-                  onChange={(mode) =>
-                    onAction({ type: "setDisplayMode", mode })
+                  label={t.windowStyle.label}
+                  onChange={(style) =>
+                    onAction({ type: "setWindowStyle", style })
                   }
-                  options={displayModeOptions(t)}
-                  value={view.displayMode}
+                  options={windowStyleOptions(t)}
+                  value={view.windowStyle}
                 />
               </FormRow>
               <FormRow
@@ -124,12 +124,8 @@ export const SettingsPane = ({ view, onAction }: SettingsPaneProps) => {
                   }
                 />
               </FormRow>
-              <FormRow
-                description={t.shortcut[view.displayMode].description}
-                label={t.shortcut[view.displayMode].label}
-              >
+              <FormRow description={t.shortcutDescription} label={t.shortcut}>
                 <ShortcutRecorder
-                  displayMode={view.displayMode}
                   onAction={onAction}
                   recording={view.recordingShortcut}
                   shortcut={view.shortcut}

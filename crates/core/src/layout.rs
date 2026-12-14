@@ -152,7 +152,7 @@ impl PaneWidths {
         }
     }
 
-    pub fn resized_in_window(&self, base: DragBase, dx: f64, activity_visible: bool) -> Self {
+    pub fn resized_in_standard(&self, base: DragBase, dx: f64, activity_visible: bool) -> Self {
         let dx = dx.round();
         match base.handle {
             PaneHandle::SidebarFeed => Self {
@@ -311,45 +311,51 @@ mod tests {
     }
 
     #[test]
-    fn window_sidebar_boundary_changes_only_the_sidebar() {
+    fn standard_sidebar_boundary_changes_only_the_sidebar() {
         let current = widths(200.0, 390.0, 390.0);
         let base = current.base_for(PaneHandle::SidebarFeed);
 
         assert_eq!(
-            current.resized_in_window(base, 30.0, true),
+            current.resized_in_standard(base, 30.0, true),
             widths(230.0, 390.0, 390.0)
         );
-        assert_eq!(current.resized_in_window(base, -500.0, true).sidebar, 160.0);
-        assert_eq!(current.resized_in_window(base, 500.0, true).sidebar, 400.0);
+        assert_eq!(
+            current.resized_in_standard(base, -500.0, true).sidebar,
+            160.0
+        );
+        assert_eq!(
+            current.resized_in_standard(base, 500.0, true).sidebar,
+            400.0
+        );
     }
 
     #[test]
-    fn window_activity_boundary_changes_only_the_activity() {
+    fn standard_activity_boundary_changes_only_the_activity() {
         let current = widths(200.0, 390.0, 390.0);
         let base = current.base_for(PaneHandle::FeedActivity);
 
         assert_eq!(
-            current.resized_in_window(base, -40.0, true),
+            current.resized_in_standard(base, -40.0, true),
             widths(200.0, 390.0, 430.0)
         );
         assert_eq!(
-            current.resized_in_window(base, -9999.0, true).activity,
+            current.resized_in_standard(base, -9999.0, true).activity,
             700.0
         );
         assert_eq!(
-            current.resized_in_window(base, 9999.0, true).activity,
+            current.resized_in_standard(base, 9999.0, true).activity,
             260.0
         );
-        assert_eq!(current.resized_in_window(base, 50.0, false), current);
+        assert_eq!(current.resized_in_standard(base, 50.0, false), current);
     }
 
     #[test]
-    fn window_edges_do_not_resize_anything() {
+    fn standard_edges_do_not_resize_anything() {
         let current = widths(200.0, 390.0, 390.0);
 
         for handle in [PaneHandle::LeftEdge, PaneHandle::RightEdge] {
             let base = current.base_for(handle);
-            assert_eq!(current.resized_in_window(base, 80.0, true), current);
+            assert_eq!(current.resized_in_standard(base, 80.0, true), current);
         }
     }
 

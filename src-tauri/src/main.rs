@@ -14,7 +14,6 @@ mod http_transport;
 mod ipc;
 mod login_item;
 mod login_path;
-mod main_window;
 mod menu_bar_label;
 mod notification;
 mod panel;
@@ -23,6 +22,7 @@ mod random_ids;
 mod revision;
 mod settings_dialog;
 mod shortcut;
+mod standard_window;
 #[cfg(target_os = "macos")]
 mod swift_preferences;
 mod symbol_scheme;
@@ -38,9 +38,10 @@ use tauri::utils::config::WindowConfig;
 use tauri::{AppHandle, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::ShortcutState;
 
-/// The label of the panel window (it matches tauri.conf.json)
+/// The label of the floating panel window (it matches tauri.conf.json)
 pub const PANEL: &str = "panel";
-pub const WINDOW: &str = "window";
+/// The label of the standard window (it matches tauri.conf.json)
+pub const STANDARD: &str = "standard";
 
 pub fn window_config<'a>(app: &'a AppHandle, label: &str) -> Option<&'a WindowConfig> {
     app.config()
@@ -112,8 +113,8 @@ fn main() {
             app.manage(CoreState(Mutex::new(core)));
             app.manage(revision::Revisions::default());
             app.manage(panel::PanelState::default());
-            app.manage(display::DisplayState::default());
-            app.manage(main_window::WindowState::default());
+            app.manage(display::WindowStyleState::default());
+            app.manage(standard_window::StandardWindowState::default());
             app.manage(polling_loop::Refresher::default());
 
             let presenter = notification::NotificationPresenter::start();
@@ -124,7 +125,7 @@ fn main() {
 
             // The settings show the actual state of the OS login item, not the saved value
             ipc::sync_launch_at_login(app.handle());
-            // Startup work (creating the surface of the saved display mode, and registering the saved shortcut).
+            // Startup work (creating the surface of the saved window style, and registering the saved shortcut).
             // The shortcut is registered only when the core holds a value
             ipc::run_effects(app.handle(), startup_effects);
 
@@ -162,10 +163,10 @@ fn main() {
                 }
                 _ => {}
             },
-            WINDOW => {
+            STANDARD => {
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
-                    main_window::hide(window.app_handle(), "close requested");
+                    standard_window::hide(window.app_handle(), "close requested");
                 }
             }
             _ => {}

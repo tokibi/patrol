@@ -144,7 +144,7 @@ impl Core {
     /// Work the shell runs at startup.
     /// The OS holds the login item state, so the shell reports it with `Action::SyncLaunchAtLogin`
     pub fn startup_effects(&self) -> Vec<Effect> {
-        std::iter::once(Effect::ApplyDisplayMode(self.shell_settings.display_mode))
+        std::iter::once(Effect::ApplyWindowStyle(self.shell_settings.window_style))
             .chain(
                 self.shell_settings
                     .shortcut
@@ -196,7 +196,7 @@ impl Core {
             Action::ToggleActivity => self.panel.toggle_activity(),
             Action::DragPane { handle, dx } => {
                 self.panel
-                    .drag_pane(handle, dx, self.shell_settings.display_mode);
+                    .drag_pane(handle, dx, self.shell_settings.window_style);
             }
             Action::EndPaneDrag => self.panel.end_drag(),
             Action::OpenQueryEditor { query_id } => self.open_query_editor(query_id),
@@ -219,7 +219,7 @@ impl Core {
                 self.shell_settings.set_launch_at_login(enabled);
             }
             Action::SetLanguage { language } => return self.set_language(language),
-            Action::SetDisplayMode { mode } => return self.set_display_mode(mode),
+            Action::SetWindowStyle { style } => return self.set_window_style(style),
             Action::SetShortcut { shortcut } => return self.set_shortcut(shortcut),
             Action::StartRecordingShortcut => self.start_recording_shortcut(),
             Action::StopRecordingShortcut => self.stop_recording_shortcut(),

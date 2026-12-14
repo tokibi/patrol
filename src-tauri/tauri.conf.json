@@ -28,7 +28,7 @@
         "transparent": true
       },
       {
-        "label": "window",
+        "label": "standard",
         "create": false,
         "title": "Patrol",
         "width": 1000,

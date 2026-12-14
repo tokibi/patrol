@@ -229,19 +229,9 @@ export const ja = {
     general: "一般",
     launchAtLogin: "ログイン時に自動起動",
     launchAtLoginDescription: "macOSの起動時にPatrolを自動で立ち上げます",
-    shortcut: {
-      panel: {
-        label: "パネルの表示 / 非表示",
-        description: "どの画面からでもメニューバーパネルを開閉できます",
-        field: "パネルの表示/非表示のショートカット",
-      },
-      window: {
-        label: "ウィンドウの表示 / 非表示",
-        description:
-          "どの画面からでもPatrolのウィンドウを表示 / 非表示にできます",
-        field: "ウィンドウの表示/非表示のショートカット",
-      },
-    },
+    shortcut: "Patrolの表示 / 非表示",
+    shortcutDescription: "どの画面からでもPatrolを表示 / 非表示にできます",
+    shortcutField: "Patrolの表示/非表示のショートカット",
     shortcutPrompt: "キーを入力…",
     shortcutRecord: "ショートカットを記録",
     shortcutClear: "ショートカットを解除",
@@ -251,12 +241,12 @@ export const ja = {
       en: "English",
       ja: "日本語",
     },
-    displayMode: {
-      label: "表示モード",
+    windowStyle: {
+      label: "ウィンドウの種類",
       description:
-        "メニューバーから開くパネルか、Dockに表示される通常のウィンドウで使います",
-      panel: "メニューバー",
-      window: "ウィンドウ",
+        "フローティングは他のウィンドウの手前に開き、ほかをクリックすると閉じます。通常はDockに表示されるウィンドウです",
+      floating: "フローティング",
+      standard: "通常",
     },
     apiHosts: "APIホスト",
     hostsFooterBefore:

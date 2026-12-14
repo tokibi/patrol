@@ -25,25 +25,25 @@ pub struct Shortcut {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
-pub enum DisplayMode {
-    /// A floating panel that opens from the menu bar. No Dock icon
+pub enum WindowStyle {
+    /// Opens above other windows from the menu bar and closes when the user clicks elsewhere. No Dock icon
     #[default]
-    Panel,
+    Floating,
     /// A regular window with a Dock icon and the app menu
-    Window,
+    Standard,
 }
 
 pub struct ShellSettings {
     store: Arc<dyn KeyValueStore>,
     pub launch_at_login: bool,
     pub shortcut: Option<Shortcut>,
-    pub display_mode: DisplayMode,
+    pub window_style: WindowStyle,
 }
 
 impl ShellSettings {
     const LAUNCH_AT_LOGIN_KEY: &'static str = "launchAtLogin";
     const SHORTCUT_KEY: &'static str = "KeyboardShortcuts_togglePopover";
-    const DISPLAY_MODE_KEY: &'static str = "displayMode";
+    const WINDOW_STYLE_KEY: &'static str = "windowStyle";
 
     pub fn new(store: Arc<dyn KeyValueStore>) -> Self {
         let launch_at_login = store
@@ -55,22 +55,22 @@ impl ShellSettings {
             .and_then(|json| serde_json::from_str::<Option<String>>(&json).ok())
             .flatten()
             .and_then(|text| serde_json::from_str::<Shortcut>(&text).ok());
-        let display_mode = store
-            .get(Self::DISPLAY_MODE_KEY)
-            .and_then(|json| serde_json::from_str::<DisplayMode>(&json).ok())
+        let window_style = store
+            .get(Self::WINDOW_STYLE_KEY)
+            .and_then(|json| serde_json::from_str::<WindowStyle>(&json).ok())
             .unwrap_or_default();
         Self {
             store,
             launch_at_login,
             shortcut,
-            display_mode,
+            window_style,
         }
     }
 
-    pub fn set_display_mode(&mut self, mode: DisplayMode) {
-        self.display_mode = mode;
-        if let Ok(json) = serde_json::to_string(&mode) {
-            self.store.set(Self::DISPLAY_MODE_KEY, &json);
+    pub fn set_window_style(&mut self, style: WindowStyle) {
+        self.window_style = style;
+        if let Ok(json) = serde_json::to_string(&style) {
+            self.store.set(Self::WINDOW_STYLE_KEY, &json);
         }
     }
 
@@ -177,39 +177,42 @@ mod tests {
     }
 
     #[test]
-    fn the_display_mode_defaults_to_the_panel() {
+    fn the_window_style_defaults_to_floating() {
         let settings = ShellSettings::new(Arc::new(MemoryStore::new()));
 
-        assert_eq!(settings.display_mode, DisplayMode::Panel);
+        assert_eq!(settings.window_style, WindowStyle::Floating);
     }
 
     #[test]
-    fn the_display_mode_is_persisted_as_a_json_string_and_read_back() {
+    fn the_window_style_is_persisted_as_a_json_string_and_read_back() {
         let store = Arc::new(MemoryStore::new());
         let mut settings = ShellSettings::new(store.clone());
 
-        settings.set_display_mode(DisplayMode::Window);
+        settings.set_window_style(WindowStyle::Standard);
 
-        assert_eq!(store.get("displayMode").as_deref(), Some("\"window\""));
+        assert_eq!(store.get("windowStyle").as_deref(), Some("\"standard\""));
         assert_eq!(
-            ShellSettings::new(store.clone()).display_mode,
-            DisplayMode::Window
+            ShellSettings::new(store.clone()).window_style,
+            WindowStyle::Standard
         );
-        settings.set_display_mode(DisplayMode::Panel);
-        assert_eq!(store.get("displayMode").as_deref(), Some("\"panel\""));
+        settings.set_window_style(WindowStyle::Floating);
+        assert_eq!(store.get("windowStyle").as_deref(), Some("\"floating\""));
     }
 
     #[test]
-    fn a_broken_display_mode_falls_back_to_the_panel() {
+    fn a_broken_window_style_falls_back_to_floating() {
         let store = Arc::new(MemoryStore::new());
-        store.set("displayMode", "\"floating\"");
+        store.set("windowStyle", "\"panel\"");
         assert_eq!(
-            ShellSettings::new(store.clone()).display_mode,
-            DisplayMode::Panel
+            ShellSettings::new(store.clone()).window_style,
+            WindowStyle::Floating
         );
 
-        store.set("displayMode", "7");
-        assert_eq!(ShellSettings::new(store).display_mode, DisplayMode::Panel);
+        store.set("windowStyle", "7");
+        assert_eq!(
+            ShellSettings::new(store).window_style,
+            WindowStyle::Floating
+        );
     }
 
     #[test]

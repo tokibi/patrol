@@ -14,7 +14,7 @@ const meta = {
     (Story) => (
       <FormBody className="form-settings">
         <FormSection>
-          <FormRow label="パネルの表示/非表示">
+          <FormRow label="Patrolの表示/非表示">
             <span className="min-w-0 flex-1" />
             <Story />
           </FormRow>
@@ -22,12 +22,7 @@ const meta = {
       </FormBody>
     ),
   ],
-  args: {
-    displayMode: "panel",
-    shortcut: null,
-    recording: false,
-    onAction: fn(),
-  },
+  args: { shortcut: null, recording: false, onAction: fn() },
 } satisfies Meta<typeof ShortcutRecorder>;
 
 export default meta;

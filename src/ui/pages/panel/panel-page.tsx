@@ -49,13 +49,17 @@ export const Panel = ({ view }: { view: ViewState }) => {
       <div
         className={cx(
           "bg-chrome relative flex h-full overflow-hidden",
-          frame.type === "panel" ? "rounded-panel pt-2" : "pt-titlebar w-full"
+          frame.type === "floating"
+            ? "rounded-panel pt-2"
+            : "pt-titlebar w-full"
         )}
         ref={root}
-        style={frame.type === "panel" ? { width: frame.panelWidth } : undefined}
+        style={
+          frame.type === "floating" ? { width: frame.panelWidth } : undefined
+        }
       >
         {/* The title bar is transparent over the chrome color, so this band is what the user drags the window by */}
-        {frame.type === "window" && (
+        {frame.type === "standard" && (
           <div
             className="h-titlebar absolute inset-x-0 top-0 z-[4]"
             data-tauri-drag-region
@@ -141,7 +145,9 @@ export const Panel = ({ view }: { view: ViewState }) => {
                   onToggleQueryCollapsed={(queryId) =>
                     dispatch({ type: "toggleQueryCollapsed", queryId })
                   }
-                  width={frame.type === "panel" ? frame.feedWidth : undefined}
+                  width={
+                    frame.type === "floating" ? frame.feedWidth : undefined
+                  }
                 />
                 {screen.activity && (
                   <>
@@ -185,7 +191,7 @@ export const Panel = ({ view }: { view: ViewState }) => {
             </div>
           )}
         </div>
-        {frame.type === "panel" && (
+        {frame.type === "floating" && (
           <>
             <PaneResizeHandle
               className="absolute inset-y-0 left-0 z-[5] w-2"

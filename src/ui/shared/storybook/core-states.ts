@@ -27,10 +27,10 @@ export const viewState = (name: string): ViewState => {
   return state;
 };
 
-export const panelFeedWidth = (name: string): number => {
+export const floatingFeedWidth = (name: string): number => {
   const { frame } = viewState(name).layout;
-  if (frame.type !== "panel") {
-    throw new Error(`"${name}" is a regular window`);
+  if (frame.type !== "floating") {
+    throw new Error(`"${name}" is a standard-style window`);
   }
   return frame.feedWidth;
 };

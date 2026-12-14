@@ -7,7 +7,7 @@ const PANEL_HEIGHT = 600;
 
 export const frameWidth = (view: ViewState): number =>
   Math.ceil(
-    view.layout.frame.type === "panel"
+    view.layout.frame.type === "floating"
       ? view.layout.frame.panelWidth
       : view.layout.frame.minWidth
   );

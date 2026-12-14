@@ -6,7 +6,7 @@ use crate::ids::{ChannelId, HostId, QueryId, TimelineEventId};
 use crate::layout::PaneHandle;
 use crate::locale::Language;
 use crate::panel_state::ActivityTab;
-use crate::shell_settings::{DisplayMode, Shortcut};
+use crate::shell_settings::{Shortcut, WindowStyle};
 use crate::shortcut_keys::ModifierKeys;
 use crate::sidebar_tree::{QueryDropTarget, SidebarGroup};
 
@@ -157,8 +157,8 @@ pub enum Action {
     SetLanguage {
         language: Language,
     },
-    SetDisplayMode {
-        mode: DisplayMode,
+    SetWindowStyle {
+        style: WindowStyle,
     },
     SetShortcut {
         shortcut: Option<Shortcut>,

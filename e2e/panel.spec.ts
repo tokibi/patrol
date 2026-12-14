@@ -39,13 +39,13 @@ test.describe("render", () => {
     expect(width).toBe(frameWidth(view));
   });
 
-  test("a regular window lets the feed take the width the user gives it", async ({
+  test("the standard style lets the feed take the width the user gives it", async ({
     page,
   }) => {
     const view = coreViewState(FIXTURE, [
-      { type: "setDisplayMode", mode: "window" },
+      { type: "setWindowStyle", style: "standard" },
     ]);
-    expect(view.layout.frame.type).toBe("window");
+    expect(view.layout.frame.type).toBe("standard");
     await showPanel(page, view, NOW_MS);
     const feedWidth = () =>
       page

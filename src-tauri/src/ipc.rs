@@ -60,7 +60,7 @@ pub fn run_effects(app: &AppHandle, effects: Vec<Effect>) {
             Effect::RefreshNow => app.state::<Refresher>().request(),
             Effect::SetLaunchAtLogin(enabled) => set_launch_at_login(app, enabled),
             Effect::RegisterShortcut(shortcut) => shortcut::register(app, shortcut),
-            Effect::ApplyDisplayMode(mode) => display::apply(app, mode),
+            Effect::ApplyWindowStyle(style) => display::apply(app, style),
             Effect::ExportSettings { text } => settings_dialog::export(app, text),
             Effect::ImportSettingsRequested => settings_dialog::import(app),
             Effect::ApplyLocale(locale) => tray::apply_locale(app, locale),

@@ -1,21 +1,21 @@
-//! Shows the app as the menu bar panel or the regular window (`Effect::ApplyDisplayMode`), and routes the shortcut, the tray and a Dock click to that surface.
+//! Shows the app in the floating or the standard window style (`Effect::ApplyWindowStyle`), and routes the shortcut, the tray and a Dock click to that surface.
 use std::sync::Mutex;
 
-use patrol_core::shell_settings::DisplayMode;
+use patrol_core::shell_settings::WindowStyle;
 use patrol_core::FrameView;
 use tauri::AppHandle;
 use tauri::Manager;
 
 use crate::revision::Revisions;
-use crate::{main_window, panel, CoreState};
+use crate::{panel, standard_window, CoreState};
 
 #[derive(Default)]
-pub struct DisplayState {
-    applied: Mutex<Option<DisplayMode>>,
+pub struct WindowStyleState {
+    applied: Mutex<Option<WindowStyle>>,
 }
 
-pub fn mode(app: &AppHandle) -> DisplayMode {
-    app.state::<DisplayState>()
+pub fn style(app: &AppHandle) -> WindowStyle {
+    app.state::<WindowStyleState>()
         .applied
         .lock()
         .unwrap()
@@ -23,68 +23,68 @@ pub fn mode(app: &AppHandle) -> DisplayMode {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-enum WindowToggle {
+enum StandardToggle {
     Hide,
     Reveal,
 }
 
-fn decide_window_toggle(visible: bool, focused: bool) -> WindowToggle {
+fn decide_standard_toggle(visible: bool, focused: bool) -> StandardToggle {
     if visible && focused {
-        WindowToggle::Hide
+        StandardToggle::Hide
     } else {
-        WindowToggle::Reveal
+        StandardToggle::Reveal
     }
 }
 
-pub fn apply(app: &AppHandle, mode: DisplayMode) {
-    run_on_main(app, move |app| apply_on_main_thread(app, mode));
+pub fn apply(app: &AppHandle, style: WindowStyle) {
+    run_on_main(app, move |app| apply_on_main_thread(app, style));
 }
 
-fn apply_on_main_thread(app: &AppHandle, mode: DisplayMode) {
+fn apply_on_main_thread(app: &AppHandle, style: WindowStyle) {
     let at_startup = app
-        .state::<DisplayState>()
+        .state::<WindowStyleState>()
         .applied
         .lock()
         .unwrap()
-        .replace(mode)
+        .replace(style)
         .is_none();
     let snapshot = app
         .state::<Revisions>()
         .snapshot(&app.state::<CoreState>().0);
-    eprintln!("[patrol] display mode: {mode:?} (startup: {at_startup})");
-    match mode {
-        DisplayMode::Panel => {
+    eprintln!("[patrol] window style: {style:?} (startup: {at_startup})");
+    match style {
+        WindowStyle::Floating => {
             if let Err(e) = panel::ensure(app) {
                 eprintln!("[patrol] パネルを作れない: {e}");
                 return;
             }
             set_activation_policy(app, true);
-            if let FrameView::Panel { panel_width, .. } = snapshot.view.layout.frame {
+            if let FrameView::Floating { panel_width, .. } = snapshot.view.layout.frame {
                 panel::fit_on_main_thread(app, snapshot.revision, panel_width);
             }
             // The panel is created before the window is destroyed, so the app never has zero windows (that would end the app)
-            main_window::destroy(app);
+            standard_window::destroy(app);
             // At startup the panel stays closed. On a switch it opens, so the user sees where the app went
             if !at_startup {
-                panel::show(app, "display mode");
+                panel::show(app, "window style");
             }
         }
-        DisplayMode::Window => {
-            panel::hide(app, "display mode");
+        WindowStyle::Standard => {
+            panel::hide(app, "window style");
             set_activation_policy(app, false);
-            if let Err(e) = main_window::create(app) {
+            if let Err(e) = standard_window::create(app) {
                 eprintln!("[patrol] ウィンドウを作れない: {e}");
                 return;
             }
-            if let FrameView::Window { min_width } = snapshot.view.layout.frame {
-                main_window::fit_on_main_thread(app, snapshot.revision, min_width);
+            if let FrameView::Standard { min_width } = snapshot.view.layout.frame {
+                standard_window::fit_on_main_thread(app, snapshot.revision, min_width);
             }
-            main_window::reveal(app, "display mode");
+            standard_window::reveal(app, "window style");
         }
     }
 }
 
-/// Panel mode has no Dock icon and no app menu (`Accessory`), and Window mode has a Dock icon and the app menu (`Regular`)
+/// The floating style has no Dock icon and no app menu (`Accessory`), and the standard style has a Dock icon and the app menu (`Regular`)
 fn set_activation_policy(app: &AppHandle, accessory: bool) {
     #[cfg(target_os = "macos")]
     {
@@ -104,27 +104,27 @@ fn set_activation_policy(app: &AppHandle, accessory: bool) {
 pub fn fit_to_frame(app: &AppHandle, revision: u64, frame: &FrameView) {
     let frame = frame.clone();
     run_on_main(app, move |app| match frame {
-        FrameView::Panel { panel_width, .. } => {
+        FrameView::Floating { panel_width, .. } => {
             panel::fit_on_main_thread(app, revision, panel_width)
         }
-        FrameView::Window { min_width } => {
-            main_window::fit_on_main_thread(app, revision, min_width)
+        FrameView::Standard { min_width } => {
+            standard_window::fit_on_main_thread(app, revision, min_width)
         }
     });
 }
 
 pub fn toggle(app: &AppHandle, source: &str) {
-    match mode(app) {
-        DisplayMode::Panel => panel::toggle(app, source),
-        DisplayMode::Window => {
+    match style(app) {
+        WindowStyle::Floating => panel::toggle(app, source),
+        WindowStyle::Standard => {
             let source = source.to_owned();
             run_on_main(app, move |app| {
-                match decide_window_toggle(
-                    main_window::is_visible(app),
-                    main_window::is_focused(app),
+                match decide_standard_toggle(
+                    standard_window::is_visible(app),
+                    standard_window::is_focused(app),
                 ) {
-                    WindowToggle::Hide => main_window::hide(app, &format!("{source} toggle")),
-                    WindowToggle::Reveal => main_window::reveal(app, &source),
+                    StandardToggle::Hide => standard_window::hide(app, &format!("{source} toggle")),
+                    StandardToggle::Reveal => standard_window::reveal(app, &source),
                 }
             });
         }
@@ -133,25 +133,25 @@ pub fn toggle(app: &AppHandle, source: &str) {
 
 #[cfg(debug_assertions)]
 pub fn open(app: &AppHandle, source: &str) {
-    match mode(app) {
-        DisplayMode::Panel => {
+    match style(app) {
+        WindowStyle::Floating => {
             if !panel::is_visible(app) {
                 panel::show(app, source);
             }
         }
-        DisplayMode::Window => reveal_window(app, source),
+        WindowStyle::Standard => reveal_standard(app, source),
     }
 }
 
 pub fn reopen(app: &AppHandle) {
-    if mode(app) == DisplayMode::Window {
-        reveal_window(app, "reopen");
+    if style(app) == WindowStyle::Standard {
+        reveal_standard(app, "reopen");
     }
 }
 
-pub fn reveal_window(app: &AppHandle, why: &str) {
+pub fn reveal_standard(app: &AppHandle, why: &str) {
     let why = why.to_owned();
-    run_on_main(app, move |app| main_window::reveal(app, &why));
+    run_on_main(app, move |app| standard_window::reveal(app, &why));
 }
 
 fn run_on_main(app: &AppHandle, task: impl FnOnce(&AppHandle) + Send + 'static) {
@@ -163,20 +163,20 @@ fn run_on_main(app: &AppHandle, task: impl FnOnce(&AppHandle) + Send + 'static) 
 
 #[cfg(test)]
 mod tests {
-    use super::{decide_window_toggle, WindowToggle};
+    use super::{decide_standard_toggle, StandardToggle};
 
     #[test]
-    fn a_window_the_user_is_looking_at_is_hidden() {
-        assert_eq!(decide_window_toggle(true, true), WindowToggle::Hide);
+    fn a_standard_window_the_user_is_looking_at_is_hidden() {
+        assert_eq!(decide_standard_toggle(true, true), StandardToggle::Hide);
     }
 
     #[test]
-    fn a_hidden_window_is_revealed() {
-        assert_eq!(decide_window_toggle(false, false), WindowToggle::Reveal);
+    fn a_hidden_standard_window_is_revealed() {
+        assert_eq!(decide_standard_toggle(false, false), StandardToggle::Reveal);
     }
 
     #[test]
-    fn a_visible_window_behind_another_app_is_brought_to_the_front() {
-        assert_eq!(decide_window_toggle(true, false), WindowToggle::Reveal);
+    fn a_visible_standard_window_behind_another_app_is_brought_to_the_front() {
+        assert_eq!(decide_standard_toggle(true, false), StandardToggle::Reveal);
     }
 }

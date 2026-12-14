@@ -1,11 +1,10 @@
 import { useEffect, useRef } from "react";
 
-import type { Action, DisplayMode, ShortcutView } from "../../shared/core";
+import type { Action, ShortcutView } from "../../shared/core";
 import { useMessages } from "../../shared/i18n";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
 
 interface ShortcutRecorderProps {
-  displayMode: DisplayMode;
   shortcut: ShortcutView | null;
   /** The core has decided that key input is being recorded */
   recording: boolean;
@@ -50,7 +49,6 @@ const RecorderLabel = ({
  * A configured shortcut is shown as a key-top-like badge, and while recording, a blue ring and a Japanese label are shown
  */
 export const ShortcutRecorder = ({
-  displayMode,
   shortcut,
   recording,
   onAction,
@@ -73,7 +71,7 @@ export const ShortcutRecorder = ({
       data-recording={recording || undefined}
     >
       <button
-        aria-label={t.shortcut[displayMode].field}
+        aria-label={t.shortcutField}
         className="recorder-field"
         onBlur={() => {
           if (recording) {

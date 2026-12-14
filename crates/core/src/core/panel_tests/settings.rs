@@ -1,7 +1,7 @@
 use super::*;
 use crate::action::FileFailure;
 use crate::settings_file::{SettingsFileError, SettingsFileErrorKind};
-use crate::shell_settings::{DisplayMode, Shortcut};
+use crate::shell_settings::{Shortcut, WindowStyle};
 use crate::shortcut_keys::ModifierKeys;
 use crate::test_data;
 use crate::view_state::NoticeView;
@@ -432,7 +432,7 @@ fn recording_pauses_the_registered_shortcut_and_a_recorded_key_replaces_it() {
     assert_eq!(
         new_core(&fixture.store).core.startup_effects(),
         [
-            Effect::ApplyDisplayMode(DisplayMode::Panel),
+            Effect::ApplyWindowStyle(WindowStyle::Floating),
             Effect::RegisterShortcut(Some(expected))
         ]
     );
@@ -560,7 +560,7 @@ fn startup_registers_the_saved_shortcut() {
     let mut fixture = settings_fixture();
     assert_eq!(
         fixture.core.startup_effects(),
-        [Effect::ApplyDisplayMode(DisplayMode::Panel)]
+        [Effect::ApplyWindowStyle(WindowStyle::Floating)]
     );
     act(
         &mut fixture,
@@ -574,46 +574,46 @@ fn startup_registers_the_saved_shortcut() {
     assert_eq!(
         restarted.core.startup_effects(),
         [
-            Effect::ApplyDisplayMode(DisplayMode::Panel),
+            Effect::ApplyWindowStyle(WindowStyle::Floating),
             Effect::RegisterShortcut(Some(shortcut()))
         ]
     );
 }
 
 #[test]
-fn the_display_mode_defaults_to_the_panel() {
+fn the_window_style_defaults_to_floating() {
     let fixture = settings_fixture();
 
-    assert_eq!(settings(&fixture).display_mode, DisplayMode::Panel);
+    assert_eq!(settings(&fixture).window_style, WindowStyle::Floating);
 }
 
 #[test]
-fn choosing_another_display_mode_applies_it_and_is_saved() {
+fn choosing_another_window_style_applies_it_and_is_saved() {
     let mut fixture = settings_fixture();
 
     let effects = act(
         &mut fixture,
-        Action::SetDisplayMode {
-            mode: DisplayMode::Window,
+        Action::SetWindowStyle {
+            style: WindowStyle::Standard,
         },
     );
 
-    assert_eq!(effects, [Effect::ApplyDisplayMode(DisplayMode::Window)]);
-    assert_eq!(settings(&fixture).display_mode, DisplayMode::Window);
+    assert_eq!(effects, [Effect::ApplyWindowStyle(WindowStyle::Standard)]);
+    assert_eq!(settings(&fixture).window_style, WindowStyle::Standard);
     assert_eq!(
         new_core(&fixture.store).core.startup_effects(),
-        [Effect::ApplyDisplayMode(DisplayMode::Window)]
+        [Effect::ApplyWindowStyle(WindowStyle::Standard)]
     );
 }
 
 #[test]
-fn choosing_the_current_display_mode_does_nothing() {
+fn choosing_the_current_window_style_does_nothing() {
     let mut fixture = settings_fixture();
 
     let effects = act(
         &mut fixture,
-        Action::SetDisplayMode {
-            mode: DisplayMode::Panel,
+        Action::SetWindowStyle {
+            style: WindowStyle::Floating,
         },
     );
 
@@ -621,19 +621,19 @@ fn choosing_the_current_display_mode_does_nothing() {
 }
 
 #[test]
-fn the_display_mode_is_not_part_of_the_settings_file() {
+fn the_window_style_is_not_part_of_the_settings_file() {
     let mut fixture = settings_fixture();
     act(
         &mut fixture,
-        Action::SetDisplayMode {
-            mode: DisplayMode::Window,
+        Action::SetWindowStyle {
+            style: WindowStyle::Standard,
         },
     );
 
     let text = current_yaml(&mut fixture);
 
-    assert!(!text.to_lowercase().contains("displaymode"));
-    assert!(!text.to_lowercase().contains("display_mode"));
+    assert!(!text.to_lowercase().contains("windowstyle"));
+    assert!(!text.to_lowercase().contains("window_style"));
 }
 
 // MARK: - Settings file

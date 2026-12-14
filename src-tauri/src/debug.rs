@@ -1,5 +1,5 @@
 //! Launch-time hooks for debug builds only. They take screenshots without any clicking.
-//! - `PATROL_OPEN_ON_LAUNCH=1`: open the panel (or bring the window to the front in Window mode) about 1.5 seconds after launch
+//! - `PATROL_OPEN_ON_LAUNCH=1`: open the panel (or bring the standard window to the front in the standard style) about 1.5 seconds after launch
 //! - `PATROL_DISPATCH_ON_LAUNCH=<channelId>`: dispatch `SelectChannel` once about 3 seconds after launch (to check that the UI redraws on a `state` event)
 //! - `PATROL_REFRESH_ON_LAUNCH=<seconds>`: dispatch `RefreshNow` once after the given number of seconds (to check that a second tick runs after the first one without waiting for the interval)
 //! - `PATROL_NOTIFY_ON_LAUNCH=<url>`: show one notification that opens `<url>` about 3 seconds after launch (to check that a click opens the URL)
@@ -92,8 +92,8 @@ fn after(app: &AppHandle, millis: u64, f: impl FnOnce(&AppHandle) + Send + 'stat
 pub fn describe(view: &ViewState) -> String {
     let settings = match &view.screen {
         ScreenView::Settings { settings } => format!(
-            "settings(displayMode={:?}, launchAtLogin={}, shortcut={:?}, recording={}, yaml={})",
-            settings.display_mode,
+            "settings(windowStyle={:?}, launchAtLogin={}, shortcut={:?}, recording={}, yaml={})",
+            settings.window_style,
             settings.launch_at_login,
             settings.shortcut.as_ref().map(|s| s.keys.join("")),
             settings.recording_shortcut,

@@ -1,26 +1,26 @@
-//! The regular window of Window mode. The close button only hides it, and `display` destroys it on a switch to Panel mode.
+//! The standard window of the standard style. The close button only hides it, and `display` destroys it on a switch to the floating style.
 #![expect(
     clippy::disallowed_methods,
-    reason = "The ban on showing and hiding windows protects the panel's `PanelState::visible`. The regular window has no such state, so this module shows and hides it directly"
+    reason = "The ban on showing and hiding windows protects the panel's `PanelState::visible`. The standard window has no such state, so this module shows and hides it directly"
 )]
 
 use tauri::{AppHandle, LogicalSize, Manager, WebviewWindow, WebviewWindowBuilder};
 
 use crate::revision::LatestRevision;
-use crate::WINDOW;
+use crate::STANDARD;
 
 const FALLBACK_MIN_HEIGHT: f64 = 400.0;
 
 #[derive(Default)]
-pub struct WindowState {
+pub struct StandardWindowState {
     applied_revision: LatestRevision,
 }
 
 pub fn create(app: &AppHandle) -> Result<WebviewWindow, String> {
-    if let Some(window) = app.get_webview_window(WINDOW) {
+    if let Some(window) = app.get_webview_window(STANDARD) {
         return Ok(window);
     }
-    let config = crate::window_config(app, WINDOW).ok_or("no window config")?;
+    let config = crate::window_config(app, STANDARD).ok_or("no window config")?;
     let window = WebviewWindowBuilder::from_config(app, config)
         .and_then(WebviewWindowBuilder::build)
         .map_err(|e| e.to_string())?;
@@ -30,7 +30,7 @@ pub fn create(app: &AppHandle) -> Result<WebviewWindow, String> {
 
 /// It does not ask `CloseRequested`
 pub fn destroy(app: &AppHandle) {
-    let Some(window) = app.get_webview_window(WINDOW) else {
+    let Some(window) = app.get_webview_window(STANDARD) else {
         return;
     };
     if let Err(e) = window.destroy() {
@@ -39,7 +39,7 @@ pub fn destroy(app: &AppHandle) {
 }
 
 pub fn reveal(app: &AppHandle, why: &str) {
-    let Some(window) = app.get_webview_window(WINDOW) else {
+    let Some(window) = app.get_webview_window(STANDARD) else {
         return;
     };
     if window.is_minimized().unwrap_or(false) {
@@ -50,35 +50,39 @@ pub fn reveal(app: &AppHandle, why: &str) {
     // `set_focus` skips a window that still reports minimized right after `unminimize`, so the app is activated here too
     #[cfg(target_os = "macos")]
     crate::panel::activate_app();
-    eprintln!("[patrol] window shown ({why})");
+    eprintln!("[patrol] standard window shown ({why})");
 }
 
 pub fn hide(app: &AppHandle, why: &str) {
-    if let Some(window) = app.get_webview_window(WINDOW) {
+    if let Some(window) = app.get_webview_window(STANDARD) {
         let _ = window.hide();
-        eprintln!("[patrol] window hidden ({why})");
+        eprintln!("[patrol] standard window hidden ({why})");
     }
 }
 
 pub fn is_visible(app: &AppHandle) -> bool {
-    app.get_webview_window(WINDOW)
+    app.get_webview_window(STANDARD)
         .is_some_and(|window| window.is_visible().unwrap_or(false))
 }
 
 pub fn is_focused(app: &AppHandle) -> bool {
-    app.get_webview_window(WINDOW)
+    app.get_webview_window(STANDARD)
         .is_some_and(|window| window.is_focused().unwrap_or(false))
 }
 
 pub fn fit_on_main_thread(app: &AppHandle, revision: u64, min_width: f64) {
-    if !app.state::<WindowState>().applied_revision.admit(revision) {
+    if !app
+        .state::<StandardWindowState>()
+        .applied_revision
+        .admit(revision)
+    {
         return;
     }
-    let Some(window) = app.get_webview_window(WINDOW) else {
+    let Some(window) = app.get_webview_window(STANDARD) else {
         return;
     };
     let min_width = min_width.ceil();
-    let min_height = crate::window_config(app, WINDOW)
+    let min_height = crate::window_config(app, STANDARD)
         .and_then(|config| config.min_height)
         .unwrap_or(FALLBACK_MIN_HEIGHT);
     if let Err(e) = window.set_min_size(Some(LogicalSize::new(min_width, min_height))) {

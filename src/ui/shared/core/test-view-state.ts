@@ -132,7 +132,7 @@ export const sampleViewState = (): ViewState => ({
     sidebarWidth: 200,
     activityWidth: 390,
     activityVisible: true,
-    frame: { type: "panel", feedWidth: 390, panelWidth: 997 },
+    frame: { type: "floating", feedWidth: 390, panelWidth: 997 },
   },
   sidebar: {
     selectedChannelId: CHANNEL_A,
