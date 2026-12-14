@@ -215,7 +215,7 @@ export const ja = {
       title: "設定を置き換えますか?",
       replace: "置き換える",
       message: (channelCount: number, queryCount: number) =>
-        `現在のチャンネルとクエリを、チャンネル${channelCount}件とクエリ${queryCount}件で置き換えます。この操作は取り消せません。`,
+        `現在のチャンネルとクエリを、新しいチャンネル${channelCount}件とクエリ${queryCount}件で置き換えます。この操作は取り消せません。`,
       addedHosts: (hostnames: string[]) =>
         `次のホストが追加されます: ${hostnames.join("、")}\n追加されたホストを利用するには、gh auth login --hostname <ホスト名> でトークンを取得してください。`,
     },
@@ -260,11 +260,11 @@ export const ja = {
     add: "追加",
     channelsAndQueries: "チャンネルとクエリ",
     importFooter:
-      "読み込むか適用すると、現在のチャンネルとクエリは置き換えられます（登録済みの API ホストは保持されます）。書き出したファイルはバックアップや別の Mac への移行に利用できます。",
-    settingsFile: "設定ファイル (YAML)",
-    settingsFileDescription: "編集や貼り付けのあと「適用」で反映します",
+      "編集を適用するかファイルから読み込むと、現在のチャンネルとクエリは置き換えられます（登録済みの API ホストは保持されます）。書き出したファイルはバックアップや別の Mac への移行に利用できます。",
+    yaml: "YAML",
+    yamlDescription: "編集や貼り付けのあと「適用」で反映します",
     yamlUnavailable: (detail: string) =>
-      `現在の設定をYAMLにできません: ${detail}`,
+      `現在の設定を YAML として表示できません: ${detail}`,
     revert: "元に戻す",
     apply: "適用",
     export: "適用中の設定をファイルに書き出す",

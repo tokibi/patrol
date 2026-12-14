@@ -41,11 +41,7 @@ export const YamlEditor = ({
   return (
     <FormRow stack>
       <div className="flex items-center gap-3">
-        <FormLabel
-          description={t.settingsFileDescription}
-          label={t.settingsFile}
-          singleLine
-        />
+        <FormLabel description={t.yamlDescription} label={t.yaml} singleLine />
         <div className="flex shrink-0 items-center gap-0.5">
           <IconButton
             box={28}
@@ -71,7 +67,7 @@ export const YamlEditor = ({
         role="presentation"
       >
         <TextField
-          label={t.settingsFile}
+          label={t.yaml}
           monospace
           multiline
           onChange={(text) => onAction({ type: "editSettingsYaml", text })}

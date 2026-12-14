@@ -243,7 +243,7 @@ export const DIALOG_STATES: DialogState[] = [
   {
     name: "settings-yaml-edited",
     actions: [SETTINGS, { type: "editSettingsYaml", text: IMPORT_TEXT("") }],
-    text: "設定ファイル (YAML)",
+    text: "YAML",
   },
   {
     name: "settings-yaml-invalid",
@@ -257,7 +257,7 @@ export const DIALOG_STATES: DialogState[] = [
   {
     name: "settings-yaml-unavailable",
     actions: [SETTINGS, { type: "removeHost", hostId: HOST_GHES }],
-    text: "現在の設定をYAMLにできません",
+    text: "現在の設定を YAML として表示できません",
   },
   {
     name: "settings-odd-interval",

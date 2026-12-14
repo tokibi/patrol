@@ -246,11 +246,11 @@ export const en: Messages = {
     add: "Add",
     channelsAndQueries: "Channels and Queries",
     importFooter:
-      "Importing or applying replaces your current channels and queries. Your registered API hosts are kept. Use an exported file for backups or to move to another Mac.",
-    settingsFile: "Settings file (YAML)",
-    settingsFileDescription: "Edit or paste, then apply",
+      "Applying an edit or importing a file replaces your current channels and queries. Your registered API hosts are kept. Use an exported file for backups or to move to another Mac.",
+    yaml: "YAML",
+    yamlDescription: "Edit or paste, then apply",
     yamlUnavailable: (detail) =>
-      `Couldn't write the current settings as YAML: ${detail}`,
+      `Couldn't show the current settings as YAML: ${detail}`,
     revert: "Revert",
     apply: "Apply",
     export: "Export the applied settings to a file",

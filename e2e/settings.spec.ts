@@ -198,7 +198,7 @@ test.describe("the settings pane", () => {
 });
 
 const editor = (page: Page) =>
-  page.getByRole("textbox", { name: "設定ファイル (YAML)" });
+  page.getByRole("textbox", { name: "YAML", exact: true });
 
 test.describe("the YAML editor", () => {
   test("shows the current YAML with revert and apply disabled", async ({
@@ -250,12 +250,12 @@ test.describe("the YAML editor", () => {
     );
   });
 
-  test("shows that the current settings cannot be written as YAML", async ({
+  test("shows that the current settings cannot be shown as YAML", async ({
     page,
   }) => {
     await open(page, "settings-yaml-unavailable");
     await expect(page.getByRole("alert")).toContainText(
-      "現在の設定をYAMLにできません"
+      "現在の設定を YAML として表示できません"
     );
     await expect(editor(page)).toHaveValue("");
   });
