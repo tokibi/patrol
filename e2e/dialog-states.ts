@@ -252,12 +252,12 @@ export const DIALOG_STATES: DialogState[] = [
       { type: "editSettingsYaml", text: "version: 2\nchannels: []\n" },
       { type: "applySettingsYaml" },
     ],
-    text: "version 2 には対応していません",
+    text: "version 2には対応していません",
   },
   {
     name: "settings-yaml-unavailable",
     actions: [SETTINGS, { type: "removeHost", hostId: HOST_GHES }],
-    text: "現在の設定を YAML として表示できません",
+    text: "現在の設定をYAMLとして表示できません",
   },
   {
     name: "settings-odd-interval",

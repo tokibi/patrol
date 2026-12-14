@@ -246,7 +246,7 @@ test.describe("the YAML editor", () => {
   test("shows why the last apply was rejected", async ({ page }) => {
     await open(page, "settings-yaml-invalid");
     await expect(page.getByRole("alert")).toContainText(
-      "version 2 には対応していません"
+      "version 2には対応していません"
     );
   });
 
@@ -255,7 +255,7 @@ test.describe("the YAML editor", () => {
   }) => {
     await open(page, "settings-yaml-unavailable");
     await expect(page.getByRole("alert")).toContainText(
-      "現在の設定を YAML として表示できません"
+      "現在の設定をYAMLとして表示できません"
     );
     await expect(editor(page)).toHaveValue("");
   });

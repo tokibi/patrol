@@ -81,7 +81,7 @@ const CASES: {
   },
   {
     kind: { type: "notBool", key: "k" },
-    ja: "「k」には true または false を指定してください",
+    ja: "「k」にはtrueまたはfalseを指定してください",
     en: "“k” must be true or false",
   },
   {
@@ -101,7 +101,7 @@ const CASES: {
   },
   {
     kind: { type: "unsupportedVersion", version: 2, supported: 1 },
-    ja: "version 2 には対応していません(対応しているバージョン: 1)",
+    ja: "version 2には対応していません(対応しているバージョン: 1)",
     en: "Version 2 isn't supported (supported version: 1)",
   },
   {

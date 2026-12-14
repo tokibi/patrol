@@ -69,7 +69,7 @@ test.describe("the status banner", () => {
 
   test("there is no retry while the rate limit lasts", async ({ page }) => {
     await showStatus(page, "panel-rate-limited");
-    await expect(page.getByRole("status")).toContainText("API レート制限中");
+    await expect(page.getByRole("status")).toContainText("APIレート制限中");
     await expect(page.getByRole("button", { name: "再試行" })).toHaveCount(0);
   });
 
@@ -77,7 +77,7 @@ test.describe("the status banner", () => {
     await showStatus(page, "panel-auth-error", [{ type: "openSettings" }]);
     await expect(page.getByText("ログイン時に自動起動")).toBeVisible();
     await expect(page.getByRole("status")).toContainText(
-      "GitHub の認証が切れています"
+      "GitHubの認証が切れています"
     );
   });
 });

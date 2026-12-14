@@ -127,11 +127,11 @@ export const ja = {
   },
   statusBanner: {
     authError: {
-      title: "GitHub の認証が切れています",
+      title: "GitHubの認証が切れています",
       detail: "ターミナルで再認証してください",
     },
     rateLimited: {
-      title: "API レート制限中",
+      title: "APIレート制限中",
       resumesAt: (time: string) => `${time}に自動で再開します`,
       resumesLater: "しばらく待ってから自動で再開します",
     },
@@ -154,7 +154,7 @@ export const ja = {
     involvement: "対象",
     involvements,
     repository: "リポジトリ",
-    repositoryPlaceholder: "owner/name または org:name",
+    repositoryPlaceholder: "owner/nameまたはorg:name",
     labels: "ラベル",
     labelsPlaceholder: "カンマ区切り(例: bug, urgent)",
     excludeLabels: "除外ラベル",
@@ -179,11 +179,11 @@ export const ja = {
     notifications: "通知",
     notifyOnNewMatch: {
       label: "新しくマッチしたら通知",
-      description: "クエリに新しい PR / Issue が追加されたとき",
+      description: "クエリに新しいPR / Issueが追加されたとき",
     },
     notifyOnCiChange: {
       label: "チェック失敗・回復で通知",
-      description: "CI の結果が失敗または回復に変わったとき",
+      description: "CIの結果が失敗または回復に変わったとき",
     },
     notifyOnReviewDecision: {
       label: "承認・要修正で通知",
@@ -217,19 +217,19 @@ export const ja = {
       message: (channelCount: number, queryCount: number) =>
         `現在のチャンネルとクエリを、新しいチャンネル${channelCount}件とクエリ${queryCount}件で置き換えます。この操作は取り消せません。`,
       addedHosts: (hostnames: string[]) =>
-        `次のホストが追加されます: ${hostnames.join("、")}\n追加されたホストを利用するには、gh auth login --hostname <ホスト名> でトークンを取得してください。`,
+        `次のホストが追加されます: ${hostnames.join("、")}\n追加されたホストを利用するには、gh auth login --hostname <ホスト名>でトークンを取得してください。`,
     },
     noticeTitles,
   },
   settings: {
     back: "戻る",
     backToMain: "監視画面に戻る",
-    backToMainWithKey: "監視画面に戻る (Esc)",
+    backToMainWithKey: "監視画面に戻る(Esc)",
     title: "設定",
     toClose: "で閉じる",
     general: "一般",
     launchAtLogin: "ログイン時に自動起動",
-    launchAtLoginDescription: "macOS の起動時に Patrol を自動で立ち上げます",
+    launchAtLoginDescription: "macOSの起動時にPatrolを自動で立ち上げます",
     shortcut: "パネルの表示 / 非表示",
     shortcutDescription: "どの画面からでもメニューバーパネルを開閉できます",
     shortcutField: "パネルの表示/非表示のショートカット",
@@ -242,7 +242,7 @@ export const ja = {
       en: "English",
       ja: "日本語",
     },
-    apiHosts: "API ホスト",
+    apiHosts: "APIホスト",
     hostsFooterBefore:
       "追加したホストはクエリ設定から選択できます。利用するには ",
     hostsFooterCommand: "gh auth login --hostname <ホスト名>",
@@ -260,11 +260,11 @@ export const ja = {
     add: "追加",
     channelsAndQueries: "チャンネルとクエリ",
     importFooter:
-      "編集を適用するかファイルから読み込むと、現在のチャンネルとクエリは置き換えられます（登録済みの API ホストは保持されます）。書き出したファイルはバックアップや別の Mac への移行に利用できます。",
+      "編集を適用するかファイルから読み込むと、現在のチャンネルとクエリは置き換えられます（登録済みのAPIホストは保持されます）。書き出したファイルはバックアップや別のMacへの移行に利用できます。",
     yaml: "YAML",
     yamlDescription: "編集や貼り付けのあと、適用ボタンで反映します",
     yamlUnavailable: (detail: string) =>
-      `現在の設定を YAML として表示できません: ${detail}`,
+      `現在の設定をYAMLとして表示できません: ${detail}`,
     revert: "元に戻す",
     apply: "適用",
     export: "適用中の設定をファイルに書き出す",
@@ -299,13 +299,12 @@ export const ja = {
     notList: (key: string) => `「${key}」にはリストを指定してください`,
     notString: (key: string) => `「${key}」には文字列を指定してください`,
     emptyValue: (key: string) => `「${key}」は空にできません`,
-    notBool: (key: string) =>
-      `「${key}」には true または false を指定してください`,
+    notBool: (key: string) => `「${key}」にはtrueまたはfalseを指定してください`,
     notUuid: (key: string) => `「${key}」にはUUID形式の値を指定してください`,
     duplicateId: (key: string, id: string) => `${key}「${id}」が重複しています`,
     versionNotInteger: "「version」には整数を指定してください",
     unsupportedVersion: (version: number, supported: number) =>
-      `version ${version} には対応していません(対応しているバージョン: ${supported})`,
+      `version ${version}には対応していません(対応しているバージョン: ${supported})`,
     tooManyQueries: (max: number) => `クエリは合計${max}件まで登録できます`,
     invalidHostname: (hostname: string) =>
       `ホスト名「${hostname}」は無効です(例: ghes.example.com)`,
