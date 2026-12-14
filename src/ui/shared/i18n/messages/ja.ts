@@ -242,11 +242,11 @@ export const ja = {
       ja: "日本語",
     },
     windowStyle: {
-      label: "ウィンドウの種類",
+      label: "表示方法",
       description:
         "フローティングにすると最前面に開き、フォーカスが外れると閉じます",
       floating: "フローティング",
-      standard: "通常",
+      standard: "ウィンドウ",
     },
     apiHosts: "APIホスト",
     hostsFooterBefore:

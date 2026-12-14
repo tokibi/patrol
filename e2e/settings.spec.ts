@@ -71,12 +71,12 @@ test.describe("the settings pane", () => {
     page,
   }) => {
     await open(page, "settings");
-    await page.getByRole("button", { name: /^ウィンドウの種類:/u }).click();
+    await page.getByRole("button", { name: /^表示方法:/u }).click();
     await expect(page.getByRole("menuitem")).toHaveText([
       "✓フローティング",
-      "通常",
+      "ウィンドウ",
     ]);
-    await page.getByRole("menuitem", { name: "通常" }).click();
+    await page.getByRole("menuitem", { name: "ウィンドウ" }).click();
     expect(await dispatched(page)).toEqual([
       { type: "setWindowStyle", style: "standard" },
     ]);
