@@ -230,8 +230,7 @@ export const en: Messages = {
     },
     windowStyle: {
       label: "Window style",
-      description:
-        "Floating opens above other windows and closes when you click elsewhere. Standard is a regular window in the Dock.",
+      description: "Floating opens on top and closes when you click elsewhere",
       floating: "Floating",
       standard: "Standard",
     },

@@ -243,8 +243,7 @@ export const ja = {
     },
     windowStyle: {
       label: "ウィンドウの種類",
-      description:
-        "フローティングは他のウィンドウの手前に開き、ほかをクリックすると閉じます。通常はDockに表示されるウィンドウです",
+      description: "フローティングは手前に開き、ほかをクリックすると閉じます",
       floating: "フローティング",
       standard: "通常",
     },
