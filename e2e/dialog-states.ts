@@ -197,7 +197,7 @@ export const DIALOG_STATES: DialogState[] = [
     text: "設定を書き出せません",
   },
   // Settings screen
-  { name: "settings", actions: [SETTINGS], text: "Patrolの表示 / 非表示" },
+  { name: "settings", actions: [SETTINGS], text: "キーボードショートカット" },
   {
     name: "settings-launch-at-login",
     actions: [SETTINGS, { type: "syncLaunchAtLogin", enabled: true }],

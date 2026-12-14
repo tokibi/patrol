@@ -229,7 +229,7 @@ export const ja = {
     general: "一般",
     launchAtLogin: "ログイン時に自動起動",
     launchAtLoginDescription: "macOSの起動時にPatrolを自動で立ち上げます",
-    shortcut: "Patrolの表示 / 非表示",
+    shortcut: "キーボードショートカット",
     shortcutDescription: "どの画面からでもPatrolを開閉できます",
     shortcutField: "Patrolの表示/非表示のショートカット",
     shortcutPrompt: "キーを入力…",

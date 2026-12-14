@@ -216,7 +216,7 @@ export const en: Messages = {
     launchAtLogin: "Launch at login",
     launchAtLoginDescription:
       "Start Patrol automatically when you log in to your Mac",
-    shortcut: "Toggle Patrol",
+    shortcut: "Keyboard shortcut",
     shortcutDescription: "Show or hide Patrol from anywhere",
     shortcutField: "Shortcut to toggle Patrol",
     shortcutPrompt: "Press Shortcut…",
