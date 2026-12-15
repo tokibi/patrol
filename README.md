@@ -36,8 +36,6 @@ Every query belongs to exactly one channel. Grouping multiple queries into a sin
 
 ### Menu Bar vs. Notifications
 
-Each poll gives two results: the **pull requests and issues that match now** (the current state), shown in the list and the menu bar, and the **changes since the previous poll** (the diffs), which go to Activity and notifications.
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/state-and-diff-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="docs/images/state-and-diff-light.svg" />
