@@ -73,7 +73,13 @@ PatrolはGitHub CLIから取得したトークンをメモリ内でのみ保持�
 
 ## インストール
 
-PatrolはApp Storeでは配布していないため、GitHub Releaseからビルド済みのアプリを入手するか、ソースからビルドしてインストールします。
+PatrolはApp Storeでは配布していないため、Homebrewを使うか、GitHub Releaseからビルド済みのアプリを入手するか、ソースからビルドしてインストールします。
+
+### Homebrewでインストールする
+
+```sh
+brew install --cask tokibi/tap/patrol
+```
 
 ### ビルド済みのアプリを使う
 

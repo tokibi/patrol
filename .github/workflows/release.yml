@@ -8,6 +8,9 @@ on:
       tag:
         type: string
         required: true
+    secrets:
+      HOMEBREW_TAP_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -29,6 +32,17 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
+      # HOMEBREW_TAP_TOKEN is a fine-grained token that can write only the contents of tokibi/homebrew-tap.
+      # It is checked before anything is built, so a missing or expired token stops the release while it is still a draft
+      - name: Check the Homebrew tap token
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]] || ! gh api repos/tokibi/homebrew-tap/contents/Casks/patrol.rb --silent; then
+            echo "::error::HOMEBREW_TAP_TOKEN is missing, expired or cannot read tokibi/homebrew-tap. Renew it, then run this workflow again"
+            exit 1
+          fi
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,3 +83,12 @@ jobs:
             "dist/Patrol-$version-macOS.zip.sha256" \
             --clobber
           gh release edit "$TAG_NAME" --draft=false --title "Patrol $TAG_NAME"
+
+      # The release is already public when this runs, so a failure here leaves only the cask behind: run the workflow again by hand
+      - name: Update the Homebrew cask
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG_NAME: ${{ inputs.tag }}
+        run: |
+          version="${TAG_NAME#v}"
+          scripts/update-homebrew-cask.sh "$version" "dist/Patrol-$version-macOS.zip.sha256"
