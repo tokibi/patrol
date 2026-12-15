@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.2.0](https://github.com/tokibi/patrol/compare/v0.1.0...v0.2.0) - 2026-12-14
+
+- docs(readme): shorten intro and polish wording across READMEs by @tokibi in https://github.com/tokibi/patrol/pull/12
+- feat(settings): edit channels and queries as YAML in the settings screen by @tokibi in https://github.com/tokibi/patrol/pull/14
+- feat(settings): add WindowStyle to show Patrol as a standard window by @tokibi in https://github.com/tokibi/patrol/pull/15
+
 ## [v0.1.0](https://github.com/tokibi/patrol/commits/v0.1.0) - 2026-12-11
 
 - Migrate Patrol from Swift to Tauri by @tokibi in https://github.com/tokibi/patrol/pull/1
