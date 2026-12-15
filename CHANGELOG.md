@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.3.0](https://github.com/tokibi/patrol/compare/v0.2.0...v0.3.0) - 2026-12-15
+
+- chore: add the MIT license and pin the CI actions by @tokibi in https://github.com/tokibi/patrol/pull/16
+- ci: run CI on pull requests and pushes to main by @tokibi in https://github.com/tokibi/patrol/pull/18
+- feat: use the robot logo as the app icon and move the sidebar buttons to the bottom by @tokibi in https://github.com/tokibi/patrol/pull/19
+
 ## [v0.2.0](https://github.com/tokibi/patrol/compare/v0.1.0...v0.2.0) - 2026-12-14
 
 - docs(readme): shorten intro and polish wording across READMEs by @tokibi in https://github.com/tokibi/patrol/pull/12
