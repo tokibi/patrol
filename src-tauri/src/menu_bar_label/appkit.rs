@@ -8,12 +8,12 @@ use objc2_app_kit::{
     NSAttributedStringNSStringDrawing as _, NSColor, NSFont, NSFontAttributeName,
     NSFontWeightMedium, NSForegroundColorAttributeName, NSImage,
 };
-use objc2_foundation::{NSAttributedString, NSDictionary, NSPoint, NSRect, NSSize, NSString};
+use objc2_foundation::{
+    NSAttributedString, NSData, NSDictionary, NSPoint, NSRect, NSSize, NSString,
+};
 use patrol_core::MenuBarState;
 
-use super::{
-    layout, PartWidth, SegmentHit, FALLBACK_SYMBOL, FONT_SIZE, HEIGHT, SYMBOL_COUNT_SPACING,
-};
+use super::{layout, PartWidth, SegmentHit, FONT_SIZE, HEIGHT, SYMBOL_COUNT_SPACING};
 use crate::appkit_symbol::symbol_image;
 use crate::symbol_scheme::SymbolWeight;
 
@@ -47,15 +47,8 @@ struct Part {
 pub fn render(state: &MenuBarState) -> Rendered {
     if state.segments.is_empty() {
         // Before the first polling (no snapshot) or when there is no badge channel,
-        // an empty image would make the status item invisible, so it shows the default icon
-        let image = symbol_image(FALLBACK_SYMBOL, FONT_SIZE, SymbolWeight::Medium)
-            .or_else(|| {
-                NSImage::imageWithSystemSymbolName_accessibilityDescription(
-                    &NSString::from_str(FALLBACK_SYMBOL),
-                    None,
-                )
-            })
-            .unwrap_or_default();
+        // an empty image would make the status item invisible, so it shows the logo
+        let image = logo_image().unwrap_or_default();
         image.setTemplate(true);
         let width = image.size().width;
         return Rendered {
@@ -106,6 +99,16 @@ pub fn render(state: &MenuBarState) -> Rendered {
     // Making it a template image leaves following light/dark and the selected state to AppKit
     image.setTemplate(true);
     Rendered { image, width, hits }
+}
+
+/// The app's logo as a square image of the label's height. The file is the same template image that the tray starts with.
+/// Its pixels are more than 2x the size in pt, so it stays sharp on a Retina display
+fn logo_image() -> Option<Retained<NSImage>> {
+    use objc2::AllocAnyThread;
+    let data = NSData::with_bytes(include_bytes!("../../icons/tray.png"));
+    let image = NSImage::initWithData(NSImage::alloc(), &data)?;
+    image.setSize(NSSize::new(HEIGHT, HEIGHT));
+    Some(image)
 }
 
 /// A segment laid out as icon, 2 pt, then count. The count is shown even when it is 0.
@@ -292,15 +295,21 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_state_draws_the_fallback_symbol_without_hit_ranges() {
+    fn an_empty_state_draws_the_logo_without_hit_ranges() {
         let rendered = render(&MenuBarState {
             segments: Vec::new(),
         });
 
         assert!(rendered.hits.is_empty());
-        assert!(rendered.width > 8.0);
         assert!(rendered.image.isTemplate());
-        assert!(rasterize(&rendered.image).2 > 20);
+        // The logo is a square of the label's height. The symbol it replaced was wider than tall
+        assert_eq!(rendered.image.size().width, 18.0);
+        assert_eq!(rendered.image.size().height, 18.0);
+        assert_eq!(rendered.width, 18.0);
+        // The logo covers about a third of its square
+        let (width, height, opaque, _) = rasterize(&rendered.image);
+        assert_eq!((width, height), (36, 36));
+        assert!(opaque > 200, "描かれた画素が少ない: {opaque}");
     }
 
     #[test]
