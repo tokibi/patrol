@@ -5,6 +5,7 @@ members = ["crates/core", "src-tauri"]
 [workspace.package]
 edition = "2021"
 publish = false
+license = "MIT"
 
 # Require a reason on allow / expect / ignore, so that no suppression stays without a stated ground
 [workspace.lints.clippy]
