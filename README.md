@@ -81,7 +81,7 @@ Patrol is not distributed on the App Store. You can install it with Homebrew, in
 brew install --cask tokibi/tap/patrol
 ```
 
-Patrol is not notarized by Apple, so the cask removes the quarantine attribute when it installs the app. You can open it right after installing.
+Installed with Homebrew, Patrol opens without macOS blocking it.
 
 ### Using a Prebuilt Release
 

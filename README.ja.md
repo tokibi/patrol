@@ -81,7 +81,7 @@ PatrolはApp Storeでは配布していないため、Homebrewを使うか、Git
 brew install --cask tokibi/tap/patrol
 ```
 
-PatrolはAppleの公証を受けていないため、caskがインストール時に隔離属性を外します。インストール後はそのまま開けます。
+Homebrewでインストールすると、macOSに起動をブロックされず、そのまま開けます。
 
 ### ビルド済みのアプリを使う
 
