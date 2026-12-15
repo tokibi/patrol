@@ -30,18 +30,17 @@ const renderView = (view: ViewState) =>
 describe("Sidebar", () => {
   it("lists every channel and the queries of the expanded ones", () => {
     const text = textOf(renderView(sampleViewState()));
-    expect(text).toContain("Patrol");
     expect(text).toContain("要確認");
     expect(text).toContain("メンテナンス");
     expect(text).toContain("レビュー依頼");
     expect(text).toContain("自分のPR");
   });
 
-  it("shows the logo to the left of the title", () => {
+  it("shows the header buttons without the app name or the logo", () => {
     const html = renderView(sampleViewState());
-    const logo = html.indexOf("logo-mark");
-    expect(logo).toBeGreaterThan(-1);
-    expect(logo).toBeLessThan(html.indexOf(">Patrol<"));
+    expect(textOf(html)).not.toContain("Patrol");
+    expect(html).not.toContain("logo-mark");
+    expect(html).toContain('aria-label="設定"');
   });
 
   it("hides the queries of a collapsed group and rolls up the count", () => {
