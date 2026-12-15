@@ -81,8 +81,6 @@ Patrol is not distributed on the App Store. You can install it with Homebrew, in
 brew install --cask tokibi/tap/patrol
 ```
 
-Installed with Homebrew, Patrol opens without macOS blocking it.
-
 ### Using a Prebuilt Release
 
 1. Download `Patrol-VERSION-macOS.zip` and its matching `.sha256` file from the [latest GitHub Release](../../releases/latest).

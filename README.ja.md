@@ -81,8 +81,6 @@ PatrolはApp Storeでは配布していないため、Homebrewを使うか、Git
 brew install --cask tokibi/tap/patrol
 ```
 
-Homebrewでインストールすると、macOSに起動をブロックされず、そのまま開けます。
-
 ### ビルド済みのアプリを使う
 
 1. [最新のGitHub Release](../../releases/latest)から `Patrol-VERSION-macOS.zip` と対応する `.sha256` ファイルをダウンロードします。
