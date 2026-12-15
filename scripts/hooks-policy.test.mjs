@@ -80,4 +80,37 @@ describe("ciViolations", () => {
   it("reports a violation for a block after run:", () => {
     expect(ciViolations("steps:\n  - name: x\n    run: |\n      pnpm verify\n")).toHaveLength(1);
   });
+
+  describe("paths-ignore", () => {
+    const workflowWith = (list) =>
+      `on:\n  push:\n    ${list}\n  pull_request:\n    ${list}\n`;
+
+    it("reports no violation when the list matches the paths the pre-commit hook skips", () => {
+      expect(ciViolations(workflowWith('paths-ignore: ["*.md", "docs/**", "LICENSE"]'))).toEqual([]);
+    });
+
+    it("does not require paths-ignore to be present", () => {
+      expect(ciViolations('on:\n  push:\n    branches: ["main"]\n')).toEqual([]);
+    });
+
+    it("reports a violation for each list with an extra pattern", () => {
+      const text = workflowWith('paths-ignore: ["*.md", "docs/**", "LICENSE", "scripts/**"]');
+      expect(ciViolations(text)).toEqual([
+        expect.stringContaining("paths-ignore"),
+        expect.stringContaining("paths-ignore"),
+      ]);
+    });
+
+    it("reports a violation for a list with a missing pattern, naming the expected list", () => {
+      expect(ciViolations(workflowWith('paths-ignore: ["*.md", "docs/**"]'))).toEqual([
+        expect.stringContaining('["*.md","docs/**","LICENSE"]'),
+        expect.stringContaining('["*.md","docs/**","LICENSE"]'),
+      ]);
+    });
+
+    it("reports a violation for the block form, which cannot be read", () => {
+      const text = 'on:\n  push:\n    paths-ignore:\n      - "*.md"\n      - "docs/**"\n      - LICENSE\n';
+      expect(ciViolations(text)).toHaveLength(1);
+    });
+  });
 });

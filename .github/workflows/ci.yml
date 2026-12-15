@@ -1,10 +1,12 @@
 name: CI
 
-# Runs on every pull request and on every push to main. Run it by hand to check any other branch
+# Runs on every pull request and on every push to main, except a change made only of docs. Run it by hand to check any other branch
 on:
   push:
     branches: ["main"]
+    paths-ignore: ["*.md", "docs/**", "LICENSE"]
   pull_request:
+    paths-ignore: ["*.md", "docs/**", "LICENSE"]
   workflow_dispatch:
 
 permissions:

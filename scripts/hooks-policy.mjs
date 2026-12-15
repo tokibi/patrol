@@ -51,11 +51,33 @@ const runCommandsOf = (text) =>
     .filter((match) => match !== null)
     .map((match) => match[1]);
 
-/** Checks that every run: in ci.yml is an allowed command */
-export const ciViolations = (text) =>
-  runCommandsOf(text)
+const pathsIgnoreOf = (text) =>
+  text
+    .split("\n")
+    .map((line) => /^\s*paths-ignore:\s*(.*?)\s*$/u.exec(line))
+    .filter((match) => match !== null)
+    .map((match) => match[1]);
+
+const isDocsList = (value) => {
+  try {
+    return JSON.stringify(JSON.parse(value)) === JSON.stringify(DOCS_PATHS);
+  } catch {
+    return false;
+  }
+};
+
+/** Checks that every run: in ci.yml is an allowed command, and that every paths-ignore: is the one-line list of DOCS_PATHS */
+export const ciViolations = (text) => [
+  ...runCommandsOf(text)
     .filter((command) => !CI_COMMANDS.has(command))
     .map(
       (command) =>
         `.github/workflows/ci.yml: run: ${command} is not allowed. ${ADVICE} (allowed: ${[...CI_COMMANDS].join(" / ")})`,
-    );
+    ),
+  ...pathsIgnoreOf(text)
+    .filter((value) => !isDocsList(value))
+    .map(
+      () =>
+        `.github/workflows/ci.yml: paths-ignore must be the one-line list ${JSON.stringify(DOCS_PATHS)}, the paths the pre-commit hook skips (DOCS_PATHS in scripts/hooks-policy.mjs)`,
+    ),
+];
