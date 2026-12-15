@@ -125,7 +125,7 @@ fn the_view_tree_serializes_the_discriminated_unions_with_a_type_tag() {
     assert_eq!(json["screen"]["type"], "main");
     assert_eq!(json["screen"]["feed"]["body"]["type"], "groups");
     assert_eq!(json["layout"]["frame"]["type"], "floating");
-    assert_eq!(json["layout"]["frame"]["panelWidth"], 997.0);
+    assert_eq!(json["layout"]["frame"]["panelWidth"], 1037.0);
     assert!(json["dialog"].is_null());
     assert_eq!(json["sidebar"]["selectedChannelId"], work().id.to_string());
 
@@ -137,7 +137,7 @@ fn the_view_tree_serializes_the_discriminated_unions_with_a_type_tag() {
     );
     let json = serde_json::to_value(fixture.core.view()).unwrap();
     assert_eq!(json["layout"]["frame"]["type"], "standard");
-    assert_eq!(json["layout"]["frame"]["minWidth"], 907.0);
+    assert_eq!(json["layout"]["frame"]["minWidth"], 947.0);
 
     act(&mut fixture, Action::OpenSettings);
     act(&mut fixture, Action::StartAddingHost);

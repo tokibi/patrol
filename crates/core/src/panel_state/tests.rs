@@ -25,14 +25,14 @@ fn starts_on_the_main_screen_with_the_default_layout() {
     assert_eq!(
         panel.widths,
         PaneWidths {
-            sidebar: 200.0,
+            sidebar: 240.0,
             feed: 390.0,
             activity: 390.0
         }
     );
     assert!(panel.activity_visible);
     assert_eq!(panel.activity_tab, ActivityTab::Unread);
-    assert_eq!(panel.panel_width(), 200.0 + 8.0 + 390.0 + 1.0 + 390.0 + 8.0);
+    assert_eq!(panel.panel_width(), 240.0 + 8.0 + 390.0 + 1.0 + 390.0 + 8.0);
 }
 
 #[test]
@@ -93,8 +93,8 @@ fn the_legacy_derivation_leaves_out_a_hidden_notification_column_and_has_a_minim
     let store = store();
     store.set("popoverWidth", "900");
     store.set("notificationsPaneVisible", "false");
-    // 900 - 200 - 1 - 0 - 1 - 40 = 658
-    assert_eq!(panel(&store).widths.feed, 658.0);
+    // 900 - 240 - 1 - 0 - 1 - 40 = 618
+    assert_eq!(panel(&store).widths.feed, 618.0);
 
     store.set("popoverWidth", "400");
     assert_eq!(panel(&store).widths.feed, 300.0);
@@ -247,18 +247,18 @@ fn a_drag_keeps_its_base_until_it_ends_and_then_saves_all_three_widths() {
     panel.drag_pane(PaneHandle::SidebarFeed, 10.0, WindowStyle::Floating);
     panel.drag_pane(PaneHandle::SidebarFeed, 30.0, WindowStyle::Floating);
 
-    // The cumulative movement is measured from the base values (200, 390)
-    assert_eq!((panel.widths.sidebar, panel.widths.feed), (230.0, 360.0));
+    // The cumulative movement is measured from the base values (240, 390)
+    assert_eq!((panel.widths.sidebar, panel.widths.feed), (270.0, 360.0));
     assert_eq!(store.get("sidebarWidth"), None);
 
     panel.end_drag();
 
-    assert_eq!(store.get("sidebarWidth").as_deref(), Some("230"));
+    assert_eq!(store.get("sidebarWidth").as_deref(), Some("270"));
     assert_eq!(store.get("workColumnWidth").as_deref(), Some("360"));
     assert_eq!(store.get("rightPaneWidth").as_deref(), Some("390"));
     // After the drag ends, the next drag starts from new base values
     panel.drag_pane(PaneHandle::SidebarFeed, 10.0, WindowStyle::Floating);
-    assert_eq!(panel.widths.sidebar, 240.0);
+    assert_eq!(panel.widths.sidebar, 280.0);
 }
 
 #[test]
@@ -303,7 +303,7 @@ fn widths_are_written_as_integer_json() {
     panel.drag_pane(PaneHandle::SidebarFeed, 12.0, WindowStyle::Floating);
     panel.end_drag();
 
-    assert_eq!(store.get("sidebarWidth").as_deref(), Some("212"));
+    assert_eq!(store.get("sidebarWidth").as_deref(), Some("252"));
 }
 
 #[test]
@@ -318,7 +318,7 @@ fn a_standard_drag_leaves_the_stored_feed_width_alone() {
     assert_eq!(
         panel.widths,
         PaneWidths {
-            sidebar: 230.0,
+            sidebar: 270.0,
             feed: 390.0,
             activity: 410.0
         }

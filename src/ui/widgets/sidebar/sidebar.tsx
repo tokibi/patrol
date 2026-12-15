@@ -9,6 +9,7 @@ import { cx } from "../../shared/ui/cx";
 import { relativeTime } from "../../shared/ui/format";
 import { IconButton } from "../../shared/ui/icon-button";
 import { ScrollArea } from "../../shared/ui/scroll-area";
+import { SymbolIcon } from "../../shared/ui/symbol-icon";
 import { useNow } from "../../shared/ui/use-now";
 import { ChannelRow } from "./channel-row";
 import { QueryRow } from "./query-row";
@@ -183,35 +184,6 @@ export const Sidebar = ({
 
   return (
     <aside className="flex min-h-0 shrink-0 flex-col" style={{ width }}>
-      <div className="h-header flex shrink-0 items-center justify-end pr-3 pl-4">
-        <div className="flex shrink-0 items-center gap-0.5">
-          <IconButton
-            box={28}
-            onClick={onRefresh}
-            symbol="arrow.clockwise"
-            symbolSize={13}
-            title={refreshTitle}
-            tone="raised"
-          />
-          <IconButton
-            box={28}
-            onClick={() => onAddChannel(t.newChannelName)}
-            symbol="plus"
-            symbolSize={13}
-            title={t.addChannel}
-            tone="raised"
-          />
-          <IconButton
-            active={view.settingsSelected}
-            box={28}
-            onClick={onToggleSettings}
-            symbol="gearshape"
-            symbolSize={13}
-            title={t.settings}
-            tone="raised"
-          />
-        </div>
-      </div>
       <ScrollArea>
         <div className="flex flex-col gap-2 px-3 pt-1 pb-3" {...handlers}>
           {view.groups.map((group) => (
@@ -226,6 +198,48 @@ export const Sidebar = ({
           ))}
         </div>
       </ScrollArea>
+      {/* The bar at the bottom. When the label fits (it needs 228 px in Japanese), the add-channel button shows it at the left and the refresh and settings icons sit at the right.
+          When it does not, the button shows only its icon and the three icons are spaced evenly */}
+      <div className="@container shrink-0">
+        <div className="h-header flex items-center justify-evenly px-3 @min-[232px]:justify-between">
+          {/* Laid out like a channel row (10 px padding, a 14 px icon slot, an 8 px gap), so its icon and label line up with the channels above.
+              Without the label, a 7 px padding makes it the 28 px square of the icon buttons */}
+          <button
+            aria-label={t.addChannel}
+            className="rounded-control text-ink-secondary hover:bg-hover hover:text-ink flex h-7 min-w-0 items-center gap-2 px-[7px] transition-colors duration-150 @min-[232px]:px-2.5"
+            onClick={() => onAddChannel(t.newChannelName)}
+            title={t.addChannel}
+            type="button"
+          >
+            <span className="flex w-3.5 shrink-0 justify-center">
+              <SymbolIcon name="plus" size={13} />
+            </span>
+            <span className="text-body hidden truncate font-medium @min-[232px]:inline">
+              {t.addChannel}
+            </span>
+          </button>
+          {/* Without the label, the group dissolves so that its two icons are spaced like the button */}
+          <div className="contents @min-[232px]:flex @min-[232px]:shrink-0 @min-[232px]:items-center @min-[232px]:gap-0.5">
+            <IconButton
+              box={28}
+              onClick={onRefresh}
+              symbol="arrow.clockwise"
+              symbolSize={13}
+              title={refreshTitle}
+              tone="raised"
+            />
+            <IconButton
+              active={view.settingsSelected}
+              box={28}
+              onClick={onToggleSettings}
+              symbol="gearshape"
+              symbolSize={13}
+              title={t.settings}
+              tone="raised"
+            />
+          </div>
+        </div>
+      </div>
     </aside>
   );
 };
