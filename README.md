@@ -86,7 +86,13 @@ Patrol is not distributed on the App Store. You can install a prebuilt release f
    ```
 
 3. Extract the zip archive and move `Patrol.app` to your `Applications` folder.
-4. Open `Patrol.app`. It runs in the menu bar, not in the Dock.
+4. Patrol is not notarized by Apple, so macOS blocks it from opening. Remove the quarantine attribute in Terminal:
+
+   ```sh
+   xattr -d com.apple.quarantine /Applications/Patrol.app
+   ```
+
+5. Open `Patrol.app`. It runs in the menu bar, not in the Dock.
 
 ### Building from Source
 

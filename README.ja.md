@@ -86,7 +86,13 @@ PatrolはApp Storeでは配布していないため、GitHub Releaseからビル
    ```
 
 3. zipを展開し、`Patrol.app` を「アプリケーション」フォルダへ移動します。
-4. `Patrol.app` を開きます。Dockには表示されず、メニューバーにアイコンが現れます。
+4. PatrolはAppleの公証を受けていないため、そのままではmacOSが起動をブロックします。ターミナルで隔離属性を外します。
+
+   ```sh
+   xattr -d com.apple.quarantine /Applications/Patrol.app
+   ```
+
+5. `Patrol.app` を開きます。Dockには表示されず、メニューバーにアイコンが現れます。
 
 ### ソースからビルドする
 
