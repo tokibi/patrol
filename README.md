@@ -1,6 +1,4 @@
-<img src="docs/images/logo.png" alt="" width="96" />
-
-# Patrol
+# <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png" /><img src="docs/images/logo-light.png" alt="" height="39" align="absmiddle" /></picture> Patrol
 
 English | [日本語](README.ja.md)
 
