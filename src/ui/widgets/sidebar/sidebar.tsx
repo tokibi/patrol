@@ -8,6 +8,7 @@ import { useLocale, useMessages } from "../../shared/i18n";
 import { cx } from "../../shared/ui/cx";
 import { relativeTime } from "../../shared/ui/format";
 import { IconButton } from "../../shared/ui/icon-button";
+import { LogoMark } from "../../shared/ui/logo-mark";
 import { ScrollArea } from "../../shared/ui/scroll-area";
 import { useNow } from "../../shared/ui/use-now";
 import { ChannelRow } from "./channel-row";
@@ -184,12 +185,15 @@ export const Sidebar = ({
   return (
     <aside className="flex min-h-0 shrink-0 flex-col" style={{ width }}>
       <div className="h-header flex shrink-0 items-center justify-between gap-2 pr-3 pl-4">
-        <span
-          className="text-title text-ink tracking-heading font-semibold whitespace-nowrap"
-          data-snap
-        >
-          Patrol
-        </span>
+        <div className="text-ink flex min-w-0 items-center gap-1.5">
+          <LogoMark />
+          <span
+            className="text-title tracking-heading font-semibold whitespace-nowrap"
+            data-snap
+          >
+            Patrol
+          </span>
+        </div>
         <div className="flex shrink-0 items-center gap-0.5">
           <IconButton
             box={28}

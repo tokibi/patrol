@@ -1,3 +1,5 @@
+<img src="docs/images/logo.png" alt="" width="96" />
+
 # Patrol
 
 English | [日本語](README.ja.md)

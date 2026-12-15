@@ -37,6 +37,13 @@ describe("Sidebar", () => {
     expect(text).toContain("自分のPR");
   });
 
+  it("shows the logo to the left of the title", () => {
+    const html = renderView(sampleViewState());
+    const logo = html.indexOf("logo-mark");
+    expect(logo).toBeGreaterThan(-1);
+    expect(logo).toBeLessThan(html.indexOf(">Patrol<"));
+  });
+
   it("hides the queries of a collapsed group and rolls up the count", () => {
     const view = sampleViewState();
     const [first] = view.sidebar.groups;
