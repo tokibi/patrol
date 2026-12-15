@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Git hooks and CI call only the scripts in package.json.
-// .githooks/ holds only pre-commit, and its only command is the single line exec pnpm verify.
+// .githooks/ holds only pre-commit, and its only command is the single line exec pnpm verify:staged.
 // A run: in ci.yml may use only commands on the allow list in hooks-policy.mjs
 import { readdirSync, readFileSync } from "node:fs";
 

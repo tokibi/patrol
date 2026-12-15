@@ -16,6 +16,7 @@
     "tauri": "tauri",
     "prepare": "git config core.hooksPath .githooks",
     "verify": "pnpm check && pnpm fallow && pnpm test && pnpm build",
+    "verify:staged": "node scripts/verify-staged.mjs",
     "e2e": "playwright test",
     "screenshots": "PATROL_README_SCREENSHOTS=1 playwright test e2e/panel.spec.ts --grep \"README screenshots\"",
     "storybook": "storybook dev --port 6006 --ci",

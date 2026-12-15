@@ -10,5 +10,5 @@ Patrol is a macOS menu bar app that watches GitHub. It has a Rust core (`crates/
 - Patrol only reads GitHub. Do not add a write such as a merge, an approval or a comment. Do not commit, log or persist a token.
 - Ask before you add a dependency, or change the minimum macOS or the Rust toolchain.
 - Write the failing test first. Assert what a user of the code can observe.
-- Commit through the pre-commit hook, which runs `pnpm verify`. Do not pass `--no-verify`. Run `pnpm e2e` before you push.
+- Commit through the pre-commit hook, which runs `pnpm verify` unless only docs are staged. Do not pass `--no-verify`. Run `pnpm e2e` before you push.
 - Run the app with the `make` targets (`make dev`, `make build`, `make run`), not with `pnpm tauri` directly.
