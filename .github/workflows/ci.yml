@@ -1,7 +1,10 @@
 name: CI
 
-# Manual runs only because of the Actions billing limit. When it is resolved, restore push and pull_request
+# Runs on every pull request and on every push to main. Run it by hand to check any other branch
 on:
+  push:
+    branches: ["main"]
+  pull_request:
   workflow_dispatch:
 
 permissions:
