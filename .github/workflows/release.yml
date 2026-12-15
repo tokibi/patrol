@@ -8,6 +8,9 @@ on:
       tag:
         type: string
         required: true
+    secrets:
+      HOMEBREW_TAP_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -69,3 +72,17 @@ jobs:
             "dist/Patrol-$version-macOS.zip.sha256" \
             --clobber
           gh release edit "$TAG_NAME" --draft=false --title "Patrol $TAG_NAME"
+
+      # HOMEBREW_TAP_TOKEN is a fine-grained token that can write only the contents of tokibi/homebrew-tap.
+      # The release is already public when this runs, so a failure here leaves only the cask behind: run the workflow again by hand
+      - name: Update the Homebrew cask
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG_NAME: ${{ inputs.tag }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::HOMEBREW_TAP_TOKEN is not set, so the Homebrew cask still points at the previous release"
+            exit 1
+          fi
+          version="${TAG_NAME#v}"
+          scripts/update-homebrew-cask.sh "$version" "dist/Patrol-$version-macOS.zip.sha256"

@@ -73,7 +73,15 @@ Patrol keeps tokens obtained from GitHub CLI strictly in memory and never sends 
 
 ## Installation
 
-Patrol is not distributed on the App Store. You can install a prebuilt release from GitHub Releases or build it from source.
+Patrol is not distributed on the App Store. You can install it with Homebrew, install a prebuilt release from GitHub Releases, or build it from source.
+
+### Using Homebrew
+
+```sh
+brew install --cask tokibi/tap/patrol
+```
+
+Patrol is not notarized by Apple, so the cask removes the quarantine attribute when it installs the app. You can open it right after installing.
 
 ### Using a Prebuilt Release
 
