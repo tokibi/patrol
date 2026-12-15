@@ -186,9 +186,10 @@ export const Sidebar = ({
     <aside className="flex min-h-0 shrink-0 flex-col" style={{ width }}>
       <div className="h-header flex shrink-0 items-center justify-between gap-2 pr-3 pl-4">
         <div className="text-ink flex min-w-0 items-center gap-1.5">
-          <LogoMark />
+          {/* Raised by 2 px, so that the robot's body spans the capital letters and its ledge sits on the baseline. The antenna rises above them */}
+          <LogoMark className="-translate-y-0.5" />
           <span
-            className="text-title tracking-heading font-semibold whitespace-nowrap"
+            className="text-heading tracking-heading font-semibold whitespace-nowrap"
             data-snap
           >
             Patrol
