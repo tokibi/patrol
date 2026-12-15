@@ -1,2 +1,2 @@
 #!/bin/sh
-exec pnpm verify
+exec pnpm verify:staged
