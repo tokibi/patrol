@@ -1,4 +1,4 @@
-# Patrol
+# <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png" /><img src="docs/images/logo-light.png" alt="" height="39" align="absmiddle" /></picture> Patrol
 
 English | [日本語](README.ja.md)
 
@@ -35,8 +35,6 @@ Every query belongs to exactly one channel. Grouping multiple queries into a sin
 </picture>
 
 ### Menu Bar vs. Notifications
-
-Each poll gives two results: the **pull requests and issues that match now** (the current state), shown in the list and the menu bar, and the **changes since the previous poll** (the diffs), which go to Activity and notifications.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/state-and-diff-dark.svg" />

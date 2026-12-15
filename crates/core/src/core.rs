@@ -50,7 +50,7 @@ pub struct TickInput {
 }
 
 /// What to draw in the menu bar. The shell does the drawing (making images, click areas).
-/// The shell also decides the fallback icon (tray) for when there are no segments
+/// The shell also decides the fallback icon (the logo) for when there are no segments
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MenuBarState {
     /// The channels whose display is ON, in order

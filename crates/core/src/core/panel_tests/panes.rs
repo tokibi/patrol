@@ -25,14 +25,14 @@ fn the_default_layout_has_the_default_widths_and_a_derived_panel_width() {
 
     assert_eq!(
         (layout.sidebar_width, layout.activity_width),
-        (200.0, 390.0)
+        (240.0, 390.0)
     );
     assert!(layout.activity_visible);
     assert_eq!(
         layout.frame,
         FrameView::Floating {
             feed_width: 390.0,
-            panel_width: 200.0 + 8.0 + 390.0 + 1.0 + 390.0 + 8.0
+            panel_width: 240.0 + 8.0 + 390.0 + 1.0 + 390.0 + 8.0
         }
     );
 }
@@ -58,7 +58,7 @@ fn a_boundary_drag_moves_width_between_two_panes_without_changing_the_panel_widt
     );
 
     let after = layout(&fixture);
-    assert_eq!(after.sidebar_width, 240.0);
+    assert_eq!(after.sidebar_width, 280.0);
     assert_eq!(floating_frame(&after), (350.0, before));
 }
 
@@ -85,7 +85,7 @@ fn the_edge_handles_resize_the_feed_and_the_panel() {
     let layout = layout(&fixture);
     assert_eq!(
         floating_frame(&layout),
-        (440.0, 200.0 + 8.0 + 440.0 + 1.0 + 390.0 + 8.0)
+        (440.0, 240.0 + 8.0 + 440.0 + 1.0 + 390.0 + 8.0)
     );
 }
 
@@ -104,7 +104,7 @@ fn widths_are_saved_only_when_the_drag_ends_under_the_swift_keys() {
 
     act(&mut fixture, Action::EndPaneDrag);
 
-    assert_eq!(fixture.store.get("sidebarWidth").as_deref(), Some("200"));
+    assert_eq!(fixture.store.get("sidebarWidth").as_deref(), Some("240"));
     assert_eq!(fixture.store.get("workColumnWidth").as_deref(), Some("340"));
     assert_eq!(fixture.store.get("rightPaneWidth").as_deref(), Some("440"));
     let restarted = new_core(&fixture.store);
@@ -159,7 +159,7 @@ fn toggling_the_activity_changes_only_the_panel_width_and_is_saved() {
     let hidden = layout(&fixture);
     assert!(!hidden.activity_visible);
     assert_eq!(hidden.activity_width, 390.0);
-    assert_eq!(floating_frame(&hidden).1, 200.0 + 8.0 + 390.0 + 8.0);
+    assert_eq!(floating_frame(&hidden).1, 240.0 + 8.0 + 390.0 + 8.0);
     assert_eq!(
         fixture.store.get("rightPaneVisible").as_deref(),
         Some("false")
@@ -169,7 +169,7 @@ fn toggling_the_activity_changes_only_the_panel_width_and_is_saved() {
     act(&mut fixture, Action::ToggleActivity);
     assert_eq!(
         floating_frame(&layout(&fixture)).1,
-        200.0 + 8.0 + 390.0 + 1.0 + 390.0 + 8.0
+        240.0 + 8.0 + 390.0 + 1.0 + 390.0 + 8.0
     );
 }
 
@@ -214,14 +214,14 @@ fn the_standard_frame_publishes_the_minimum_width_with_the_feed_at_its_minimum()
     assert_eq!(
         layout(&fixture).frame,
         FrameView::Standard {
-            min_width: 200.0 + 8.0 + 300.0 + 1.0 + 390.0 + 8.0
+            min_width: 240.0 + 8.0 + 300.0 + 1.0 + 390.0 + 8.0
         }
     );
     act(&mut fixture, Action::ToggleActivity);
     assert_eq!(
         layout(&fixture).frame,
         FrameView::Standard {
-            min_width: 200.0 + 8.0 + 300.0 + 8.0
+            min_width: 240.0 + 8.0 + 300.0 + 8.0
         }
     );
 }
@@ -239,13 +239,13 @@ fn in_the_standard_style_a_sidebar_drag_changes_only_the_sidebar() {
     );
     act(&mut fixture, Action::EndPaneDrag);
 
-    assert_eq!(layout(&fixture).sidebar_width, 240.0);
-    assert_eq!(fixture.store.get("sidebarWidth").as_deref(), Some("240"));
+    assert_eq!(layout(&fixture).sidebar_width, 280.0);
+    assert_eq!(fixture.store.get("sidebarWidth").as_deref(), Some("280"));
     assert_eq!(fixture.store.get("workColumnWidth").as_deref(), Some("390"));
     assert_eq!(
         layout(&fixture).frame,
         FrameView::Standard {
-            min_width: 240.0 + 8.0 + 300.0 + 1.0 + 390.0 + 8.0
+            min_width: 280.0 + 8.0 + 300.0 + 1.0 + 390.0 + 8.0
         }
     );
 }
@@ -305,6 +305,6 @@ fn switching_back_to_floating_restores_the_floating_frame_from_the_kept_widths()
 
     assert_eq!(
         floating_frame(&layout(&fixture)),
-        (390.0, 240.0 + 8.0 + 390.0 + 1.0 + 390.0 + 8.0)
+        (390.0, 280.0 + 8.0 + 390.0 + 1.0 + 390.0 + 8.0)
     );
 }

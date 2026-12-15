@@ -12,7 +12,8 @@ pub const CARD_INSET: f64 = 8.0;
 /// The upper limit of the derived total width
 pub const MAX_PANEL_WIDTH: f64 = 1680.0;
 
-pub const SIDEBAR_DEFAULT_WIDTH: f64 = 200.0;
+/// Wide enough for the sidebar's bottom bar to show the add-channel button with its label, in Japanese too
+pub const SIDEBAR_DEFAULT_WIDTH: f64 = 240.0;
 pub const SIDEBAR_WIDTH_RANGE: (f64, f64) = (160.0, 400.0);
 pub const FEED_DEFAULT_WIDTH: f64 = 390.0;
 pub const FEED_MIN_WIDTH: f64 = 300.0;

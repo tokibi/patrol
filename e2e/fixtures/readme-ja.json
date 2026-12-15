@@ -2,7 +2,7 @@
   "_note": "Demo data for the README screenshots (pnpm screenshots). Fake repos and people. The English and Japanese files hold the same data in each language.",
   "demoNow": 818478000,
   "defaults": {
-    "sidebarWidth": 210,
+    "sidebarWidth": 240,
     "workColumnWidth": 470,
     "rightPaneWidth": 380,
     "rightPaneVisible": true,

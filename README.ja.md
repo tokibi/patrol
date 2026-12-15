@@ -1,4 +1,4 @@
-# Patrol
+# <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png" /><img src="docs/images/logo-light.png" alt="" height="39" align="absmiddle" /></picture> Patrol
 
 [English](README.md) | 日本語
 
@@ -35,8 +35,6 @@ Patrolの設定は、監視対象を決める**クエリ**と、表示や通知�
 </picture>
 
 ### メニューバー表示と通知の違い
-
-クエリの取得結果のうち、**検索式に一致するPull RequestとIssue(現在の状態)**は一覧とメニューバーに、**前回からの変化(差分)**はアクティビティと通知に反映されます。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/state-and-diff-ja-dark.svg" />

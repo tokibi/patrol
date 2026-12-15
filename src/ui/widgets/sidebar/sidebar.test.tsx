@@ -30,11 +30,30 @@ const renderView = (view: ViewState) =>
 describe("Sidebar", () => {
   it("lists every channel and the queries of the expanded ones", () => {
     const text = textOf(renderView(sampleViewState()));
-    expect(text).toContain("Patrol");
     expect(text).toContain("要確認");
     expect(text).toContain("メンテナンス");
     expect(text).toContain("レビュー依頼");
     expect(text).toContain("自分のPR");
+  });
+
+  it("puts the buttons below the channels, without the app name or the logo", () => {
+    const html = renderView(sampleViewState());
+    expect(textOf(html)).not.toContain("Patrol");
+    expect(html).not.toContain("logo-mark");
+    expect(html.indexOf('aria-label="設定"')).toBeGreaterThan(
+      html.indexOf("メンテナンス")
+    );
+  });
+
+  it("labels the add-channel button and puts it before the refresh and settings icons", () => {
+    const html = renderView(sampleViewState());
+    expect(textOf(html)).toContain("チャンネルを追加");
+    const add = html.indexOf(">チャンネルを追加<");
+    // The rows above use these symbols too, so the bar's are the last ones
+    const refresh = html.lastIndexOf("arrow.clockwise");
+    expect(add).toBeGreaterThan(-1);
+    expect(add).toBeLessThan(refresh);
+    expect(refresh).toBeLessThan(html.lastIndexOf("gearshape"));
   });
 
   it("hides the queries of a collapsed group and rolls up the count", () => {

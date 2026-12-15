@@ -30,8 +30,6 @@ pub const SYMBOL_COUNT_SPACING: f64 = 2.0;
 pub const HEIGHT: f64 = 18.0;
 /// The font size of the text and the icon (pt). The weight is medium
 pub const FONT_SIZE: f64 = 13.0;
-/// The default icon when there is nothing to show
-pub const FALLBACK_SYMBOL: &str = "tray";
 
 /// The click hit range of a channel segment (X in the image coordinate system, in pt)
 #[derive(Debug, Clone, PartialEq)]
