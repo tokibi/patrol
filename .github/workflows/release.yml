@@ -84,7 +84,7 @@ jobs:
             --clobber
           gh release edit "$TAG_NAME" --draft=false --title "Patrol $TAG_NAME"
 
-      # The release is already public when this runs, so a failure here leaves only the cask behind: run the workflow again by hand
+      # If only this step fails, use the "Retry Homebrew cask update" workflow instead of republishing the release.
       - name: Update the Homebrew cask
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
