@@ -1,5 +1,12 @@
 # Changelog
 
+## [v0.3.1](https://github.com/tokibi/patrol/compare/v0.3.0...v0.3.1) - 2026-12-17
+
+- docs(readme): add the step that lets macOS open the prebuilt app by @tokibi in https://github.com/tokibi/patrol/pull/20
+- ci(release): update the Homebrew cask after each release by @tokibi in https://github.com/tokibi/patrol/pull/22
+- ci: skip pnpm verify and the CI verify job for docs-only changes by @tokibi in https://github.com/tokibi/patrol/pull/23
+- ci(release): add a cask-only Homebrew retry by @tokibi in https://github.com/tokibi/patrol/pull/24
+
 ## [v0.3.0](https://github.com/tokibi/patrol/compare/v0.2.0...v0.3.0) - 2026-12-15
 
 - chore: add the MIT license and pin the CI actions by @tokibi in https://github.com/tokibi/patrol/pull/16
