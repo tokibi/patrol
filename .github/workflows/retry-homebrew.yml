@@ -1,0 +1,57 @@
+name: Retry Homebrew cask update
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Latest published stable tag, such as v0.3.1
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the published archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG_NAME: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG_NAME" =~ ^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ ]]; then
+            echo "::error::Expected a stable release tag (vMAJOR.MINOR.PATCH)"
+            exit 1
+          fi
+          latest="$(gh release view --json tagName --jq .tagName)"
+          if [[ "$TAG_NAME" != "$latest" ]]; then
+            echo "::error::Retry only the latest published stable release ($latest)"
+            exit 1
+          fi
+          version="${TAG_NAME#v}"
+          archive="Patrol-$version-macOS.zip"
+          cd "$RUNNER_TEMP"
+          gh release download "$TAG_NAME" --pattern "$archive" --pattern "$archive.sha256"
+          expected="$(awk 'NR == 1 {print $1}' "$archive.sha256")"
+          actual="$(sha256sum "$archive")"
+          if [[ ! "$expected" =~ ^[0-9a-f]{64}$ || "${actual%% *}" != "$expected" ]]; then
+            echo "::error::Published ZIP does not match its SHA-256"
+            exit 1
+          fi
+          printf '%s\n' "$expected" > patrol-verified.sha256
+      - name: Update only the Homebrew cask
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG_NAME: ${{ inputs.tag }}
+        run: scripts/update-homebrew-cask.sh "${TAG_NAME#v}" "$RUNNER_TEMP/patrol-verified.sha256"
