@@ -3,6 +3,7 @@ import { useMessages } from "../../shared/i18n";
 import { CountBadge } from "../../shared/ui/count-badge";
 import { cx } from "../../shared/ui/cx";
 import { IconButton } from "../../shared/ui/icon-button";
+import { LinkText } from "../../shared/ui/link-text";
 import { SmallButton } from "../../shared/ui/small-button";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
 import { IssueRow } from "./issue-row";
@@ -44,7 +45,22 @@ const QueryErrorStrip = ({
   );
 };
 
-/** The header band at the top of the query card */
+/** The query name. Links to the search on GitHub, or is plain text when the query's host was removed */
+const QueryTitle = ({ group }: { group: QueryGroupView }) => (
+  <span
+    className={cx(
+      "text-body text-ink min-w-0 truncate font-semibold",
+      // Puts the link in front of the button that covers the whole band
+      group.url && "relative"
+    )}
+    data-snap
+    title={group.searchQuery}
+  >
+    {group.url ? <LinkText url={group.url}>{group.name}</LinkText> : group.name}
+  </span>
+);
+
+/** The header band at the top of the query card. The title opens the search on GitHub, and the rest of the band folds the card */
 const QueryHeader = ({
   group,
   hasDivider,
@@ -83,13 +99,7 @@ const QueryHeader = ({
           <SymbolIcon name="chevron.right" size={10} weight="semibold" />
         </span>
       </span>
-      <span
-        className="text-body text-ink min-w-0 truncate font-semibold"
-        data-snap
-        title={group.searchQuery}
-      >
-        {group.name}
-      </span>
+      <QueryTitle group={group} />
       {group.hostLabel && (
         <span className="bg-chip text-ink-tertiary text-micro rounded-nested shrink-0 px-1.5 py-px font-medium">
           {group.hostLabel}

@@ -30,6 +30,15 @@ const mainFeed = () => {
   return screen.feed;
 };
 
+const renderWithUrl = (url: string | null) =>
+  renderFeed((feed) => {
+    if (feed.body.type === "groups") {
+      for (const group of feed.body.groups) {
+        group.url = url;
+      }
+    }
+  });
+
 describe("Feed", () => {
   it("lists the pull requests and issues of an expanded query", () => {
     const text = textOf(renderFeed(keep));
@@ -52,6 +61,13 @@ describe("Feed", () => {
     // The count of a collapsed query is a badge with only the number
     expect(text).toContain("ghes.example.test 1");
     expect(text).not.toContain("1件");
+  });
+
+  it("links a query's title to its search only when it has a URL", () => {
+    const url = "https://github.com/pulls?q=is%3Apr";
+    expect(renderWithUrl(url)).toContain(`href="${url}"`);
+    expect(renderWithUrl(null)).not.toContain(`href="${url}"`);
+    expect(textOf(renderWithUrl(null))).toContain("レビュー依頼");
   });
 
   it("explains how to add a query when the channel has none", () => {

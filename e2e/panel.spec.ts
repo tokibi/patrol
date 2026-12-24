@@ -179,6 +179,19 @@ test.describe("operations", () => {
     });
   });
 
+  test("clicking a query's title opens its search in the browser and does not fold it", async ({
+    page,
+  }) => {
+    await showPanel(page, coreViewState(FIXTURE), NOW_MS);
+    await page.getByRole("link", { name: "レビュー依頼", exact: true }).click();
+    await expect
+      .poll(() => openedUrls(page))
+      .toEqual([
+        "https://github.com/pulls?q=is%3Aopen+is%3Apr+review-requested%3A%40me",
+      ]);
+    expect(await dispatched(page)).toEqual([]);
+  });
+
   test("clicking a pull request's row opens its checks, and its link opens the browser instead", async ({
     page,
   }) => {
@@ -189,8 +202,10 @@ test.describe("operations", () => {
       expect.objectContaining({ type: "toggleChecks" }),
     ]);
 
-    await page.getByRole("link").first().click();
-    expect(await openedUrls(page)).toHaveLength(1);
+    await page.getByRole("link", { name: "acme/" }).first().click();
+    await expect
+      .poll(() => openedUrls(page))
+      .toEqual([expect.stringContaining("https://github.com/acme/")]);
     expect(await dispatched(page)).toHaveLength(1);
   });
 

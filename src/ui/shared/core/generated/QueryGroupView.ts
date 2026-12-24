@@ -15,6 +15,10 @@ hostLabel: string | null,
  */
 searchQuery: string, 
 /**
+ * The GitHub dashboard that lists this search. null when the query's host is no longer in the host list
+ */
+url: string | null, 
+/**
  * The number of fetched items (shown even when collapsed)
  */
 itemCount: number, collapsed: boolean, 

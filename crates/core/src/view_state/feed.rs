@@ -3,6 +3,7 @@
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use ts_rs::TS;
+use url::Url;
 
 use crate::hosts::GitHubHost;
 use crate::ids::QueryId;
@@ -88,6 +89,8 @@ pub struct QueryGroupView {
     pub host_label: Option<String>,
     /// The GitHub search expression. Referenced by the header tooltip
     pub search_query: String,
+    /// The GitHub dashboard that lists this search. null when the query's host is no longer in the host list
+    pub url: Option<String>,
     /// The number of fetched items (shown even when collapsed)
     pub item_count: usize,
     pub collapsed: bool,
@@ -304,21 +307,17 @@ fn query_group(ctx: &ViewContext<'_>, config: &QueryConfig) -> QueryGroupView {
         snapshot.and_then(|snapshot| snapshot.queries.iter().find(|query| query.id == config.id));
     let items: &[WorkItem] = query_snapshot.map_or(&[], |query| &query.items);
     let host_id = config.host_id.unwrap_or(GitHubHost::DOT_COM_ID);
-    let host_label = (host_id != GitHubHost::DOT_COM_ID)
-        .then(|| {
-            ctx.state
-                .hosts
-                .iter()
-                .find(|host| host.id == host_id)
-                .map(|host| host.hostname.clone())
-        })
-        .flatten();
+    let host = ctx.state.hosts.iter().find(|host| host.id == host_id);
+    let host_label = host
+        .filter(|host| host.id != GitHubHost::DOT_COM_ID)
+        .map(|host| host.hostname.clone());
     let collapsed = ctx.state.is_query_collapsed(config.id);
     QueryGroupView {
         id: config.id,
         name: config.name.clone(),
         host_label,
         search_query: config.search_query.clone(),
+        url: host.and_then(|host| dashboard_url(host, &config.search_query)),
         item_count: items.len(),
         collapsed,
         error: query_snapshot.and_then(|query| query.error.clone()),
@@ -328,6 +327,24 @@ fn query_group(ctx: &ViewContext<'_>, config: &QueryConfig) -> QueryGroupView {
             items.iter().map(|item| item_view(ctx, item)).collect()
         },
     }
+}
+
+/// The dashboard that shows the results of a search across repositories.
+/// Only a search limited to pull requests goes to `/pulls`. `/issues` also takes a search for both kinds
+fn dashboard_url(host: &GitHubHost, search_query: &str) -> Option<String> {
+    let only_pull_requests = search_query.split_whitespace().any(|term| {
+        ["is:pr", "type:pr"]
+            .iter()
+            .any(|pr| term.eq_ignore_ascii_case(pr))
+    });
+    let path = if only_pull_requests {
+        "pulls"
+    } else {
+        "issues"
+    };
+    let mut url = Url::parse(&format!("https://{}/{path}", host.hostname)).ok()?;
+    url.query_pairs_mut().append_pair("q", search_query);
+    Some(url.into())
 }
 
 fn item_view(ctx: &ViewContext<'_>, item: &WorkItem) -> ItemView {

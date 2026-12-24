@@ -674,6 +674,76 @@ fn host_label_is_the_hostname_only_for_a_query_on_another_host() {
 }
 
 #[test]
+fn a_group_links_to_its_search_on_the_dashboard_of_its_host() {
+    let ghes = Some(test_data::ghes().id);
+    let cases = [
+        (
+            "is:open is:pr review-requested:@me",
+            None,
+            "https://github.com/pulls?q=is%3Aopen+is%3Apr+review-requested%3A%40me",
+        ),
+        (
+            "type:PR label:\"help wanted\" a&b",
+            None,
+            "https://github.com/pulls?q=type%3APR+label%3A%22help+wanted%22+a%26b",
+        ),
+        (
+            "is:open is:issue assignee:@me",
+            None,
+            "https://github.com/issues?q=is%3Aopen+is%3Aissue+assignee%3A%40me",
+        ),
+        // A search for both kinds, and one that excludes pull requests
+        (
+            "involves:@me",
+            None,
+            "https://github.com/issues?q=involves%3A%40me",
+        ),
+        (
+            "-is:pr author:@me",
+            None,
+            "https://github.com/issues?q=-is%3Apr+author%3A%40me",
+        ),
+        (
+            "is:pr author:@me",
+            ghes,
+            "https://ghes.example.com/pulls?q=is%3Apr+author%3A%40me",
+        ),
+    ];
+    for (search_query, host_id, expected) in cases {
+        let store = Arc::new(MemoryStore::new());
+        let query = QueryConfig {
+            search_query: search_query.to_owned(),
+            host_id,
+            ..work_query()
+        };
+        seed(
+            &store,
+            &[work()],
+            &[query],
+            &[GitHubHost::dot_com(), test_data::ghes()],
+        );
+
+        assert_eq!(
+            groups(&new_core(&store))[0].url.as_deref(),
+            Some(expected),
+            "{search_query}"
+        );
+    }
+}
+
+#[test]
+fn a_group_whose_host_was_removed_has_no_link() {
+    let store = Arc::new(MemoryStore::new());
+    let query = QueryConfig {
+        host_id: Some(test_data::ghes().id),
+        ..work_query()
+    };
+    seed(&store, &[work()], &[query], &[GitHubHost::dot_com()]);
+
+    assert_eq!(groups(&new_core(&store))[0].url, None);
+}
+
+#[test]
 fn a_group_carries_the_search_query_of_its_config() {
     let fixture = one_query_fixture();
 
