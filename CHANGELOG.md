@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.4.1](https://github.com/tokibi/patrol/compare/v0.4.0...v0.4.1) - 2026-12-24
+
+- feat(ui): enlarge the channel checkbox and mark the query title as a link by @tokibi in https://github.com/tokibi/patrol/pull/28
+
 ## [v0.4.0](https://github.com/tokibi/patrol/compare/v0.3.0...v0.4.0) - 2026-12-24
 
 - docs(readme): add the step that lets macOS open the prebuilt app by @tokibi in https://github.com/tokibi/patrol/pull/20
