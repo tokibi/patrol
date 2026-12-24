@@ -45,20 +45,36 @@ const QueryErrorStrip = ({
   );
 };
 
-/** The query name. Links to the search on GitHub, or is plain text when the query's host was removed */
-const QueryTitle = ({ group }: { group: QueryGroupView }) => (
-  <span
-    className={cx(
-      "text-body text-ink min-w-0 truncate font-semibold",
-      // Puts the link in front of the button that covers the whole band
-      group.url && "relative"
-    )}
-    data-snap
-    title={group.searchQuery}
-  >
-    {group.url ? <LinkText url={group.url}>{group.name}</LinkText> : group.name}
-  </span>
-);
+/**
+ * The query name. Links to the search on GitHub, or is plain text when the query's host was removed.
+ * The arrow appears on hover and on keyboard focus. Its space is always there, so the label after the name does not move
+ */
+const QueryTitle = ({ group }: { group: QueryGroupView }) => {
+  const name = (
+    <span
+      className="text-body text-ink min-w-0 truncate font-semibold"
+      data-snap
+      title={group.searchQuery}
+    >
+      {group.name}
+    </span>
+  );
+  if (!group.url) {
+    return name;
+  }
+  return (
+    // `relative` puts the link in front of the button that covers the whole band
+    <LinkText
+      className="group/title relative flex min-w-0 items-center gap-1"
+      url={group.url}
+    >
+      {name}
+      <span className="text-ink-tertiary flex shrink-0 opacity-0 transition-opacity duration-150 group-hover/title:opacity-100 group-focus-visible/title:opacity-100">
+        <SymbolIcon name="arrow.up.right" size={10} weight="semibold" />
+      </span>
+    </LinkText>
+  );
+};
 
 /** The header band at the top of the query card. The title opens the search on GitHub, and the rest of the band folds the card */
 const QueryHeader = ({
