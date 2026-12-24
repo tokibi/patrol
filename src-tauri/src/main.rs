@@ -90,6 +90,13 @@ fn main() {
     #[cfg(target_os = "macos")]
     let builder = builder.plugin(tauri_nspanel::init());
 
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(
+            unused_mut,
+            reason = "Only the macOS activation policy below changes the app"
+        )
+    )]
     let mut app = builder
         .invoke_handler(tauri::generate_handler![
             ipc::view_state,

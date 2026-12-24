@@ -156,6 +156,7 @@ pub fn open(app: &AppHandle, source: &str) {
     }
 }
 
+#[cfg(target_os = "macos")]
 pub fn reopen(app: &AppHandle) {
     if style(app) == WindowStyle::Standard {
         reveal_standard(app, "reopen");

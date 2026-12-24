@@ -78,6 +78,13 @@ struct StatusItem {
     quit_item: MenuItem<Wry>,
     geometry: Mutex<Geometry>,
     /// The revision applied to the label last. It is checked on the main thread, so an old revision never overwrites the label of a new one
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(
+            dead_code,
+            reason = "The label is drawn only on macOS, and only the drawing reads it"
+        )
+    )]
     applied: LatestRevision,
 }
 
