@@ -257,7 +257,7 @@
 /* Border radius roles. Use rounded-none for no rounding, and rounded-full for circles and capsules */
 @theme static {
   /* The checkbox of a channel row */
-  --radius-check: 3.5px;
+  --radius-check: 4px;
   /* Small in-row tags and key tops */
   --radius-nested: 5px;
   /* Small action buttons and menu items */

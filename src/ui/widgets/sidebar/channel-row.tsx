@@ -45,13 +45,13 @@ const DisplayCheckbox = ({
       <input
         aria-label={title}
         checked={checked}
-        className="border-ink-tertiary bg-selected checked:border-accent checked:bg-accent rounded-check focus-visible:outline-accent/60 m-0 size-[13px] appearance-none border-[1.5px] focus-visible:outline-2 focus-visible:outline-offset-1"
+        className="border-ink-tertiary bg-selected checked:border-accent checked:bg-accent rounded-check focus-visible:outline-accent/60 m-0 size-4 appearance-none border-[1.5px] focus-visible:outline-2 focus-visible:outline-offset-1"
         onChange={onToggle}
         type="checkbox"
       />
       {checked && (
         <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-white">
-          <SymbolIcon name="checkmark" size={8} weight="bold" />
+          <SymbolIcon name="checkmark" size={10} weight="bold" />
         </span>
       )}
     </span>
