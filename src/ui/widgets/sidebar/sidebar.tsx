@@ -113,7 +113,7 @@ const GroupHeader = ({
   );
 };
 
-/** The query rows under it and a tree rail that shows containment */
+/** The query rows under it and a tree rail that shows containment. The rail is darker while the panel shows the channel */
 const QueryRows = ({
   group,
   settingsSelected,
@@ -128,7 +128,12 @@ const QueryRows = ({
   const draggedId = reorder?.kind === "query" ? reorder.draggedId : null;
   const highlighted = isCurrent(group, settingsSelected);
   return (
-    <div className="border-border relative mt-1 ml-[17px] flex flex-col gap-0.5 border-l pl-1.5">
+    <div
+      className={cx(
+        "relative mt-1 ml-[17px] flex flex-col gap-0.5 border-l pl-1.5 transition-colors duration-150",
+        highlighted ? "border-ink-tertiary" : "border-border"
+      )}
+    >
       {group.queries.map((query) => {
         const edge = dropEdge(reorder, "query", query.id);
         return (
@@ -153,27 +158,17 @@ const QueryRows = ({
 };
 
 /**
- * A channel group. A displayed channel's group floats on a white surface, heading and query rows together.
- * An expanded group keeps the same space below its rows whether it is displayed or not, so that toggling does not move the rows below.
- * When a channel is grabbed, the whole group fades, and the insertion line is drawn on the top or bottom edge of the group
+ * A channel group. When a channel is grabbed, the whole group fades, and the insertion line is drawn on the top or bottom edge of the group
  */
 const ChannelGroup = (props: GroupProps) => {
-  const { group, reorder, settingsSelected } = props;
+  const { group, reorder } = props;
   const key = groupKey(group.group);
   const groupEdge = dropEdge(reorder, "channel", key);
   const dragged = reorder?.kind === "channel" && reorder.draggedKey === key;
-  const expanded = !group.collapsed && group.queries.length > 0;
   return (
-    <div
-      className={cx(
-        "rounded-row relative flex flex-col transition-colors duration-150",
-        expanded && "pb-1.5",
-        isCurrent(group, settingsSelected) && "bg-selected shadow-pill",
-        dragged && "opacity-50"
-      )}
-    >
+    <div className={cx("relative flex flex-col", dragged && "opacity-50")}>
       <GroupHeader {...props} />
-      {expanded && <QueryRows {...props} />}
+      {!group.collapsed && group.queries.length > 0 && <QueryRows {...props} />}
       {groupEdge && <DropLine edge={groupEdge} />}
     </div>
   );
