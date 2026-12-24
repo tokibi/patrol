@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::channels::ChannelConfig;
 use crate::hosts::GitHubHost;
 use crate::ids::{ChannelId, QueryId};
 use crate::models::{HostErrorKind, QuerySnapshot, WorkItem};
@@ -18,9 +19,10 @@ use super::ViewContext;
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct SidebarView {
-    /// The channel for the display scope. null if there are no channels (used to match a menu bar click)
-    #[ts(type = "string | null")]
-    pub selected_channel_id: Option<ChannelId>,
+    /// The channels shown in the panel, in channel order (the display scope; also used to match a menu bar click).
+    /// Empty only if there are no channels
+    #[ts(type = "string[]")]
+    pub displayed_channel_ids: Vec<ChannelId>,
     /// Whether a query can be added (true if the overall limit `QueryConfig::MAX_QUERIES` has not been reached)
     pub can_add_query: bool,
     /// Whether the settings screen is shown (the selected state of the "Settings" row)
@@ -36,7 +38,7 @@ pub struct SidebarGroupView {
     pub group: SidebarGroup,
     /// null for the unaffiliated group
     pub channel: Option<ChannelSummary>,
-    /// Whether it is the selected channel's group. The query rows under it also share one light or dark shade across the whole group
+    /// Whether the group's channel is one of the displayed ones. The query rows under it also share one light or dark shade across the whole group
     pub selected: bool,
     /// Whether the query rows under it are collapsed
     pub collapsed: bool,
@@ -69,10 +71,20 @@ pub struct SidebarQueryView {
     pub host_issue: Option<HostErrorKind>,
 }
 
+impl From<&ChannelConfig> for ChannelSummary {
+    fn from(channel: &ChannelConfig) -> Self {
+        Self {
+            id: channel.id,
+            name: channel.name.clone(),
+            symbol: channel.symbol_name.clone(),
+        }
+    }
+}
+
 impl SidebarView {
     pub(super) fn build(ctx: &ViewContext<'_>) -> Self {
         let state = ctx.state;
-        let selected = state.effective_selected_channel_id();
+        let displayed = state.displayed_channel_ids();
         let groups = channel_groups(&state.channels, &state.configs)
             .into_iter()
             .map(|group| {
@@ -90,20 +102,18 @@ impl SidebarView {
                 let item_count = unique_item_count(ctx, &group.configs);
                 SidebarGroupView {
                     group: key,
-                    selected: group.channel.is_some_and(|channel| channel.id == selected),
+                    selected: group
+                        .channel
+                        .is_some_and(|channel| displayed.contains(&channel.id)),
                     collapsed: ctx.panel.is_group_collapsed(key),
                     item_count,
-                    channel: group.channel.map(|channel| ChannelSummary {
-                        id: channel.id,
-                        name: channel.name.clone(),
-                        symbol: channel.symbol_name.clone(),
-                    }),
+                    channel: group.channel.map(ChannelSummary::from),
                     queries,
                 }
             })
             .collect();
         Self {
-            selected_channel_id: (!state.channels.is_empty()).then_some(selected),
+            displayed_channel_ids: displayed,
             can_add_query: state.configs.len() < QueryConfig::MAX_QUERIES,
             settings_selected: matches!(ctx.panel.screen, Screen::Settings { .. }),
             groups,

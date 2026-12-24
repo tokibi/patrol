@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 
-import type { FeedView, JumpTarget } from "../../shared/core";
+import type { FeedView, JumpTarget, QueryGroupView } from "../../shared/core";
 import { useMessages } from "../../shared/i18n";
 import { ScrollArea } from "../../shared/ui/scroll-area";
 import { QueryGroup } from "./query-group";
+import { SectionHeading } from "./section-heading";
 
 interface FeedProps {
   feed: FeedView;
@@ -11,6 +12,8 @@ interface FeedProps {
   onToggleQueryCollapsed: (queryId: string) => void;
   onToggleChecks: (prId: string) => void;
   onEditQuery: (queryId: string) => void;
+  /** From the heading of a channel's section (shown while several channels are displayed) */
+  onEditChannel: (channelId: string) => void;
   /** Finished scrolling to the jump target */
   onJumpHandled: () => void;
 }
@@ -68,7 +71,8 @@ const useJump = (
 };
 
 /**
- * The feed column. Lays out all queries under the selected channel as independent query cards in a single scroll.
+ * The feed column. Lays out all queries under the displayed channels as independent query cards in a single scroll,
+ * with a heading per channel when there are several.
  * The parent panel draws the channel header across the feed and the activity
  */
 export const Feed = ({
@@ -77,31 +81,53 @@ export const Feed = ({
   onToggleQueryCollapsed,
   onToggleChecks,
   onEditQuery,
+  onEditChannel,
   onJumpHandled,
 }: FeedProps) => {
   const t = useMessages().feed;
   const scroller = useRef<HTMLDivElement>(null);
   useJump(scroller, feed.jumpTarget, onJumpHandled);
   const { body } = feed;
+  const cards = (groups: QueryGroupView[]) =>
+    groups.map((group) => (
+      <QueryGroup
+        group={group}
+        key={group.id}
+        onEditQuery={onEditQuery}
+        onToggleChecks={onToggleChecks}
+        onToggleCollapsed={onToggleQueryCollapsed}
+      />
+    ));
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col" style={{ width }}>
       <ScrollArea ref={scroller}>
         <div className="flex flex-col gap-3 p-3">
-          {body.type === "empty" ? (
+          {body.type === "empty" && (
             <div className="text-meta text-ink-tertiary py-10 text-center">
               {t[body.reason]}
             </div>
-          ) : (
-            body.groups.map((group) => (
-              <QueryGroup
-                group={group}
-                key={group.id}
-                onEditQuery={onEditQuery}
-                onToggleChecks={onToggleChecks}
-                onToggleCollapsed={onToggleQueryCollapsed}
-              />
-            ))
           )}
+          {body.type === "groups" && cards(body.groups)}
+          {body.type === "channels" &&
+            body.sections.map(({ channel, groups }) => (
+              // The extra space above a following section separates it more than the cards within one
+              <div
+                className="flex flex-col gap-3 not-first:mt-3"
+                key={channel.id}
+              >
+                <SectionHeading
+                  channel={channel}
+                  onEdit={() => onEditChannel(channel.id)}
+                />
+                {groups.length === 0 ? (
+                  <div className="text-meta text-ink-tertiary px-3.5">
+                    {t.noQueries}
+                  </div>
+                ) : (
+                  cards(groups)
+                )}
+              </div>
+            ))}
         </div>
       </ScrollArea>
     </section>

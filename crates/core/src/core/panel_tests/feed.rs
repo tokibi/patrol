@@ -6,13 +6,14 @@ use crate::models::{
 };
 use crate::test_data;
 use crate::test_support as td;
-use crate::view_state::FeedBody;
+use crate::view_state::{ChannelSection, FeedBody, FeedScope};
 use crate::view_state::{ChecksView, CiGlyph, FeedEmpty, ItemView, PullRequestRow, QueryGroupView};
 
 fn groups(fixture: &Fixture) -> Vec<QueryGroupView> {
     match feed(fixture).body {
         FeedBody::Groups { groups } => groups,
         FeedBody::Empty { .. } => panic!("空のフィード"),
+        FeedBody::Channels { .. } => panic!("複数チャンネルのフィード"),
     }
 }
 
@@ -66,10 +67,12 @@ fn one_query_fixture() -> Fixture {
 }
 
 #[test]
-fn the_header_names_the_selected_channel() {
+fn the_header_names_the_displayed_channel() {
     let fixture = one_query_fixture();
 
-    let channel = feed(&fixture).header.channel.unwrap();
+    let FeedScope::Channel { channel } = feed(&fixture).header.scope else {
+        panic!("not a single channel");
+    };
 
     assert_eq!(
         (channel.name.as_str(), channel.symbol.as_str()),
@@ -78,7 +81,7 @@ fn the_header_names_the_selected_channel() {
 }
 
 #[test]
-fn groups_follow_the_configured_order_of_the_selected_channel_only() {
+fn groups_follow_the_configured_order_of_the_displayed_channel_only() {
     let fixture = one_query_fixture();
 
     let names: Vec<_> = groups(&fixture)
@@ -110,7 +113,75 @@ fn an_empty_feed_says_why() {
             reason: FeedEmpty::NoChannels
         }
     );
-    assert_eq!(feed(&fixture).header.channel, None);
+    assert_eq!(feed(&fixture).header.scope, FeedScope::None);
+}
+
+fn sections(fixture: &Fixture) -> Vec<ChannelSection> {
+    match feed(fixture).body {
+        FeedBody::Channels { sections } => sections,
+        body => panic!("not sections: {body:?}"),
+    }
+}
+
+fn section_names(sections: &[ChannelSection]) -> Vec<(&str, Vec<&str>)> {
+    sections
+        .iter()
+        .map(|section| {
+            (
+                section.channel.name.as_str(),
+                section
+                    .groups
+                    .iter()
+                    .map(|group| group.name.as_str())
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn several_displayed_channels_are_counted_in_the_header_and_split_into_sections() {
+    let mut fixture = one_query_fixture();
+
+    act(
+        &mut fixture,
+        Action::ToggleChannel {
+            channel_id: quiet().id,
+        },
+    );
+
+    assert_eq!(
+        feed(&fixture).header.scope,
+        FeedScope::Channels { count: 2 }
+    );
+    let sections = sections(&fixture);
+    assert_eq!(
+        section_names(&sections),
+        [
+            ("仕事", vec!["仕事のクエリ", "2つ目"]),
+            ("静か", vec!["静かなクエリ"]),
+        ]
+    );
+    assert_eq!(sections[1].channel.symbol, "moon");
+}
+
+#[test]
+fn a_displayed_channel_without_queries_keeps_an_empty_section() {
+    let store = Arc::new(MemoryStore::new());
+    seed(&store, &[work(), quiet()], &[], &[GitHubHost::dot_com()]);
+    let mut fixture = new_core(&store);
+
+    act(
+        &mut fixture,
+        Action::ToggleChannel {
+            channel_id: quiet().id,
+        },
+    );
+
+    assert_eq!(
+        section_names(&sections(&fixture)),
+        [("仕事", Vec::new()), ("静か", Vec::new())]
+    );
 }
 
 #[test]

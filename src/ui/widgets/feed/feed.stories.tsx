@@ -22,6 +22,7 @@ const meta = {
   args: {
     ...stateArgs("panel"),
     onEditQuery: fn(),
+    onEditChannel: fn(),
     onToggleQueryCollapsed: fn(),
     onToggleChecks: fn(),
     onJumpHandled: fn(),
@@ -58,6 +59,16 @@ export const ActivityHidden: Story = {
 
 /** The core points at a scroll to the query chosen in the sidebar. After scrolling, it reports through `onJumpHandled` */
 export const JumpTarget: Story = { args: stateArgs("panel-jump-target") };
+
+/** Several channels are displayed: a heading per channel above its query cards */
+export const SeveralChannels: Story = {
+  args: stateArgs("panel-two-channels"),
+};
+
+/** One of the displayed channels has no queries */
+export const SeveralChannelsWithoutQueries: Story = {
+  args: stateArgs("panel-two-channels-without-queries"),
+};
 
 export const NoQueries: Story = { args: stateArgs("panel-no-queries") };
 

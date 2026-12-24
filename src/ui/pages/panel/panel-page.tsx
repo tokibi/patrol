@@ -23,6 +23,9 @@ const paneDrag = (handle: PaneHandle) => ({
   onEnd: () => dispatch({ type: "endPaneDrag" }),
 });
 
+const editChannel = (channelId: string) =>
+  dispatch({ type: "openChannelEditor", channelId });
+
 /** ⌘Q quits. Esc goes to the core only when no dialog, field or settings screen takes it, and the core decides whether it hides the panel */
 const usePanelKeys = () => {
   useQuitKey(() => dispatch({ type: "quit" }));
@@ -31,8 +34,8 @@ const usePanelKeys = () => {
 
 /**
  * The panel. Lays out a full-height sidebar and a workspace area on the right (the app-wide status banner at the top plus
- * the workspace card for the selected channel).
- * The channel header spans the feed and the activity, and shows that the activity belongs to this channel
+ * the workspace card for the displayed channels).
+ * The channel header spans the feed and the activity, and shows that the activity belongs to these channels
  */
 export const PanelPage = () => {
   const view = useViewState();
@@ -47,8 +50,8 @@ export const Panel = ({ view }: { view: ViewState }) => {
   }, [view.locale]);
   usePanelKeys();
   const { layout, sidebar, screen } = view;
-  // When the selected channel changes, the feed and the activity do not keep their scroll position and show from the top
-  const scope = sidebar.selectedChannelId ?? "none";
+  // When the displayed channels change, the feed and the activity do not keep their scroll position and show from the top
+  const scopeKey = sidebar.displayedChannelIds.join(",");
   const { frame } = layout;
 
   return (
@@ -78,9 +81,7 @@ export const Panel = ({ view }: { view: ViewState }) => {
           onAddQuery={(channelId, name) =>
             dispatch({ type: "addQuery", channelId, name })
           }
-          onEditChannel={(channelId) =>
-            dispatch({ type: "openChannelEditor", channelId })
-          }
+          onEditChannel={editChannel}
           onEditQuery={(queryId) =>
             dispatch({ type: "openQueryEditor", queryId })
           }
@@ -96,6 +97,9 @@ export const Panel = ({ view }: { view: ViewState }) => {
           onRefresh={() => dispatch({ type: "refreshNow" })}
           onSelectChannel={(channelId) =>
             dispatch({ type: "selectChannel", channelId })
+          }
+          onToggleChannel={(channelId) =>
+            dispatch({ type: "toggleChannel", channelId })
           }
           onToggleGroup={(group) =>
             dispatch({ type: "toggleSidebarGroup", group })
@@ -124,24 +128,16 @@ export const Panel = ({ view }: { view: ViewState }) => {
             <div className="bg-panel rounded-workspace shadow-workspace flex min-h-0 flex-1 flex-col overflow-hidden">
               <ChannelHeader
                 activityOpen={screen.activity !== null}
-                channel={screen.feed.header.channel}
-                onEditChannel={
-                  screen.feed.header.channel
-                    ? () => {
-                        const channelId = screen.feed.header.channel?.id;
-                        if (channelId) {
-                          dispatch({ type: "openChannelEditor", channelId });
-                        }
-                      }
-                    : undefined
-                }
+                onEditChannel={editChannel}
                 onToggleActivity={() => dispatch({ type: "toggleActivity" })}
+                scope={screen.feed.header.scope}
                 unreadCount={screen.feed.header.unreadActivityCount}
               />
               <div className="flex min-h-0 flex-1">
                 <Feed
                   feed={screen.feed}
-                  key={scope}
+                  key={scopeKey}
+                  onEditChannel={editChannel}
                   onEditQuery={(queryId) =>
                     dispatch({ type: "openQueryEditor", queryId })
                   }
@@ -171,15 +167,8 @@ export const Panel = ({ view }: { view: ViewState }) => {
                     </div>
                     <Activity
                       activity={screen.activity}
-                      key={scope}
-                      onArchive={() => {
-                        if (sidebar.selectedChannelId) {
-                          dispatch({
-                            type: "archiveTimeline",
-                            channelId: sidebar.selectedChannelId,
-                          });
-                        }
-                      }}
+                      key={scopeKey}
+                      onArchive={() => dispatch({ type: "archiveTimeline" })}
                       onArchiveRow={(id) =>
                         dispatch({ type: "archiveTimelineEntry", id })
                       }

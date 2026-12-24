@@ -32,7 +32,7 @@ const view = (name: string): ViewState => ({
     feed: {
       body: { reason: "noQueries", type: "empty" },
       header: {
-        channel: null,
+        scope: { type: "none" },
         unreadActivityCount: 0,
       },
       jumpTarget: null,
@@ -51,7 +51,7 @@ const view = (name: string): ViewState => ({
         selected: true,
       },
     ],
-    selectedChannelId: name,
+    displayedChannelIds: [name],
     settingsSelected: false,
   },
   status: { kind: "ok" },

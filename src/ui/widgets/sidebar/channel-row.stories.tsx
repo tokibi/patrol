@@ -22,10 +22,12 @@ const meta = {
   args: {
     channel,
     selected: false,
+    displayed: false,
     collapsed: false,
     itemCount: firstGroup?.itemCount ?? 0,
     canAddQuery: true,
     onSelect: fn(),
+    onToggleDisplayed: fn(),
     onToggleCollapse: fn(),
     onAddQuery: fn(),
     onEdit: fn(),
@@ -37,7 +39,26 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-export const Selected: Story = { args: { selected: true } };
+/** The row of a displayed channel. The white surface is the one its group draws */
+export const Selected: Story = {
+  args: { selected: true, displayed: true },
+  decorators: [
+    (Story) => (
+      <div className="bg-selected rounded-row shadow-pill">
+        <Story />
+      </div>
+    ),
+  ],
+};
+
+/** The keyboard focus shows the checkbox in place of the icon, as hovering the row does */
+const focusCheckbox: Story["play"] = ({ canvas }) => {
+  canvas.getByRole("checkbox").focus();
+};
+
+export const CheckboxUnchecked: Story = { play: focusCheckbox };
+
+export const CheckboxChecked: Story = { ...Selected, play: focusCheckbox };
 
 export const Collapsed: Story = { args: { collapsed: true } };
 

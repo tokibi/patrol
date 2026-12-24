@@ -22,6 +22,7 @@ const meta = {
     onAddChannel: fn(),
     onToggleSettings: fn(),
     onSelectChannel: fn(),
+    onToggleChannel: fn(),
     onToggleGroup: fn(),
     onAddQuery: fn(),
     onEditChannel: fn(),
@@ -35,12 +36,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The channel tree. The selected channel floats as a white pill */
+/** The channel tree. The displayed channel's group floats on a white surface */
 export const Default: Story = {};
 
 /** A state where another channel is selected */
 export const OtherChannelSelected: Story = {
   args: stateArgs("panel-maintenance"),
+};
+
+/** Each displayed channel's group is on a white surface */
+export const SeveralChannelsDisplayed: Story = {
+  args: stateArgs("panel-two-channels"),
 };
 
 export const GroupCollapsed: Story = {

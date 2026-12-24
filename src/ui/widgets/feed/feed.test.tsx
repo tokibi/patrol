@@ -13,6 +13,7 @@ const renderFeed = (change: (feed: ReturnType<typeof mainFeed>) => void) => {
   return renderHtml(
     <Feed
       feed={feed}
+      onEditChannel={noop}
       onEditQuery={noop}
       onJumpHandled={noop}
       onToggleChecks={noop}
@@ -86,5 +87,34 @@ describe("Feed", () => {
       })
     );
     expect(text).toContain("チャンネルがありません");
+  });
+
+  it("heads each displayed channel with its name, settings and queries", () => {
+    const html = renderFeed((feed) => {
+      const groups = feed.body.type === "groups" ? feed.body.groups : [];
+      feed.body = {
+        type: "channels",
+        sections: [
+          {
+            channel: { id: "c1", name: "要確認", symbol: "tray.full" },
+            groups,
+          },
+          {
+            channel: { id: "c2", name: "メンテナンス", symbol: "wrench" },
+            groups: [],
+          },
+        ],
+      };
+    });
+    const headings = [...html.matchAll(/<h2[^>]*>(?<name>[^<]*)<\/h2>/gu)].map(
+      (match) => match.groups?.name
+    );
+    expect(headings).toEqual(["要確認", "メンテナンス"]);
+    expect(html.match(/aria-label="チャンネル設定"/gu)).toHaveLength(2);
+    const text = textOf(html);
+    expect(text).toContain("レビュー依頼");
+    expect(text.indexOf("クエリがありません")).toBeGreaterThan(
+      text.indexOf("メンテナンス")
+    );
   });
 });

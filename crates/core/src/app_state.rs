@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 
 use crate::channels::ChannelConfig;
 use crate::collections::first_by_key;
@@ -38,6 +39,40 @@ pub struct BadgeSegment {
     pub count: usize,
 }
 
+/// The stored form of the displayed channels. One channel is a string, which older versions and the Swift app import
+/// also use; several channels are an array
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum StoredChannels {
+    One(String),
+    Several(Vec<String>),
+}
+
+impl StoredChannels {
+    /// None for no channel, which is written as JSON null
+    fn of(ids: &[ChannelId]) -> Option<Self> {
+        match ids {
+            [] => None,
+            [id] => Some(Self::One(id.to_string())),
+            several => Some(Self::Several(
+                several.iter().map(ToString::to_string).collect(),
+            )),
+        }
+    }
+
+    /// Unparsable ids are skipped
+    fn ids(self) -> Vec<ChannelId> {
+        let texts = match self {
+            Self::One(text) => vec![text],
+            Self::Several(texts) => texts,
+        };
+        texts
+            .iter()
+            .filter_map(|text| ChannelId::parse(text))
+            .collect()
+    }
+}
+
 /// The only app state the UI layer shows.
 pub struct AppState {
     store: Arc<dyn KeyValueStore>,
@@ -56,13 +91,14 @@ pub struct AppState {
     pub hosts: Vec<GitHubHost>,
     /// The timeline event history (newest first). The controller updates it at startup and every tick
     pub timeline_events: Vec<TimelineEvent>,
-    /// The id of the channel selected in the sidebar (the display scope). It persists across launches.
-    /// It is the raw stored value and can point to a deleted channel, so display code uses `effective_selected_channel_id`
-    selected_channel_id: Option<ChannelId>,
+    /// The ids of the channels shown in the panel (the display scope). They persist across launches.
+    /// These are the raw values, which can point to deleted channels, so readers use `displayed_channel_ids`
+    stored_channel_ids: Vec<ChannelId>,
 }
 
 impl AppState {
-    const SELECTED_CHANNEL_KEY: &'static str = "selectedChannelID";
+    /// The name dates from when one channel could be shown, and stays so that stored values are still read
+    const DISPLAYED_CHANNELS_KEY: &'static str = "selectedChannelID";
     const COLLAPSED_QUERY_IDS_KEY: &'static str = "collapsedSections";
 
     pub fn new(store: Arc<dyn KeyValueStore>) -> Self {
@@ -74,11 +110,12 @@ impl AppState {
             .iter()
             .filter_map(|text| QueryId::parse(text))
             .collect();
-        let selected_channel_id = store
-            .get(Self::SELECTED_CHANNEL_KEY)
-            .and_then(|json| serde_json::from_str::<Option<String>>(&json).ok())
+        let stored_channel_ids = store
+            .get(Self::DISPLAYED_CHANNELS_KEY)
+            .and_then(|json| serde_json::from_str::<Option<StoredChannels>>(&json).ok())
             .flatten()
-            .and_then(|text| ChannelId::parse(&text));
+            .map(StoredChannels::ids)
+            .unwrap_or_default();
         Self {
             store,
             collapsed_query_ids,
@@ -89,7 +126,7 @@ impl AppState {
             channels: Vec::new(),
             hosts: Vec::new(),
             timeline_events: Vec::new(),
-            selected_channel_id,
+            stored_channel_ids,
         }
     }
 
@@ -97,36 +134,62 @@ impl AppState {
         settings_file::export(&self.channels, &self.configs, &self.hosts)
     }
 
-    pub fn selected_channel_id(&self) -> Option<ChannelId> {
-        self.selected_channel_id
-    }
-
-    /// Updates the channel selection and persists it. An unknown id or None is replaced by the first channel
-    /// (if there is no channel at all, goes back to no selection)
-    pub fn set_selected_channel(&mut self, id: Option<ChannelId>) {
-        let resolved = match id {
-            Some(id) if self.channels.iter().any(|channel| channel.id == id) => Some(id),
-            _ => self.channels.first().map(|channel| channel.id),
-        };
-        self.selected_channel_id = resolved;
-        // No selection is written as JSON null (`KeyValueStore` has no key deletion. When loaded, it is treated the same as not stored)
-        if let Ok(json) = serde_json::to_string(&resolved) {
-            self.store.set(Self::SELECTED_CHANNEL_KEY, &json);
+    /// The channels shown in the panel, in channel order. Deleted channels are left out, and if none remains,
+    /// the first channel is shown. Empty only when there is no channel at all
+    pub fn displayed_channel_ids(&self) -> Vec<ChannelId> {
+        let stored: Vec<ChannelId> = self
+            .channels
+            .iter()
+            .map(|channel| channel.id)
+            .filter(|id| self.stored_channel_ids.contains(id))
+            .collect();
+        if stored.is_empty() {
+            self.channels
+                .first()
+                .map(|channel| channel.id)
+                .into_iter()
+                .collect()
+        } else {
+            stored
         }
     }
 
-    /// The effective channel id of the display scope. No selection and a reference to a deleted channel are read as the first channel.
-    /// If there is no channel at all, returns a sentinel that matches no channel (the id of the default channel),
-    /// so matching and filtering by the caller naturally give an empty result (no sidebar selection, empty feed, count 0)
-    pub fn effective_selected_channel_id(&self) -> ChannelId {
-        if let Some(id) = self.selected_channel_id {
-            if self.channels.iter().any(|channel| channel.id == id) {
-                return id;
-            }
+    /// Shows only the given channel and persists it. An unknown id is replaced by the first channel
+    pub fn show_only_channel(&mut self, id: ChannelId) {
+        let shown = self
+            .channels
+            .iter()
+            .find(|channel| channel.id == id)
+            .or_else(|| self.channels.first())
+            .map(|channel| channel.id);
+        self.set_displayed_channels(shown.into_iter().collect());
+    }
+
+    /// Adds the channel to the displayed ones, or removes it, and persists the result.
+    /// The only displayed channel stays, and an unknown id changes nothing
+    pub fn toggle_displayed_channel(&mut self, id: ChannelId) {
+        if !self.channels.iter().any(|channel| channel.id == id) {
+            return;
         }
-        self.channels
-            .first()
-            .map_or(ChannelConfig::DEFAULT_CHANNEL_ID, |channel| channel.id)
+        // Starts from the effective set, so the ids of deleted channels are dropped
+        let displayed = self.displayed_channel_ids();
+        let toggled: Vec<ChannelId> = self
+            .channels
+            .iter()
+            .map(|channel| channel.id)
+            .filter(|other| displayed.contains(other) != (*other == id))
+            .collect();
+        if !toggled.is_empty() {
+            self.set_displayed_channels(toggled);
+        }
+    }
+
+    fn set_displayed_channels(&mut self, ids: Vec<ChannelId>) {
+        // No channel is written as JSON null (`KeyValueStore` has no key deletion. When loaded, it is treated the same as not stored)
+        if let Ok(json) = serde_json::to_string(&StoredChannels::of(&ids)) {
+            self.store.set(Self::DISPLAYED_CHANNELS_KEY, &json);
+        }
+        self.stored_channel_ids = ids;
     }
 
     /// The queries that belong to the given channel (keeps the stored order)
@@ -159,15 +222,14 @@ impl AppState {
         }
     }
 
-    /// The activity scoped to the given channel (before folding). An event is linked to a query,
+    /// The activity scoped to the given channels (before folding). An event is linked to a query,
     /// and its channel is resolved from the query's current membership (past events follow when a query moves to
-    /// another channel). Events of deleted queries are not included. None means the default
-    pub fn timeline_events_in_channel(
+    /// another channel). Events of deleted queries are not included
+    pub fn timeline_events_in_channels(
         &self,
-        channel_id: Option<ChannelId>,
+        channel_ids: &[ChannelId],
         archived: Option<bool>,
     ) -> Vec<TimelineEvent> {
-        let resolved = channel_id.unwrap_or(ChannelConfig::DEFAULT_CHANNEL_ID);
         let channel_by_query_id: HashMap<QueryId, ChannelId> =
             first_by_key(&self.configs, |config: &QueryConfig| config.id)
                 .into_iter()
@@ -179,21 +241,23 @@ impl AppState {
                 let Some(query_id) = event.query_id else {
                     return false;
                 };
-                channel_by_query_id.get(&query_id) == Some(&resolved)
+                channel_by_query_id
+                    .get(&query_id)
+                    .is_some_and(|channel_id| channel_ids.contains(channel_id))
                     && archived.is_none_or(|archived| event.is_archived() == archived)
             })
             .cloned()
             .collect()
     }
 
-    /// The ids of the events folded into one displayed row (what `timeline_entries` folds). A row is identified by the id of its first event.
-    /// Collects events of the same detection (same time, same kind, same item) within the given channel
-    pub fn timeline_entry_event_ids(
+    /// The ids of the events folded into one displayed row (what `timeline_entries_in_channels` folds). A row is identified by the id of its first event.
+    /// Collects events of the same detection (same time, same kind, same item) within the given channels
+    pub fn timeline_entry_event_ids_in_channels(
         &self,
-        channel_id: Option<ChannelId>,
+        channel_ids: &[ChannelId],
         id: TimelineEventId,
     ) -> HashSet<TimelineEventId> {
-        let events = self.timeline_events_in_channel(channel_id, None);
+        let events = self.timeline_events_in_channels(channel_ids, None);
         let Some(key) = events
             .iter()
             .find(|event| event.id == id)
@@ -208,12 +272,12 @@ impl AppState {
             .collect()
     }
 
-    /// Folds the activity of the given channel into one displayed row each. When several queries detect the same thing (same time,
+    /// Folds the activity of the given channels into one displayed row each. When several queries detect the same thing (same time,
     /// same kind, same item), they become one row, with the current query names listed together.
     /// Different times count as different events and are not folded
-    pub fn timeline_entries(
+    pub fn timeline_entries_in_channels(
         &self,
-        channel_id: Option<ChannelId>,
+        channel_ids: &[ChannelId],
         archived: Option<bool>,
     ) -> Vec<TimelineEntry> {
         let name_by_query_id: HashMap<QueryId, &str> =
@@ -223,7 +287,7 @@ impl AppState {
                 .collect();
         let mut groups: Vec<TimelineEntry> = Vec::new();
         let mut index_by_key: HashMap<TimelineDedupKey, usize> = HashMap::new();
-        for event in self.timeline_events_in_channel(channel_id, archived) {
+        for event in self.timeline_events_in_channels(channel_ids, archived) {
             let Some(name) = event
                 .query_id
                 .and_then(|query_id| name_by_query_id.get(&query_id))

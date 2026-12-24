@@ -1,5 +1,5 @@
 /**
- * A `ViewState` for tests. It covers the panel's main display (the selected channel, PRs and issues, the check list, the activity).
+ * A `ViewState` for tests. It covers the panel's main display (the displayed channel, PRs and issues, the check list, the activity).
  * The values mean the same as the core's `view_state`. A test replaces only the parts it needs with `with`
  */
 import type { ActivityView } from "./generated/ActivityView";
@@ -41,7 +41,10 @@ const pullRequest = (
 
 const feed = (): FeedView => ({
   header: {
-    channel: { id: CHANNEL_A, name: "要確認", symbol: "tray.full" },
+    scope: {
+      type: "channel",
+      channel: { id: CHANNEL_A, name: "要確認", symbol: "tray.full" },
+    },
     unreadActivityCount: 0,
   },
   body: {
@@ -125,7 +128,7 @@ const activity = (): ActivityView => ({
   ],
 });
 
-/** A panel with two channels (`要確認` selected) showing the activity */
+/** A panel with two channels (`要確認` displayed) showing the activity */
 export const sampleViewState = (): ViewState => ({
   locale: "ja",
   status: { kind: "ok" },
@@ -137,7 +140,7 @@ export const sampleViewState = (): ViewState => ({
     frame: { type: "floating", feedWidth: 390, panelWidth: 997 },
   },
   sidebar: {
-    selectedChannelId: CHANNEL_A,
+    displayedChannelIds: [CHANNEL_A],
     canAddQuery: true,
     settingsSelected: false,
     groups: [

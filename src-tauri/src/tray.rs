@@ -26,9 +26,9 @@ const MENU_QUIT: &str = "quit";
 
 /// The connection from the status item to the core
 pub struct StatusItemCallbacks {
-    /// The channel that is selected now (the Swift app's `state.effectiveSelectedChannelID`).
-    /// It decides whether the user clicked the segment of another channel while the panel is open
-    pub selected_channel: Box<dyn Fn() -> Option<ChannelId> + Send + Sync>,
+    /// The channels the panel shows now.
+    /// They decide whether a click while the panel is open switches the display scope or closes the panel
+    pub displayed_channels: Box<dyn Fn() -> Vec<ChannelId> + Send + Sync>,
     /// Selects the channel when its segment is clicked (the Swift app's `state.setSelectedChannel`)
     pub on_select: Box<dyn Fn(ChannelId) + Send + Sync>,
     /// `今すぐ同期` in the right-click menu (the Swift app's `refreshNow`)
@@ -42,14 +42,14 @@ impl StatusItemCallbacks {
         let selector = app.clone();
         let refresher = app.clone();
         Self {
-            selected_channel: Box::new(move || {
+            displayed_channels: Box::new(move || {
                 let core = reader.state::<CoreState>();
                 #[expect(
                     clippy::disallowed_methods,
-                    reason = "Only reads the selected channel to decide on the click and does not show it on screen. Revision order does not matter"
+                    reason = "Only reads the displayed channels to decide on the click and does not show them on screen. Revision order does not matter"
                 )]
                 let view = core.0.lock().unwrap().view();
-                view.sidebar.selected_channel_id
+                view.sidebar.displayed_channel_ids
             }),
             on_select: Box::new(move |channel_id| {
                 dispatch(&selector, Action::SelectChannel { channel_id });
@@ -229,8 +229,8 @@ fn on_left_click(app: &AppHandle, position: PhysicalPosition<f64>, rect: Rect) {
         display::reveal_standard(app, "tray");
         return;
     }
-    let previous = (item.callbacks.selected_channel)();
-    let outcome = menu_bar_label::resolve_click(clicked, previous, panel::is_visible(app));
+    let displayed = (item.callbacks.displayed_channels)();
+    let outcome = menu_bar_label::resolve_click(clicked, &displayed, panel::is_visible(app));
     if let Some(channel_id) = outcome.select {
         (item.callbacks.on_select)(channel_id);
     }

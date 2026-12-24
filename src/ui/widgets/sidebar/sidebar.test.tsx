@@ -20,6 +20,7 @@ const renderView = (view: ViewState) =>
       onMoveQuery={noop}
       onRefresh={noop}
       onSelectChannel={noop}
+      onToggleChannel={noop}
       onToggleGroup={noop}
       onToggleSettings={noop}
       view={view.sidebar}
@@ -83,6 +84,26 @@ describe("Sidebar", () => {
     expect(html.match(/aria-current/gu)).toHaveLength(1);
   });
 
+  it("offers a checkbox per channel, checked for the displayed ones", () => {
+    const checkboxes =
+      renderView(sampleViewState()).match(
+        /<input[^>]*type="checkbox"[^>]*>/gu
+      ) ?? [];
+    expect(checkboxes).toHaveLength(2);
+    expect(checkboxes[0]).toContain('checked=""');
+    expect(checkboxes[0]).toContain('aria-label="要確認をパネルに表示"');
+    expect(checkboxes[1]).not.toContain('checked=""');
+    expect(checkboxes[1]).toContain('aria-label="メンテナンスをパネルに表示"');
+  });
+
+  it("keeps the checkboxes checked while the settings row is selected", () => {
+    const view = sampleViewState();
+    view.sidebar.settingsSelected = true;
+    const html = renderView(view);
+    expect(html).toContain('checked=""');
+    expect(html).not.toContain("aria-current");
+  });
+
   it("offers + on the channel row only while queries can be added", () => {
     expect(renderView(sampleViewState())).toContain(
       "このチャンネルにクエリを追加"
@@ -108,6 +129,7 @@ describe("Sidebar", () => {
     expect(textOf(html)).toContain("不明なチャンネル");
     expect(html).not.toContain("チャンネル設定");
     expect(html).not.toContain("を選択");
+    expect(html).not.toContain('type="checkbox"');
   });
 
   it("includes the last updated time in the refresh button tooltip", () => {

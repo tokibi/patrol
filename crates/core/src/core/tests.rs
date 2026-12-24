@@ -150,15 +150,13 @@ fn quit_asks_the_shell_to_quit_and_changes_nothing() {
 }
 
 #[test]
-fn archive_timeline_action_archives_the_channel_and_asks_for_nothing() {
+fn archive_timeline_action_archives_the_displayed_channel_and_asks_for_nothing() {
     let mut fixture = two_channel_fixture();
     TimelineStore::new(fixture.store.clone()).append(vec![timeline_event(1, &work_query(), None)]);
     fixture.core.state.timeline_events = TimelineStore::new(fixture.store.clone()).load();
     fixture.set_time(START + 5);
 
-    let effects = fixture.core.dispatch(Action::ArchiveTimeline {
-        channel_id: work().id,
-    });
+    let effects = fixture.core.dispatch(Action::ArchiveTimeline);
 
     assert_eq!(effects, Vec::new());
     assert_eq!(
@@ -175,11 +173,11 @@ fn action_deserializes_from_the_wire_format() {
     assert_eq!(select, Action::SelectChannel { channel_id: id });
     let refresh: Action = serde_json::from_str(r#"{"type":"refreshNow"}"#).unwrap();
     assert_eq!(refresh, Action::RefreshNow);
-    let archive: Action = serde_json::from_str(&format!(
-        r#"{{"type":"archiveTimeline","channelId":"{id}"}}"#
-    ))
-    .unwrap();
-    assert_eq!(archive, Action::ArchiveTimeline { channel_id: id });
+    let toggle: Action =
+        serde_json::from_str(&format!(r#"{{"type":"toggleChannel","channelId":"{id}"}}"#)).unwrap();
+    assert_eq!(toggle, Action::ToggleChannel { channel_id: id });
+    let archive: Action = serde_json::from_str(r#"{"type":"archiveTimeline"}"#).unwrap();
+    assert_eq!(archive, Action::ArchiveTimeline);
 }
 
 #[test]
@@ -439,20 +437,31 @@ fn finish_tick_success_clears_a_previous_failure() {
 // MARK: - archive_timeline
 
 #[test]
-fn archive_timeline_archives_only_the_unread_events_of_the_given_channel() {
-    let mut fixture = two_channel_fixture();
+fn archive_timeline_archives_only_the_unread_events_of_the_displayed_channels() {
+    let store = Arc::new(MemoryStore::new());
+    let third = td::channel(0x03, "3つ目");
+    let third_query = td::query_with(0x21, "3つ目のクエリ", third.id);
+    seed(
+        &store,
+        &[work(), quiet(), third],
+        &[work_query(), quiet_query(), third_query.clone()],
+        &[GitHubHost::dot_com()],
+    );
     let already = at(START - 50);
-    let store = TimelineStore::new(fixture.store.clone());
-    store.append(vec![
+    let timeline = TimelineStore::new(store.clone());
+    timeline.append(vec![
         timeline_event(1, &work_query(), None),
         timeline_event(2, &quiet_query(), None),
         timeline_event(3, &work_query(), Some(already)),
-        timeline_event(4, &work_query(), None),
+        timeline_event(4, &third_query, None),
     ]);
-    fixture.core.state.timeline_events = store.load();
+    let mut fixture = new_core(&store);
+    fixture.core.dispatch(Action::ToggleChannel {
+        channel_id: quiet().id,
+    });
     fixture.set_time(START + 7);
 
-    fixture.core.archive_timeline(Some(work().id));
+    fixture.core.archive_timeline();
 
     let archived_at: Vec<_> = fixture
         .core
@@ -465,49 +474,13 @@ fn archive_timeline_archives_only_the_unread_events_of_the_given_channel() {
         archived_at,
         [
             Some(at(START + 7)),
-            None,
+            Some(at(START + 7)),
             Some(already),
-            Some(at(START + 7))
+            None
         ],
-        "他チャンネルと、アーカイブ済みの時刻は変えない"
+        "channels that are not displayed and already archived times do not change"
     );
-    assert_eq!(
-        store.load(),
-        fixture.core.state.timeline_events,
-        "永続化される"
-    );
-}
-
-#[test]
-fn archive_timeline_without_a_channel_targets_the_default_channel() {
-    let store = Arc::new(MemoryStore::new());
-    let default_query = td::query_with(0x21, "既定", ChannelConfig::DEFAULT_CHANNEL_ID);
-    seed(
-        &store,
-        &[
-            ChannelConfig::default_channel(&crate::test_support::ja_names()),
-            quiet(),
-        ],
-        &[default_query.clone(), quiet_query()],
-        &[],
-    );
-    let timeline = TimelineStore::new(store.clone());
-    timeline.append(vec![
-        timeline_event(1, &default_query, None),
-        timeline_event(2, &quiet_query(), None),
-    ]);
-    let mut fixture = new_core(&store);
-
-    fixture.core.archive_timeline(None);
-
-    let archived: Vec<_> = fixture
-        .core
-        .state
-        .timeline_events
-        .iter()
-        .map(TimelineEvent::is_archived)
-        .collect();
-    assert_eq!(archived, [true, false]);
+    assert_eq!(timeline.load(), fixture.core.state.timeline_events);
 }
 
 // MARK: - reload_channels

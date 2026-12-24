@@ -27,6 +27,8 @@ interface SidebarProps {
   onAddChannel: (name: string) => void;
   onToggleSettings: () => void;
   onSelectChannel: (channelId: string) => void;
+  /** Adds the channel to the displayed ones, or removes it */
+  onToggleChannel: (channelId: string) => void;
   onToggleGroup: (group: SidebarGroup) => void;
   onAddQuery: (channelId: string, name: string) => void;
   onEditChannel: (channelId: string) => void;
@@ -54,9 +56,14 @@ const DropLine = ({ edge }: { edge: "top" | "bottom" }) => (
   />
 );
 
+/** Whether the group is drawn as a current one. While the settings row is selected, no group is */
+const isCurrent = (group: SidebarGroupView, settingsSelected: boolean) =>
+  group.selected && !settingsSelected;
+
 type RowHandlers = Pick<
   SidebarProps,
   | "onSelectChannel"
+  | "onToggleChannel"
   | "onToggleGroup"
   | "onAddQuery"
   | "onEditChannel"
@@ -78,6 +85,7 @@ const GroupHeader = ({
   settingsSelected,
   reorder,
   onSelectChannel,
+  onToggleChannel,
   onToggleGroup,
   onAddQuery,
   onEditChannel,
@@ -91,12 +99,14 @@ const GroupHeader = ({
         canAddQuery={canAddQuery}
         channel={channel}
         collapsed={group.collapsed}
+        displayed={group.selected}
         itemCount={group.itemCount}
         onAddQuery={() => channel && onAddQuery(channel.id, t.newQueryName)}
         onEdit={() => channel && onEditChannel(channel.id)}
         onSelect={() => channel && onSelectChannel(channel.id)}
         onToggleCollapse={() => onToggleGroup(group.group)}
-        selected={group.selected && !settingsSelected}
+        onToggleDisplayed={() => channel && onToggleChannel(channel.id)}
+        selected={isCurrent(group, settingsSelected)}
       />
       {dropEdge(reorder, "query", rowId) && <DropLine edge="bottom" />}
     </div>
@@ -116,7 +126,7 @@ const QueryRows = ({
 >) => {
   const key = groupKey(group.group);
   const draggedId = reorder?.kind === "query" ? reorder.draggedId : null;
-  const highlighted = group.selected && !settingsSelected;
+  const highlighted = isCurrent(group, settingsSelected);
   return (
     <div className="border-border relative mt-1 ml-[17px] flex flex-col gap-0.5 border-l pl-1.5">
       {group.queries.map((query) => {
@@ -129,7 +139,7 @@ const QueryRows = ({
             key={query.id}
           >
             <QueryRow
-              inSelectedChannel={highlighted}
+              inDisplayedChannel={highlighted}
               onEdit={() => onEditQuery(query.id)}
               onJump={() => onJumpToQuery(query.id)}
               query={query}
@@ -142,16 +152,28 @@ const QueryRows = ({
   );
 };
 
-/** A channel group. When a channel is grabbed, the whole group fades, and the insertion line is drawn on the top or bottom edge of the group */
+/**
+ * A channel group. A displayed channel's group floats on a white surface, heading and query rows together.
+ * An expanded group keeps the same space below its rows whether it is displayed or not, so that toggling does not move the rows below.
+ * When a channel is grabbed, the whole group fades, and the insertion line is drawn on the top or bottom edge of the group
+ */
 const ChannelGroup = (props: GroupProps) => {
-  const { group, reorder } = props;
+  const { group, reorder, settingsSelected } = props;
   const key = groupKey(group.group);
   const groupEdge = dropEdge(reorder, "channel", key);
   const dragged = reorder?.kind === "channel" && reorder.draggedKey === key;
+  const expanded = !group.collapsed && group.queries.length > 0;
   return (
-    <div className={cx("relative flex flex-col", dragged && "opacity-50")}>
+    <div
+      className={cx(
+        "rounded-row relative flex flex-col transition-colors duration-150",
+        expanded && "pb-1.5",
+        isCurrent(group, settingsSelected) && "bg-selected shadow-pill",
+        dragged && "opacity-50"
+      )}
+    >
       <GroupHeader {...props} />
-      {!group.collapsed && group.queries.length > 0 && <QueryRows {...props} />}
+      {expanded && <QueryRows {...props} />}
       {groupEdge && <DropLine edge={groupEdge} />}
     </div>
   );

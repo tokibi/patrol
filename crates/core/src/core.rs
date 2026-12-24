@@ -173,6 +173,7 @@ impl Core {
     fn apply(&mut self, action: Action) -> Vec<Effect> {
         match action {
             Action::SelectChannel { channel_id } => self.select_channel(channel_id),
+            Action::ToggleChannel { channel_id } => self.toggle_channel(channel_id),
             Action::ToggleSidebarGroup { group } => self.panel.toggle_group_collapsed(group),
             Action::JumpToQuery { query_id } => self.jump_to_query(query_id),
             Action::ClearJumpTarget => self.panel.jump_target = None,
@@ -197,7 +198,7 @@ impl Core {
             }
             Action::ToggleChecks { pr_id } => self.panel.toggle_checks(&pr_id),
             Action::SetActivityTab { tab } => self.panel.activity_tab = tab,
-            Action::ArchiveTimeline { channel_id } => self.archive_timeline(Some(channel_id)),
+            Action::ArchiveTimeline => self.archive_timeline(),
             Action::ArchiveTimelineEntry { id } => self.archive_timeline_entry(id),
             Action::ToggleActivity => self.panel.toggle_activity(),
             Action::DragPane { handle, dx } => {
@@ -336,12 +337,12 @@ impl Core {
         self.state.channels = self.channel_store.load(&self.initial_names());
     }
 
-    /// Archives all unread activity of the given channel at once.
+    /// Archives all unread activity of the displayed channels at once.
     /// Does not affect other channels or events that are already archived
-    pub fn archive_timeline(&mut self, channel_id: Option<ChannelId>) {
+    pub fn archive_timeline(&mut self) {
         let ids: HashSet<TimelineEventId> = self
             .state
-            .timeline_events_in_channel(channel_id, Some(false))
+            .timeline_events_in_channels(&self.state.displayed_channel_ids(), Some(false))
             .iter()
             .map(|event| event.id)
             .collect();
@@ -349,11 +350,13 @@ impl Core {
         self.state.timeline_events = self.timeline_store.archive(&ids, at);
     }
 
-    /// Archives one row of the selected channel's activity.
+    /// Archives one row of the displayed channels' activity.
     /// Also archives the events of other queries that were folded into that row by simultaneous detection
     fn archive_timeline_entry(&mut self, id: TimelineEventId) {
-        let channel = Some(self.state.effective_selected_channel_id());
-        let ids = self.state.timeline_entry_event_ids(channel, id);
+        let channel_ids = self.state.displayed_channel_ids();
+        let ids = self
+            .state
+            .timeline_entry_event_ids_in_channels(&channel_ids, id);
         let at = (self.clock)();
         self.state.timeline_events = self.timeline_store.archive(&ids, at);
     }

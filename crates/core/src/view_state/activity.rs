@@ -1,4 +1,4 @@
-//! The activity (`ActivityView`). The event history of the selected channel
+//! The activity (`ActivityView`). The event history of the displayed channels
 
 use chrono::{DateTime, Datelike, FixedOffset, NaiveDate, Utc};
 use serde::Serialize;
@@ -195,12 +195,11 @@ impl ActivityKind {
     }
 }
 
-/// The activity rows of the selected channel (either unread or archived).
+/// The activity rows of the displayed channels (either unread or archived).
 /// Whether or not the activity is shown, the header's unread count is also counted from the same rows
 pub(super) fn rows(ctx: &ViewContext<'_>, archived: bool) -> Vec<ActivityRow> {
-    let channel = Some(ctx.state.effective_selected_channel_id());
     ctx.state
-        .timeline_entries(channel, Some(archived))
+        .timeline_entries_in_channels(&ctx.state.displayed_channel_ids(), Some(archived))
         .iter()
         .filter_map(activity_row)
         .collect()

@@ -6,8 +6,8 @@ import { SymbolIcon } from "../../shared/ui/symbol-icon";
 
 interface QueryRowProps {
   query: SidebarQueryView;
-  /** Whether it is under the selected channel. The brightness of the whole group shows "you are here" */
-  inSelectedChannel: boolean;
+  /** Whether it is under a displayed channel. The brightness of the whole group shows "you are here" */
+  inDisplayedChannel: boolean;
   onJump: () => void;
   onEdit: () => void;
 }
@@ -19,7 +19,7 @@ interface QueryRowProps {
  */
 export const QueryRow = ({
   query,
-  inSelectedChannel,
+  inDisplayedChannel,
   onJump,
   onEdit,
 }: QueryRowProps) => {
@@ -45,7 +45,7 @@ export const QueryRow = ({
       <span
         className={cx(
           "text-body min-w-0 flex-1 truncate",
-          inSelectedChannel ? "text-ink" : "text-ink-secondary"
+          inDisplayedChannel ? "text-ink" : "text-ink-secondary"
         )}
         title={query.name}
       >

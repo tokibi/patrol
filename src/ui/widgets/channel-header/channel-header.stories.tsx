@@ -21,7 +21,7 @@ const meta = {
     ),
   ],
   args: {
-    channel: feed.header.channel,
+    scope: feed.header.scope,
     activityOpen: true,
     unreadCount: feed.header.unreadActivityCount,
     onEditChannel: fn(),
@@ -41,6 +41,15 @@ export const ActivityClosedWithUnread: Story = {
   },
 };
 
-export const EmptyChannel: Story = {
-  args: { channel: null, activityOpen: false, unreadCount: 0 },
+/** The number of channels replaces the name, and there are no channel settings */
+export const SeveralChannels: Story = {
+  args: { scope: mainScreen("panel-two-channels").feed.header.scope },
+};
+
+export const NoChannels: Story = {
+  args: {
+    scope: mainScreen("panel-no-channels").feed.header.scope,
+    activityOpen: false,
+    unreadCount: 0,
+  },
 };
