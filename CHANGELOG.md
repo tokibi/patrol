@@ -1,5 +1,15 @@
 # Changelog
 
+## [v0.4.0](https://github.com/tokibi/patrol/compare/v0.3.0...v0.4.0) - 2026-12-24
+
+- docs(readme): add the step that lets macOS open the prebuilt app by @tokibi in https://github.com/tokibi/patrol/pull/20
+- ci(release): update the Homebrew cask after each release by @tokibi in https://github.com/tokibi/patrol/pull/22
+- ci: skip pnpm verify and the CI verify job for docs-only changes by @tokibi in https://github.com/tokibi/patrol/pull/23
+- ci(release): add a cask-only Homebrew retry by @tokibi in https://github.com/tokibi/patrol/pull/24
+- feat(feed): open a query's search on GitHub from its title by @tokibi in https://github.com/tokibi/patrol/pull/25
+- feat(panel): show several channels at once by @tokibi in https://github.com/tokibi/patrol/pull/26
+- docs: retake the README screenshots with the new sidebar by @tokibi in https://github.com/tokibi/patrol/pull/27
+
 ## [v0.3.0](https://github.com/tokibi/patrol/compare/v0.2.0...v0.3.0) - 2026-12-15
 
 - chore: add the MIT license and pin the CI actions by @tokibi in https://github.com/tokibi/patrol/pull/16
