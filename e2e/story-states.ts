@@ -62,6 +62,27 @@ const PANEL_STATES: StateSpec[] = [
     actions: [{ type: "selectChannel", channelId: CHANNEL_MUTED }],
   },
   {
+    // Two channels displayed: a section per channel in the feed
+    name: "panel-two-channels",
+    actions: [{ type: "toggleChannel", channelId: CHANNEL_MAINTENANCE }],
+  },
+  {
+    // One of the two displayed channels has no queries
+    name: "panel-two-channels-without-queries",
+    actions: [{ type: "toggleChannel", channelId: CHANNEL_MAINTENANCE }],
+    patch: {
+      ...NO_SEED,
+      "sections.v1": [
+        {
+          id: QUERY_REVIEW,
+          name: "レビュー依頼",
+          channelID: CHANNEL_REVIEW,
+          query: "is:open is:pr review-requested:@me",
+        },
+      ],
+    },
+  },
+  {
     name: "panel-sidebar-group-collapsed",
     actions: [
       {
@@ -101,7 +122,7 @@ const PANEL_STATES: StateSpec[] = [
   },
   {
     name: "panel-activity-all-archived",
-    actions: [{ type: "archiveTimeline", channelId: CHANNEL_REVIEW }],
+    actions: [{ type: "archiveTimeline" }],
   },
   {
     name: "panel-activity-hidden",

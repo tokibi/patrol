@@ -23,6 +23,9 @@ const paneDrag = (handle: PaneHandle) => ({
   onEnd: () => dispatch({ type: "endPaneDrag" }),
 });
 
+const editChannel = (channelId: string) =>
+  dispatch({ type: "openChannelEditor", channelId });
+
 /** ⌘Q quits. Esc goes to the core only when no dialog, field or settings screen takes it, and the core decides whether it hides the panel */
 const usePanelKeys = () => {
   useQuitKey(() => dispatch({ type: "quit" }));
@@ -31,8 +34,8 @@ const usePanelKeys = () => {
 
 /**
  * The panel. Lays out a full-height sidebar and a workspace area on the right (the app-wide status banner at the top plus
- * the workspace card for the selected channel).
- * The channel header spans the feed and the activity, and shows that the activity belongs to this channel
+ * the workspace card for the displayed channels).
+ * The channel header spans the feed and the activity, and shows that the activity belongs to these channels
  */
 export const PanelPage = () => {
   const view = useViewState();
@@ -47,8 +50,8 @@ export const Panel = ({ view }: { view: ViewState }) => {
   }, [view.locale]);
   usePanelKeys();
   const { layout, sidebar, screen } = view;
-  // When the selected channel changes, the feed and the activity do not keep their scroll position and show from the top
-  const scope = sidebar.selectedChannelId ?? "none";
+  // When the displayed channels change, the feed and the activity do not keep their scroll position and show from the top
+  const scopeKey = sidebar.displayedChannelIds.join(",");
   const { frame } = layout;
 
   return (
@@ -78,9 +81,7 @@ export const Panel = ({ view }: { view: ViewState }) => {
           onAddQuery={(channelId, name) =>
             dispatch({ type: "addQuery", channelId, name })
           }
-          onEditChannel={(channelId) =>
-            dispatch({ type: "openChannelEditor", channelId })
-          }
+          onEditChannel={editChannel}
           onEditQuery={(queryId) =>
             dispatch({ type: "openQueryEditor", queryId })
           }
@@ -97,6 +98,9 @@ export const Panel = ({ view }: { view: ViewState }) => {
           onSelectChannel={(channelId) =>
             dispatch({ type: "selectChannel", channelId })
           }
+          onToggleChannel={(channelId) =>
+            dispatch({ type: "toggleChannel", channelId })
+          }
           onToggleGroup={(group) =>
             dispatch({ type: "toggleSidebarGroup", group })
           }
@@ -105,12 +109,12 @@ export const Panel = ({ view }: { view: ViewState }) => {
           width={layout.sidebarWidth}
         />
         {/*
-        Overlays an invisible handle that extends 6px to each side over the 8px chrome strip between the sidebar and the right area.
-        8px alone was too narrow. 6px is a width that does not reach the sidebar rows (12px from the edge) or the card content (12px or more from the edge)
+        Overlays an invisible handle that extends over the 8px chrome strip between the sidebar and the right area, 4px to the left and 6px to the right.
+        8px alone was too narrow. These widths do not cover the sidebar rows (4px from the edge) or the card content (12px or more from the edge)
       */}
         <div className="relative w-2 shrink-0">
           <PaneResizeHandle
-            className="absolute -inset-x-1.5 inset-y-0 z-[3]"
+            className="absolute inset-y-0 -right-1.5 -left-1 z-[3]"
             {...paneDrag("sidebarFeed")}
           />
         </div>
@@ -124,24 +128,16 @@ export const Panel = ({ view }: { view: ViewState }) => {
             <div className="bg-panel rounded-workspace shadow-workspace flex min-h-0 flex-1 flex-col overflow-hidden">
               <ChannelHeader
                 activityOpen={screen.activity !== null}
-                channel={screen.feed.header.channel}
-                onEditChannel={
-                  screen.feed.header.channel
-                    ? () => {
-                        const channelId = screen.feed.header.channel?.id;
-                        if (channelId) {
-                          dispatch({ type: "openChannelEditor", channelId });
-                        }
-                      }
-                    : undefined
-                }
+                onEditChannel={editChannel}
                 onToggleActivity={() => dispatch({ type: "toggleActivity" })}
+                scope={screen.feed.header.scope}
                 unreadCount={screen.feed.header.unreadActivityCount}
               />
               <div className="flex min-h-0 flex-1">
                 <Feed
                   feed={screen.feed}
-                  key={scope}
+                  key={scopeKey}
+                  onEditChannel={editChannel}
                   onEditQuery={(queryId) =>
                     dispatch({ type: "openQueryEditor", queryId })
                   }
@@ -171,15 +167,8 @@ export const Panel = ({ view }: { view: ViewState }) => {
                     </div>
                     <Activity
                       activity={screen.activity}
-                      key={scope}
-                      onArchive={() => {
-                        if (sidebar.selectedChannelId) {
-                          dispatch({
-                            type: "archiveTimeline",
-                            channelId: sidebar.selectedChannelId,
-                          });
-                        }
-                      }}
+                      key={scopeKey}
+                      onArchive={() => dispatch({ type: "archiveTimeline" })}
                       onArchiveRow={(id) =>
                         dispatch({ type: "archiveTimelineEntry", id })
                       }

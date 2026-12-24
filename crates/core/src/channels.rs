@@ -85,8 +85,7 @@ impl ChannelConfig {
     }
 
     /// The default channel seeded on first launch. After seeding it is treated as a normal channel,
-    /// and it does not come back if deleted (0 channels is allowed. It is also used as the sentinel id for when there is no channel to fall back to
-    /// for the selection. See AppState.effectiveSelectedChannelID)
+    /// and it does not come back if deleted (0 channels is allowed)
     pub fn default_channel(names: &InitialNames) -> Self {
         Self {
             notify_on_new_match: true,

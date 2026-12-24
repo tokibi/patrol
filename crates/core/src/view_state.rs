@@ -24,9 +24,9 @@ pub use dialog::{
     ImportConfirmView, NoticeView, QueryEditorView,
 };
 pub use feed::{
-    CheckGroup, CheckRowView, CheckSummarySegment, ChecksView, CiGlyph, FeedBody, FeedEmpty,
-    FeedHeader, FeedView, IssueRow, ItemView, LabelView, LabelsView, MoreChecks, PullRequestRow,
-    QueryGroupView, ReviewerView, ReviewersView,
+    ChannelSection, CheckGroup, CheckRowView, CheckSummarySegment, ChecksView, CiGlyph, FeedBody,
+    FeedEmpty, FeedHeader, FeedScope, FeedView, IssueRow, ItemView, LabelView, LabelsView,
+    MoreChecks, PullRequestRow, QueryGroupView, ReviewerView, ReviewersView,
 };
 pub use settings::{
     normalized_hostname, AddHostView, HostView, SettingsView, SettingsYamlView, ShortcutView,

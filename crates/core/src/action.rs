@@ -27,8 +27,14 @@ use crate::sidebar_tree::{QueryDropTarget, SidebarGroup};
 )]
 pub enum Action {
     // MARK: Sidebar
-    /// Click on a channel row. An unknown id selects the first channel
+    /// Click on a channel row. Shows only that channel. An unknown id shows the first channel
     SelectChannel {
+        #[ts(type = "string")]
+        channel_id: ChannelId,
+    },
+    /// Click on the checkbox of a channel row. Adds the channel to the displayed ones, or removes it.
+    /// The only displayed channel stays, and an unknown id does nothing
+    ToggleChannel {
         #[ts(type = "string")]
         channel_id: ChannelId,
     },
@@ -36,7 +42,7 @@ pub enum Action {
     ToggleSidebarGroup {
         group: SidebarGroup,
     },
-    /// Click on a query row. Returns to the main view, switches channel if needed, and jumps to the matching group in the feed
+    /// Click on a query row. Returns to the main view, shows only the query's channel if it is not displayed, and jumps to the matching group in the feed
     JumpToQuery {
         #[ts(type = "string")]
         query_id: QueryId,
@@ -89,12 +95,9 @@ pub enum Action {
     SetActivityTab {
         tab: ActivityTab,
     },
-    /// Archives all unread activity of the given channel at once
-    ArchiveTimeline {
-        #[ts(type = "string")]
-        channel_id: ChannelId,
-    },
-    /// Archives one row of the selected channel's activity. `id` is the row id (`ActivityRow::id`)
+    /// Archives all unread activity of the displayed channels at once
+    ArchiveTimeline,
+    /// Archives one row of the displayed channels' activity. `id` is the row id (`ActivityRow::id`)
     ArchiveTimelineEntry {
         #[ts(type = "string")]
         id: TimelineEventId,

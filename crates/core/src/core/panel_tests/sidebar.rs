@@ -40,7 +40,7 @@ fn sidebar_lists_the_channels_in_order_with_their_queries_in_saved_order() {
 
     let sidebar = sidebar(&fixture);
 
-    assert_eq!(sidebar.selected_channel_id, Some(work().id));
+    assert_eq!(sidebar.displayed_channel_ids, [work().id]);
     assert!(sidebar.can_add_query);
     assert!(!sidebar.settings_selected);
     assert_eq!(sidebar.groups.len(), 2);
@@ -128,7 +128,7 @@ fn with_no_channels_nothing_is_selected() {
 
     let sidebar = sidebar(&fixture);
 
-    assert_eq!(sidebar.selected_channel_id, None);
+    assert!(sidebar.displayed_channel_ids.is_empty());
     assert!(sidebar.groups.is_empty());
 }
 
@@ -170,7 +170,7 @@ fn selecting_a_channel_selects_its_group() {
     );
 
     let sidebar = sidebar(&fixture);
-    assert_eq!(sidebar.selected_channel_id, Some(quiet().id));
+    assert_eq!(sidebar.displayed_channel_ids, [quiet().id]);
     assert_eq!(
         sidebar
             .groups
@@ -178,6 +178,122 @@ fn selecting_a_channel_selects_its_group() {
             .map(|g| g.selected)
             .collect::<Vec<_>>(),
         [false, true]
+    );
+}
+
+fn toggle(fixture: &mut Fixture, channel: &ChannelConfig) {
+    act(
+        fixture,
+        Action::ToggleChannel {
+            channel_id: channel.id,
+        },
+    );
+}
+
+fn selected_groups(fixture: &Fixture) -> Vec<bool> {
+    sidebar(fixture)
+        .groups
+        .iter()
+        .map(|group| group.selected)
+        .collect()
+}
+
+#[test]
+fn toggling_a_channel_displays_it_along_with_the_others_and_is_persisted() {
+    let mut fixture = three_query_fixture();
+
+    toggle(&mut fixture, &quiet());
+
+    assert_eq!(
+        sidebar(&fixture).displayed_channel_ids,
+        [work().id, quiet().id]
+    );
+    assert_eq!(selected_groups(&fixture), [true, true]);
+    assert_eq!(
+        new_core(&fixture.store)
+            .core
+            .view()
+            .sidebar
+            .displayed_channel_ids,
+        [work().id, quiet().id]
+    );
+
+    toggle(&mut fixture, &work());
+    assert_eq!(sidebar(&fixture).displayed_channel_ids, [quiet().id]);
+    assert_eq!(selected_groups(&fixture), [false, true]);
+
+    toggle(&mut fixture, &quiet());
+    assert_eq!(
+        sidebar(&fixture).displayed_channel_ids,
+        [quiet().id],
+        "the last one stays"
+    );
+}
+
+#[test]
+fn selecting_a_channel_row_shows_only_that_channel() {
+    let mut fixture = three_query_fixture();
+    toggle(&mut fixture, &quiet());
+
+    act(
+        &mut fixture,
+        Action::SelectChannel {
+            channel_id: quiet().id,
+        },
+    );
+
+    assert_eq!(sidebar(&fixture).displayed_channel_ids, [quiet().id]);
+}
+
+#[test]
+fn selecting_and_toggling_stay_on_the_settings_screen() {
+    let mut fixture = three_query_fixture();
+    act(&mut fixture, Action::OpenSettings);
+
+    toggle(&mut fixture, &quiet());
+    assert!(sidebar(&fixture).settings_selected);
+
+    act(
+        &mut fixture,
+        Action::SelectChannel {
+            channel_id: quiet().id,
+        },
+    );
+    assert!(sidebar(&fixture).settings_selected);
+}
+
+#[test]
+fn a_deleted_channel_is_no_longer_displayed() {
+    let mut fixture = three_query_fixture();
+    toggle(&mut fixture, &quiet());
+
+    ChannelConfigStore::new(fixture.store.clone()).save(&[quiet()]);
+    fixture.core.reload_channels();
+
+    assert_eq!(sidebar(&fixture).displayed_channel_ids, [quiet().id]);
+}
+
+#[test]
+fn jumping_to_a_query_of_a_displayed_channel_keeps_every_displayed_channel() {
+    let mut fixture = three_query_fixture();
+    toggle(&mut fixture, &quiet());
+
+    act(
+        &mut fixture,
+        Action::JumpToQuery {
+            query_id: quiet_query().id,
+        },
+    );
+
+    assert_eq!(
+        sidebar(&fixture).displayed_channel_ids,
+        [work().id, quiet().id]
+    );
+    assert_eq!(
+        feed(&fixture).jump_target,
+        Some(JumpTarget::Query {
+            query_id: quiet_query().id
+        })
     );
 }
 
@@ -226,7 +342,7 @@ fn jumping_to_a_query_in_another_channel_selects_that_channel_and_expands_the_qu
         },
     );
 
-    assert_eq!(sidebar(&fixture).selected_channel_id, Some(quiet().id));
+    assert_eq!(sidebar(&fixture).displayed_channel_ids, [quiet().id]);
     assert!(!fixture.core.state.is_query_collapsed(quiet_query().id));
     assert_eq!(
         feed(&fixture).jump_target,
@@ -258,7 +374,7 @@ fn feed_groups_collapsed_in_quiet(fixture: &mut Fixture) -> bool {
 }
 
 #[test]
-fn jumping_within_the_selected_channel_keeps_the_selection() {
+fn jumping_within_the_displayed_channel_keeps_the_selection() {
     let mut fixture = three_query_fixture();
 
     act(
@@ -268,7 +384,7 @@ fn jumping_within_the_selected_channel_keeps_the_selection() {
         },
     );
 
-    assert_eq!(sidebar(&fixture).selected_channel_id, Some(work().id));
+    assert_eq!(sidebar(&fixture).displayed_channel_ids, [work().id]);
     assert!(fixture.store.get("selectedChannelID").is_none());
 }
 
@@ -309,7 +425,7 @@ fn jumping_to_a_query_of_a_deleted_channel_keeps_the_selection() {
         },
     );
 
-    assert_eq!(sidebar(&fixture).selected_channel_id, Some(work().id));
+    assert_eq!(sidebar(&fixture).displayed_channel_ids, [work().id]);
     assert!(
         fixture.store.get("selectedChannelID").is_none(),
         "選択を書き換えない"

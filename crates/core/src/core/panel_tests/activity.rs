@@ -90,7 +90,7 @@ const DAY: i64 = 86_400;
 // START is 2027-01-15T08:00:00Z. In Japan time it is 17:00 on the same day
 
 #[test]
-fn entries_are_scoped_to_the_selected_channel_and_split_into_unread_and_archived() {
+fn entries_are_scoped_to_the_displayed_channel_and_split_into_unread_and_archived() {
     let mut fixture = two_channel_fixture();
     let archived = TimelineEvent {
         archived_at: Some(at(START)),
@@ -159,12 +159,7 @@ fn archiving_moves_the_unread_entries_of_the_channel_to_the_archive_tab() {
     ]);
     fixture.core.state.timeline_events = TimelineStore::new(fixture.store.clone()).load();
 
-    act(
-        &mut fixture,
-        Action::ArchiveTimeline {
-            channel_id: work().id,
-        },
-    );
+    act(&mut fixture, Action::ArchiveTimeline);
 
     let view = activity(&fixture).unwrap();
     assert_eq!((view.unread_count, view.archived_count), (0, 1));
@@ -225,6 +220,69 @@ fn archiving_a_row_also_archives_the_detections_folded_into_it() {
         0,
         "指した行を探す"
     );
+}
+
+#[test]
+fn the_activity_covers_every_displayed_channel_and_folds_detections_across_them() {
+    let mut fixture = two_channel_fixture();
+    let a = event(1, &work_query(), START - 10, TimelineEventKind::NewMatch);
+    let same_in_quiet = TimelineEvent {
+        id: timeline_event(2, &quiet_query(), None).id,
+        query_id: Some(quiet_query().id),
+        ..a.clone()
+    };
+    let other = event(3, &quiet_query(), START - 30, TimelineEventKind::NewMatch);
+    set_events(&mut fixture, vec![a, same_in_quiet, other]);
+
+    act(
+        &mut fixture,
+        Action::ToggleChannel {
+            channel_id: quiet().id,
+        },
+    );
+
+    assert_eq!(ids(&rows(&fixture)), [[1, 3]]);
+    assert_eq!(feed(&fixture).header.unread_activity_count, 2);
+}
+
+#[test]
+fn archiving_a_row_leaves_the_detections_of_channels_that_are_not_displayed() {
+    let mut fixture = two_channel_fixture();
+    let a = event(1, &work_query(), START - 10, TimelineEventKind::NewMatch);
+    let same_in_quiet = TimelineEvent {
+        id: timeline_event(2, &quiet_query(), None).id,
+        query_id: Some(quiet_query().id),
+        ..a.clone()
+    };
+    TimelineStore::new(fixture.store.clone()).append(vec![a.clone(), same_in_quiet.clone()]);
+    fixture.core.state.timeline_events = TimelineStore::new(fixture.store.clone()).load();
+
+    act(&mut fixture, Action::ArchiveTimelineEntry { id: a.id });
+
+    let archived: Vec<_> = fixture
+        .core
+        .state
+        .timeline_events
+        .iter()
+        .filter(|event| event.is_archived())
+        .map(|event| event.id)
+        .collect();
+    assert_eq!(archived, [a.id]);
+
+    // With both channels displayed, the row covers the detections of both
+    act(
+        &mut fixture,
+        Action::ToggleChannel {
+            channel_id: quiet().id,
+        },
+    );
+    act(
+        &mut fixture,
+        Action::ArchiveTimelineEntry {
+            id: same_in_quiet.id,
+        },
+    );
+    assert_eq!(activity(&fixture).unwrap().unread_count, 0);
 }
 
 #[test]

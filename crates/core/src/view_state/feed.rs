@@ -1,10 +1,11 @@
-//! The feed (`FeedView`). The selected channel's header and the list of query groups
+//! The feed (`FeedView`). The header of the displayed channels and the list of query groups
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use ts_rs::TS;
 use url::Url;
 
+use crate::channels::ChannelConfig;
 use crate::hosts::GitHubHost;
 use crate::ids::QueryId;
 use crate::models::{
@@ -33,16 +34,38 @@ pub struct FeedView {
     pub jump_target: Option<JumpTarget>,
 }
 
-/// The feed column's fixed header (the channel name header)
+/// The feed column's fixed header
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, rename_all = "camelCase")]
 pub struct FeedHeader {
-    /// null if there are no channels
-    pub channel: Option<ChannelSummary>,
+    /// Which channels the panel shows
+    pub scope: FeedScope,
     /// The count shown on the activity's unread tab. It is counted even while the activity is closed
     /// (it is for the header badge while closed, and `ScreenView::Main.activity` is null then)
     pub unread_activity_count: usize,
+}
+
+/// What the header names
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+#[ts(
+    export,
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum FeedScope {
+    /// There are no channels
+    None,
+    /// The one displayed channel
+    Channel { channel: ChannelSummary },
+    /// Two or more channels are displayed
+    Channels { count: usize },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -61,9 +84,13 @@ pub enum FeedBody {
     Empty {
         reason: FeedEmpty,
     },
-    /// The configured order of the queries
+    /// One displayed channel. The configured order of the queries
     Groups {
         groups: Vec<QueryGroupView>,
+    },
+    /// Two or more displayed channels. One section per channel, in channel order
+    Channels {
+        sections: Vec<ChannelSection>,
     },
 }
 
@@ -73,8 +100,18 @@ pub enum FeedBody {
 pub enum FeedEmpty {
     /// There are no channels
     NoChannels,
-    /// The selected channel has no queries
+    /// The displayed channel has no queries
     NoQueries,
+}
+
+/// The queries of one of several displayed channels
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct ChannelSection {
+    pub channel: ChannelSummary,
+    /// Empty if the channel has no queries
+    pub groups: Vec<QueryGroupView>,
 }
 
 /// One query's group in the feed
@@ -263,42 +300,69 @@ pub struct MoreChecks {
 impl FeedView {
     pub(super) fn build(ctx: &ViewContext<'_>) -> Self {
         let state = ctx.state;
-        let selected = state.effective_selected_channel_id();
-        let configs = state.query_configs_in_channel(selected);
-        let header = FeedHeader {
-            channel: state
-                .channels
-                .iter()
-                .find(|channel| channel.id == selected)
-                .map(|channel| ChannelSummary {
-                    id: channel.id,
-                    name: channel.name.clone(),
-                    symbol: channel.symbol_name.clone(),
-                }),
-            unread_activity_count: activity::rows(ctx, false).len(),
-        };
-        let body = if configs.is_empty() {
-            FeedBody::Empty {
-                reason: if state.channels.is_empty() {
-                    FeedEmpty::NoChannels
-                } else {
-                    FeedEmpty::NoQueries
+        let displayed_ids = state.displayed_channel_ids();
+        let displayed: Vec<&ChannelConfig> = state
+            .channels
+            .iter()
+            .filter(|channel| displayed_ids.contains(&channel.id))
+            .collect();
+        let (scope, body) = match displayed.as_slice() {
+            [] => (
+                FeedScope::None,
+                FeedBody::Empty {
+                    reason: FeedEmpty::NoChannels,
                 },
-            }
-        } else {
-            FeedBody::Groups {
-                groups: configs
-                    .iter()
-                    .map(|config| query_group(ctx, config))
-                    .collect(),
-            }
+            ),
+            [channel] => (
+                FeedScope::Channel {
+                    channel: ChannelSummary::from(*channel),
+                },
+                single_channel_body(ctx, channel),
+            ),
+            several => (
+                FeedScope::Channels {
+                    count: several.len(),
+                },
+                FeedBody::Channels {
+                    sections: several
+                        .iter()
+                        .map(|channel| ChannelSection {
+                            channel: ChannelSummary::from(*channel),
+                            groups: query_groups(ctx, channel),
+                        })
+                        .collect(),
+                },
+            ),
         };
         Self {
-            header,
+            header: FeedHeader {
+                scope,
+                unread_activity_count: activity::rows(ctx, false).len(),
+            },
             body,
             jump_target: ctx.panel.jump_target.clone(),
         }
     }
+}
+
+fn single_channel_body(ctx: &ViewContext<'_>, channel: &ChannelConfig) -> FeedBody {
+    let groups = query_groups(ctx, channel);
+    if groups.is_empty() {
+        FeedBody::Empty {
+            reason: FeedEmpty::NoQueries,
+        }
+    } else {
+        FeedBody::Groups { groups }
+    }
+}
+
+/// The groups of the channel's queries, in the configured order
+fn query_groups(ctx: &ViewContext<'_>, channel: &ChannelConfig) -> Vec<QueryGroupView> {
+    ctx.state
+        .query_configs_in_channel(channel.id)
+        .iter()
+        .map(|config| query_group(ctx, config))
+        .collect()
 }
 
 fn query_group(ctx: &ViewContext<'_>, config: &QueryConfig) -> QueryGroupView {

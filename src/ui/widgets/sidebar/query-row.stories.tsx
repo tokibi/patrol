@@ -30,7 +30,7 @@ const meta = {
   ],
   args: {
     query: first,
-    inSelectedChannel: true,
+    inDisplayedChannel: true,
     onJump: fn(),
     onEdit: fn(),
   },
@@ -39,10 +39,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Under the selected channel. On hover the count is replaced by the settings button */
-export const InSelectedChannel: Story = {};
+/** Under a displayed channel. On hover the count is replaced by the settings button */
+export const InDisplayedChannel: Story = {};
 
-export const InOtherChannel: Story = { args: { inSelectedChannel: false } };
+export const InOtherChannel: Story = { args: { inDisplayedChannel: false } };
 
 /** When the count is 0, nothing is shown */
 export const NoItems: Story = {

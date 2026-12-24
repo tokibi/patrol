@@ -146,9 +146,9 @@ pub fn publish(app: &AppHandle) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
     #[cfg(debug_assertions)]
     eprintln!(
-        "[patrol] state emitted: revision={} selected={:?} {}",
+        "[patrol] state emitted: revision={} displayed={:?} {}",
         update.revision,
-        update.view.sidebar.selected_channel_id,
+        update.view.sidebar.displayed_channel_ids,
         crate::debug::describe(&update.view)
     );
     Ok(())

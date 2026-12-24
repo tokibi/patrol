@@ -27,6 +27,16 @@ fn actions_deserialize_from_the_camel_case_tagged_json() {
         }
     );
     assert_eq!(
+        parse(json!({"type": "toggleChannel", "channelId": id})),
+        Action::ToggleChannel {
+            channel_id: work().id
+        }
+    );
+    assert_eq!(
+        parse(json!({"type": "archiveTimeline"})),
+        Action::ArchiveTimeline
+    );
+    assert_eq!(
         parse(json!({"type": "dragPane", "handle": "sidebarFeed", "dx": -12.5})),
         Action::DragPane {
             handle: PaneHandle::SidebarFeed,
@@ -127,7 +137,34 @@ fn the_view_tree_serializes_the_discriminated_unions_with_a_type_tag() {
     assert_eq!(json["layout"]["frame"]["type"], "floating");
     assert_eq!(json["layout"]["frame"]["panelWidth"], 1037.0);
     assert!(json["dialog"].is_null());
-    assert_eq!(json["sidebar"]["selectedChannelId"], work().id.to_string());
+    assert_eq!(
+        json["sidebar"]["displayedChannelIds"],
+        json!([work().id.to_string()])
+    );
+    assert_eq!(json["screen"]["feed"]["header"]["scope"]["type"], "channel");
+    assert_eq!(
+        json["screen"]["feed"]["header"]["scope"]["channel"]["name"],
+        "仕事"
+    );
+
+    act(
+        &mut fixture,
+        Action::ToggleChannel {
+            channel_id: quiet().id,
+        },
+    );
+    let json = serde_json::to_value(fixture.core.view()).unwrap();
+    let feed = &json["screen"]["feed"];
+    assert_eq!(
+        feed["header"]["scope"],
+        json!({"type": "channels", "count": 2})
+    );
+    assert_eq!(feed["body"]["type"], "channels");
+    assert_eq!(feed["body"]["sections"][1]["channel"]["name"], "静か");
+    assert_eq!(
+        feed["body"]["sections"][1]["groups"][0]["name"],
+        "静かなクエリ"
+    );
 
     act(
         &mut fixture,

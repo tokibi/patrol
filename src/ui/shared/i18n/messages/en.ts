@@ -43,6 +43,7 @@ export const en: Messages = {
     settings: "Settings",
     unknownChannel: "Unknown channel",
     selectChannel: (name) => `Select ${name}`,
+    displayChannel: (name) => `Show ${name} in the panel`,
     goToQuery: (name) => `Go to ${name}`,
     addQueryToChannel: "Add a query to this channel",
     channelSettings: "Channel settings",
@@ -51,6 +52,8 @@ export const en: Messages = {
     hideQueries: "Hide queries",
   },
   channelHeader: {
+    showingChannels: (count) =>
+      `Showing ${plural(count, "channel", "channels")}`,
     channelSettings: "Channel settings",
     activity: "Activity",
     hideActivity: "Hide activity",
@@ -88,7 +91,7 @@ export const en: Messages = {
     unread: "Unread",
     archive: "Archive",
     archiveAll: "Archive All",
-    archiveAllTitle: "Archive all unread activity in this channel",
+    archiveAllTitle: "Archive all unread activity shown here",
     emptyUnread: "No unread activity",
     emptyArchived: "No archived activity",
     eventKinds: {

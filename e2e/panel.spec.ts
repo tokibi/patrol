@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 import type { Action } from "../src/ui/shared/core/generated/Action.ts";
 import { coreMenuBar, coreViewState } from "./core-state.ts";
-import { QUERY_REVIEW } from "./dialog-states.ts";
+import { CHANNEL_MAINTENANCE, QUERY_REVIEW } from "./dialog-states.ts";
 import { dispatched, frameWidth, openedUrls, showPanel } from "./panel.ts";
 import { writeFramedPanel } from "./readme-frame.ts";
 import { STORY_STATES } from "./story-states.ts";
@@ -161,6 +161,57 @@ test.describe("operations", () => {
     expect(await first(page, () => dispatched(page))).toMatchObject({
       type: "selectChannel",
     });
+  });
+
+  test("a channel's checkbox, shown on hover, toggles it without selecting it", async ({
+    page,
+  }) => {
+    await showPanel(page, coreViewState(FIXTURE), NOW_MS);
+    await page.getByRole("button", { name: "メンテナンスを選択" }).hover();
+    await page
+      .getByRole("checkbox", { name: "メンテナンスをパネルに表示" })
+      .click();
+    expect(await dispatched(page)).toEqual([
+      { type: "toggleChannel", channelId: CHANNEL_MAINTENANCE },
+    ]);
+  });
+
+  test("dragging a channel by its checkbox reorders it and does not toggle it", async ({
+    page,
+  }) => {
+    await showPanel(page, coreViewState(FIXTURE), NOW_MS);
+    const from = await page
+      .getByRole("checkbox", { name: "メンテナンスをパネルに表示" })
+      .boundingBox();
+    const to = await page
+      .getByRole("button", { name: "要確認を選択" })
+      .boundingBox();
+    if (!(from && to)) {
+      throw new Error("both rows are on the screen");
+    }
+    const x = from.x + from.width / 2;
+    await page.mouse.move(x, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, to.y + 3, { steps: 8 });
+    await page.mouse.up();
+
+    const actions = await dispatched(page);
+    expect(actions).toEqual([
+      expect.objectContaining({
+        type: "moveChannel",
+        channelId: CHANNEL_MAINTENANCE,
+      }),
+    ]);
+  });
+
+  test("two displayed channels both head their part of the feed", async ({
+    page,
+  }) => {
+    await showStatus(page, "panel-two-channels");
+    await expect(page.getByRole("heading", { name: "要確認" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "メンテナンス" })
+    ).toBeVisible();
   });
 
   test("clicking a query in the sidebar jumps to it", async ({ page }) => {

@@ -11,11 +11,15 @@ use super::Core;
 
 impl Core {
     pub(super) fn select_channel(&mut self, channel_id: ChannelId) {
-        self.state.set_selected_channel(Some(channel_id));
+        self.state.show_only_channel(channel_id);
+    }
+
+    pub(super) fn toggle_channel(&mut self, channel_id: ChannelId) {
+        self.state.toggle_displayed_channel(channel_id);
     }
 
     /// Click on a query row: opens the target query and scrolls the feed to the matching position.
-    /// From the settings it returns to the main view. For a query in a channel that is not selected, it first switches the selection to that channel
+    /// From the settings it returns to the main view. For a query in a channel that is not displayed, it first shows only that channel
     pub(super) fn jump_to_query(&mut self, query_id: QueryId) {
         let Some(config) = self
             .state
@@ -27,14 +31,15 @@ impl Core {
         };
         let channel_id = config.channel_id;
         self.panel.close_settings();
-        if channel_id != self.state.effective_selected_channel_id()
+        // A query of a deleted channel leaves the displayed channels as they are
+        if !self.state.displayed_channel_ids().contains(&channel_id)
             && self
                 .state
                 .channels
                 .iter()
                 .any(|channel| channel.id == channel_id)
         {
-            self.state.set_selected_channel(Some(channel_id));
+            self.state.show_only_channel(channel_id);
         }
         // If the group stays folded, the click does nothing
         self.state.expand_query(query_id);

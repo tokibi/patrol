@@ -9,7 +9,7 @@ export type SidebarGroupView = { group: SidebarGroup,
  */
 channel: ChannelSummary | null, 
 /**
- * Whether it is the selected channel's group. The query rows under it also share one light or dark shade across the whole group
+ * Whether the group's channel is one of the displayed ones. The query rows under it also share one light or dark shade across the whole group
  */
 selected: boolean, 
 /**

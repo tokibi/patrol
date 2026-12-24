@@ -1,48 +1,67 @@
-import type { ChannelSummary } from "../../shared/core/generated/ChannelSummary";
+import type { FeedScope } from "../../shared/core/generated/FeedScope";
 import { useMessages } from "../../shared/i18n";
+import type { Messages } from "../../shared/i18n";
 import { CountBadge } from "../../shared/ui/count-badge";
 import { cx } from "../../shared/ui/cx";
 import { IconButton } from "../../shared/ui/icon-button";
 import { SymbolIcon } from "../../shared/ui/symbol-icon";
 
 interface ChannelHeaderProps {
-  channel: ChannelSummary | null;
+  scope: FeedScope;
   activityOpen: boolean;
   unreadCount: number;
-  onEditChannel?: () => void;
+  /** Offered only while one channel is displayed */
+  onEditChannel?: (channelId: string) => void;
   onToggleActivity: () => void;
 }
 
+/** The icon and the text that name what the panel shows */
+const heading = (scope: FeedScope, t: Messages["channelHeader"]) => {
+  switch (scope.type) {
+    case "channel": {
+      return { symbol: scope.channel.symbol, title: scope.channel.name };
+    }
+    case "channels": {
+      return { symbol: "square.stack", title: t.showingChannels(scope.count) };
+    }
+    default: {
+      return { symbol: "tray.full", title: "—" };
+    }
+  }
+};
+
 /**
- * The shared header of the selected channel. It spans both the feed and the activity as one header,
- * and shows through the structure that the activity belongs to this channel
+ * The shared header of the displayed channels. It spans both the feed and the activity as one header,
+ * and shows through the structure that the activity belongs to these channels
  */
 export const ChannelHeader = ({
-  channel,
+  scope,
   activityOpen,
   unreadCount,
   onEditChannel,
   onToggleActivity,
 }: ChannelHeaderProps) => {
   const t = useMessages().channelHeader;
+  const { symbol, title } = heading(scope, t);
+  const channel = scope.type === "channel" ? scope.channel : null;
   return (
     <header className="border-border h-header flex shrink-0 items-center justify-between gap-3 border-b px-4">
       <div className="flex min-w-0 items-center gap-2.5">
         <span className="bg-chip text-ink rounded-button flex size-7 shrink-0 items-center justify-center">
-          <SymbolIcon name={channel?.symbol ?? "tray.full"} size={14} />
+          <SymbolIcon name={symbol} size={14} />
         </span>
         <span
           className="text-heading text-ink tracking-heading min-w-0 truncate font-bold"
           data-snap
         >
-          {channel?.name ?? "—"}
+          {title}
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {channel && onEditChannel && (
           <IconButton
             box={28}
-            onClick={onEditChannel}
+            onClick={() => onEditChannel(channel.id)}
             symbol="gearshape"
             symbolSize={13}
             title={t.channelSettings}

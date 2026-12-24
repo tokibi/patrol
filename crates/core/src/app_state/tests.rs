@@ -146,23 +146,89 @@ fn badge_segments_show_visible_channels_with_zero_count() {
 
 // MARK: - Channel selection and scope (Phase 17)
 
-#[test]
-fn set_selected_channel_persists_and_restores_across_instances() {
-    let store = shared_store();
+fn third() -> ChannelConfig {
+    td::channel(0x0C, "3つ目")
+}
+
+/// A state with three channels, in the order `visible`, `hidden`, `third`
+fn three_channel_state(store: &Arc<MemoryStore>) -> AppState {
     let mut state = AppState::new(store.clone());
-    state.channels = vec![
-        visible(),
-        ChannelConfig::default_channel(&crate::test_support::ja_names()),
-    ];
+    state.channels = vec![visible(), hidden(), third()];
+    state
+}
 
-    state.set_selected_channel(Some(visible().id));
+#[test]
+fn the_first_channel_is_displayed_when_nothing_is_stored() {
+    let state = three_channel_state(&shared_store());
 
-    assert_eq!(state.selected_channel_id(), Some(visible().id));
+    assert_eq!(state.displayed_channel_ids(), [visible().id]);
+}
+
+#[test]
+fn no_channel_is_displayed_when_there_are_no_channels() {
+    let state = new_state();
+
+    assert_eq!(state.displayed_channel_ids(), Vec::<ChannelId>::new());
+}
+
+#[test]
+fn showing_only_one_channel_persists_and_restores_across_instances() {
+    let store = shared_store();
+    let mut state = three_channel_state(&store);
+    state.toggle_displayed_channel(third().id);
+
+    state.show_only_channel(hidden().id);
+
+    assert_eq!(state.displayed_channel_ids(), [hidden().id]);
     assert_eq!(
-        AppState::new(store).selected_channel_id(),
-        Some(visible().id),
-        "選択は起動間で保持される"
+        three_channel_state(&store).displayed_channel_ids(),
+        [hidden().id]
     );
+}
+
+#[test]
+fn toggled_channels_are_kept_in_channel_order_across_instances() {
+    let store = shared_store();
+    let mut state = three_channel_state(&store);
+    state.show_only_channel(third().id);
+
+    state.toggle_displayed_channel(visible().id);
+    state.toggle_displayed_channel(hidden().id);
+
+    let all = [visible().id, hidden().id, third().id];
+    assert_eq!(state.displayed_channel_ids(), all);
+    assert_eq!(three_channel_state(&store).displayed_channel_ids(), all);
+}
+
+#[test]
+fn toggling_a_displayed_channel_removes_it() {
+    let mut state = three_channel_state(&shared_store());
+    state.toggle_displayed_channel(hidden().id);
+
+    state.toggle_displayed_channel(visible().id);
+
+    assert_eq!(state.displayed_channel_ids(), [hidden().id]);
+}
+
+#[test]
+fn toggling_the_only_displayed_channel_keeps_it() {
+    let mut state = three_channel_state(&shared_store());
+    state.show_only_channel(hidden().id);
+
+    state.toggle_displayed_channel(hidden().id);
+
+    assert_eq!(state.displayed_channel_ids(), [hidden().id]);
+}
+
+#[test]
+fn toggling_an_unknown_channel_changes_nothing() {
+    let store = shared_store();
+    let mut state = three_channel_state(&store);
+
+    state.toggle_displayed_channel(td::channel(0x99, "存在しない").id);
+
+    assert_eq!(state.displayed_channel_ids(), [visible().id]);
+    assert_eq!(store.get("selectedChannelID"), None);
 }
 
 #[test]
@@ -170,11 +236,11 @@ fn query_collapse_state_survives_channel_switches() {
     let mut state = new_state();
     state.channels = vec![visible(), hidden()];
     state.configs = vec![sec_a(), sec_c()];
-    state.set_selected_channel(Some(visible().id));
+    state.show_only_channel(visible().id);
 
     state.toggle_query_collapsed(sec_a().id);
-    state.set_selected_channel(Some(hidden().id));
-    state.set_selected_channel(Some(visible().id));
+    state.show_only_channel(hidden().id);
+    state.show_only_channel(visible().id);
 
     assert!(
         state.is_query_collapsed(sec_a().id),
@@ -207,100 +273,64 @@ fn query_collapse_state_persists_and_restores_across_instances() {
 }
 
 #[test]
-fn set_selected_channel_falls_back_to_first_for_unknown_or_nil_id() {
-    let mut state = new_state();
-    state.channels = vec![
-        visible(),
-        ChannelConfig::default_channel(&crate::test_support::ja_names()),
-    ];
+fn showing_an_unknown_channel_shows_the_first_one() {
+    let mut state = three_channel_state(&shared_store());
+    state.show_only_channel(third().id);
 
-    state.set_selected_channel(Some(td::channel(0x99, "存在しない").id));
-    assert_eq!(
-        state.selected_channel_id(),
-        Some(visible().id),
-        "存在しないIDは先頭チャンネルへ寄せる"
-    );
+    state.show_only_channel(td::channel(0x99, "存在しない").id);
 
-    state.set_selected_channel(Some(
-        ChannelConfig::default_channel(&crate::test_support::ja_names()).id,
-    ));
-    state.set_selected_channel(None);
-    assert_eq!(
-        state.selected_channel_id(),
-        Some(visible().id),
-        "nilも先頭チャンネル扱い"
-    );
+    assert_eq!(state.displayed_channel_ids(), [visible().id]);
 }
 
 #[test]
-fn set_selected_channel_clears_selection_when_no_channels() {
+fn showing_a_channel_when_there_are_none_stores_no_selection() {
     let store = shared_store();
-    let mut state = AppState::new(store.clone());
-    state.channels = vec![visible()];
-    state.set_selected_channel(Some(visible().id));
+    let mut state = three_channel_state(&store);
+    state.show_only_channel(hidden().id);
 
     state.channels = vec![]; // All channels are deleted
-    state.set_selected_channel(Some(visible().id));
+    state.show_only_channel(hidden().id);
 
+    assert_eq!(state.displayed_channel_ids(), Vec::<ChannelId>::new());
+    assert_eq!(store.get("selectedChannelID").as_deref(), Some("null"));
     assert_eq!(
-        state.selected_channel_id(),
-        None,
-        "チャンネル0件では未選択に戻す"
-    );
-    assert_eq!(
-        AppState::new(store).selected_channel_id(),
-        None,
-        "未選択も起動間で保持される"
+        three_channel_state(&store).displayed_channel_ids(),
+        [visible().id]
     );
 }
 
 #[test]
-fn effective_selected_channel_id_falls_back_when_selection_was_deleted() {
-    let mut state = new_state();
-    state.channels = vec![
-        visible(),
-        ChannelConfig::default_channel(&crate::test_support::ja_names()),
-    ];
-    state.set_selected_channel(Some(visible().id));
+fn a_deleted_channel_drops_out_of_the_displayed_set() {
+    let mut state = three_channel_state(&shared_store());
+    state.show_only_channel(hidden().id);
+    state.toggle_displayed_channel(third().id);
 
-    state.channels = vec![ChannelConfig::default_channel(
-        &crate::test_support::ja_names(),
-    )]; // The selected channel is deleted
+    state.channels = vec![visible(), third()];
 
-    assert_eq!(
-        state.effective_selected_channel_id(),
-        ChannelConfig::DEFAULT_CHANNEL_ID
-    );
+    assert_eq!(state.displayed_channel_ids(), [third().id]);
 }
 
 #[test]
-fn effective_selected_channel_id_is_first_when_nothing_selected() {
-    let mut state = new_state();
-    state.channels = vec![
-        visible(),
-        ChannelConfig::default_channel(&crate::test_support::ja_names()),
-    ];
+fn the_first_channel_is_displayed_when_every_displayed_one_was_deleted() {
+    let mut state = three_channel_state(&shared_store());
+    state.show_only_channel(third().id);
 
-    assert_eq!(
-        state.effective_selected_channel_id(),
-        visible().id,
-        "未選択は先頭チャンネルに読み替える"
-    );
+    state.channels = vec![hidden(), visible()];
+
+    assert_eq!(state.displayed_channel_ids(), [hidden().id]);
 }
 
 #[test]
-fn effective_selected_channel_id_matches_no_channel_when_channels_empty() {
-    let state = new_state();
+fn toggling_forgets_the_deleted_channels() {
+    let mut state = three_channel_state(&shared_store());
+    state.show_only_channel(hidden().id);
+    state.toggle_displayed_channel(third().id);
+    state.channels = vec![visible(), third()];
 
-    // With 0 channels the sentinel id is returned, and it matches no channel or query filter
-    assert_eq!(
-        state.effective_selected_channel_id(),
-        ChannelConfig::DEFAULT_CHANNEL_ID
-    );
-    assert_eq!(
-        state.query_configs_in_channel(state.effective_selected_channel_id()),
-        vec![]
-    );
+    state.toggle_displayed_channel(visible().id);
+    state.channels = vec![visible(), hidden(), third()];
+
+    assert_eq!(state.displayed_channel_ids(), [visible().id, third().id]);
 }
 
 #[test]
@@ -321,7 +351,7 @@ fn filter_configs_in_channel_preserves_stored_order() {
 }
 
 #[test]
-fn timeline_events_in_channel_resolve_via_current_query_channel() {
+fn timeline_events_in_channels_resolve_via_current_query_channel() {
     let mut state = new_state();
     state.configs = vec![sec_a(), sec_c()];
     let in_a = event(1, sec_a().id);
@@ -330,18 +360,18 @@ fn timeline_events_in_channel_resolve_via_current_query_channel() {
     state.timeline_events = vec![in_a.clone(), in_b.clone(), legacy];
 
     assert_eq!(
-        state.timeline_events_in_channel(Some(visible().id), None),
+        state.timeline_events_in_channels(&[visible().id], None),
         vec![in_a],
         "クエリの現在の所属チャンネルで解決する。queryIDなしの旧データは出さない"
     );
     assert_eq!(
-        state.timeline_events_in_channel(Some(hidden().id), None),
+        state.timeline_events_in_channels(&[hidden().id], None),
         vec![in_b]
     );
 }
 
 #[test]
-fn timeline_events_in_channel_can_filter_unread_and_archived() {
+fn timeline_events_in_channels_can_filter_unread_and_archived() {
     let mut state = new_state();
     state.configs = vec![sec_a(), sec_c()];
     let unread = event(1, sec_a().id);
@@ -356,15 +386,15 @@ fn timeline_events_in_channel_can_filter_unread_and_archived() {
     state.timeline_events = vec![unread.clone(), archived.clone(), other_channel];
 
     assert_eq!(
-        state.timeline_events_in_channel(Some(visible().id), Some(false)),
+        state.timeline_events_in_channels(&[visible().id], Some(false)),
         vec![unread.clone()]
     );
     assert_eq!(
-        state.timeline_events_in_channel(Some(visible().id), Some(true)),
+        state.timeline_events_in_channels(&[visible().id], Some(true)),
         vec![archived.clone()]
     );
     assert_eq!(
-        state.timeline_events_in_channel(Some(visible().id), None),
+        state.timeline_events_in_channels(&[visible().id], None),
         vec![unread, archived],
         "archived未指定は両方を返す"
     );
@@ -377,7 +407,7 @@ fn timeline_events_follow_query_channel_move() {
     let moved_event = event(1, sec_a().id);
     state.timeline_events = vec![moved_event.clone()];
     assert_eq!(
-        state.timeline_events_in_channel(Some(visible().id), None),
+        state.timeline_events_in_channels(&[visible().id], None),
         vec![moved_event.clone()]
     );
 
@@ -387,12 +417,12 @@ fn timeline_events_follow_query_channel_move() {
     }];
 
     assert_eq!(
-        state.timeline_events_in_channel(Some(visible().id), None),
+        state.timeline_events_in_channels(&[visible().id], None),
         vec![],
         "移動元からは消える"
     );
     assert_eq!(
-        state.timeline_events_in_channel(Some(hidden().id), None),
+        state.timeline_events_in_channels(&[hidden().id], None),
         vec![moved_event],
         "過去のイベントも移動先へ付いていく"
     );
@@ -407,25 +437,37 @@ fn timeline_events_hidden_when_query_deleted() {
     state.configs = vec![]; // Deletes a query
 
     assert_eq!(
-        state.timeline_events_in_channel(Some(visible().id), None),
+        state.timeline_events_in_channels(&[visible().id], None),
         vec![],
         "削除済みクエリのイベントは出さない"
     );
 }
 
 #[test]
-fn timeline_events_in_channel_nil_falls_back_to_default_channel() {
+fn timeline_events_in_channels_cover_every_given_channel() {
     let mut state = new_state();
-    let default_query = td::query_with(0x0E, "デフォルト側", ChannelConfig::DEFAULT_CHANNEL_ID);
-    state.configs = vec![default_query.clone(), sec_a()];
-    let in_default = event(5, default_query.id);
-    let in_a = event(6, sec_a().id);
-    state.timeline_events = vec![in_default.clone(), in_a];
+    let other_query = td::query_with(0x0E, "3つ目のクエリ", third().id);
+    state.configs = vec![sec_a(), sec_c(), other_query.clone()];
+    let in_a = event(1, sec_a().id);
+    let in_c = event(2, sec_c().id);
+    state.timeline_events = vec![in_a.clone(), in_c.clone(), event(3, other_query.id)];
 
     assert_eq!(
-        state.timeline_events_in_channel(None, None),
-        vec![in_default]
+        state.timeline_events_in_channels(&[visible().id, hidden().id], None),
+        vec![in_a, in_c]
     );
+}
+
+#[test]
+fn timeline_entries_collapse_same_detection_across_channels() {
+    let mut state = new_state();
+    state.configs = vec![sec_a(), sec_c()];
+    state.timeline_events = vec![event(1, sec_a().id), event(2, sec_c().id)];
+
+    let entries = state.timeline_entries_in_channels(&[visible().id, hidden().id], None);
+
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].query_names, vec![sec_a().name, sec_c().name]);
 }
 
 #[test]
@@ -436,7 +478,7 @@ fn timeline_entries_collapse_same_detection_across_queries() {
     let by_b = event(2, sec_b().id); // Same time, same kind, same item
     state.timeline_events = vec![by_a.clone(), by_b];
 
-    let entries = state.timeline_entries(Some(visible().id), None);
+    let entries = state.timeline_entries_in_channels(&[visible().id], None);
 
     assert_eq!(entries.len(), 1, "同じ検知は1行に畳む");
     assert_eq!(entries[0].event, by_a, "保存順の先頭が代表になる");
@@ -457,7 +499,7 @@ fn timeline_entries_keep_separate_detections() {
     let other_item = timeline_event(3, Some(sec_b().id), 100, Some(9), None); // Different item at the same time
     state.timeline_events = vec![later_same_item, other_item, first];
 
-    let entries = state.timeline_entries(Some(visible().id), None);
+    let entries = state.timeline_entries_in_channels(&[visible().id], None);
 
     assert_eq!(entries.len(), 3, "時刻かアイテムが違えば畳まない");
     let names: Vec<Vec<String>> = entries
@@ -481,7 +523,7 @@ fn timeline_entries_merge_duplicate_query_names() {
     state.configs = vec![sec_a(), same_name.clone()];
     state.timeline_events = vec![event(1, sec_a().id), event(2, same_name.id)];
 
-    let entries = state.timeline_entries(Some(visible().id), None);
+    let entries = state.timeline_entries_in_channels(&[visible().id], None);
 
     assert_eq!(
         entries[0].query_names,
@@ -504,7 +546,12 @@ fn timeline_entries_do_not_merge_different_comments() {
     other_excerpt.comment_excerpt = Some("別の内容".to_owned());
     state.timeline_events = vec![by_alice, by_bob, other_excerpt];
 
-    assert_eq!(state.timeline_entries(Some(visible().id), None).len(), 3);
+    assert_eq!(
+        state
+            .timeline_entries_in_channels(&[visible().id], None)
+            .len(),
+        3
+    );
 }
 
 // MARK: - Storage format
@@ -514,7 +561,7 @@ fn saved_values_use_the_swift_user_defaults_shapes() {
     let store = shared_store();
     let mut state = AppState::new(store.clone());
     state.channels = vec![visible()];
-    state.set_selected_channel(Some(visible().id));
+    state.show_only_channel(visible().id);
     state.toggle_query_collapsed(sec_b().id);
     state.toggle_query_collapsed(sec_a().id);
 
@@ -541,19 +588,68 @@ fn restores_swift_saved_values_and_ignores_garbage() {
         "\"cccccccc-0000-4000-8000-00000000000a\"",
     );
 
-    let state = AppState::new(store.clone());
+    let mut state = AppState::new(store.clone());
+    state.channels = vec![hidden(), visible()];
 
     assert!(
         state.is_query_collapsed(sec_a().id),
         "小文字のUUIDも読む。UUIDでない要素は捨てる"
     );
-    assert_eq!(state.selected_channel_id(), Some(visible().id));
+    assert_eq!(state.displayed_channel_ids(), [visible().id]);
 
     store.set("collapsedSections", "{}");
-    store.set("selectedChannelID", "12");
-    let broken = AppState::new(store);
-    assert!(!broken.is_query_collapsed(sec_a().id));
-    assert_eq!(broken.selected_channel_id(), None);
+    assert!(!AppState::new(store).is_query_collapsed(sec_a().id));
+}
+
+/// The displayed channels that a launch reads from `stored`, with the channels `hidden`, `visible`, `third`
+fn displayed_from(stored: &str) -> Vec<ChannelId> {
+    let store = shared_store();
+    store.set("selectedChannelID", stored);
+    let mut state = AppState::new(store);
+    state.channels = vec![hidden(), visible(), third()];
+    state.displayed_channel_ids()
+}
+
+#[test]
+fn one_displayed_channel_is_stored_as_a_string_and_several_as_an_array() {
+    let store = shared_store();
+    let mut state = three_channel_state(&store);
+
+    state.show_only_channel(third().id);
+    assert_eq!(
+        store.get("selectedChannelID").as_deref(),
+        Some("\"CCCCCCCC-0000-4000-8000-00000000000C\"")
+    );
+
+    state.toggle_displayed_channel(visible().id);
+    assert_eq!(
+        store.get("selectedChannelID").as_deref(),
+        Some("[\"CCCCCCCC-0000-4000-8000-00000000000A\",\"CCCCCCCC-0000-4000-8000-00000000000C\"]")
+    );
+}
+
+#[test]
+fn a_stored_array_skips_the_ids_it_cannot_parse() {
+    assert_eq!(
+        displayed_from(
+            "[\"cccccccc-0000-4000-8000-00000000000c\",\"not a uuid\",\"cccccccc-0000-4000-8000-00000000000a\"]"
+        ),
+        [visible().id, third().id]
+    );
+}
+
+#[test]
+fn a_broken_or_null_stored_selection_is_treated_as_not_stored() {
+    for stored in [
+        "12",
+        "{}",
+        "null",
+        "\"not a uuid\"",
+        "[1,\"cccccccc-0000-4000-8000-00000000000a\"]",
+        "[",
+    ] {
+        assert_eq!(displayed_from(stored), [hidden().id], "{stored}");
+    }
 }
 
 #[test]
@@ -574,32 +670,88 @@ fn channels_from(ids: &[u8]) -> Vec<ChannelConfig> {
         .collect()
 }
 
+#[derive(Debug, Clone)]
+enum Operation {
+    ShowOnly(u8),
+    Toggle(u8),
+    /// Replaces the channel definitions (adding, deleting and reordering channels)
+    ReplaceChannels(Vec<u8>),
+}
+
+fn operation() -> impl Strategy<Value = Operation> {
+    prop_oneof![
+        (0_u8..8).prop_map(Operation::ShowOnly),
+        (0_u8..8).prop_map(Operation::Toggle),
+        proptest::collection::vec(0_u8..6, 0..6).prop_map(Operation::ReplaceChannels),
+    ]
+}
+
+fn channel_id(value: u8) -> ChannelId {
+    td::channel(u128::from(value) + 0x100, "c").id
+}
+
 proptest! {
-    /// The selection is one of the channels if any exist, and none otherwise.
-    /// The effective channel is one of the channels if any exist
+    /// Whatever the operations, the displayed channels are existing ones in channel order, without duplicates,
+    /// and at least one if any channel exists. Restoring from the store gives the same channels
     #[test]
-    fn selection_always_resolves_to_an_existing_channel(
+    fn the_displayed_channels_stay_valid(
         ids in proptest::collection::vec(0_u8..6, 0..6),
-        requested in proptest::option::of(0_u8..8),
+        operations in proptest::collection::vec(operation(), 0..20),
     ) {
-        let mut state = new_state();
+        let store = shared_store();
+        let mut state = AppState::new(store.clone());
         state.channels = channels_from(&ids);
-        let request = requested.map(|id| td::channel(u128::from(id) + 0x100, "c").id);
+        let mut stored_after_last = false;
 
-        state.set_selected_channel(request);
+        for operation in operations {
+            let before = state.displayed_channel_ids();
+            let exists = |state: &AppState, id| state.channels.iter().any(|c| c.id == id);
+            match operation {
+                Operation::ShowOnly(value) => {
+                    let id = channel_id(value);
+                    let expected = if exists(&state, id) {
+                        vec![id]
+                    } else {
+                        state.channels.first().map(|c| c.id).into_iter().collect()
+                    };
+                    state.show_only_channel(id);
+                    prop_assert_eq!(state.displayed_channel_ids(), expected);
+                    stored_after_last = true;
+                }
+                Operation::Toggle(value) => {
+                    let id = channel_id(value);
+                    let known = exists(&state, id);
+                    state.toggle_displayed_channel(id);
+                    let after = state.displayed_channel_ids();
+                    if !known || before == [id] {
+                        prop_assert_eq!(&after, &before);
+                    } else {
+                        prop_assert_eq!(after.contains(&id), !before.contains(&id));
+                        prop_assert!(before.iter().all(|other| *other == id || after.contains(other)));
+                        prop_assert!(after.iter().all(|other| *other == id || before.contains(other)));
+                        stored_after_last = true;
+                    }
+                }
+                Operation::ReplaceChannels(ids) => {
+                    state.channels = channels_from(&ids);
+                    stored_after_last = false;
+                }
+            }
+            let displayed = state.displayed_channel_ids();
+            let in_order: Vec<ChannelId> = state
+                .channels
+                .iter()
+                .map(|channel| channel.id)
+                .filter(|id| displayed.contains(id))
+                .collect();
+            prop_assert_eq!(&displayed, &in_order);
+            prop_assert_eq!(displayed.is_empty(), state.channels.is_empty());
+        }
 
-        let existing: Vec<ChannelId> = state.channels.iter().map(|channel| channel.id).collect();
-        match state.selected_channel_id() {
-            Some(selected) => prop_assert!(existing.contains(&selected)),
-            None => prop_assert!(existing.is_empty()),
-        }
-        if existing.is_empty() {
-            prop_assert_eq!(state.effective_selected_channel_id(), ChannelConfig::DEFAULT_CHANNEL_ID);
-        } else {
-            prop_assert!(existing.contains(&state.effective_selected_channel_id()));
-        }
-        if let Some(request) = request.filter(|request| existing.contains(request)) {
-            prop_assert_eq!(state.selected_channel_id(), Some(request));
+        if stored_after_last {
+            let mut restored = AppState::new(store);
+            restored.channels = state.channels.clone();
+            prop_assert_eq!(restored.displayed_channel_ids(), state.displayed_channel_ids());
         }
     }
 

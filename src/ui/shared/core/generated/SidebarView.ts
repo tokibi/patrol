@@ -3,9 +3,10 @@ import type { SidebarGroupView } from "./SidebarGroupView";
 
 export type SidebarView = { 
 /**
- * The channel for the display scope. null if there are no channels (used to match a menu bar click)
+ * The channels shown in the panel, in channel order (the display scope; also used to match a menu bar click).
+ * Empty only if there are no channels
  */
-selectedChannelId: string | null, 
+displayedChannelIds: string[], 
 /**
  * Whether a query can be added (true if the overall limit `QueryConfig::MAX_QUERIES` has not been reached)
  */
