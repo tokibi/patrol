@@ -109,12 +109,12 @@ export const Panel = ({ view }: { view: ViewState }) => {
           width={layout.sidebarWidth}
         />
         {/*
-        Overlays an invisible handle that extends 6px to each side over the 8px chrome strip between the sidebar and the right area.
-        8px alone was too narrow. 6px is a width that does not reach the sidebar rows (12px from the edge) or the card content (12px or more from the edge)
+        Overlays an invisible handle that extends over the 8px chrome strip between the sidebar and the right area, 4px to the left and 6px to the right.
+        8px alone was too narrow. These widths do not cover the sidebar rows (4px from the edge) or the card content (12px or more from the edge)
       */}
         <div className="relative w-2 shrink-0">
           <PaneResizeHandle
-            className="absolute -inset-x-1.5 inset-y-0 z-[3]"
+            className="absolute inset-y-0 -right-1.5 -left-1 z-[3]"
             {...paneDrag("sidebarFeed")}
           />
         </div>

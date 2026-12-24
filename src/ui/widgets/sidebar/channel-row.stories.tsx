@@ -39,7 +39,17 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-export const Selected: Story = { args: { selected: true, displayed: true } };
+/** The row of a displayed channel. The white surface is the one its group draws */
+export const Selected: Story = {
+  args: { selected: true, displayed: true },
+  decorators: [
+    (Story) => (
+      <div className="bg-selected rounded-row shadow-pill">
+        <Story />
+      </div>
+    ),
+  ],
+};
 
 /** The keyboard focus shows the checkbox in place of the icon, as hovering the row does */
 const focusCheckbox: Story["play"] = ({ canvas }) => {

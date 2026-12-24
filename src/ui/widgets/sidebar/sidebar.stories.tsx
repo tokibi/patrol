@@ -36,7 +36,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The channel tree. The displayed channel's row is a white pill, and the rail of its queries is darker */
+/** The channel tree. The displayed channel's group floats on a white surface */
 export const Default: Story = {};
 
 /** A state where another channel is selected */
@@ -44,7 +44,7 @@ export const OtherChannelSelected: Story = {
   args: stateArgs("panel-maintenance"),
 };
 
-/** Each displayed channel has the white pill and the darker rail */
+/** Each displayed channel's group is on a white surface */
 export const SeveralChannelsDisplayed: Story = {
   args: stateArgs("panel-two-channels"),
 };

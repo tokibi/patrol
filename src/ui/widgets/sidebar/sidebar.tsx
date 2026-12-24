@@ -113,7 +113,7 @@ const GroupHeader = ({
   );
 };
 
-/** The query rows under it and a tree rail that shows containment. The rail is darker while the panel shows the channel */
+/** The query rows under it and a tree rail that shows containment */
 const QueryRows = ({
   group,
   settingsSelected,
@@ -128,12 +128,7 @@ const QueryRows = ({
   const draggedId = reorder?.kind === "query" ? reorder.draggedId : null;
   const highlighted = isCurrent(group, settingsSelected);
   return (
-    <div
-      className={cx(
-        "relative mt-1 ml-[17px] flex flex-col gap-0.5 border-l pl-1.5 transition-colors duration-150",
-        highlighted ? "border-ink-tertiary" : "border-border"
-      )}
-    >
+    <div className="border-border relative mt-1 ml-[17px] flex flex-col gap-0.5 border-l pl-1.5">
       {group.queries.map((query) => {
         const edge = dropEdge(reorder, "query", query.id);
         return (
@@ -158,17 +153,27 @@ const QueryRows = ({
 };
 
 /**
- * A channel group. When a channel is grabbed, the whole group fades, and the insertion line is drawn on the top or bottom edge of the group
+ * A channel group. A displayed channel's group floats on a white surface, heading and query rows together.
+ * An expanded group keeps the same space below its rows whether it is displayed or not, so that toggling does not move the rows below.
+ * When a channel is grabbed, the whole group fades, and the insertion line is drawn on the top or bottom edge of the group
  */
 const ChannelGroup = (props: GroupProps) => {
-  const { group, reorder } = props;
+  const { group, reorder, settingsSelected } = props;
   const key = groupKey(group.group);
   const groupEdge = dropEdge(reorder, "channel", key);
   const dragged = reorder?.kind === "channel" && reorder.draggedKey === key;
+  const expanded = !group.collapsed && group.queries.length > 0;
   return (
-    <div className={cx("relative flex flex-col", dragged && "opacity-50")}>
+    <div
+      className={cx(
+        "rounded-row relative flex flex-col transition-colors duration-150",
+        expanded && "pb-1.5",
+        isCurrent(group, settingsSelected) && "bg-selected shadow-pill",
+        dragged && "opacity-50"
+      )}
+    >
       <GroupHeader {...props} />
-      {!group.collapsed && group.queries.length > 0 && <QueryRows {...props} />}
+      {expanded && <QueryRows {...props} />}
       {groupEdge && <DropLine edge={groupEdge} />}
     </div>
   );
@@ -202,7 +207,8 @@ export const Sidebar = ({
   return (
     <aside className="flex min-h-0 shrink-0 flex-col" style={{ width }}>
       <ScrollArea>
-        <div className="flex flex-col gap-2 px-3 pt-1 pb-3" {...handlers}>
+        {/* The 8px strip to the right of the sidebar completes the right padding, so a group has 12px on both sides */}
+        <div className="flex flex-col gap-2 pt-1 pr-1 pb-3 pl-3" {...handlers}>
           {view.groups.map((group) => (
             <ChannelGroup
               canAddQuery={view.canAddQuery}
@@ -215,10 +221,10 @@ export const Sidebar = ({
           ))}
         </div>
       </ScrollArea>
-      {/* The bar at the bottom. When the label fits (it needs 228 px in Japanese), the add-channel button shows it at the left and the refresh and settings icons sit at the right.
+      {/* The bar at the bottom. When the label fits (it needs 220 px in Japanese), the add-channel button shows it at the left and the refresh and settings icons sit at the right.
           When it does not, the button shows only its icon and the three icons are spaced evenly */}
       <div className="@container shrink-0">
-        <div className="h-header flex items-center justify-evenly px-3 @min-[232px]:justify-between">
+        <div className="h-header flex items-center justify-evenly pr-1 pl-3 @min-[232px]:justify-between">
           {/* Laid out like a channel row (10 px padding, a 14 px icon slot, an 8 px gap), so its icon and label line up with the channels above.
               Without the label, a 7 px padding makes it the 28 px square of the icon buttons */}
           <button

@@ -9,7 +9,7 @@ import { SymbolIcon } from "../../shared/ui/symbol-icon";
 interface ChannelRowProps {
   /** null for the unassigned group (the catch-all for queries that refer to a deleted channel). It cannot be selected, added to, or configured */
   channel: ChannelSummary | null;
-  /** Drawn as a current channel, on a floating white pill */
+  /** Drawn as a current channel. The white surface behind it belongs to the group around the row */
   selected: boolean;
   /** Whether the panel shows this channel (the state of the checkbox) */
   displayed: boolean;
@@ -175,7 +175,7 @@ const ChannelActions = ({
 };
 
 /**
- * A channel row. A displayed channel is shown as a floating white pill. Only when collapsed, it shows the same count badge as the query row at the right end.
+ * A channel row. Only when collapsed, it shows the same count badge as the query row at the right end.
  * On hover the badge is replaced by the action buttons, and the icon by the checkbox.
  * The row height is fixed. If it were decided by the content height, the row height would change per symbol, and when the action buttons appear on hover the row would grow and shift the rows below
  */
@@ -199,9 +199,7 @@ export const ChannelRow = ({
     <div
       className={cx(
         "group/row rounded-row relative flex h-[30px] items-center gap-2 px-2.5 transition-colors duration-150",
-        selected
-          ? "bg-selected text-ink shadow-pill"
-          : "text-ink-secondary hover:bg-hover"
+        selected ? "text-ink" : "text-ink-secondary hover:bg-hover"
       )}
     >
       {/* The selection button that covers the whole row. Nested buttons cannot be made, so the small actions are layered in front of it */}
