@@ -4,6 +4,7 @@
 //! The registration goes only into the in-memory defaults (the registration domain) and is not written to the UserDefaults file
 
 /// From hovering over an icon until the tooltip appears (ms)
+#[cfg(target_os = "macos")]
 pub const INITIAL_DELAY_MS: i32 = 400;
 
 #[cfg(target_os = "macos")]

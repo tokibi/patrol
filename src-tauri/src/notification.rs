@@ -4,6 +4,14 @@
 //! so `notification/user_notifications.rs` implements them directly.
 //! UNUserNotificationCenter works only in a bundled app. For a launch without a bundle ID (`cargo run` and so on)
 //! and on platforms other than macOS, it shows no notification and does nothing.
+#![cfg_attr(
+    not(target_os = "macos"),
+    allow(
+        dead_code,
+        reason = "The `user_notifications` that delivers is macOS-only, and only it and the tests use the conversion here"
+    )
+)]
+
 use std::collections::HashMap;
 
 use patrol_core::locale::Locale;
