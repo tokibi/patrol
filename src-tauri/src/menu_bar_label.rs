@@ -83,14 +83,15 @@ pub fn hit_test(
 /// What a left click causes
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClickOutcome {
-    /// Selects the channel of the clicked segment
+    /// Shows only this channel. `None` leaves the displayed channels as they are
     pub select: Option<ChannelId>,
     /// Toggles the panel
     pub toggle_panel: bool,
 }
 
 /// The interpretation of a left click in `statusItemClicked`.
-/// A click on a segment shows only that channel. When the panel is open and shows anything else (another channel, or several),
+/// A click on a segment shows only that channel, except that opening the panel from a channel it already displays
+/// keeps the others displayed with it. When the panel is open and shows anything else (another channel, or several),
 /// closing it would go against the intent to look at that channel, so it only switches the display scope and does not close the panel.
 /// Any other click toggles the panel. `displayed` is what the panel shows before the click
 pub fn resolve_click(
@@ -99,8 +100,9 @@ pub fn resolve_click(
     panel_visible: bool,
 ) -> ClickOutcome {
     let switches_channel = panel_visible && clicked.is_some_and(|clicked| displayed != [clicked]);
+    let select = clicked.filter(|clicked| panel_visible || !displayed.contains(clicked));
     ClickOutcome {
-        select: clicked,
+        select,
         toggle_panel: !switches_channel,
     }
 }
@@ -168,22 +170,27 @@ mod tests {
     }
 
     #[test]
-    fn clicking_a_segment_selects_it_and_toggles_a_closed_panel() {
-        for displayed in [
-            vec![channel(2)],
-            vec![channel(1)],
-            vec![channel(1), channel(2)],
-        ] {
-            let outcome = resolve_click(Some(channel(1)), &displayed, false);
-            assert_eq!(
-                outcome,
-                ClickOutcome {
-                    select: Some(channel(1)),
-                    toggle_panel: true
-                },
-                "{displayed:?}"
-            );
-        }
+    fn opening_the_panel_from_a_channel_that_is_not_displayed_selects_it() {
+        let outcome = resolve_click(Some(channel(1)), &[channel(2), channel(3)], false);
+        assert_eq!(
+            outcome,
+            ClickOutcome {
+                select: Some(channel(1)),
+                toggle_panel: true
+            }
+        );
+    }
+
+    #[test]
+    fn opening_the_panel_from_a_displayed_channel_keeps_the_displayed_channels() {
+        let outcome = resolve_click(Some(channel(1)), &[channel(1), channel(2)], false);
+        assert_eq!(
+            outcome,
+            ClickOutcome {
+                select: None,
+                toggle_panel: true
+            }
+        );
     }
 
     #[test]

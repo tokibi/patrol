@@ -18,7 +18,7 @@ use tauri::{
 use crate::copy::{self, Build, MenuText};
 use crate::menu_bar_label::{self, SegmentHit};
 use crate::revision::{LatestRevision, Revisions};
-use crate::{display, ipc, panel, CoreState};
+use crate::{display, ipc, panel, standard_window, CoreState};
 
 const TRAY_ID: &str = "main";
 const MENU_REFRESH: &str = "refresh";
@@ -27,7 +27,7 @@ const MENU_QUIT: &str = "quit";
 /// The connection from the status item to the core
 pub struct StatusItemCallbacks {
     /// The channels the panel shows now.
-    /// They decide whether a click while the panel is open switches the display scope or closes the panel
+    /// They decide whether a click switches the display scope, and whether it closes an open panel
     pub displayed_channels: Box<dyn Fn() -> Vec<ChannelId> + Send + Sync>,
     /// Selects the channel when its segment is clicked (the Swift app's `state.setSelectedChannel`)
     pub on_select: Box<dyn Fn(ChannelId) + Send + Sync>,
@@ -218,23 +218,25 @@ fn apply_label(app: &AppHandle, revision: u64, label: MenuBarState) -> Result<()
     Ok(())
 }
 
-/// The left click of `statusItemClicked`. It selects the segment and toggles the panel (or only selects)
+/// The left click of `statusItemClicked`. It selects the segment and toggles the panel (or only selects).
+/// The standard window is never closed by a click, only brought to the front
 fn on_left_click(app: &AppHandle, position: PhysicalPosition<f64>, rect: Rect) {
     let item = app.state::<StatusItem>();
     let clicked = clicked_channel(app, &item, position, rect);
-    if display::style(app) == WindowStyle::Standard {
-        if let Some(channel_id) = clicked {
-            (item.callbacks.on_select)(channel_id);
-        }
-        display::reveal_standard(app, "tray");
-        return;
-    }
+    let standard = display::style(app) == WindowStyle::Standard;
+    let visible = if standard {
+        standard_window::is_visible(app)
+    } else {
+        panel::is_visible(app)
+    };
     let displayed = (item.callbacks.displayed_channels)();
-    let outcome = menu_bar_label::resolve_click(clicked, &displayed, panel::is_visible(app));
+    let outcome = menu_bar_label::resolve_click(clicked, &displayed, visible);
     if let Some(channel_id) = outcome.select {
         (item.callbacks.on_select)(channel_id);
     }
-    if outcome.toggle_panel {
+    if standard {
+        display::reveal_standard(app, "tray");
+    } else if outcome.toggle_panel {
         panel::toggle(app, "tray");
     }
 }
